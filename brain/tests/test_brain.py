@@ -9,7 +9,6 @@ import unittest
 
 from daqiao_brain.db import AssistantDB, normalize_query
 from daqiao_brain.engine import AssistantEngine
-from daqiao_brain.hooks import HookRegistry, TimeHook
 from daqiao_brain.llm import MockLocalProvider, MultiProviderRouter
 from daqiao_brain.protocol import IPCMessage
 

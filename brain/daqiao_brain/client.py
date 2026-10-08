@@ -6,7 +6,7 @@
 import socket
 import threading
 import time
-from typing import Callable, Optional
+from typing import Optional
 
 from .engine import AssistantEngine
 from .protocol import IPCMessage
@@ -46,7 +46,9 @@ class DaemonClient:
             try:
                 self._sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
                 self._sock.connect((self.host, self.port))
-                self._send_message(IPCMessage("client_hello", {"client": "daqiao-brain"}))
+                self._send_message(
+                    IPCMessage("client_hello", {"client": "daqiao-brain"})
+                )
                 self._read_stream(self._sock)
             except (ConnectionRefusedError, OSError):
                 if not auto_reconnect or not self._running:

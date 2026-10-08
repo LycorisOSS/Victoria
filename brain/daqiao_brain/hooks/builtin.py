@@ -44,8 +44,20 @@ class SystemInfoHook(BaseHook):
 
     def can_handle(self, query: str) -> bool:
         q = query.lower()
-        return any(phrase in q for phrase in ["system status", "device info", "what platform", "hardware status"])
+        return any(
+            phrase in q
+            for phrase in [
+                "system status",
+                "device info",
+                "what platform",
+                "hardware status",
+            ]
+        )
 
     def execute(self, query: str, context: Dict[str, Any]) -> HookResult:
         info = f"Running on {platform.system()} ({platform.machine()}), node {platform.node()}."
-        return HookResult(handled=True, response=info, data={"system": platform.system(), "machine": platform.machine()})
+        return HookResult(
+            handled=True,
+            response=info,
+            data={"system": platform.system(), "machine": platform.machine()},
+        )

@@ -4,7 +4,6 @@
 #
 
 import argparse
-import sys
 import time
 
 from .client import DaemonClient
@@ -57,7 +56,9 @@ def main() -> None:
     subparsers.add_parser("repl", help="Start interactive CLI conversation")
 
     # Connect to Rust Daemon
-    daemon_parser = subparsers.add_parser("connect", help="Connect to running audio daemon")
+    daemon_parser = subparsers.add_parser(
+        "connect", help="Connect to running audio daemon"
+    )
     daemon_parser.add_argument("--host", default="127.0.0.1")
     daemon_parser.add_argument("--port", type=int, default=48123)
 

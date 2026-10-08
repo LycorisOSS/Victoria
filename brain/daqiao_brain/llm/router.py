@@ -29,7 +29,9 @@ class BaseLLMProvider(ABC):
         pass
 
     @abstractmethod
-    def generate(self, messages: List[Dict[str, str]], temperature: float = 0.7) -> LLMResponse:
+    def generate(
+        self, messages: List[Dict[str, str]], temperature: float = 0.7
+    ) -> LLMResponse:
         pass
 
 
@@ -52,7 +54,9 @@ class OpenAICompatibleProvider(BaseLLMProvider):
     def name(self) -> str:
         return self._name
 
-    def generate(self, messages: List[Dict[str, str]], temperature: float = 0.7) -> LLMResponse:
+    def generate(
+        self, messages: List[Dict[str, str]], temperature: float = 0.7
+    ) -> LLMResponse:
         url = f"{self.base_url}/chat/completions"
         payload = {
             "model": self.model,
@@ -101,7 +105,9 @@ class GeminiProvider(BaseLLMProvider):
     def name(self) -> str:
         return f"google_{self.model}"
 
-    def generate(self, messages: List[Dict[str, str]], temperature: float = 0.7) -> LLMResponse:
+    def generate(
+        self, messages: List[Dict[str, str]], temperature: float = 0.7
+    ) -> LLMResponse:
         url = (
             f"https://generativelanguage.googleapis.com/v1beta/models/"
             f"{self.model}:generateContent?key={self.api_key}"
@@ -146,7 +152,9 @@ class MockLocalProvider(BaseLLMProvider):
     def name(self) -> str:
         return self._name
 
-    def generate(self, messages: List[Dict[str, str]], temperature: float = 0.7) -> LLMResponse:
+    def generate(
+        self, messages: List[Dict[str, str]], temperature: float = 0.7
+    ) -> LLMResponse:
         start = time.perf_counter()
         last_msg = messages[-1]["content"] if messages else ""
         content = f"[Offline Assistant] Acknowledged: '{last_msg}'."

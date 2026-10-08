@@ -7,7 +7,7 @@ from dataclasses import dataclass
 from typing import Any, Dict, Optional
 
 from .db import AssistantDB
-from .hooks import HookRegistry, HookResult, SystemInfoHook, TimeHook
+from .hooks import HookRegistry, SystemInfoHook, TimeHook
 from .llm import LLMResponse, MockLocalProvider, MultiProviderRouter
 
 

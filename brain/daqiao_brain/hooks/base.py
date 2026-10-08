@@ -5,7 +5,7 @@
 
 from abc import ABC, abstractmethod
 from dataclasses import dataclass
-from typing import Any, Callable, Dict, List, Optional
+from typing import Any, Dict, List, Optional
 
 
 @dataclass
@@ -40,7 +40,9 @@ class HookRegistry:
     def register(self, hook: BaseHook) -> None:
         self._hooks.append(hook)
 
-    def dispatch(self, query: str, context: Optional[Dict[str, Any]] = None) -> HookResult:
+    def dispatch(
+        self, query: str, context: Optional[Dict[str, Any]] = None
+    ) -> HookResult:
         ctx = context or {}
         for hook in self._hooks:
             if hook.can_handle(query):

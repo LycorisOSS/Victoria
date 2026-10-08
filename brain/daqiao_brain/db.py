@@ -65,7 +65,7 @@ class AssistantDB:
                     created_at REAL NOT NULL
                 );
 
-                CREATE INDEX IF NOT EXISTS idx_conv_session 
+                CREATE INDEX IF NOT EXISTS idx_conv_session
                 ON conversation_history(session_id, created_at);
                 """
             )
@@ -78,8 +78,8 @@ class AssistantDB:
         with self._connect() as conn:
             row = conn.execute(
                 """
-                SELECT answer, source, confidence, hit_count 
-                FROM question_cache 
+                SELECT answer, source, confidence, hit_count
+                FROM question_cache
                 WHERE normalized_query = ?
                 """,
                 (normalized,),
@@ -88,7 +88,7 @@ class AssistantDB:
             if row:
                 conn.execute(
                     """
-                    UPDATE question_cache 
+                    UPDATE question_cache
                     SET hit_count = hit_count + 1, updated_at = ?
                     WHERE normalized_query = ?
                     """,
@@ -118,7 +118,7 @@ class AssistantDB:
             conn.execute(
                 """
                 INSERT INTO question_cache (
-                    normalized_query, raw_query, answer, source, 
+                    normalized_query, raw_query, answer, source,
                     confidence, hit_count, created_at, updated_at
                 )
                 VALUES (?, ?, ?, ?, ?, 0, ?, ?)
