@@ -55,3 +55,31 @@ PYTHONPATH=brain python3 -m daqiao_brain.cli repl
   ```bash
   PYTHONPATH=brain python3 -m unittest discover -s brain/tests
   ```
+
+## 5. Run the assistant GUI (Flutter)
+
+The GUI provides an OLED dark interface with an animated 4-color glowing border.
+
+### Desktop debugging (Linux)
+
+Run locally on your desktop machine:
+```bash
+cd gui
+flutter run
+```
+
+Desktop simulation shortcuts:
+- `1`: Simulate idle state
+- `2`: Simulate listening state
+- `3`: Simulate thinking state
+- `4`: Simulate speaking state
+- `D`: Toggle debug overlay panel
+
+### Embedded Linux / Raspberry Pi (flutter-pi)
+
+Build the bundle and run directly on DRM/KMS:
+```bash
+cd gui
+flutter build bundle
+flutter-pi --release build/flutter_assets
+```
