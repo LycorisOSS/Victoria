@@ -44,6 +44,7 @@ class DaqiaoApp extends StatelessWidget {
       theme: ThemeData(
         brightness: Brightness.dark,
         scaffoldBackgroundColor: Colors.black,
+        fontFamily: 'GoogleSansFlex',
         colorScheme: const ColorScheme.dark(
           primary: Color(0xFF4285F4),
           surface: Colors.black,
