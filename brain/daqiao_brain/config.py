@@ -33,9 +33,39 @@ class AudioConfig:
 
 
 @dataclass
+class UserConfig:
+    name: str = ""
+
+
+@dataclass
 class BrainConfig:
     db_path: str = "daqiao.db"
     default_provider: str = "gemini"
+
+
+@dataclass
+class ProviderConfig:
+    api_key: str = ""
+    base_url: str = ""
+    model: str = ""
+
+
+@dataclass
+class ProvidersConfig:
+    gemini: ProviderConfig = field(
+        default_factory=lambda: ProviderConfig(model="gemini-1.5-flash")
+    )
+    openai: ProviderConfig = field(
+        default_factory=lambda: ProviderConfig(
+            base_url="https://api.openai.com/v1", model="gpt-4o-mini"
+        )
+    )
+    groq: ProviderConfig = field(
+        default_factory=lambda: ProviderConfig(
+            base_url="https://api.groq.com/openai/v1",
+            model="llama-3.3-70b-versatile",
+        )
+    )
 
 
 @dataclass
@@ -48,7 +78,9 @@ class GuiConfig:
 class AppConfig:
     daemon: DaemonConfig = field(default_factory=DaemonConfig)
     audio: AudioConfig = field(default_factory=AudioConfig)
+    user: UserConfig = field(default_factory=UserConfig)
     brain: BrainConfig = field(default_factory=BrainConfig)
+    providers: ProvidersConfig = field(default_factory=ProvidersConfig)
     gui: GuiConfig = field(default_factory=GuiConfig)
 
     @classmethod
@@ -84,8 +116,14 @@ class AppConfig:
     def from_dict(cls, data: Dict[str, Any]) -> "AppConfig":
         daemon_data = data.get("daemon", {})
         audio_data = data.get("audio", {})
+        user_data = data.get("user", {})
         brain_data = data.get("brain", {})
+        providers_data = data.get("providers", {})
         gui_data = data.get("gui", {})
+
+        gemini_data = providers_data.get("gemini", {})
+        openai_data = providers_data.get("openai", {})
+        groq_data = providers_data.get("groq", {})
 
         return cls(
             daemon=DaemonConfig(
@@ -100,9 +138,30 @@ class AppConfig:
                 energy_threshold=float(audio_data.get("energy_threshold", 2000.0)),
                 silence_frames=audio_data.get("silence_frames", 15),
             ),
+            user=UserConfig(
+                name=user_data.get("name", ""),
+            ),
             brain=BrainConfig(
                 db_path=brain_data.get("db_path", "daqiao.db"),
                 default_provider=brain_data.get("default_provider", "gemini"),
+            ),
+            providers=ProvidersConfig(
+                gemini=ProviderConfig(
+                    api_key=gemini_data.get("api_key", ""),
+                    model=gemini_data.get("model", "gemini-1.5-flash"),
+                ),
+                openai=ProviderConfig(
+                    api_key=openai_data.get("api_key", ""),
+                    base_url=openai_data.get("base_url", "https://api.openai.com/v1"),
+                    model=openai_data.get("model", "gpt-4o-mini"),
+                ),
+                groq=ProviderConfig(
+                    api_key=groq_data.get("api_key", ""),
+                    base_url=groq_data.get(
+                        "base_url", "https://api.groq.com/openai/v1"
+                    ),
+                    model=groq_data.get("model", "llama-3.3-70b-versatile"),
+                ),
             ),
             gui=GuiConfig(
                 dimensions=gui_data.get("dimensions", "480,480"),

@@ -24,9 +24,27 @@ channels = 1
 energy_threshold = 2000.0
 silence_frames = 15
 
+[user]
+# User profile and personalization
+name = ""                      # Set your preferred name, or set dynamically via voice
+
 [brain]
 db_path = "daqiao.db"
 default_provider = "gemini"    # "gemini", "openai", "groq", or "local"
+
+[providers.gemini]
+api_key = ""                   # Or set via GEMINI_API_KEY environment variable
+model = "gemini-1.5-flash"
+
+[providers.openai]
+api_key = ""                   # Or set via OPENAI_API_KEY environment variable
+base_url = "https://api.openai.com/v1"
+model = "gpt-4o-mini"
+
+[providers.groq]
+api_key = ""                   # Or set via GROQ_API_KEY environment variable
+base_url = "https://api.groq.com/openai/v1"
+model = "llama-3.3-70b-versatile"
 
 [gui]
 # Screen dimensions and orientation for flutter-pi DRM/KMS

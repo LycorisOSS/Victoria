@@ -67,7 +67,74 @@ class AssistantDB:
 
                 CREATE INDEX IF NOT EXISTS idx_conv_session
                 ON conversation_history(session_id, created_at);
+
+                CREATE TABLE IF NOT EXISTS settings (
+                    key TEXT PRIMARY KEY,
+                    value TEXT NOT NULL,
+                    updated_at REAL NOT NULL
+                );
+
+                CREATE TABLE IF NOT EXISTS alarms (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    label TEXT NOT NULL,
+                    trigger_at REAL NOT NULL,
+                    recurrence TEXT,
+                    status TEXT NOT NULL DEFAULT 'pending',
+                    created_at REAL NOT NULL,
+                    updated_at REAL NOT NULL
+                );
+
+                CREATE INDEX IF NOT EXISTS idx_alarms_pending
+                ON alarms(status, trigger_at);
+
+                CREATE TABLE IF NOT EXISTS offline_knowledge (
+                    pattern TEXT PRIMARY KEY,
+                    answer TEXT NOT NULL,
+                    category TEXT DEFAULT 'general',
+                    created_at REAL NOT NULL
+                );
+
+                CREATE TABLE IF NOT EXISTS notes (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    content TEXT NOT NULL,
+                    reminder_at REAL,
+                    status TEXT NOT NULL DEFAULT 'active',
+                    created_at REAL NOT NULL
+                );
+
+                CREATE INDEX IF NOT EXISTS idx_notes_status
+                ON notes(status, created_at);
                 """
+            )
+
+        # Seed initial default offline responses
+        seeds = [
+            (
+                "who are you",
+                "I am Daqiao, your open modular voice assistant.",
+                "identity",
+            ),
+            ("who made you", "I was created by LycorisOSS.", "identity"),
+            ("what is your name", "My name is Daqiao.", "identity"),
+            (
+                "what can you do",
+                "I can answer questions, check the time, set timers, take notes, and run local skills.",
+                "capabilities",
+            ),
+            (
+                "help",
+                "Ask questions, set timers, take notes, or check system status.",
+                "general",
+            ),
+        ]
+        now = time.time()
+        with self._connect() as conn:
+            conn.executemany(
+                """
+                INSERT OR IGNORE INTO offline_knowledge (pattern, answer, category, created_at)
+                VALUES (?, ?, ?, ?)
+                """,
+                [(p, a, c, now) for p, a, c in seeds],
             )
 
     def get_cached_answer(self, query: str) -> Optional[CachedAnswer]:
@@ -154,3 +221,165 @@ class AssistantDB:
                 (session_id, limit),
             ).fetchall()
             return [dict(r) for r in reversed(rows)]
+
+    # --- Settings ---
+    def get_setting(self, key: str, default: Optional[str] = None) -> Optional[str]:
+        with self._connect() as conn:
+            row = conn.execute(
+                "SELECT value FROM settings WHERE key = ?", (key,)
+            ).fetchone()
+            return row["value"] if row else default
+
+    def set_setting(self, key: str, value: str) -> None:
+        now = time.time()
+        with self._connect() as conn:
+            conn.execute(
+                """
+                INSERT INTO settings (key, value, updated_at)
+                VALUES (?, ?, ?)
+                ON CONFLICT(key) DO UPDATE SET
+                    value = excluded.value,
+                    updated_at = excluded.updated_at
+                """,
+                (key, value, now),
+            )
+
+    def get_all_settings(self) -> dict[str, str]:
+        with self._connect() as conn:
+            rows = conn.execute("SELECT key, value FROM settings").fetchall()
+            return {r["key"]: r["value"] for r in rows}
+
+    # --- Alarms & Timers ---
+    def add_alarm(
+        self, label: str, trigger_at: float, recurrence: Optional[str] = None
+    ) -> int:
+        now = time.time()
+        with self._connect() as conn:
+            cursor = conn.execute(
+                """
+                INSERT INTO alarms (label, trigger_at, recurrence, status, created_at, updated_at)
+                VALUES (?, ?, ?, 'pending', ?, ?)
+                """,
+                (label, trigger_at, recurrence, now, now),
+            )
+            return cursor.lastrowid or 0
+
+    def get_pending_alarms(self, due_before: Optional[float] = None) -> list[dict]:
+        with self._connect() as conn:
+            if due_before is not None:
+                rows = conn.execute(
+                    """
+                    SELECT id, label, trigger_at, recurrence, status, created_at
+                    FROM alarms
+                    WHERE status = 'pending' AND trigger_at <= ?
+                    ORDER BY trigger_at ASC
+                    """,
+                    (due_before,),
+                ).fetchall()
+            else:
+                rows = conn.execute(
+                    """
+                    SELECT id, label, trigger_at, recurrence, status, created_at
+                    FROM alarms
+                    WHERE status = 'pending'
+                    ORDER BY trigger_at ASC
+                    """
+                ).fetchall()
+            return [dict(r) for r in rows]
+
+    def update_alarm_status(self, alarm_id: int, status: str) -> bool:
+        now = time.time()
+        with self._connect() as conn:
+            cursor = conn.execute(
+                """
+                UPDATE alarms
+                SET status = ?, updated_at = ?
+                WHERE id = ?
+                """,
+                (status, now, alarm_id),
+            )
+            return cursor.rowcount > 0
+
+    def delete_alarm(self, alarm_id: int) -> bool:
+        with self._connect() as conn:
+            cursor = conn.execute("DELETE FROM alarms WHERE id = ?", (alarm_id,))
+            return cursor.rowcount > 0
+
+    # --- Offline Knowledge ---
+    def add_offline_knowledge(
+        self, pattern: str, answer: str, category: str = "general"
+    ) -> None:
+        normalized = normalize_query(pattern)
+        if not normalized:
+            return
+        now = time.time()
+        with self._connect() as conn:
+            conn.execute(
+                """
+                INSERT INTO offline_knowledge (pattern, answer, category, created_at)
+                VALUES (?, ?, ?, ?)
+                ON CONFLICT(pattern) DO UPDATE SET
+                    answer = excluded.answer,
+                    category = excluded.category
+                """,
+                (normalized, answer, category, now),
+            )
+
+    def get_offline_knowledge(self, query: str) -> Optional[str]:
+        normalized = normalize_query(query)
+        if not normalized:
+            return None
+        with self._connect() as conn:
+            row = conn.execute(
+                "SELECT answer FROM offline_knowledge WHERE pattern = ?",
+                (normalized,),
+            ).fetchone()
+            if row:
+                return row["answer"]
+
+            rows = conn.execute(
+                "SELECT pattern, answer FROM offline_knowledge"
+            ).fetchall()
+            for r in rows:
+                if r["pattern"] in normalized:
+                    return r["answer"]
+        return None
+
+    # --- Notes & Reminders ---
+    def add_note(self, content: str, reminder_at: Optional[float] = None) -> int:
+        now = time.time()
+        with self._connect() as conn:
+            cursor = conn.execute(
+                """
+                INSERT INTO notes (content, reminder_at, status, created_at)
+                VALUES (?, ?, 'active', ?)
+                """,
+                (content.strip(), reminder_at, now),
+            )
+            return cursor.lastrowid or 0
+
+    def get_active_notes(self, limit: int = 20) -> list[dict]:
+        with self._connect() as conn:
+            rows = conn.execute(
+                """
+                SELECT id, content, reminder_at, status, created_at
+                FROM notes
+                WHERE status = 'active'
+                ORDER BY id DESC
+                LIMIT ?
+                """,
+                (limit,),
+            ).fetchall()
+            return [dict(r) for r in rows]
+
+    def update_note_status(self, note_id: int, status: str) -> bool:
+        with self._connect() as conn:
+            cursor = conn.execute(
+                "UPDATE notes SET status = ? WHERE id = ?", (status, note_id)
+            )
+            return cursor.rowcount > 0
+
+    def delete_note(self, note_id: int) -> bool:
+        with self._connect() as conn:
+            cursor = conn.execute("DELETE FROM notes WHERE id = ?", (note_id,))
+            return cursor.rowcount > 0

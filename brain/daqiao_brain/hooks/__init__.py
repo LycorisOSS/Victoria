@@ -4,6 +4,23 @@
 #
 
 from .base import BaseHook, HookRegistry, HookResult
-from .builtin import SystemInfoHook, TimeHook
+from .builtin import (
+    AlarmHook,
+    NoteHook,
+    OfflineKnowledgeHook,
+    SystemInfoHook,
+    TimeHook,
+    UserNameHook,
+)
 
-__all__ = ["BaseHook", "HookRegistry", "HookResult", "TimeHook", "SystemInfoHook"]
+__all__ = [
+    "BaseHook",
+    "HookRegistry",
+    "HookResult",
+    "TimeHook",
+    "SystemInfoHook",
+    "OfflineKnowledgeHook",
+    "NoteHook",
+    "AlarmHook",
+    "UserNameHook",
+]

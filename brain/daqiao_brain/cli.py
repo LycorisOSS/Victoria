@@ -6,6 +6,8 @@
 import argparse
 import time
 
+from typing import Optional
+
 from .client import DaemonClient
 from .config import AppConfig
 from .db import AssistantDB
@@ -18,27 +20,73 @@ from .llm import (
 )
 
 
-def build_engine(db_path: str = "daqiao.db") -> AssistantEngine:
+def build_engine(
+    db_path: str = "daqiao.db", config: Optional[AppConfig] = None
+) -> AssistantEngine:
     db = AssistantDB(db_path=db_path)
     router = MultiProviderRouter()
 
-    # Register providers based on available environment variables
+    # Pre-seed user name from config if provided and not yet stored
+    if config and config.user.name and not db.get_setting("user_name"):
+        db.set_setting("user_name", config.user.name)
+
     import os
 
     has_cloud = False
-    if os.environ.get("GEMINI_API_KEY"):
-        router.add_provider(GeminiProvider())
+
+    # Gemini
+    gemini_key = (config.providers.gemini.api_key if config else "") or os.environ.get(
+        "GEMINI_API_KEY", ""
+    )
+    if gemini_key:
+        model = (
+            config.providers.gemini.model
+            if config and config.providers.gemini.model
+            else "gemini-1.5-flash"
+        )
+        router.add_provider(GeminiProvider(api_key=gemini_key, model=model))
         has_cloud = True
-    if os.environ.get("OPENAI_API_KEY"):
-        router.add_provider(OpenAICompatibleProvider())
-        has_cloud = True
-    if os.environ.get("GROQ_API_KEY"):
+
+    # OpenAI
+    openai_key = (config.providers.openai.api_key if config else "") or os.environ.get(
+        "OPENAI_API_KEY", ""
+    )
+    if openai_key:
+        model = (
+            config.providers.openai.model
+            if config and config.providers.openai.model
+            else "gpt-4o-mini"
+        )
+        base_url = (
+            config.providers.openai.base_url
+            if config and config.providers.openai.base_url
+            else "https://api.openai.com/v1"
+        )
         router.add_provider(
             OpenAICompatibleProvider(
-                name="groq",
-                api_key=os.environ["GROQ_API_KEY"],
-                base_url="https://api.groq.com/openai/v1",
-                model="llama-3.3-70b-versatile",
+                name="openai", api_key=openai_key, base_url=base_url, model=model
+            )
+        )
+        has_cloud = True
+
+    # Groq
+    groq_key = (config.providers.groq.api_key if config else "") or os.environ.get(
+        "GROQ_API_KEY", ""
+    )
+    if groq_key:
+        model = (
+            config.providers.groq.model
+            if config and config.providers.groq.model
+            else "llama-3.3-70b-versatile"
+        )
+        base_url = (
+            config.providers.groq.base_url
+            if config and config.providers.groq.base_url
+            else "https://api.groq.com/openai/v1"
+        )
+        router.add_provider(
+            OpenAICompatibleProvider(
+                name="groq", api_key=groq_key, base_url=base_url, model=model
             )
         )
         has_cloud = True
@@ -67,7 +115,7 @@ def main() -> None:
     args = parser.parse_args()
     config = AppConfig.find_and_load(args.config)
 
-    engine = build_engine(db_path=config.brain.db_path)
+    engine = build_engine(db_path=config.brain.db_path, config=config)
 
     if args.command == "repl" or args.command is None:
         print("Daqiao Brain Interactive REPL (type 'exit' to quit)")

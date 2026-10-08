@@ -84,6 +84,97 @@ class TestDaqiaoBrain(unittest.TestCase):
         self.assertEqual(custom_cfg.audio.energy_threshold, 1200.0)
         self.assertEqual(custom_cfg.gui.dimensions, "800,480")
 
+    def test_settings_storage(self):
+        self.assertIsNone(self.db.get_setting("user_name"))
+        self.db.set_setting("user_name", "test_user")
+        self.assertEqual(self.db.get_setting("user_name"), "test_user")
+        self.db.set_setting("volume", "85")
+        all_settings = self.db.get_all_settings()
+        self.assertEqual(all_settings["user_name"], "test_user")
+        self.assertEqual(all_settings["volume"], "85")
+
+    def test_alarms_storage(self):
+        now = 1000.0
+        alarm_id = self.db.add_alarm(label="Tea timer", trigger_at=now + 300)
+        self.assertGreater(alarm_id, 0)
+
+        pending = self.db.get_pending_alarms()
+        self.assertEqual(len(pending), 1)
+        self.assertEqual(pending[0]["label"], "Tea timer")
+
+        due = self.db.get_pending_alarms(due_before=now + 100)
+        self.assertEqual(len(due), 0)
+
+        due_later = self.db.get_pending_alarms(due_before=now + 500)
+        self.assertEqual(len(due_later), 1)
+
+        self.assertTrue(self.db.update_alarm_status(alarm_id, "fired"))
+        self.assertEqual(len(self.db.get_pending_alarms()), 0)
+        self.assertTrue(self.db.delete_alarm(alarm_id))
+
+    def test_offline_knowledge(self):
+        # Seeded responses
+        ans = self.db.get_offline_knowledge("who made you")
+        self.assertIsNotNone(ans)
+        self.assertIn("LycorisOSS", ans)
+
+        # Custom knowledge
+        self.db.add_offline_knowledge(
+            "where is the station", "The station is 500m north."
+        )
+        ans_custom = self.db.get_offline_knowledge("where is the station")
+        self.assertEqual(ans_custom, "The station is 500m north.")
+
+    def test_notes_storage(self):
+        note_id = self.db.add_note("Buy organic milk")
+        self.assertGreater(note_id, 0)
+
+        active = self.db.get_active_notes()
+        self.assertEqual(len(active), 1)
+        self.assertEqual(active[0]["content"], "Buy organic milk")
+
+        self.assertTrue(self.db.update_note_status(note_id, "completed"))
+        self.assertEqual(len(self.db.get_active_notes()), 0)
+        self.assertTrue(self.db.delete_note(note_id))
+
+    def test_engine_new_hooks(self):
+        router = MultiProviderRouter([MockLocalProvider()])
+        engine = AssistantEngine(db=self.db, router=router)
+
+        # Offline knowledge hook
+        res_identity = engine.process_query("who made you")
+        self.assertEqual(res_identity.source, "hook")
+        self.assertIn("LycorisOSS", res_identity.response)
+
+        # Note hook
+        res_note = engine.process_query("take a note call the doctor")
+        self.assertEqual(res_note.source, "hook")
+        self.assertIn("Note saved", res_note.response)
+        notes = self.db.get_active_notes()
+        self.assertEqual(len(notes), 1)
+        self.assertIn("call the doctor", notes[0]["content"])
+
+        # Alarm hook
+        res_alarm = engine.process_query("set a timer for 5 minutes")
+        self.assertEqual(res_alarm.source, "hook")
+        self.assertIn("Timer set for 5 minutes", res_alarm.response)
+        alarms = self.db.get_pending_alarms()
+        self.assertEqual(len(alarms), 1)
+
+        # User name hook
+        res_who = engine.process_query("what is my name")
+        self.assertEqual(res_who.source, "hook")
+        self.assertIn("don't know your name yet", res_who.response)
+
+        res_set_name = engine.process_query("my name is Alex")
+        self.assertEqual(res_set_name.source, "hook")
+        self.assertIn("Nice to meet you, Alex", res_set_name.response)
+        self.assertEqual(self.db.get_setting("user_name"), "Alex")
+
+        res_who_after = engine.process_query("what is my name")
+        self.assertEqual(res_who_after.source, "hook")
+        self.assertIn("Your name is Alex", res_who_after.response)
+
 
 if __name__ == "__main__":
     unittest.main()

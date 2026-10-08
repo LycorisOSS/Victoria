@@ -7,7 +7,15 @@ from dataclasses import dataclass
 from typing import Any, Dict, Optional
 
 from .db import AssistantDB
-from .hooks import HookRegistry, SystemInfoHook, TimeHook
+from .hooks import (
+    AlarmHook,
+    HookRegistry,
+    NoteHook,
+    OfflineKnowledgeHook,
+    SystemInfoHook,
+    TimeHook,
+    UserNameHook,
+)
 from .llm import LLMResponse, MockLocalProvider, MultiProviderRouter
 
 
@@ -33,6 +41,10 @@ class AssistantEngine:
             self.hooks = HookRegistry()
             self.hooks.register(TimeHook())
             self.hooks.register(SystemInfoHook())
+            self.hooks.register(OfflineKnowledgeHook(db=self.db))
+            self.hooks.register(NoteHook(db=self.db))
+            self.hooks.register(AlarmHook(db=self.db))
+            self.hooks.register(UserNameHook(db=self.db))
         else:
             self.hooks = hooks
 
