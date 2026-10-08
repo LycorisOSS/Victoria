@@ -23,3 +23,12 @@ Cargo.lock
 .venv/
 env/
 venv/
+
+# Flutter
+.dart_tool/
+.flutter-plugins
+.flutter-plugins-dependencies
+.packages
+.pub/
+.pub-cache/
+pubspec.lock
