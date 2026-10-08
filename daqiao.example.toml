@@ -1,0 +1,34 @@
+#
+# SPDX-FileCopyrightText: LycorisOSS
+# SPDX-License-Identifier: Apache-2.0
+#
+
+# Daqiao Configuration File
+#
+# Search locations:
+# 1. Path passed via --config <file>
+# 2. ./daqiao.toml (current working directory)
+# 3. ~/.config/daqiao/daqiao.toml
+# 4. /etc/daqiao/daqiao.toml
+
+[daemon]
+host = "127.0.0.1"
+port = 48123
+
+[audio]
+# ALSA capture and playback devices (use `arecord -l` and `aplay -l` to inspect)
+capture_device = "default"     # e.g. "hw:seeed2micvoicec" or "hw:1,0"
+playback_device = "default"    # e.g. "hw:Headphones" or "hw:0,0"
+sample_rate = 16000
+channels = 1
+energy_threshold = 2000.0
+silence_frames = 15
+
+[brain]
+db_path = "daqiao.db"
+default_provider = "gemini"    # "gemini", "openai", "groq", or "local"
+
+[gui]
+# Screen dimensions and orientation for flutter-pi DRM/KMS
+dimensions = "480,480"
+orientation = 0

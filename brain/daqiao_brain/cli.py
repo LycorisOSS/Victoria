@@ -7,6 +7,7 @@ import argparse
 import time
 
 from .client import DaemonClient
+from .config import AppConfig
 from .db import AssistantDB
 from .engine import AssistantEngine
 from .llm import (
@@ -50,6 +51,7 @@ def build_engine(db_path: str = "daqiao.db") -> AssistantEngine:
 
 def main() -> None:
     parser = argparse.ArgumentParser(description="Daqiao Brain Assistant Service")
+    parser.add_argument("--config", help="Path to daqiao.toml configuration file")
     subparsers = parser.add_subparsers(dest="command")
 
     # Interactive REPL
@@ -59,12 +61,13 @@ def main() -> None:
     daemon_parser = subparsers.add_parser(
         "connect", help="Connect to running audio daemon"
     )
-    daemon_parser.add_argument("--host", default="127.0.0.1")
-    daemon_parser.add_argument("--port", type=int, default=48123)
+    daemon_parser.add_argument("--host", default=None, help="Daemon host address")
+    daemon_parser.add_argument("--port", type=int, default=None, help="Daemon port")
 
     args = parser.parse_args()
+    config = AppConfig.find_and_load(args.config)
 
-    engine = build_engine()
+    engine = build_engine(db_path=config.brain.db_path)
 
     if args.command == "repl" or args.command is None:
         print("Daqiao Brain Interactive REPL (type 'exit' to quit)")
@@ -81,8 +84,10 @@ def main() -> None:
             except (KeyboardInterrupt, EOFError):
                 break
     elif args.command == "connect":
-        print(f"Connecting to audio daemon at {args.host}:{args.port}...")
-        client = DaemonClient(engine=engine, host=args.host, port=args.port)
+        host = args.host or config.daemon.host
+        port = args.port or config.daemon.port
+        print(f"Connecting to audio daemon at {host}:{port}...")
+        client = DaemonClient(engine=engine, host=host, port=port)
         client.start()
         try:
             while True:

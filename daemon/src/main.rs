@@ -4,35 +4,41 @@
 //
 
 mod audio;
+mod config;
 mod protocol;
 mod server;
 mod trigger;
 
 use audio::{AudioDriver, VirtualAudioDriver};
 use clap::Parser;
+use config::DaemonConfig;
 use protocol::DaemonEvent;
 use server::IpcServer;
 use std::net::SocketAddr;
+use std::path::PathBuf;
 use std::time::Duration;
 use trigger::SoundTrigger;
 
 #[derive(Parser, Debug)]
 #[command(author, version, about = "Daqiao Audio & Trigger Daemon")]
 struct Cli {
-    #[arg(long, default_value = "127.0.0.1")]
-    host: String,
+    #[arg(long)]
+    config: Option<PathBuf>,
 
-    #[arg(long, default_value_t = 48123)]
-    port: u16,
+    #[arg(long)]
+    host: Option<String>,
 
-    #[arg(long, default_value_t = 2000.0)]
-    threshold: f32,
+    #[arg(long)]
+    port: Option<u16>,
 
-    #[arg(long, default_value_t = 15)]
-    silence_frames: usize,
+    #[arg(long)]
+    threshold: Option<f32>,
 
-    #[arg(long, default_value_t = 200)]
-    pulse_interval: usize,
+    #[arg(long)]
+    silence_frames: Option<usize>,
+
+    #[arg(long)]
+    pulse_interval: Option<usize>,
 
     #[arg(long)]
     test_query: Option<String>,
@@ -41,20 +47,29 @@ struct Cli {
 #[tokio::main]
 async fn main() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
     let cli = Cli::parse();
-    let addr: SocketAddr = format!("{}:{}", cli.host, cli.port).parse()?;
+    let file_cfg = DaemonConfig::find_and_load(cli.config.as_deref());
+
+    let server_cfg = file_cfg.daemon.unwrap_or_default();
+    let audio_cfg = file_cfg.audio.unwrap_or_default();
+
+    let host = cli.host.unwrap_or(server_cfg.host);
+    let port = cli.port.unwrap_or(server_cfg.port);
+    let threshold = cli.threshold.unwrap_or(audio_cfg.energy_threshold);
+    let silence_frames = cli.silence_frames.unwrap_or(audio_cfg.silence_frames);
+    let pulse_interval = cli.pulse_interval.unwrap_or(audio_cfg.pulse_interval);
+    let sample_rate = audio_cfg.sample_rate;
+
+    let addr: SocketAddr = format!("{}:{}", host, port).parse()?;
 
     let server = IpcServer::new(addr);
     let event_tx = server.event_sender();
 
     // Start background audio processing and trigger pipeline
-    let threshold = cli.threshold;
-    let silence_frames = cli.silence_frames;
-    let pulse_interval = cli.pulse_interval;
     let test_query = cli.test_query;
     let event_tx_clone = event_tx.clone();
 
     tokio::spawn(async move {
-        let mut driver = VirtualAudioDriver::new(16000, 512, pulse_interval);
+        let mut driver = VirtualAudioDriver::new(sample_rate, 512, pulse_interval);
         let mut trigger = SoundTrigger::new(threshold, silence_frames);
         let mut interval = tokio::time::interval(Duration::from_millis(32));
 

@@ -1,0 +1,168 @@
+//
+// SPDX-FileCopyrightText: LycorisOSS
+// SPDX-License-Identifier: Apache-2.0
+//
+
+use serde::Deserialize;
+use std::fs;
+use std::path::{Path, PathBuf};
+
+#[derive(Debug, Clone, Deserialize)]
+pub struct DaemonServerConfig {
+    #[serde(default = "default_host")]
+    pub host: String,
+    #[serde(default = "default_port")]
+    pub port: u16,
+}
+
+impl Default for DaemonServerConfig {
+    fn default() -> Self {
+        Self {
+            host: default_host(),
+            port: default_port(),
+        }
+    }
+}
+
+#[derive(Debug, Clone, Deserialize)]
+pub struct DaemonAudioConfig {
+    #[serde(default = "default_capture_device")]
+    pub capture_device: String,
+    #[allow(dead_code)]
+    #[serde(default = "default_playback_device")]
+    pub playback_device: String,
+    #[serde(default = "default_sample_rate")]
+    pub sample_rate: u32,
+    #[allow(dead_code)]
+    #[serde(default = "default_channels")]
+    pub channels: u16,
+    #[serde(default = "default_threshold")]
+    pub energy_threshold: f32,
+    #[serde(default = "default_silence_frames")]
+    pub silence_frames: usize,
+    #[serde(default = "default_pulse_interval")]
+    pub pulse_interval: usize,
+}
+
+impl Default for DaemonAudioConfig {
+    fn default() -> Self {
+        Self {
+            capture_device: default_capture_device(),
+            playback_device: default_playback_device(),
+            sample_rate: default_sample_rate(),
+            channels: default_channels(),
+            energy_threshold: default_threshold(),
+            silence_frames: default_silence_frames(),
+            pulse_interval: default_pulse_interval(),
+        }
+    }
+}
+
+#[derive(Debug, Clone, Deserialize, Default)]
+pub struct DaemonConfig {
+    #[serde(default)]
+    pub daemon: Option<DaemonServerConfig>,
+    #[serde(default)]
+    pub audio: Option<DaemonAudioConfig>,
+}
+
+fn default_host() -> String {
+    "127.0.0.1".to_string()
+}
+
+fn default_port() -> u16 {
+    48123
+}
+
+fn default_capture_device() -> String {
+    "default".to_string()
+}
+
+fn default_playback_device() -> String {
+    "default".to_string()
+}
+
+fn default_sample_rate() -> u32 {
+    16000
+}
+
+fn default_channels() -> u16 {
+    1
+}
+
+fn default_threshold() -> f32 {
+    2000.0
+}
+
+fn default_silence_frames() -> usize {
+    15
+}
+
+fn default_pulse_interval() -> usize {
+    200
+}
+
+impl DaemonConfig {
+    pub fn find_and_load(explicit_path: Option<&Path>) -> Self {
+        if let Some(path) = explicit_path {
+            if let Ok(content) = fs::read_to_string(path) {
+                if let Ok(cfg) = toml::from_str(&content) {
+                    return cfg;
+                }
+            }
+        }
+
+        let candidates = [
+            PathBuf::from("daqiao.toml"),
+            dirs_fallback().join("daqiao/daqiao.toml"),
+            PathBuf::from("/etc/daqiao/daqiao.toml"),
+        ];
+
+        for candidate in candidates {
+            if candidate.exists() {
+                if let Ok(content) = fs::read_to_string(&candidate) {
+                    if let Ok(cfg) = toml::from_str(&content) {
+                        return cfg;
+                    }
+                }
+            }
+        }
+
+        DaemonConfig::default()
+    }
+}
+
+fn dirs_fallback() -> PathBuf {
+    if let Ok(home) = std::env::var("HOME") {
+        PathBuf::from(home).join(".config")
+    } else {
+        PathBuf::from("/root/.config")
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn test_parse_toml_config() {
+        let sample = r#"
+[daemon]
+host = "0.0.0.0"
+port = 12345
+
+[audio]
+capture_device = "hw:1,0"
+energy_threshold = 1500.0
+"#;
+        let cfg: DaemonConfig = toml::from_str(sample).unwrap();
+        let daemon = cfg.daemon.unwrap();
+        assert_eq!(daemon.host, "0.0.0.0");
+        assert_eq!(daemon.port, 12345);
+
+        let audio = cfg.audio.unwrap();
+        assert_eq!(audio.capture_device, "hw:1,0");
+        assert_eq!(audio.energy_threshold, 1500.0);
+        assert_eq!(audio.sample_rate, 16000);
+    }
+}

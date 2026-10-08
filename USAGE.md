@@ -10,7 +10,22 @@ SPDX-License-Identifier: Apache-2.0
 - Rust 1.75+ (`rustc` and `cargo`)
 - Python 3.10+
 
-## 2. Build and run the audio daemon (Rust)
+## 2. Configuration (optional)
+
+Copy the example configuration to customize audio devices, ports, or models:
+
+```bash
+cp daqiao.example.toml daqiao.toml
+```
+
+Both the daemon and the brain look for `daqiao.toml` in:
+1. `--config <path>`
+2. `./daqiao.toml`
+3. `~/.config/daqiao/daqiao.toml`
+4. `/etc/daqiao/daqiao.toml`
+5. Built-in defaults (zero-config)
+
+## 3. Build and run the audio daemon (Rust)
 
 Works natively on Linux and macOS:
 
@@ -19,7 +34,7 @@ cargo build --release
 cargo run -p daqiao-daemon -- --port 48123
 ```
 
-## 3. Run the assistant brain (Python)
+## 4. Run the assistant brain (Python)
 
 ### Recommended setup
 
@@ -44,7 +59,7 @@ Once installed, use the CLI directly:
 PYTHONPATH=brain python3 -m daqiao_brain.cli repl
 ```
 
-## 4. Running tests
+## 5. Running tests
 
 - Rust tests:
   ```bash
@@ -56,7 +71,7 @@ PYTHONPATH=brain python3 -m daqiao_brain.cli repl
   PYTHONPATH=brain python3 -m unittest discover -s brain/tests
   ```
 
-## 5. Run the assistant GUI (Flutter)
+## 6. Run the assistant GUI (Flutter)
 
 The GUI provides an OLED dark interface with an animated 4-color glowing border.
 

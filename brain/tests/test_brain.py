@@ -7,6 +7,7 @@ import os
 import tempfile
 import unittest
 
+from daqiao_brain.config import AppConfig
 from daqiao_brain.db import AssistantDB, normalize_query
 from daqiao_brain.engine import AssistantEngine
 from daqiao_brain.llm import MockLocalProvider, MultiProviderRouter
@@ -61,6 +62,27 @@ class TestDaqiaoBrain(unittest.TestCase):
         self.assertIsNotNone(parsed)
         self.assertEqual(parsed.msg_type, "test_event")
         self.assertEqual(parsed.payload.get("payload_key"), 123)
+
+    def test_app_config_defaults_and_parsing(self):
+        cfg = AppConfig()
+        self.assertEqual(cfg.daemon.host, "127.0.0.1")
+        self.assertEqual(cfg.daemon.port, 48123)
+        self.assertEqual(cfg.audio.capture_device, "default")
+        self.assertEqual(cfg.brain.db_path, "daqiao.db")
+
+        toml_data = {
+            "daemon": {"port": 12345},
+            "audio": {
+                "capture_device": "hw:seeed2micvoicec",
+                "energy_threshold": 1200.0,
+            },
+            "gui": {"dimensions": "800,480"},
+        }
+        custom_cfg = AppConfig.from_dict(toml_data)
+        self.assertEqual(custom_cfg.daemon.port, 12345)
+        self.assertEqual(custom_cfg.audio.capture_device, "hw:seeed2micvoicec")
+        self.assertEqual(custom_cfg.audio.energy_threshold, 1200.0)
+        self.assertEqual(custom_cfg.gui.dimensions, "800,480")
 
 
 if __name__ == "__main__":
