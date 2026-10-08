@@ -4,6 +4,10 @@
 
 Daqiao is designed to run across multiple device and operating-system environments.
 
+## Usage
+
+Refer to [USAGE.md](USAGE.md) for build, execution, and testing instructions.
+
 ## Contributing
 ### Responsibility
 
