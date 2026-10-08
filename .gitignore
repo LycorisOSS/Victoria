@@ -1,0 +1,25 @@
+#
+# SPDX-FileCopyrightText: LycorisOSS
+# SPDX-License-Identifier: Apache-2.0
+#
+
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+dist/
+build/
+*.db
+*.db-wal
+*.db-shm
+
+# Rust
+target/
+**/*.rs.bk
+Cargo.lock
+
+# Environments
+.venv/
+env/
+venv/

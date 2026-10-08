@@ -1,0 +1,96 @@
+#
+# SPDX-FileCopyrightText: LycorisOSS
+# SPDX-License-Identifier: Apache-2.0
+#
+
+from dataclasses import dataclass
+from typing import Any, Dict, Optional
+
+from .db import AssistantDB
+from .hooks import HookRegistry, HookResult, SystemInfoHook, TimeHook
+from .llm import LLMResponse, MockLocalProvider, MultiProviderRouter
+
+
+@dataclass
+class TurnResult:
+    query: str
+    response: str
+    source: str
+    latency_ms: float
+    confidence: float = 1.0
+
+
+class AssistantEngine:
+    def __init__(
+        self,
+        db: Optional[AssistantDB] = None,
+        router: Optional[MultiProviderRouter] = None,
+        hooks: Optional[HookRegistry] = None,
+    ):
+        self.db = db or AssistantDB()
+        self.router = router or MultiProviderRouter([MockLocalProvider()])
+        if hooks is None:
+            self.hooks = HookRegistry()
+            self.hooks.register(TimeHook())
+            self.hooks.register(SystemInfoHook())
+        else:
+            self.hooks = hooks
+
+    def process_query(
+        self,
+        query: str,
+        session_id: str = "default",
+        context: Optional[Dict[str, Any]] = None,
+    ) -> TurnResult:
+        query_str = query.strip()
+        if not query_str:
+            return TurnResult(
+                query=query_str,
+                response="Empty query received.",
+                source="system",
+                latency_ms=0.0,
+            )
+
+        # 1. Exact / normalized cache check
+        cached = self.db.get_cached_answer(query_str)
+        if cached:
+            self.db.log_message(session_id, "user", query_str)
+            self.db.log_message(session_id, "assistant", cached.answer)
+            return TurnResult(
+                query=query_str,
+                response=cached.answer,
+                source=f"cache:{cached.source}",
+                latency_ms=0.5,
+                confidence=cached.confidence,
+            )
+
+        # 2. Local hooks / fast-path dispatch
+        hook_res = self.hooks.dispatch(query_str, context)
+        if hook_res.handled and hook_res.response:
+            self.db.log_message(session_id, "user", query_str)
+            self.db.log_message(session_id, "assistant", hook_res.response)
+            return TurnResult(
+                query=query_str,
+                response=hook_res.response,
+                source="hook",
+                latency_ms=1.0,
+            )
+
+        # 3. Multi-provider LLM fallback
+        history = self.db.get_recent_history(session_id, limit=6)
+        messages = [{"role": m["role"], "content": m["content"]} for m in history]
+        messages.append({"role": "user", "content": query_str})
+
+        llm_res: LLMResponse = self.router.route_request(messages)
+
+        # Cache high confidence answers
+        self.db.cache_answer(query_str, llm_res.content, source=llm_res.provider)
+        self.db.log_message(session_id, "user", query_str)
+        self.db.log_message(session_id, "assistant", llm_res.content)
+
+        return TurnResult(
+            query=query_str,
+            response=llm_res.content,
+            source=f"llm:{llm_res.provider}",
+            latency_ms=llm_res.latency_ms,
+        )
