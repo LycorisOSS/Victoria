@@ -46,6 +46,14 @@ api_key = ""                   # Or set via GROQ_API_KEY environment variable
 base_url = "https://api.groq.com/openai/v1"
 model = "llama-3.3-70b-versatile"
 
+[speech]
+# Speech-to-Text (STT) and Text-to-Speech (TTS) configuration for Raspberry Pi 4B
+stt_engine = "faster_whisper"  # "faster_whisper" or "mock"
+stt_model_path = "tiny"        # Model size (tiny/base) or path to local CT2 model
+tts_engine = "piper"           # "piper", "espeak", "pyttsx3", or "mock"
+tts_model_path = ""            # e.g. "models/vi_VN-25hours-medium.onnx"
+language = "vi"                # "vi" for Vietnamese, "en" for English
+
 [gui]
 # Screen dimensions and orientation for flutter-pi DRM/KMS
 dimensions = "480,480"

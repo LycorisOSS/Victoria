@@ -75,6 +75,15 @@ class GuiConfig:
 
 
 @dataclass
+class SpeechConfig:
+    stt_engine: str = "faster_whisper"
+    stt_model_path: str = ""
+    tts_engine: str = "piper"
+    tts_model_path: str = ""
+    language: str = "vi"
+
+
+@dataclass
 class AppConfig:
     daemon: DaemonConfig = field(default_factory=DaemonConfig)
     audio: AudioConfig = field(default_factory=AudioConfig)
@@ -82,6 +91,7 @@ class AppConfig:
     brain: BrainConfig = field(default_factory=BrainConfig)
     providers: ProvidersConfig = field(default_factory=ProvidersConfig)
     gui: GuiConfig = field(default_factory=GuiConfig)
+    speech: SpeechConfig = field(default_factory=SpeechConfig)
 
     @classmethod
     def find_and_load(cls, explicit_path: Optional[str] = None) -> "AppConfig":
@@ -120,6 +130,7 @@ class AppConfig:
         brain_data = data.get("brain", {})
         providers_data = data.get("providers", {})
         gui_data = data.get("gui", {})
+        speech_data = data.get("speech", {})
 
         gemini_data = providers_data.get("gemini", {})
         openai_data = providers_data.get("openai", {})
@@ -166,5 +177,12 @@ class AppConfig:
             gui=GuiConfig(
                 dimensions=gui_data.get("dimensions", "480,480"),
                 orientation=gui_data.get("orientation", 0),
+            ),
+            speech=SpeechConfig(
+                stt_engine=speech_data.get("stt_engine", "faster_whisper"),
+                stt_model_path=speech_data.get("stt_model_path", ""),
+                tts_engine=speech_data.get("tts_engine", "piper"),
+                tts_model_path=speech_data.get("tts_model_path", ""),
+                language=speech_data.get("language", "vi"),
             ),
         )
