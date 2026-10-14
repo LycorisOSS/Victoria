@@ -52,12 +52,18 @@ Once installed, use the CLI directly:
   ```bash
   daqiao-brain connect --port 48123
   ```
+- Test offline speech (faster-whisper & piper):
+  ```bash
+  daqiao-brain voice --say "Xin chào, tôi là trợ lý ảo Daqiao."
+  daqiao-brain voice --wav input.wav
+  ```
 
 ### Alternative (without installing package)
 
 ```bash
 PYTHONPATH=brain python3 -m daqiao_brain.cli repl
 ```
+
 
 ## 5. Running tests
 

@@ -18,6 +18,7 @@ from .llm import (
     MultiProviderRouter,
     OpenAICompatibleProvider,
 )
+from .speech import create_stt_engine, create_tts_engine
 
 
 def build_engine(
@@ -112,12 +113,63 @@ def main() -> None:
     daemon_parser.add_argument("--host", default=None, help="Daemon host address")
     daemon_parser.add_argument("--port", type=int, default=None, help="Daemon port")
 
+    # Speech / Voice testing
+    voice_parser = subparsers.add_parser(
+        "voice", help="Test offline STT and TTS pipeline"
+    )
+    voice_parser.add_argument("--wav", help="Path to input WAV file to transcribe")
+    voice_parser.add_argument("--say", help="Synthesize and speak provided text")
+    voice_parser.add_argument(
+        "--query", help="Process text query with TTS audio output"
+    )
+
     args = parser.parse_args()
     config = AppConfig.find_and_load(args.config)
 
     engine = build_engine(db_path=config.brain.db_path, config=config)
+    stt = create_stt_engine(
+        engine_name=config.speech.stt_engine,
+        model_path=config.speech.stt_model_path,
+        language=config.speech.language,
+    )
+    tts = create_tts_engine(
+        engine_name=config.speech.tts_engine,
+        model_path=config.speech.tts_model_path,
+        language=config.speech.language,
+    )
 
-    if args.command == "repl" or args.command is None:
+    if args.command == "voice":
+        print(f"Speech Engines: STT={stt.name}, TTS={tts.name}")
+        if args.say:
+            print(f"Synthesizing: '{args.say}'...")
+            success = tts.speak(args.say)
+            print("Finished." if success else "Playback simulated / completed.")
+        elif args.wav:
+            print(f"Transcribing '{args.wav}'...")
+            text = stt.transcribe_file(args.wav)
+            print(f"STT Result: '{text}'")
+            if text:
+                res = engine.process_query(text)
+                print(f"Assistant [{res.source}] > {res.response}")
+                tts.speak(res.response)
+        elif args.query:
+            res = engine.process_query(args.query)
+            print(f"Assistant [{res.source}] > {res.response}")
+            tts.speak(res.response)
+        else:
+            print("Interactive Voice Testing Mode (type text to hear spoken answer):")
+            while True:
+                try:
+                    q = input("\nVoice In > ").strip()
+                    if not q or q.lower() in ("exit", "quit"):
+                        break
+                    res = engine.process_query(q)
+                    print(f"Assistant [{res.source}] > {res.response}")
+                    tts.speak(res.response)
+                except (KeyboardInterrupt, EOFError):
+                    break
+
+    elif args.command == "repl" or args.command is None:
         print("Daqiao Brain Interactive REPL (type 'exit' to quit)")
         session_id = "cli_session"
         while True:
@@ -134,8 +186,8 @@ def main() -> None:
     elif args.command == "connect":
         host = args.host or config.daemon.host
         port = args.port or config.daemon.port
-        print(f"Connecting to audio daemon at {host}:{port}...")
-        client = DaemonClient(engine=engine, host=host, port=port)
+        print(f"Connecting to audio daemon at {host}:{port} with TTS={tts.name}...")
+        client = DaemonClient(engine=engine, host=host, port=port, tts_engine=tts)
         client.start()
         try:
             while True:

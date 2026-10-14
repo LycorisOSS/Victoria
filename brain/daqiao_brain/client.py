@@ -3,6 +3,7 @@
 # SPDX-License-Identifier: Apache-2.0
 #
 
+import base64
 import socket
 import threading
 import time
@@ -10,6 +11,7 @@ from typing import Optional
 
 from .engine import AssistantEngine
 from .protocol import IPCMessage
+from .speech.tts import BaseTTSEngine
 
 
 class DaemonClient:
@@ -18,10 +20,12 @@ class DaemonClient:
         engine: AssistantEngine,
         host: str = "127.0.0.1",
         port: int = 48123,
+        tts_engine: Optional[BaseTTSEngine] = None,
     ):
         self.engine = engine
         self.host = host
         self.port = port
+        self.tts_engine = tts_engine
         self._sock: Optional[socket.socket] = None
         self._running = False
         self._thread: Optional[threading.Thread] = None
@@ -94,3 +98,29 @@ class DaemonClient:
                         },
                     )
                 )
+                if self.tts_engine:
+                    threading.Thread(
+                        target=self._synthesize_and_play,
+                        args=(result.response,),
+                        daemon=True,
+                    ).start()
+
+    def _synthesize_and_play(self, text: str) -> None:
+        if not self.tts_engine:
+            return
+        # Direct audio output if available
+        self.tts_engine.speak(text)
+        # Also broadcast audio frame to daemon over IPC
+        audio_bytes = self.tts_engine.synthesize_to_bytes(text)
+        if audio_bytes and self._sock:
+            b64 = base64.b64encode(audio_bytes).decode("ascii")
+            self._send_message(
+                IPCMessage(
+                    "play_audio",
+                    {
+                        "stream_id": f"tts_{int(time.time())}",
+                        "format": "wav",
+                        "data_base64": b64,
+                    },
+                )
+            )
