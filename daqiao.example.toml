@@ -23,6 +23,8 @@ sample_rate = 16000
 channels = 1
 energy_threshold = 2000.0
 silence_frames = 15
+preroll_frames = 3             # Ring buffer to preserve initial consonants/plosives
+
 
 [user]
 # User profile and personalization

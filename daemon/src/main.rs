@@ -41,6 +41,9 @@ struct Cli {
     pulse_interval: Option<usize>,
 
     #[arg(long)]
+    preroll_frames: Option<usize>,
+
+    #[arg(long)]
     test_query: Option<String>,
 }
 
@@ -57,6 +60,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
     let threshold = cli.threshold.unwrap_or(audio_cfg.energy_threshold);
     let silence_frames = cli.silence_frames.unwrap_or(audio_cfg.silence_frames);
     let pulse_interval = cli.pulse_interval.unwrap_or(audio_cfg.pulse_interval);
+    let preroll_frames = cli.preroll_frames.unwrap_or(audio_cfg.preroll_frames);
     let capture_device = audio_cfg.capture_device;
     let sample_rate = audio_cfg.sample_rate;
 
@@ -85,6 +89,8 @@ async fn main() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
         let mut trigger = SoundTrigger::new(threshold, silence_frames);
         let mut interval = tokio::time::interval(Duration::from_millis(32));
         let mut utterance_samples: Vec<i16> = Vec::new();
+        let mut preroll_buffer: std::collections::VecDeque<Vec<i16>> =
+            std::collections::VecDeque::with_capacity(preroll_frames + 1);
 
         loop {
             interval.tick().await;
@@ -101,6 +107,10 @@ async fn main() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
                 if started {
                     println!("[Audio Daemon] Sound trigger started!");
                     utterance_samples.clear();
+                    // Prepend pre-roll frames to preserve initial plosives and onset syllables
+                    for pre_frame in preroll_buffer.drain(..) {
+                        utterance_samples.extend(pre_frame);
+                    }
                     utterance_samples.extend_from_slice(&samples);
                     let _ = event_tx_clone.send(DaemonEvent::TriggerDetected {
                         trigger_type: "energy_peak".to_string(),
@@ -108,10 +118,17 @@ async fn main() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
                     });
                 } else if state == trigger::TriggerState::Active {
                     utterance_samples.extend_from_slice(&samples);
+                } else if preroll_frames > 0 {
+                    preroll_buffer.push_back(samples.clone());
+                    if preroll_buffer.len() > preroll_frames {
+                        preroll_buffer.pop_front();
+                    }
                 }
 
                 if ended {
                     println!("[Audio Daemon] Utterance finished (silence detected).");
+                    preroll_buffer.clear();
+
                     if let Some(ref q) = test_query {
                         let _ = event_tx_clone.send(DaemonEvent::TextQuery { text: q.clone() });
                     } else if !utterance_samples.is_empty() {

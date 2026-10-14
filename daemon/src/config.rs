@@ -42,6 +42,8 @@ pub struct DaemonAudioConfig {
     pub silence_frames: usize,
     #[serde(default = "default_pulse_interval")]
     pub pulse_interval: usize,
+    #[serde(default = "default_preroll_frames")]
+    pub preroll_frames: usize,
 }
 
 impl Default for DaemonAudioConfig {
@@ -54,9 +56,11 @@ impl Default for DaemonAudioConfig {
             energy_threshold: default_threshold(),
             silence_frames: default_silence_frames(),
             pulse_interval: default_pulse_interval(),
+            preroll_frames: default_preroll_frames(),
         }
     }
 }
+
 
 #[derive(Debug, Clone, Deserialize, Default)]
 pub struct DaemonConfig {
@@ -101,6 +105,11 @@ fn default_silence_frames() -> usize {
 fn default_pulse_interval() -> usize {
     200
 }
+
+fn default_preroll_frames() -> usize {
+    3
+}
+
 
 impl DaemonConfig {
     pub fn find_and_load(explicit_path: Option<&Path>) -> Self {
@@ -164,5 +173,6 @@ energy_threshold = 1500.0
         assert_eq!(audio.capture_device, "hw:1,0");
         assert_eq!(audio.energy_threshold, 1500.0);
         assert_eq!(audio.sample_rate, 16000);
+        assert_eq!(audio.preroll_frames, 3);
     }
 }
