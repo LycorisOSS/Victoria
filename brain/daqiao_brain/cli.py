@@ -186,8 +186,13 @@ def main() -> None:
     elif args.command == "connect":
         host = args.host or config.daemon.host
         port = args.port or config.daemon.port
-        print(f"Connecting to audio daemon at {host}:{port} with TTS={tts.name}...")
-        client = DaemonClient(engine=engine, host=host, port=port, tts_engine=tts)
+        print(
+            f"Connecting to audio daemon at {host}:{port} with STT={stt.name}, TTS={tts.name}..."
+        )
+        client = DaemonClient(
+            engine=engine, host=host, port=port, tts_engine=tts, stt_engine=stt
+        )
+
         client.start()
         try:
             while True:

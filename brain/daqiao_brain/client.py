@@ -11,7 +11,7 @@ from typing import Optional
 
 from .engine import AssistantEngine
 from .protocol import IPCMessage
-from .speech.tts import BaseTTSEngine
+from .speech import BaseSTTEngine, BaseTTSEngine
 
 
 class DaemonClient:
@@ -21,12 +21,15 @@ class DaemonClient:
         host: str = "127.0.0.1",
         port: int = 48123,
         tts_engine: Optional[BaseTTSEngine] = None,
+        stt_engine: Optional[BaseSTTEngine] = None,
     ):
         self.engine = engine
         self.host = host
         self.port = port
         self.tts_engine = tts_engine
+        self.stt_engine = stt_engine
         self._sock: Optional[socket.socket] = None
+
         self._running = False
         self._thread: Optional[threading.Thread] = None
 
@@ -86,24 +89,37 @@ class DaemonClient:
         elif msg.msg_type in ("utterance_transcribed", "text_query"):
             query = msg.payload.get("text", "")
             if query:
-                result = self.engine.process_query(query)
-                self._send_message(
-                    IPCMessage(
-                        "assistant_response",
-                        {
-                            "query": result.query,
-                            "response": result.response,
-                            "source": result.source,
-                            "latency_ms": result.latency_ms,
-                        },
-                    )
-                )
-                if self.tts_engine:
-                    threading.Thread(
-                        target=self._synthesize_and_play,
-                        args=(result.response,),
-                        daemon=True,
-                    ).start()
+                self._process_and_reply(query)
+        elif msg.msg_type == "utterance_audio":
+            b64_data = msg.payload.get("data_base64", "")
+            if b64_data and self.stt_engine:
+                try:
+                    audio_bytes = base64.b64decode(b64_data)
+                    transcribed = self.stt_engine.transcribe_bytes(audio_bytes)
+                    if transcribed:
+                        self._process_and_reply(transcribed)
+                except Exception:
+                    pass
+
+    def _process_and_reply(self, query: str) -> None:
+        result = self.engine.process_query(query)
+        self._send_message(
+            IPCMessage(
+                "assistant_response",
+                {
+                    "query": result.query,
+                    "response": result.response,
+                    "source": result.source,
+                    "latency_ms": result.latency_ms,
+                },
+            )
+        )
+        if self.tts_engine:
+            threading.Thread(
+                target=self._synthesize_and_play,
+                args=(result.response,),
+                daemon=True,
+            ).start()
 
     def _synthesize_and_play(self, text: str) -> None:
         if not self.tts_engine:
