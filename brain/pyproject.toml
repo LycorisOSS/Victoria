@@ -18,9 +18,13 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
+speech = [
+    "faster-whisper>=1.0.0",
+]
 dev = [
     "pytest>=7.0.0",
 ]
+
 
 [project.scripts]
 daqiao-brain = "daqiao_brain.cli:main"
