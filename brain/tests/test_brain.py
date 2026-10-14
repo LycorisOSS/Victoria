@@ -8,7 +8,7 @@ import tempfile
 import unittest
 
 from daqiao_brain.config import AppConfig
-from daqiao_brain.db import AssistantDB, normalize_query
+from daqiao_brain.db import AssistantDB, normalize_query, strip_accents
 from daqiao_brain.engine import AssistantEngine
 from daqiao_brain.llm import MockLocalProvider, MultiProviderRouter
 from daqiao_brain.protocol import IPCMessage
@@ -26,6 +26,13 @@ class TestDaqiaoBrain(unittest.TestCase):
     def test_query_normalization(self):
         self.assertEqual(normalize_query("What time is it?"), "what time is it")
         self.assertEqual(normalize_query("   Hello,   World!  "), "hello world")
+        self.assertEqual(
+            strip_accents("Đà Nẵng thời tiết tốt"), "Da Nang thoi tiet tot"
+        )
+        self.assertEqual(
+            normalize_query("Đà Nẵng thời tiết tốt?", strip_diacritics=True),
+            "da nang thoi tiet tot",
+        )
 
     def test_db_caching(self):
         self.assertIsNone(self.db.get_cached_answer("what is your name"))
@@ -34,6 +41,32 @@ class TestDaqiaoBrain(unittest.TestCase):
         self.assertIsNotNone(hit)
         self.assertEqual(hit.answer, "My name is Daqiao")
         self.assertEqual(hit.hit_count, 1)
+
+    def test_db_fuzzy_and_accent_caching(self):
+        self.db.cache_answer("what's the time", "It is 3 PM", source="test")
+
+        # Exact match
+        hit_exact = self.db.get_cached_answer("whats the time")
+        self.assertIsNotNone(hit_exact)
+        self.assertEqual(hit_exact.answer, "It is 3 PM")
+
+        # Fuzzy match ("what is the time" vs "whats the time")
+        hit_fuzzy = self.db.get_cached_answer("what is the time")
+        self.assertIsNotNone(hit_fuzzy)
+        self.assertEqual(hit_fuzzy.answer, "It is 3 PM")
+        self.assertGreaterEqual(hit_fuzzy.hit_count, 2)
+
+        # Non-matching query
+        hit_none = self.db.get_cached_answer("tell me something completely different")
+        self.assertIsNone(hit_none)
+
+        # Accent-folded match
+        self.db.cache_answer(
+            "thời tiết hôm nay", "Hôm nay trời có mưa nhẹ", source="test"
+        )
+        hit_folded = self.db.get_cached_answer("thoi tiet hom nay")
+        self.assertIsNotNone(hit_folded)
+        self.assertEqual(hit_folded.answer, "Hôm nay trời có mưa nhẹ")
 
     def test_engine_fast_path_and_caching(self):
         router = MultiProviderRouter([MockLocalProvider()])
@@ -124,6 +157,15 @@ class TestDaqiaoBrain(unittest.TestCase):
         )
         ans_custom = self.db.get_offline_knowledge("where is the station")
         self.assertEqual(ans_custom, "The station is 500m north.")
+
+        # Accent-folded match (exact & substring)
+        self.db.add_offline_knowledge("thời tiết", "Dự báo trời nắng đẹp.")
+        self.assertEqual(
+            self.db.get_offline_knowledge("thoi tiet"), "Dự báo trời nắng đẹp."
+        )
+        self.assertEqual(
+            self.db.get_offline_knowledge("xem thoi tiet"), "Dự báo trời nắng đẹp."
+        )
 
     def test_notes_storage(self):
         note_id = self.db.add_note("Buy organic milk")

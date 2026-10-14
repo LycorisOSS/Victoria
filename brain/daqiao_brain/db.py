@@ -6,7 +6,9 @@
 import re
 import sqlite3
 import time
+import unicodedata
 from dataclasses import dataclass
+from difflib import SequenceMatcher
 from pathlib import Path
 from typing import Optional
 
@@ -19,8 +21,16 @@ class CachedAnswer:
     hit_count: int
 
 
-def normalize_query(query: str) -> str:
-    cleaned = re.sub(r"[^\w\s]", "", query.lower())
+def strip_accents(text: str) -> str:
+    """Fold accented unicode characters (such as Vietnamese diacritics) into ASCII base."""
+    nfkd = unicodedata.normalize("NFKD", text)
+    stripped = "".join(c for c in nfkd if not unicodedata.combining(c))
+    return stripped.replace("đ", "d").replace("Đ", "D")
+
+
+def normalize_query(query: str, strip_diacritics: bool = False) -> str:
+    raw = strip_accents(query) if strip_diacritics else query
+    cleaned = re.sub(r"[^\w\s]", "", raw.lower())
     return " ".join(cleaned.split())
 
 
@@ -137,7 +147,12 @@ class AssistantDB:
                 [(p, a, c, now) for p, a, c in seeds],
             )
 
-    def get_cached_answer(self, query: str) -> Optional[CachedAnswer]:
+    def get_cached_answer(
+        self,
+        query: str,
+        fuzzy: bool = True,
+        similarity_threshold: float = 0.85,
+    ) -> Optional[CachedAnswer]:
         normalized = normalize_query(query)
         if not normalized:
             return None
@@ -145,7 +160,7 @@ class AssistantDB:
         with self._connect() as conn:
             row = conn.execute(
                 """
-                SELECT answer, source, confidence, hit_count
+                SELECT normalized_query, answer, source, confidence, hit_count
                 FROM question_cache
                 WHERE normalized_query = ?
                 """,
@@ -167,6 +182,79 @@ class AssistantDB:
                     confidence=row["confidence"],
                     hit_count=row["hit_count"] + 1,
                 )
+
+            if not fuzzy:
+                return None
+
+            rows = conn.execute(
+                """
+                SELECT normalized_query, answer, source, confidence, hit_count
+                FROM question_cache
+                """
+            ).fetchall()
+
+            if not rows:
+                return None
+
+            folded_query = normalize_query(query, strip_diacritics=True)
+
+            # Pass 1: Accent-folded exact match
+            for r in rows:
+                if (
+                    normalize_query(r["normalized_query"], strip_diacritics=True)
+                    == folded_query
+                ):
+                    matched_key = r["normalized_query"]
+                    conn.execute(
+                        """
+                        UPDATE question_cache
+                        SET hit_count = hit_count + 1, updated_at = ?
+                        WHERE normalized_query = ?
+                        """,
+                        (time.time(), matched_key),
+                    )
+                    return CachedAnswer(
+                        answer=r["answer"],
+                        source=r["source"],
+                        confidence=r["confidence"],
+                        hit_count=r["hit_count"] + 1,
+                    )
+
+            # Pass 2: Fuzzy similarity match via SequenceMatcher
+            best_row = None
+            highest_ratio = 0.0
+
+            for r in rows:
+                cached_norm = r["normalized_query"]
+                ratio_raw = SequenceMatcher(None, normalized, cached_norm).ratio()
+                ratio_folded = SequenceMatcher(
+                    None,
+                    folded_query,
+                    normalize_query(cached_norm, strip_diacritics=True),
+                ).ratio()
+                ratio = max(ratio_raw, ratio_folded)
+
+                if ratio >= similarity_threshold and ratio > highest_ratio:
+                    highest_ratio = ratio
+                    best_row = r
+
+            if best_row:
+                matched_key = best_row["normalized_query"]
+                conn.execute(
+                    """
+                    UPDATE question_cache
+                    SET hit_count = hit_count + 1, updated_at = ?
+                    WHERE normalized_query = ?
+                    """,
+                    (time.time(), matched_key),
+                )
+                return CachedAnswer(
+                    answer=best_row["answer"],
+                    source=best_row["source"],
+                    confidence=best_row["confidence"],
+                    hit_count=best_row["hit_count"] + 1,
+                )
+
         return None
 
     def cache_answer(
@@ -329,6 +417,7 @@ class AssistantDB:
         normalized = normalize_query(query)
         if not normalized:
             return None
+        folded = normalize_query(query, strip_diacritics=True)
         with self._connect() as conn:
             row = conn.execute(
                 "SELECT answer FROM offline_knowledge WHERE pattern = ?",
@@ -340,8 +429,18 @@ class AssistantDB:
             rows = conn.execute(
                 "SELECT pattern, answer FROM offline_knowledge"
             ).fetchall()
+
+            # First check exact accent-folded pattern match
             for r in rows:
-                if r["pattern"] in normalized:
+                p = r["pattern"]
+                if normalize_query(p, strip_diacritics=True) == folded:
+                    return r["answer"]
+
+            # Substring matches (both normalized and folded)
+            for r in rows:
+                p = r["pattern"]
+                p_folded = normalize_query(p, strip_diacritics=True)
+                if p in normalized or (p_folded and p_folded in folded):
                     return r["answer"]
         return None
 
