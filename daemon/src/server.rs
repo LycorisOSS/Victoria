@@ -32,9 +32,10 @@ impl IpcServer {
             let (stream, peer) = listener.accept().await?;
             println!("[IPC Server] Connection accepted from {}", peer);
             let mut rx_events = self.tx_events.subscribe();
+            let tx_events = self.tx_events.clone();
 
             tokio::spawn(async move {
-                if let Err(e) = Self::handle_client(stream, &mut rx_events).await {
+                if let Err(e) = Self::handle_client(stream, &mut rx_events, tx_events).await {
                     eprintln!("[IPC Server] Error handling client {}: {}", peer, e);
                 }
                 println!("[IPC Server] Connection closed for {}", peer);
@@ -45,6 +46,7 @@ impl IpcServer {
     async fn handle_client(
         stream: TcpStream,
         rx_events: &mut broadcast::Receiver<DaemonEvent>,
+        tx_events: broadcast::Sender<DaemonEvent>,
     ) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
         let (read_half, mut write_half) = stream.into_split();
         let mut reader = BufReader::new(read_half);
@@ -76,18 +78,42 @@ impl IpcServer {
                                     "[IPC Server] Received response for '{}' [{}] ({}ms): {}",
                                     query, source, latency_ms, response
                                 );
+                                let _ = tx_events.send(DaemonEvent::AssistantResponse {
+                                    query,
+                                    response,
+                                    source,
+                                    latency_ms,
+                                });
                             }
                             BrainCommand::Ping => {
                                 let pong = DaemonEvent::Pong.to_line()?;
                                 write_half.write_all(pong.as_bytes()).await?;
                             }
-                            BrainCommand::PlayAudio { stream_id, format, .. } => {
+                            BrainCommand::PlayAudio { stream_id, format, data_base64 } => {
                                 println!("[IPC Server] Received audio stream {} ({})", stream_id, format);
+                                let tx_done = tx_events.clone();
+                                tokio::spawn(async move {
+                                    use base64::Engine;
+                                    if let Ok(bytes) = base64::engine::general_purpose::STANDARD.decode(&data_base64) {
+                                        if let Ok(mut child) = tokio::process::Command::new("aplay")
+                                            .arg("-q")
+                                            .stdin(std::process::Stdio::piped())
+                                            .spawn()
+                                        {
+                                            if let Some(mut stdin) = child.stdin.take() {
+                                                let _ = stdin.write_all(&bytes).await;
+                                            }
+                                            let _ = child.wait().await;
+                                        }
+                                    }
+                                    let _ = tx_done.send(DaemonEvent::PlaybackDone);
+                                });
                             }
                         }
                     }
                     line_buf.clear();
                 }
+
                 // Outgoing events broadcast from daemon
                 event_res = rx_events.recv() => {
                     if let Ok(event) = event_res {

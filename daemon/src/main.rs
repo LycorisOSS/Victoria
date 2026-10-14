@@ -9,7 +9,7 @@ mod protocol;
 mod server;
 mod trigger;
 
-use audio::{AudioDriver, VirtualAudioDriver};
+use audio::{AlsaAudioDriver, AudioDriver, VirtualAudioDriver};
 use clap::Parser;
 use config::DaemonConfig;
 use protocol::DaemonEvent;
@@ -57,6 +57,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
     let threshold = cli.threshold.unwrap_or(audio_cfg.energy_threshold);
     let silence_frames = cli.silence_frames.unwrap_or(audio_cfg.silence_frames);
     let pulse_interval = cli.pulse_interval.unwrap_or(audio_cfg.pulse_interval);
+    let capture_device = audio_cfg.capture_device;
     let sample_rate = audio_cfg.sample_rate;
 
     let addr: SocketAddr = format!("{}:{}", host, port).parse()?;
@@ -69,34 +70,69 @@ async fn main() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
     let event_tx_clone = event_tx.clone();
 
     tokio::spawn(async move {
-        let mut driver = VirtualAudioDriver::new(sample_rate, 512, pulse_interval);
+        let mut alsa = AlsaAudioDriver::new(&capture_device, sample_rate, 1, 512);
+        let use_alsa = alsa.is_alive();
+        if use_alsa {
+            println!("[Audio Daemon] Capturing from ALSA device: {}", capture_device);
+        } else {
+            println!(
+                "[Audio Daemon] Using virtual audio driver (pulse_interval={})",
+                pulse_interval
+            );
+        }
+
+        let mut virtual_driver = VirtualAudioDriver::new(sample_rate, 512, pulse_interval);
         let mut trigger = SoundTrigger::new(threshold, silence_frames);
         let mut interval = tokio::time::interval(Duration::from_millis(32));
+        let mut utterance_samples: Vec<i16> = Vec::new();
 
         loop {
             interval.tick().await;
 
-            if let Some(samples) = driver.next_frame() {
-                let (_state, started, ended) = trigger.process_frame(&samples);
+            let frame = if use_alsa {
+                alsa.next_frame()
+            } else {
+                virtual_driver.next_frame()
+            };
+
+            if let Some(samples) = frame {
+                let (state, started, ended) = trigger.process_frame(&samples);
 
                 if started {
                     println!("[Audio Daemon] Sound trigger started!");
+                    utterance_samples.clear();
+                    utterance_samples.extend_from_slice(&samples);
                     let _ = event_tx_clone.send(DaemonEvent::TriggerDetected {
                         trigger_type: "energy_peak".to_string(),
                         confidence: 0.95,
                     });
+                } else if state == trigger::TriggerState::Active {
+                    utterance_samples.extend_from_slice(&samples);
                 }
 
                 if ended {
                     println!("[Audio Daemon] Utterance finished (silence detected).");
-                    let query = test_query
-                        .clone()
-                        .unwrap_or_else(|| "what time is it".to_string());
-                    let _ = event_tx_clone.send(DaemonEvent::TextQuery { text: query });
+                    if let Some(ref q) = test_query {
+                        let _ = event_tx_clone.send(DaemonEvent::TextQuery { text: q.clone() });
+                    } else if !utterance_samples.is_empty() {
+                        let wav_bytes = audio::encode_pcm_to_wav(&utterance_samples, sample_rate, 1);
+                        use base64::Engine;
+                        let b64 = base64::engine::general_purpose::STANDARD.encode(&wav_bytes);
+                        let _ = event_tx_clone.send(DaemonEvent::UtteranceAudio {
+                            format: "wav".to_string(),
+                            data_base64: b64,
+                        });
+                    } else {
+                        let _ = event_tx_clone.send(DaemonEvent::TextQuery {
+                            text: "what time is it".to_string(),
+                        });
+                    }
+                    utterance_samples.clear();
                 }
             }
         }
     });
+
 
     server.run().await?;
     Ok(())

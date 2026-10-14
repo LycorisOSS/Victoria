@@ -26,9 +26,24 @@ pub enum DaemonEvent {
     TextQuery {
         text: String,
     },
+    #[serde(rename = "utterance_audio")]
+    UtteranceAudio {
+        format: String,
+        data_base64: String,
+    },
+    #[serde(rename = "assistant_response")]
+    AssistantResponse {
+        query: String,
+        response: String,
+        source: String,
+        latency_ms: f64,
+    },
+    #[serde(rename = "playback_done")]
+    PlaybackDone,
     #[serde(rename = "pong")]
     Pong,
 }
+
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 #[serde(tag = "type")]

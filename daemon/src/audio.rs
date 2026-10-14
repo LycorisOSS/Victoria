@@ -72,3 +72,107 @@ impl AudioDriver for VirtualAudioDriver {
         self.channels
     }
 }
+
+use std::io::Read;
+use std::process::{Child, Command, Stdio};
+
+pub struct AlsaAudioDriver {
+    sample_rate: u32,
+    channels: u16,
+    frame_size: usize,
+    child: Option<Child>,
+}
+
+impl AlsaAudioDriver {
+    pub fn new(device: &str, sample_rate: u32, channels: u16, frame_size: usize) -> Self {
+        let child = Command::new("arecord")
+            .args([
+                "-q",
+                "-t",
+                "raw",
+                "-f",
+                "S16_LE",
+                "-r",
+                &sample_rate.to_string(),
+                "-c",
+                &channels.to_string(),
+                "-D",
+                device,
+            ])
+            .stdout(Stdio::piped())
+            .stderr(Stdio::null())
+            .spawn()
+            .ok();
+
+        Self {
+            sample_rate,
+            channels,
+            frame_size,
+            child,
+        }
+    }
+
+    pub fn is_alive(&mut self) -> bool {
+        self.child.is_some()
+    }
+}
+
+impl Drop for AlsaAudioDriver {
+    fn drop(&mut self) {
+        if let Some(mut child) = self.child.take() {
+            let _ = child.kill();
+        }
+    }
+}
+
+impl AudioDriver for AlsaAudioDriver {
+    fn next_frame(&mut self) -> Option<Vec<i16>> {
+        if let Some(child) = &mut self.child {
+            if let Some(stdout) = child.stdout.as_mut() {
+                let mut byte_buf = vec![0u8; self.frame_size * 2];
+                if stdout.read_exact(&mut byte_buf).is_ok() {
+                    let samples: Vec<i16> = byte_buf
+                        .chunks_exact(2)
+                        .map(|c| i16::from_le_bytes([c[0], c[1]]))
+                        .collect();
+                    return Some(samples);
+                }
+            }
+        }
+        None
+    }
+
+    fn sample_rate(&self) -> u32 {
+        self.sample_rate
+    }
+
+    fn channels(&self) -> u16 {
+        self.channels
+    }
+}
+
+pub fn encode_pcm_to_wav(samples: &[i16], sample_rate: u32, channels: u16) -> Vec<u8> {
+    let byte_rate = sample_rate * channels as u32 * 2;
+    let block_align = channels * 2;
+    let data_size = (samples.len() * 2) as u32;
+    let chunk_size = 36 + data_size;
+
+    let mut header = Vec::with_capacity(44 + samples.len() * 2);
+    header.extend_from_slice(b"RIFF");
+    header.extend_from_slice(&chunk_size.to_le_bytes());
+    header.extend_from_slice(b"WAVEfmt ");
+    header.extend_from_slice(&16u32.to_le_bytes());
+    header.extend_from_slice(&1u16.to_le_bytes());
+    header.extend_from_slice(&channels.to_le_bytes());
+    header.extend_from_slice(&sample_rate.to_le_bytes());
+    header.extend_from_slice(&byte_rate.to_le_bytes());
+    header.extend_from_slice(&block_align.to_le_bytes());
+    header.extend_from_slice(&16u16.to_le_bytes());
+    header.extend_from_slice(b"data");
+    header.extend_from_slice(&data_size.to_le_bytes());
+
+    for &s in samples {
+        header.extend_from_slice(&s.to_le_bytes());
+    }
+    header
+}
