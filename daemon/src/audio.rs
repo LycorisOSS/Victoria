@@ -176,3 +176,24 @@ pub fn encode_pcm_to_wav(samples: &[i16], sample_rate: u32, channels: u16) -> Ve
     }
     header
 }
+
+pub fn detect_best_capture_device(preferred: &str) -> String {
+    if preferred != "default" && preferred != "auto" && !preferred.is_empty() {
+        return preferred.to_string();
+    }
+
+    if let Ok(content) = std::fs::read_to_string("/proc/asound/cards") {
+        for line in content.lines() {
+            let lower = line.to_lowercase();
+            if lower.contains("luna") || lower.contains("emeet") {
+                if let Some(card_num) = line.split_whitespace().next() {
+                    if card_num.parse::<u32>().is_ok() {
+                        return format!("hw:{},0", card_num);
+                    }
+                }
+            }
+        }
+    }
+
+    preferred.to_string()
+}

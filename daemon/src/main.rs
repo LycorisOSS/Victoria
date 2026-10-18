@@ -74,10 +74,11 @@ async fn main() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
     let event_tx_clone = event_tx.clone();
 
     tokio::spawn(async move {
-        let mut alsa = AlsaAudioDriver::new(&capture_device, sample_rate, 1, 512);
+        let active_device = audio::detect_best_capture_device(&capture_device);
+        let mut alsa = AlsaAudioDriver::new(&active_device, sample_rate, 1, 512);
         let use_alsa = alsa.is_alive();
         if use_alsa {
-            println!("[Audio Daemon] Capturing from ALSA device: {}", capture_device);
+            println!("[Audio Daemon] Capturing from ALSA device: {}", active_device);
         } else {
             println!(
                 "[Audio Daemon] Using virtual audio driver (pulse_interval={})",
