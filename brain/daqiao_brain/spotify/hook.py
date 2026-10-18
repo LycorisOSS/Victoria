@@ -6,8 +6,8 @@
 from typing import Any, Dict, Optional
 
 from ..hooks.base import BaseHook, HookResult
-from ..hooks.smarthome import detect_language
-from .client import BaseSpotifyClient, MockSpotifyClient
+from ..i18n import detect_language, t
+from .client import BaseSpotifyClient, UnconfiguredSpotifyClient
 from .parser import SpotifyIntentParser
 
 
@@ -15,7 +15,7 @@ class SpotifyHook(BaseHook):
     """Voice hook for Spotify playback control."""
 
     def __init__(self, client: Optional[BaseSpotifyClient] = None):
-        self.client = client or MockSpotifyClient()
+        self.client = client or UnconfiguredSpotifyClient()
         self.parser = SpotifyIntentParser()
 
     @property
@@ -33,14 +33,9 @@ class SpotifyHook(BaseHook):
         lang = context.get("language") or detect_language(query)
 
         if not self.client.is_configured:
-            reply = (
-                "Spotify chưa được cấu hình. Vui lòng thiết lập thông tin Spotify trong cài đặt."
-                if lang == "vi"
-                else "Spotify is not configured. Please set your Spotify credentials in daqiao.toml."
-            )
             return HookResult(
                 handled=True,
-                response=reply,
+                response=t("spotify.not_configured", lang=lang),
                 data={"status": "not_configured"},
             )
 
@@ -53,93 +48,79 @@ class SpotifyHook(BaseHook):
             state = self.client.get_playback_state()
             track = state.current_track
             if track:
-                reply = (
-                    f"Đang phát bài {track.title} của {track.artist} trên Spotify."
-                    if lang == "vi"
-                    else f"Now playing {track.title} by {track.artist} on Spotify."
+                reply = t(
+                    "spotify.now_playing",
+                    lang=lang,
+                    title=track.title,
+                    artist=track.artist,
                 )
             else:
-                reply = (
-                    "Đang phát nhạc trên Spotify."
-                    if lang == "vi"
-                    else "Playing Spotify music."
-                )
+                reply = t("spotify.now_playing_generic", lang=lang)
 
         elif action == "pause":
             success = self.client.pause()
-            reply = "Đã tạm dừng nhạc." if lang == "vi" else "Spotify playback paused."
+            reply = t("spotify.paused", lang=lang)
 
         elif action == "resume":
             success = self.client.resume()
             state = self.client.get_playback_state()
             track = state.current_track
-            title_str = f" bài {track.title}" if track else ""
-            title_en = f" {track.title}" if track else ""
-            reply = (
-                f"Tiếp tục phát{title_str}."
-                if lang == "vi"
-                else f"Resuming playback{title_en}."
-            )
+            if track:
+                reply = t("spotify.resumed", lang=lang, title=track.title)
+            else:
+                reply = t("spotify.resumed_generic", lang=lang)
 
         elif action == "next":
             success = self.client.next_track()
             state = self.client.get_playback_state()
             track = state.current_track
             if track:
-                reply = (
-                    f"Chuyển sang bài {track.title} của {track.artist}."
-                    if lang == "vi"
-                    else f"Skipped to {track.title} by {track.artist}."
+                reply = t(
+                    "spotify.skipped",
+                    lang=lang,
+                    title=track.title,
+                    artist=track.artist,
                 )
             else:
-                reply = (
-                    "Đã chuyển sang bài tiếp theo."
-                    if lang == "vi"
-                    else "Skipped to next track."
-                )
+                reply = t("spotify.skipped", lang=lang, title="Next", artist="Spotify")
 
         elif action == "previous":
             success = self.client.previous_track()
             state = self.client.get_playback_state()
             track = state.current_track
             if track:
-                reply = (
-                    f"Quay lại bài {track.title} của {track.artist}."
-                    if lang == "vi"
-                    else f"Playing previous track: {track.title} by {track.artist}."
+                reply = t(
+                    "spotify.skipped_previous",
+                    lang=lang,
+                    title=track.title,
+                    artist=track.artist,
                 )
             else:
-                reply = (
-                    "Đã quay lại bài trước."
-                    if lang == "vi"
-                    else "Playing previous track."
+                reply = t(
+                    "spotify.skipped_previous",
+                    lang=lang,
+                    title="Previous",
+                    artist="Spotify",
                 )
 
         elif action == "query":
             state = self.client.get_playback_state()
             track = state.current_track
             if track and state.is_playing:
-                reply = (
-                    f"Đang phát bài {track.title} của {track.artist}."
-                    if lang == "vi"
-                    else f"Currently playing {track.title} by {track.artist}."
+                reply = t(
+                    "spotify.query_playing",
+                    lang=lang,
+                    title=track.title,
+                    artist=track.artist,
                 )
             else:
-                reply = (
-                    "Hiện không có bài hát nào đang phát."
-                    if lang == "vi"
-                    else "No music is currently playing."
-                )
+                reply = t("spotify.query_no_playback", lang=lang)
             success = True
 
         elif action == "volume":
             vol = intent.target_value or 70
             success = self.client.set_volume(vol)
-            reply = (
-                f"Đã đặt âm lượng Spotify mức {vol}%."
-                if lang == "vi"
-                else f"Spotify volume set to {vol}%."
-            )
+            reply = t("spotify.volume_set", lang=lang, volume=vol)
 
         current_state = self.client.get_playback_state()
         return HookResult(

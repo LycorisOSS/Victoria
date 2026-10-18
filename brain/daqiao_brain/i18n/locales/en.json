@@ -1,0 +1,36 @@
+{
+  "smarthome": {
+    "not_configured": "Smart home is not configured. Please configure Home Assistant or MQTT in daqiao.toml.",
+    "device_not_found": "Could not identify the target device.",
+    "action_failed": "Failed to control device {name}.",
+    "turned_on": "Turned on {name}.",
+    "turned_off": "Turned off {name}.",
+    "locked": "Locked {name}.",
+    "unlocked": "Unlocked {name}.",
+    "set_temperature": "Set {name} temperature to {temp}°C.",
+    "temp_status": "Current temperature of {name} is {temp}°C."
+  },
+  "spotify": {
+    "not_configured": "Spotify is not configured. Please configure credentials in daqiao.toml.",
+    "now_playing": "Now playing {title} by {artist} on Spotify.",
+    "now_playing_generic": "Playing music on Spotify.",
+    "paused": "Spotify playback paused.",
+    "resumed": "Resuming playback {title}.",
+    "resumed_generic": "Resuming Spotify playback.",
+    "skipped": "Skipped to {title} by {artist}.",
+    "skipped_previous": "Playing previous track {title} by {artist}.",
+    "volume_set": "Set Spotify volume to {volume}%.",
+    "query_playing": "Currently playing {title} by {artist}.",
+    "query_no_playback": "No track currently playing on Spotify."
+  },
+  "time": {
+    "current_time": "The current time is {time}.",
+    "current_date": "Today is {day_name}, {month_name} {day}, {year}."
+  },
+  "system": {
+    "info": "Running on {system} ({machine}), node {node}."
+  },
+  "greeting": {
+    "welcome": "Hello, I am Daqiao Smart Assistant."
+  }
+}

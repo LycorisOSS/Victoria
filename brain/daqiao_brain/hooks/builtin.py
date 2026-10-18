@@ -10,6 +10,7 @@ import time
 from typing import Any, Dict
 
 from ..db import normalize_query
+from ..i18n import detect_language, t
 from .base import BaseHook, HookResult
 
 
@@ -90,16 +91,14 @@ class SystemInfoHook(BaseHook):
         return any(p in q or p in folded for p in phrases)
 
     def execute(self, query: str, context: Dict[str, Any]) -> HookResult:
-        folded = normalize_query(query, strip_diacritics=True)
-        is_vi = (
-            "he thong" in folded
-            or "thiet bi" in folded
-            or context.get("language") == "vi"
+        lang = context.get("language") or detect_language(query)
+        info = t(
+            "system.info",
+            lang=lang,
+            system=platform.system(),
+            machine=platform.machine(),
+            node=platform.node(),
         )
-        if is_vi:
-            info = f"Hệ thống đang chạy trên {platform.system()} ({platform.machine()}), nút {platform.node()}."
-        else:
-            info = f"Running on {platform.system()} ({platform.machine()}), node {platform.node()}."
         return HookResult(
             handled=True,
             response=info,

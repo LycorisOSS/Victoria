@@ -1,0 +1,36 @@
+{
+  "smarthome": {
+    "not_configured": "Nhà thông minh chưa được cấu hình. Vui lòng thiết lập kết nối Home Assistant hoặc MQTT trong daqiao.toml.",
+    "device_not_found": "Tôi không tìm thấy thiết bị phù hợp.",
+    "action_failed": "Thao tác trên thiết bị {name} thất bại.",
+    "turned_on": "Đã bật {name}.",
+    "turned_off": "Đã tắt {name}.",
+    "locked": "Đã khóa {name}.",
+    "unlocked": "Đã mở khóa {name}.",
+    "set_temperature": "Đã điều chỉnh nhiệt độ {name} thành {temp}°C.",
+    "temp_status": "Nhiệt độ hiện tại của {name} là {temp}°C."
+  },
+  "spotify": {
+    "not_configured": "Spotify chưa được cấu hình. Vui lòng thiết lập thông tin Spotify trong cài đặt.",
+    "now_playing": "Đang phát bài {title} của {artist} trên Spotify.",
+    "now_playing_generic": "Đang phát nhạc trên Spotify.",
+    "paused": "Đã tạm dừng nhạc.",
+    "resumed": "Tiếp tục phát bài {title}.",
+    "resumed_generic": "Tiếp tục phát nhạc.",
+    "skipped": "Chuyển sang bài {title} của {artist}.",
+    "skipped_previous": "Quay lại bài {title} của {artist}.",
+    "volume_set": "Đã chỉnh âm lượng Spotify thành {volume}%.",
+    "query_playing": "Đang phát bài {title} của {artist}.",
+    "query_no_playback": "Hiện không có bài hát nào đang phát."
+  },
+  "time": {
+    "current_time": "Bây giờ là {time}.",
+    "current_date": "Hôm nay là {day_name}, ngày {day} tháng {month} năm {year}."
+  },
+  "system": {
+    "info": "Hệ thống đang chạy trên {system} ({machine}), nút {node}."
+  },
+  "greeting": {
+    "welcome": "Xin chào, tôi là trợ lý ảo Daqiao."
+  }
+}

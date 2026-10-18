@@ -105,7 +105,7 @@ class TestSmartHome(unittest.TestCase):
 
         res_en = engine.process_query("turn off the living room light")
         self.assertEqual(res_en.source, "hook")
-        self.assertIn("turned off", res_en.response)
+        self.assertIn("Turned off", res_en.response)
 
         res_sensor = engine.process_query("nhiệt độ bây giờ là bao nhiêu")
         self.assertEqual(res_sensor.source, "hook")

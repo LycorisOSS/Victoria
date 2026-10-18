@@ -1,0 +1,36 @@
+{
+  "smarthome": {
+    "not_configured": "スマートホームが設定されていません。daqiao.tomlでHome AssistantまたはMQTTを設定してください。",
+    "device_not_found": "該当するデバイスが見つかりませんでした。",
+    "action_failed": "{name}の操作に失敗しました。",
+    "turned_on": "{name}をオンにしました。",
+    "turned_off": "{name}をオフにしました。",
+    "locked": "{name}を施錠しました。",
+    "unlocked": "{name}を解錠しました。",
+    "set_temperature": "{name}の温度を{temp}°Cに設定しました。",
+    "temp_status": "{name}の現在の温度は{temp}°Cです。"
+  },
+  "spotify": {
+    "not_configured": "Spotifyが設定されていません。daqiao.tomlで認証情報を設定してください。",
+    "now_playing": "Spotifyで{artist}の{title}を再生しています。",
+    "now_playing_generic": "Spotifyで音楽を再生しています。",
+    "paused": "音楽を一時停止しました。",
+    "resumed": "{title}の再生を再開します。",
+    "resumed_generic": "再生を再開します。",
+    "skipped": "{artist}の{title}にスキップしました。",
+    "skipped_previous": "前の曲{artist}の{title}を再生します。",
+    "volume_set": "Spotifyの音量を{volume}%に設定しました。",
+    "query_playing": "現在再生中の曲は{artist}の{title}です。",
+    "query_no_playback": "現在再生中の曲はありません。"
+  },
+  "time": {
+    "current_time": "現在の時刻は{time}です。",
+    "current_date": "今日は{year}年{month}月{day}日（{day_name}）です。"
+  },
+  "system": {
+    "info": "{system} ({machine}), ノード {node} で稼働中です。"
+  },
+  "greeting": {
+    "welcome": "こんにちは、Daqiaoスマートアシスタントです。"
+  }
+}

@@ -270,14 +270,6 @@ HTML_PAGE = """<!DOCTYPE html>
     }
 
     /* Tab 1: Smart Home Devices */
-    .devices-header {
-      font-size: 11px;
-      font-weight: 700;
-      color: var(--text-muted);
-      letter-spacing: 1px;
-      margin-bottom: 10px;
-    }
-
     .devices-grid {
       display: grid;
       grid-template-columns: 1fr 1fr;
@@ -492,7 +484,6 @@ HTML_PAGE = """<!DOCTYPE html>
 
       <!-- Tab 1: Smart Home Dashboard -->
       <div class="view-container" id="tab-1">
-        <div class="devices-header">SMART HOME DEVICES</div>
         <div class="devices-grid" id="devices-list"></div>
       </div>
 
