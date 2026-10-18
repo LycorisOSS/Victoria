@@ -44,6 +44,8 @@ pub struct DaemonAudioConfig {
     pub pulse_interval: usize,
     #[serde(default = "default_preroll_frames")]
     pub preroll_frames: usize,
+    #[serde(default = "default_device_hints")]
+    pub device_hints: Vec<String>,
 }
 
 impl Default for DaemonAudioConfig {
@@ -57,6 +59,7 @@ impl Default for DaemonAudioConfig {
             silence_frames: default_silence_frames(),
             pulse_interval: default_pulse_interval(),
             preroll_frames: default_preroll_frames(),
+            device_hints: default_device_hints(),
         }
     }
 }
@@ -108,6 +111,18 @@ fn default_pulse_interval() -> usize {
 
 fn default_preroll_frames() -> usize {
     3
+}
+
+fn default_device_hints() -> Vec<String> {
+    vec![
+        "usb-audio".to_string(),
+        "usb".to_string(),
+        "respeaker".to_string(),
+        "seeed".to_string(),
+        "jabra".to_string(),
+        "emeet".to_string(),
+        "luna".to_string(),
+    ]
 }
 
 

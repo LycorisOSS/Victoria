@@ -177,23 +177,88 @@ pub fn encode_pcm_to_wav(samples: &[i16], sample_rate: u32, channels: u16) -> Ve
     header
 }
 
-pub fn detect_best_capture_device(preferred: &str) -> String {
-    if preferred != "default" && preferred != "auto" && !preferred.is_empty() {
-        return preferred.to_string();
-    }
+pub fn parse_asound_cards(content: &str, hints: &[String]) -> Option<String> {
+    let lines: Vec<&str> = content.lines().collect();
 
-    if let Ok(content) = std::fs::read_to_string("/proc/asound/cards") {
-        for line in content.lines() {
+    // 1. Check priority device hints
+    for hint in hints {
+        let hint_lower = hint.to_lowercase();
+        for line in &lines {
             let lower = line.to_lowercase();
-            if lower.contains("luna") || lower.contains("emeet") {
+            if lower.contains(&hint_lower) {
                 if let Some(card_num) = line.split_whitespace().next() {
                     if card_num.parse::<u32>().is_ok() {
-                        return format!("hw:{},0", card_num);
+                        return Some(format!("hw:{},0", card_num));
                     }
                 }
             }
         }
     }
 
+    // 2. Fallback to any physical audio device (filter virtual/dummy/loopback)
+    for line in &lines {
+        let lower = line.to_lowercase();
+        if !lower.contains("dummy")
+            && !lower.contains("loopback")
+            && !lower.contains("bcm2835")
+            && line.contains('[')
+        {
+            if let Some(card_num) = line.split_whitespace().next() {
+                if card_num.parse::<u32>().is_ok() {
+                    return Some(format!("hw:{},0", card_num));
+                }
+            }
+        }
+    }
+
+    None
+}
+
+pub fn detect_best_capture_device(preferred: &str, hints: &[String]) -> String {
+    if preferred != "default" && preferred != "auto" && !preferred.is_empty() {
+        return preferred.to_string();
+    }
+
+    if let Ok(content) = std::fs::read_to_string("/proc/asound/cards") {
+        if let Some(dev) = parse_asound_cards(&content, hints) {
+            return dev;
+        }
+    }
+
     preferred.to_string()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn test_parse_asound_cards_with_hints() {
+        let sample_cards = r#"
+ 0 [bcm2835_headpho]: bcm2835 - bcm2835 Headphones
+                      bcm2835 Headphones
+ 1 [seeed2micvoicec ]: seeed-2mic-voic - seeed-2mic-voicecard
+                      seeed-2mic-voicecard
+ 2 [USB            ]: USB-Audio - Generic USB Audio Device
+                      Generic USB Audio Device
+"#;
+        let hints = vec!["seeed".to_string(), "usb".to_string()];
+        let dev = parse_asound_cards(sample_cards, &hints);
+        assert_eq!(dev, Some("hw:1,0".to_string()));
+
+        let usb_hints = vec!["usb".to_string()];
+        let dev_usb = parse_asound_cards(sample_cards, &usb_hints);
+        assert_eq!(dev_usb, Some("hw:2,0".to_string()));
+    }
+
+    #[test]
+    fn test_parse_asound_cards_fallback() {
+        let sample_cards = r#"
+ 0 [bcm2835_headpho]: bcm2835 - bcm2835 Headphones
+ 3 [CustomDAC      ]: CustomDAC - I2S Master Audio
+"#;
+        let hints: Vec<String> = vec![];
+        let dev = parse_asound_cards(sample_cards, &hints);
+        assert_eq!(dev, Some("hw:3,0".to_string()));
+    }
 }

@@ -30,6 +30,17 @@ class AudioConfig:
     channels: int = 1
     energy_threshold: float = 2000.0
     silence_frames: int = 15
+    device_hints: list[str] = field(
+        default_factory=lambda: [
+            "usb-audio",
+            "usb",
+            "respeaker",
+            "seeed",
+            "jabra",
+            "emeet",
+            "luna",
+        ]
+    )
 
 
 @dataclass
@@ -171,6 +182,18 @@ class AppConfig:
                 channels=audio_data.get("channels", 1),
                 energy_threshold=float(audio_data.get("energy_threshold", 2000.0)),
                 silence_frames=audio_data.get("silence_frames", 15),
+                device_hints=audio_data.get(
+                    "device_hints",
+                    [
+                        "usb-audio",
+                        "usb",
+                        "respeaker",
+                        "seeed",
+                        "jabra",
+                        "emeet",
+                        "luna",
+                    ],
+                ),
             ),
             user=UserConfig(
                 name=user_data.get("name", ""),

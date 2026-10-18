@@ -17,13 +17,15 @@ port = 48123
 
 [audio]
 # ALSA capture and playback devices (use `arecord -l` and `aplay -l` to inspect)
-capture_device = "default"     # e.g. "hw:seeed2micvoicec" or "hw:1,0"
-playback_device = "default"    # e.g. "hw:Headphones" or "hw:0,0"
+capture_device = "auto"        # "auto" (probes device_hints), "default", or explicit "hw:1,0"
+playback_device = "default"    # "default" or explicit "hw:0,0"
 sample_rate = 16000
 channels = 1
 energy_threshold = 2000.0
 silence_frames = 15
 preroll_frames = 3             # Ring buffer to preserve initial consonants/plosives
+# Priority device hints for auto-discovery (matches /proc/asound/cards)
+device_hints = ["usb-audio", "usb", "respeaker", "seeed", "jabra", "emeet", "luna"]
 
 
 [user]

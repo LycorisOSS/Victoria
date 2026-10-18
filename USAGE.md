@@ -129,20 +129,20 @@ Control music playback through voice:
 - `"Đang phát bài gì"` / `"What song is playing?"`
 - `"Âm lượng 80"` / `"Set volume to 80"`
 
-For headless Spotify Connect streaming outputting to the eMeet Luna speaker:
+For headless Spotify Connect streaming outputting to your connected speaker:
 ```bash
 librespot --name "Daqiao Speaker" --backend alsa --device default
 ```
 
-## 9. eMeet Luna 360° Speakerphone Configuration
+## 9. Modular Speaker & Audio Hardware Configuration
 
-The eMeet Luna provides built-in VoiceIA® hardware Acoustic Echo Cancellation (AEC) and a 3-mic beamforming array:
-1. Connect via USB-C to a black USB 2.0 port on the Raspberry Pi 4B.
-2. Install the optimized ALSA configuration template:
+Daqiao supports generic USB audio devices, conference speakerphones (eMeet Luna, Jabra Speak, Anker PowerConf), and Raspberry Pi microphone HATs (Seeed ReSpeaker):
+1. Connect your audio device via USB or GPIO header.
+2. Install the modular ALSA configuration template:
    ```bash
    sudo cp docs/asound.example.conf /etc/asound.conf
    ```
-3. Set `capture_device = "auto"` in `daqiao.toml`. The daemon auto-detects the Luna card in `/proc/asound/cards`.
+3. Set `capture_device = "auto"` in `daqiao.toml`. The daemon automatically inspects `/proc/asound/cards` against priority hints (`device_hints = ["usb-audio", "usb", "respeaker", "seeed", "jabra", "emeet", "luna"]`) to dynamically bind the optimal soundcard index.
 
 ## 10. Performance Benchmarking
 

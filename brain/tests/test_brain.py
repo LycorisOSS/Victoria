@@ -101,6 +101,8 @@ class TestDaqiaoBrain(unittest.TestCase):
         self.assertEqual(cfg.daemon.host, "127.0.0.1")
         self.assertEqual(cfg.daemon.port, 48123)
         self.assertEqual(cfg.audio.capture_device, "default")
+        self.assertIn("respeaker", cfg.audio.device_hints)
+        self.assertIn("usb-audio", cfg.audio.device_hints)
         self.assertEqual(cfg.brain.db_path, "daqiao.db")
 
         toml_data = {
@@ -108,6 +110,7 @@ class TestDaqiaoBrain(unittest.TestCase):
             "audio": {
                 "capture_device": "hw:seeed2micvoicec",
                 "energy_threshold": 1200.0,
+                "device_hints": ["seeed", "custom_hat"],
             },
             "gui": {"dimensions": "800,480"},
         }
@@ -115,6 +118,7 @@ class TestDaqiaoBrain(unittest.TestCase):
         self.assertEqual(custom_cfg.daemon.port, 12345)
         self.assertEqual(custom_cfg.audio.capture_device, "hw:seeed2micvoicec")
         self.assertEqual(custom_cfg.audio.energy_threshold, 1200.0)
+        self.assertEqual(custom_cfg.audio.device_hints, ["seeed", "custom_hat"])
         self.assertEqual(custom_cfg.gui.dimensions, "800,480")
 
     def test_settings_storage(self):

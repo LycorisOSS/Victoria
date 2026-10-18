@@ -63,6 +63,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
     let preroll_frames = cli.preroll_frames.unwrap_or(audio_cfg.preroll_frames);
     let capture_device = audio_cfg.capture_device;
     let sample_rate = audio_cfg.sample_rate;
+    let device_hints = audio_cfg.device_hints.clone();
 
     let addr: SocketAddr = format!("{}:{}", host, port).parse()?;
 
@@ -74,7 +75,8 @@ async fn main() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
     let event_tx_clone = event_tx.clone();
 
     tokio::spawn(async move {
-        let active_device = audio::detect_best_capture_device(&capture_device);
+        let active_device =
+            audio::detect_best_capture_device(&capture_device, &device_hints);
         let mut alsa = AlsaAudioDriver::new(&active_device, sample_rate, 1, 512);
         let use_alsa = alsa.is_alive();
         if use_alsa {
