@@ -4,7 +4,6 @@
 #
 
 import logging
-from typing import List, Optional
 
 from ..db import AssistantDB
 from ..i18n import t
@@ -20,8 +19,8 @@ class SmartHomeManager:
 
     def __init__(
         self,
-        client: Optional[BaseSmartHomeClient] = None,
-        db: Optional[AssistantDB] = None,
+        client: BaseSmartHomeClient | None = None,
+        db: AssistantDB | None = None,
     ) -> None:
         self.client = client or UnconfiguredSmartHomeClient()
         self.db = db
@@ -45,14 +44,14 @@ class SmartHomeManager:
                 attributes=d.attributes,
             )
 
-    def list_devices(self) -> List[Device]:
+    def list_devices(self) -> list[Device]:
         return self.client.list_devices()
 
-    def get_device(self, device_id: str) -> Optional[Device]:
+    def get_device(self, device_id: str) -> Device | None:
         return self.client.get_device(device_id)
 
     def execute_intent(
-        self, intent: SmartHomeIntent, lang: str = "vi"
+        self, intent: SmartHomeIntent, lang: str | None = None
     ) -> tuple[bool, str]:
         if not self.is_configured:
             return False, t("smarthome.not_configured", lang=lang)

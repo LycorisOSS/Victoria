@@ -3,49 +3,17 @@
 # SPDX-License-Identifier: Apache-2.0
 #
 
-import re
-from typing import Any, Dict, Optional
+from typing import Any
 
-from ..db import normalize_query
+from ..i18n import detect_language
 from ..smarthome import SmartHomeIntentParser, SmartHomeManager
 from .base import BaseHook, HookResult
-
-
-def detect_language(query: str) -> str:
-    """Detect if query is primarily Vietnamese or English."""
-    # Check for Vietnamese specific characters
-    vi_chars = r"[àáạảãâầấậẩẫăằắặẳẵèéẹẻẽêềếệểễìíịỉĩòóọỏõôồốộổỗơờớợởỡùúụủũưừứựửữỳýỵỷỹđ]"
-    if re.search(vi_chars, query, re.IGNORECASE):
-        return "vi"
-
-    # Check for common folded Vietnamese keywords
-    folded = normalize_query(query, strip_diacritics=True)
-    vi_keywords = [
-        "bat",
-        "tat",
-        "mo",
-        "dong",
-        "den",
-        "dieu hoa",
-        "may lanh",
-        "phong",
-        "khoa",
-        "nhiet do",
-        "do am",
-        "gio",
-        "ban la ai",
-    ]
-    for kw in vi_keywords:
-        if kw in folded:
-            return "vi"
-
-    return "en"
 
 
 class SmartHomeHook(BaseHook):
     """Voice hook for smart home device actuation and queries."""
 
-    def __init__(self, manager: Optional[SmartHomeManager] = None):
+    def __init__(self, manager: SmartHomeManager | None = None):
         self.manager = manager or SmartHomeManager()
         self.parser = SmartHomeIntentParser()
 
@@ -56,7 +24,7 @@ class SmartHomeHook(BaseHook):
     def can_handle(self, query: str) -> bool:
         return self.parser.parse(query) is not None
 
-    def execute(self, query: str, context: Dict[str, Any]) -> HookResult:
+    def execute(self, query: str, context: dict[str, Any]) -> HookResult:
         intent = self.parser.parse(query)
         if not intent:
             return HookResult(handled=False)

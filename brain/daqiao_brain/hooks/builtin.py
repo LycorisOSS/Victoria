@@ -7,7 +7,7 @@ import datetime
 import platform
 import re
 import time
-from typing import Any, Dict
+from typing import Any
 
 from ..db import normalize_query
 from ..i18n import detect_language, t
@@ -31,21 +31,35 @@ class TimeHook(BaseHook):
             r"\b(may gio)\b",
             r"\b(ngay may)\b",
             r"\b(thu may)\b",
+            r"今何時",
+            r"何時",
+            r"何日",
+            r"今日の日付",
         ]
         return any(re.search(p, q) for p in patterns) or any(
             re.search(p, folded) for p in patterns
         )
 
-    def execute(self, query: str, context: Dict[str, Any]) -> HookResult:
+    def execute(self, query: str, context: dict[str, Any]) -> HookResult:
         now = datetime.datetime.now()
         folded = normalize_query(query, strip_diacritics=True)
-        is_vi = (
-            any(k in folded for k in ["may gio", "ngay may", "thu may", "hom nay"])
-            or context.get("language") == "vi"
-        )
+        lang = context.get("language") if context else None
+        if not lang:
+            detected = detect_language(query)
+            if any(k in folded for k in ["may gio", "ngay may", "thu may", "hom nay"]):
+                lang = "vi"
+            else:
+                lang = detected
 
-        if "date" in folded or "day" in folded or "ngay" in folded or "thu" in folded:
-            if is_vi:
+        if (
+            "date" in folded
+            or "day" in folded
+            or "ngay" in folded
+            or "thu" in folded
+            or "日" in query
+            or "日付" in query
+        ):
+            if lang == "vi":
                 days = [
                     "Thứ Hai",
                     "Thứ Ba",
@@ -57,15 +71,29 @@ class TimeHook(BaseHook):
                 ]
                 day_str = days[now.weekday()]
                 resp = f"Hôm nay là {day_str}, ngày {now.day} tháng {now.month} năm {now.year}."
+            elif lang == "ja":
+                days = [
+                    "月曜日",
+                    "火曜日",
+                    "水曜日",
+                    "木曜日",
+                    "金曜日",
+                    "土曜日",
+                    "日曜日",
+                ]
+                day_str = days[now.weekday()]
+                resp = f"今日は{now.year}年{now.month}月{now.day}日（{day_str}）です。"
             else:
                 resp = now.strftime("Today is %A, %B %d, %Y.")
         else:
-            if is_vi:
+            if lang == "vi":
                 period = (
                     "sáng" if now.hour < 12 else ("chiều" if now.hour < 18 else "tối")
                 )
                 h12 = now.hour % 12 or 12
                 resp = f"Bây giờ là {h12}:{now.minute:02d} {period}."
+            elif lang == "ja":
+                resp = f"現在の時刻は{now.hour}時{now.minute:02d}分です。"
             else:
                 resp = now.strftime("The current time is %I:%M %p.")
         return HookResult(handled=True, response=resp)
@@ -90,7 +118,7 @@ class SystemInfoHook(BaseHook):
         ]
         return any(p in q or p in folded for p in phrases)
 
-    def execute(self, query: str, context: Dict[str, Any]) -> HookResult:
+    def execute(self, query: str, context: dict[str, Any]) -> HookResult:
         lang = context.get("language") or detect_language(query)
         info = t(
             "system.info",
@@ -119,7 +147,7 @@ class OfflineKnowledgeHook(BaseHook):
             return False
         return self.db.get_offline_knowledge(query) is not None
 
-    def execute(self, query: str, context: Dict[str, Any]) -> HookResult:
+    def execute(self, query: str, context: dict[str, Any]) -> HookResult:
         db = self.db or context.get("db")
         if not db:
             return HookResult(handled=False)
@@ -151,7 +179,7 @@ class NoteHook(BaseHook):
         ]
         return any(t in q for t in triggers)
 
-    def execute(self, query: str, context: Dict[str, Any]) -> HookResult:
+    def execute(self, query: str, context: dict[str, Any]) -> HookResult:
         db = self.db or context.get("db")
         if not db:
             return HookResult(handled=False)
@@ -204,7 +232,7 @@ class AlarmHook(BaseHook):
         ]
         return any(t in q for t in triggers)
 
-    def execute(self, query: str, context: Dict[str, Any]) -> HookResult:
+    def execute(self, query: str, context: dict[str, Any]) -> HookResult:
         db = self.db or context.get("db")
         if not db:
             return HookResult(handled=False)
@@ -269,7 +297,7 @@ class UserNameHook(BaseHook):
         ]
         return any(t in q for t in triggers)
 
-    def execute(self, query: str, context: Dict[str, Any]) -> HookResult:
+    def execute(self, query: str, context: dict[str, Any]) -> HookResult:
         db = self.db or context.get("db")
         if not db:
             return HookResult(handled=False)

@@ -6,8 +6,6 @@
 import argparse
 import time
 
-from typing import Optional
-
 from .client import DaemonClient
 from .config import AppConfig
 from .db import AssistantDB
@@ -32,16 +30,27 @@ from .spotify import (
 
 
 def build_engine(
-    db_path: str = "daqiao.db", config: Optional[AppConfig] = None
+    db_path: str = "daqiao.db", config: AppConfig | None = None
 ) -> AssistantEngine:
     db = AssistantDB(db_path=db_path)
     router = MultiProviderRouter()
 
+    # Configure i18n subsystem
+    import os
+
+    from .i18n import get_i18n
+
+    lang = os.environ.get("DAQIAO_LANGUAGE") or (
+        config.i18n.default_language if config and hasattr(config, "i18n") else "vi"
+    )
+    custom_locales = (
+        config.i18n.custom_locales_dir if config and hasattr(config, "i18n") else None
+    )
+    get_i18n(custom_locales_dir=custom_locales or None, default_lang=lang)
+
     # Pre-seed user name from config if provided and not yet stored
     if config and config.user.name and not db.get_setting("user_name"):
         db.set_setting("user_name", config.user.name)
-
-    import os
 
     has_cloud = False
 
@@ -166,6 +175,13 @@ def build_engine(
 def main() -> None:
     parser = argparse.ArgumentParser(description="Daqiao Brain Assistant Service")
     parser.add_argument("--config", help="Path to daqiao.toml configuration file")
+    parser.add_argument(
+        "--lang",
+        "--language",
+        dest="language",
+        default=None,
+        help="System language override (e.g. vi, en, ja)",
+    )
     subparsers = parser.add_subparsers(dest="command")
 
     # Interactive REPL
@@ -190,6 +206,9 @@ def main() -> None:
 
     args = parser.parse_args()
     config = AppConfig.find_and_load(args.config)
+    if args.language:
+        config.i18n.default_language = args.language
+        config.speech.language = args.language
 
     engine = build_engine(db_path=config.brain.db_path, config=config)
     stt = create_stt_engine(

@@ -15,15 +15,15 @@ from .builtin import (
 from .smarthome import SmartHomeHook, detect_language
 
 __all__ = [
+    "AlarmHook",
     "BaseHook",
     "HookRegistry",
     "HookResult",
-    "TimeHook",
-    "SystemInfoHook",
-    "OfflineKnowledgeHook",
     "NoteHook",
-    "AlarmHook",
-    "UserNameHook",
+    "OfflineKnowledgeHook",
     "SmartHomeHook",
+    "SystemInfoHook",
+    "TimeHook",
+    "UserNameHook",
     "detect_language",
 ]
