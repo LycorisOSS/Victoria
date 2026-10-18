@@ -1,0 +1,20 @@
+#
+# SPDX-FileCopyrightText: LycorisOSS
+# SPDX-License-Identifier: Apache-2.0
+#
+
+[Unit]
+Description=Daqiao Audio Trigger & ALSA IPC Daemon
+After=sound.target network.target
+
+[Service]
+Type=simple
+User=pi
+ExecStart=/usr/local/bin/daqiao-daemon --config /etc/daqiao/daqiao.toml
+Restart=on-failure
+RestartSec=3
+StandardOutput=journal
+StandardError=journal
+
+[Install]
+WantedBy=multi-user.target

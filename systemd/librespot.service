@@ -1,0 +1,20 @@
+#
+# SPDX-FileCopyrightText: LycorisOSS
+# SPDX-License-Identifier: Apache-2.0
+#
+
+[Unit]
+Description=librespot Spotify Connect Receiver for Daqiao
+After=sound.target network.target
+
+[Service]
+Type=simple
+User=pi
+ExecStart=/usr/local/bin/librespot --name "Daqiao Speaker" --device-type speaker --backend alsa --device default --bitrate 320 --initial-volume 75
+Restart=on-failure
+RestartSec=5
+StandardOutput=journal
+StandardError=journal
+
+[Install]
+WantedBy=multi-user.target

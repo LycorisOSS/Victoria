@@ -1,0 +1,22 @@
+#
+# SPDX-FileCopyrightText: LycorisOSS
+# SPDX-License-Identifier: Apache-2.0
+#
+
+[Unit]
+Description=Daqiao OLED Assistant GUI (flutter-pi DRM/KMS)
+After=daqiao-daemon.service daqiao-brain.service
+Requires=daqiao-daemon.service
+
+[Service]
+Type=simple
+User=pi
+WorkingDirectory=/opt/daqiao/gui
+ExecStart=/usr/local/bin/flutter-pi --release --dimensions 480,480 /opt/daqiao/gui/build/flutter_assets
+Restart=on-failure
+RestartSec=5
+StandardOutput=journal
+StandardError=journal
+
+[Install]
+WantedBy=graphical.target

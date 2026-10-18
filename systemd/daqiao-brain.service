@@ -1,0 +1,23 @@
+#
+# SPDX-FileCopyrightText: LycorisOSS
+# SPDX-License-Identifier: Apache-2.0
+#
+
+[Unit]
+Description=Daqiao Assistant Brain Engine (STT, TTS, LLM, Smart Home)
+After=daqiao-daemon.service
+Requires=daqiao-daemon.service
+
+[Service]
+Type=simple
+User=pi
+WorkingDirectory=/opt/daqiao
+Environment=PYTHONUNBUFFERED=1
+ExecStart=/opt/daqiao/venv/bin/daqiao-brain connect --config /etc/daqiao/daqiao.toml
+Restart=on-failure
+RestartSec=3
+StandardOutput=journal
+StandardError=journal
+
+[Install]
+WantedBy=multi-user.target

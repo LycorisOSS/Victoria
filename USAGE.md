@@ -94,6 +94,10 @@ Desktop simulation shortcuts:
 - `2`: Simulate listening state
 - `3`: Simulate thinking state
 - `4`: Simulate speaking state
+- `5`: Navigate to Voice Assistant card
+- `6`: Navigate to Smart Home Dashboard
+- `7`: Navigate to Spotify Now Playing card
+- `M`: Toggle simulated Spotify music playback
 - `D`: Toggle debug overlay panel
 
 ### Embedded Linux / Raspberry Pi (flutter-pi)
@@ -103,4 +107,55 @@ Build the bundle and run directly on DRM/KMS:
 cd gui
 flutter build bundle
 flutter-pi --release build/flutter_assets
+```
+
+## 7. Smart Home Integration
+
+Daqiao supports multi-language (Vietnamese & English) smart home voice commands:
+- **Lights**: `"Bật đèn phòng khách"`, `"Turn off bedroom light"`
+- **Climate / AC**: `"Bật điều hòa"`, `"Set AC to 24 degrees"`
+- **Security**: `"Khóa cửa chính"`, `"Unlock front door"`
+- **Sensors**: `"Nhiệt độ hiện tại là bao nhiêu"`, `"What is the temperature?"`
+
+Configure in `daqiao.toml` under `[smarthome]` with provider `"mock"`, `"homeassistant"`, or `"mqtt"`.
+
+## 8. Spotify Integration
+
+Control music playback through voice:
+- `"Phát nhạc lofi"` / `"Play jazz music"`
+- `"Tạm dừng nhạc"` / `"Pause music"`
+- `"Tiếp tục"` / `"Resume playback"`
+- `"Chuyển bài"` / `"Skip song"`
+- `"Đang phát bài gì"` / `"What song is playing?"`
+- `"Âm lượng 80"` / `"Set volume to 80"`
+
+For headless Spotify Connect streaming outputting to the eMeet Luna speaker:
+```bash
+librespot --name "Daqiao Speaker" --backend alsa --device default
+```
+
+## 9. eMeet Luna 360° Speakerphone Configuration
+
+The eMeet Luna provides built-in VoiceIA® hardware Acoustic Echo Cancellation (AEC) and a 3-mic beamforming array:
+1. Connect via USB-C to a black USB 2.0 port on the Raspberry Pi 4B.
+2. Install the optimized ALSA configuration template:
+   ```bash
+   sudo cp docs/asound.example.conf /etc/asound.conf
+   ```
+3. Set `capture_device = "auto"` in `daqiao.toml`. The daemon auto-detects the Luna card in `/proc/asound/cards`.
+
+## 10. Performance Benchmarking
+
+Run the end-to-end pipeline latency benchmark:
+```bash
+python3 scripts/benchmark_pipeline.py
+```
+
+## 11. Production systemd Deployment
+
+To run Daqiao automatically on Raspberry Pi boot:
+```bash
+sudo cp systemd/*.service /etc/systemd/system/
+sudo systemctl daemon-reload
+sudo systemctl enable --now daqiao-daemon daqiao-brain daqiao-gui librespot
 ```
