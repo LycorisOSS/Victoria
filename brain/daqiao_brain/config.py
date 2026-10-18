@@ -114,6 +114,12 @@ class SpotifyConfig:
 
 
 @dataclass
+class I18nConfig:
+    default_language: str = "vi"
+    custom_locales_dir: str = ""
+
+
+@dataclass
 class AppConfig:
     daemon: DaemonConfig = field(default_factory=DaemonConfig)
     audio: AudioConfig = field(default_factory=AudioConfig)
@@ -124,6 +130,7 @@ class AppConfig:
     speech: SpeechConfig = field(default_factory=SpeechConfig)
     smarthome: SmartHomeConfig = field(default_factory=SmartHomeConfig)
     spotify: SpotifyConfig = field(default_factory=SpotifyConfig)
+    i18n: I18nConfig = field(default_factory=I18nConfig)
 
     @classmethod
     def find_and_load(cls, explicit_path: Optional[str] = None) -> "AppConfig":
@@ -165,10 +172,20 @@ class AppConfig:
         speech_data = data.get("speech", {})
         smarthome_data = data.get("smarthome", {})
         spotify_data = data.get("spotify", {})
+        i18n_data = data.get("i18n", {})
 
         gemini_data = providers_data.get("gemini", {})
         openai_data = providers_data.get("openai", {})
         groq_data = providers_data.get("groq", {})
+
+        import os
+
+        default_lang = (
+            i18n_data.get("default_language")
+            or speech_data.get("language")
+            or os.environ.get("DAQIAO_LANGUAGE")
+            or "vi"
+        )
 
         return cls(
             daemon=DaemonConfig(
@@ -229,7 +246,7 @@ class AppConfig:
                 stt_model_path=speech_data.get("stt_model_path", ""),
                 tts_engine=speech_data.get("tts_engine", "piper"),
                 tts_model_path=speech_data.get("tts_model_path", ""),
-                language=speech_data.get("language", "vi"),
+                language=default_lang,
             ),
             smarthome=SmartHomeConfig(
                 provider=smarthome_data.get("provider", "mock"),
@@ -249,5 +266,9 @@ class AppConfig:
                 ),
                 device_name=spotify_data.get("device_name", "Daqiao Speaker"),
                 mock_mode=spotify_data.get("mock_mode", True),
+            ),
+            i18n=I18nConfig(
+                default_language=default_lang,
+                custom_locales_dir=i18n_data.get("custom_locales_dir", ""),
             ),
         )

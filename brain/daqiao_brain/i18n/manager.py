@@ -56,15 +56,35 @@ def detect_language(query: str) -> str:
 class I18nManager:
     """Modular translation manager that loads fragmented locale JSON files."""
 
-    def __init__(self, custom_locales_dir: Optional[str] = None):
+    def __init__(
+        self,
+        custom_locales_dir: Optional[str] = None,
+        default_lang: str = "en",
+    ):
         self._locales: Dict[str, Dict[str, Any]] = {}
-        self._default_lang = "en"
+        self._default_lang = default_lang.lower() if default_lang else "en"
 
         # 1. Load built-in locales from package
         builtin_dir = Path(__file__).parent / "locales"
         self._load_from_dir(builtin_dir)
 
         # 2. Load custom user/distro locales if provided
+        if custom_locales_dir:
+            self._load_from_dir(Path(custom_locales_dir))
+
+    @property
+    def default_language(self) -> str:
+        return self._default_lang
+
+    @default_language.setter
+    def default_language(self, lang: str) -> None:
+        if lang:
+            self._default_lang = lang.lower()
+
+    def set_default_language(self, lang: str) -> None:
+        self.default_language = lang
+
+    def load_custom_directory(self, custom_locales_dir: str) -> None:
         if custom_locales_dir:
             self._load_from_dir(Path(custom_locales_dir))
 
@@ -92,16 +112,20 @@ class I18nManager:
     def get_available_languages(self) -> List[str]:
         return sorted(list(self._locales.keys()))
 
-    def t(self, key: str, lang: str = "en", **kwargs: Any) -> str:
+    def t(self, key: str, lang: Optional[str] = None, **kwargs: Any) -> str:
         """Translate a dotted key with optional formatting arguments."""
         lang_code = lang.lower() if lang else self._default_lang
 
-        # Primary lookup
+        # 1. Primary lookup in requested language
         template = self._lookup(self._locales.get(lang_code, {}), key)
 
-        # Fallback to English if not found
+        # 2. Fallback to default configured language
         if template is None and lang_code != self._default_lang:
             template = self._lookup(self._locales.get(self._default_lang, {}), key)
+
+        # 3. Universal fallback to English if not found
+        if template is None and lang_code != "en" and self._default_lang != "en":
+            template = self._lookup(self._locales.get("en", {}), key)
 
         if template is None:
             return key
@@ -129,13 +153,24 @@ class I18nManager:
 _default_i18n: Optional[I18nManager] = None
 
 
-def get_i18n() -> I18nManager:
+def get_i18n(
+    custom_locales_dir: Optional[str] = None,
+    default_lang: Optional[str] = None,
+) -> I18nManager:
     global _default_i18n
     if _default_i18n is None:
-        _default_i18n = I18nManager()
+        _default_i18n = I18nManager(
+            custom_locales_dir=custom_locales_dir,
+            default_lang=default_lang or "vi",
+        )
+    else:
+        if default_lang:
+            _default_i18n.set_default_language(default_lang)
+        if custom_locales_dir:
+            _default_i18n.load_custom_directory(custom_locales_dir)
     return _default_i18n
 
 
-def t(key: str, lang: str = "en", **kwargs: Any) -> str:
+def t(key: str, lang: Optional[str] = None, **kwargs: Any) -> str:
     """Convenience shortcut to translate using global I18nManager."""
     return get_i18n().t(key, lang=lang, **kwargs)

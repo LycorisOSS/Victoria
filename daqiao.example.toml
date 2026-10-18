@@ -79,3 +79,9 @@ client_secret = ""                 # Spotify Developer Dashboard Client Secret
 redirect_uri = "http://localhost:8888/callback"
 device_name = "Daqiao Speaker"     # Target Spotify Connect playback device
 mock_mode = true                   # Set false when using active Spotify credentials
+
+[i18n]
+# Primary system language for assistant responses and UI ("vi", "en", "ja")
+default_language = "vi"
+# Custom directory for fragmented community locale JSON files (optional)
+custom_locales_dir = ""

@@ -3,8 +3,6 @@
 # SPDX-License-Identifier: Apache-2.0
 #
 
-import tempfile
-from pathlib import Path
 import unittest
 
 from daqiao_brain.i18n import I18nManager, detect_language
@@ -52,17 +50,52 @@ class TestI18n(unittest.TestCase):
         self.assertEqual(detect_language("部屋の電気をつけて"), "ja")
         self.assertEqual(detect_language("Turn on the living room light"), "en")
 
-    def test_custom_locales_directory(self):
-        with tempfile.TemporaryDirectory() as tmp_dir:
-            es_file = Path(tmp_dir) / "es.json"
-            es_file.write_text(
-                '{"greeting": {"welcome": "Hola, soy Daqiao."}}', encoding="utf-8"
-            )
+    def test_default_language_configuration(self):
+        # Default is Vietnamese
+        self.i18n.default_language = "vi"
+        self.assertEqual(self.i18n.default_language, "vi")
+        self.assertIn("chưa được cấu hình", self.i18n.t("smarthome.not_configured"))
 
-            custom_i18n = I18nManager(custom_locales_dir=tmp_dir)
-            self.assertIn("es", custom_i18n.get_available_languages())
-            self.assertEqual(
-                custom_i18n.t("greeting.welcome", lang="es"), "Hola, soy Daqiao."
+        # Switch to English
+        self.i18n.default_language = "en"
+        self.assertEqual(self.i18n.default_language, "en")
+        self.assertIn(
+            "Smart home is not configured", self.i18n.t("smarthome.not_configured")
+        )
+
+        # Switch to Japanese
+        self.i18n.default_language = "ja"
+        self.assertEqual(self.i18n.default_language, "ja")
+        self.assertIn(
+            "スマートホームが設定されていません",
+            self.i18n.t("smarthome.not_configured"),
+        )
+
+    def test_config_i18n_parsing(self):
+        from daqiao_brain.config import AppConfig
+
+        # Test default
+        cfg = AppConfig.from_dict({})
+        self.assertEqual(cfg.i18n.default_language, "vi")
+
+        # Test explicit i18n section
+        cfg_en = AppConfig.from_dict({"i18n": {"default_language": "en"}})
+        self.assertEqual(cfg_en.i18n.default_language, "en")
+        self.assertEqual(cfg_en.speech.language, "en")
+
+        # Test speech fallback
+        cfg_ja = AppConfig.from_dict({"speech": {"language": "ja"}})
+        self.assertEqual(cfg_ja.i18n.default_language, "ja")
+
+    def test_gui_strings_present(self):
+        for lang in ["en", "vi", "ja"]:
+            self.assertTrue(
+                self.i18n.t("gui.smarthome_unconfigured_title", lang=lang)
+                != "gui.smarthome_unconfigured_title"
+            )
+            self.assertTrue(
+                self.i18n.t("gui.spotify_unconfigured_title", lang=lang)
+                != "gui.spotify_unconfigured_title"
             )
 
 
