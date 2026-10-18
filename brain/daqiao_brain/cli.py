@@ -18,7 +18,14 @@ from .llm import (
     MultiProviderRouter,
     OpenAICompatibleProvider,
 )
+from .smarthome import (
+    HomeAssistantClient,
+    MockSmartHomeClient,
+    MQTTClient,
+    SmartHomeManager,
+)
 from .speech import create_stt_engine, create_tts_engine
+from .spotify import MockSpotifyClient, SpotifyWebClient
 
 
 def build_engine(
@@ -95,7 +102,37 @@ def build_engine(
     if not has_cloud:
         router.add_provider(MockLocalProvider())
 
-    return AssistantEngine(db=db, router=router)
+    # Smart Home Client
+    if config and config.smarthome.provider == "homeassistant":
+        sh_client = HomeAssistantClient(
+            url=config.smarthome.ha_url, token=config.smarthome.ha_token
+        )
+    elif config and config.smarthome.provider == "mqtt":
+        sh_client = MQTTClient(
+            host=config.smarthome.mqtt_host,
+            port=config.smarthome.mqtt_port,
+            topic_prefix=config.smarthome.mqtt_topic_prefix,
+        )
+    else:
+        sh_client = MockSmartHomeClient()
+    sh_manager = SmartHomeManager(client=sh_client, db=db)
+
+    # Spotify Client
+    if config and not config.spotify.mock_mode and config.spotify.client_id:
+        sp_client = SpotifyWebClient(
+            client_id=config.spotify.client_id,
+            client_secret=config.spotify.client_secret,
+            redirect_uri=config.spotify.redirect_uri,
+        )
+    else:
+        sp_client = MockSpotifyClient()
+
+    return AssistantEngine(
+        db=db,
+        router=router,
+        smarthome_manager=sh_manager,
+        spotify_client=sp_client,
+    )
 
 
 def main() -> None:
