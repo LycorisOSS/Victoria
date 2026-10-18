@@ -22,6 +22,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "brain"))
 
 from daqiao_brain.cli import build_engine
 from daqiao_brain.config import AppConfig
+from daqiao_brain.i18n import detect_language, get_i18n, t
 
 # Load application configuration and build engine
 config = AppConfig.find_and_load()
@@ -174,6 +175,33 @@ HTML_PAGE = """<!DOCTYPE html>
       border-radius: 50%;
       background-color: var(--primary-green);
       box-shadow: 0 0 6px var(--primary-green);
+    }
+
+    .lang-selector {
+      display: flex;
+      gap: 3px;
+      background: #141414;
+      border: 1px solid #282828;
+      border-radius: 12px;
+      padding: 2px;
+    }
+
+    .lang-btn {
+      background: transparent;
+      border: none;
+      color: var(--text-muted);
+      cursor: pointer;
+      padding: 3px 8px;
+      border-radius: 9px;
+      font-size: 10px;
+      font-weight: 700;
+      letter-spacing: 0.5px;
+      transition: all 0.2s;
+    }
+
+    .lang-btn.active {
+      color: #fff;
+      background: rgba(255, 255, 255, 0.16);
     }
 
     .nav-tabs {
@@ -463,10 +491,15 @@ HTML_PAGE = """<!DOCTYPE html>
           <div class="status-dot"></div>
           <span id="conn-text">ONLINE</span>
         </div>
+        <div class="lang-selector">
+          <button class="lang-btn active" id="btn-lang-vi" onclick="setLanguage('vi')">VI</button>
+          <button class="lang-btn" id="btn-lang-en" onclick="setLanguage('en')">EN</button>
+          <button class="lang-btn" id="btn-lang-ja" onclick="setLanguage('ja')">JA</button>
+        </div>
         <div class="nav-tabs">
-          <button class="tab-btn active" onclick="switchTab(0)">Voice</button>
-          <button class="tab-btn" onclick="switchTab(1)">Home</button>
-          <button class="tab-btn" onclick="switchTab(2)">Spotify</button>
+          <button class="tab-btn active" id="tab-nav-0" onclick="switchTab(0)">Voice</button>
+          <button class="tab-btn" id="tab-nav-1" onclick="switchTab(1)">Home</button>
+          <button class="tab-btn" id="tab-nav-2" onclick="switchTab(2)">Spotify</button>
         </div>
       </div>
 
@@ -499,22 +532,72 @@ HTML_PAGE = """<!DOCTYPE html>
   <div class="interaction-panel">
     <div class="input-row">
       <input type="text" id="query-input" placeholder="Nhập câu lệnh voice..." onkeydown="if(event.key==='Enter') sendQuery()">
-      <button class="send-btn" onclick="sendQuery()">GỬI</button>
+      <button class="send-btn" id="send-btn" onclick="sendQuery()">GỬI</button>
     </div>
-    <div class="quick-chips">
-      <div class="chip" onclick="ask('Bật đèn phòng khách')">Bật đèn phòng khách</div>
-      <div class="chip" onclick="ask('Tắt đèn phòng khách')">Tắt đèn phòng khách</div>
-      <div class="chip" onclick="ask('Nhiệt độ hiện tại là bao nhiêu')">Nhiệt độ phòng</div>
-      <div class="chip" onclick="ask('Phát nhạc lofi')">Phát nhạc lofi</div>
-      <div class="chip" onclick="ask('Dừng phát nhạc')">Dừng phát nhạc</div>
-      <div class="chip" onclick="ask('Mấy giờ rồi')">Mấy giờ rồi</div>
-      <div class="chip" onclick="ask('Bạn là ai')">Giới thiệu</div>
-      <div class="chip" onclick="ask('Turn on living room light')">Turn on light</div>
-    </div>
+    <div class="quick-chips" id="quick-chips"></div>
   </div>
 
   <script>
     let currentTab = 0;
+    let currentLang = 'vi';
+
+    const CHIPS_BY_LANG = {
+      vi: [
+        { label: "Bật đèn phòng khách", query: "Bật đèn phòng khách" },
+        { label: "Tắt đèn phòng khách", query: "Tắt đèn phòng khách" },
+        { label: "Nhiệt độ phòng", query: "Nhiệt độ hiện tại là bao nhiêu" },
+        { label: "Phát nhạc lofi", query: "Phát nhạc lofi" },
+        { label: "Mấy giờ rồi", query: "Mấy giờ rồi" },
+        { label: "Giới thiệu", query: "Bạn là ai" }
+      ],
+      en: [
+        { label: "Turn on light", query: "Turn on the living room light" },
+        { label: "Turn off light", query: "Turn off the living room light" },
+        { label: "Room temperature", query: "What is the room temperature?" },
+        { label: "Play music", query: "Play jazz music" },
+        { label: "What time is it", query: "What time is it?" },
+        { label: "Introduce yourself", query: "Who are you?" }
+      ],
+      ja: [
+        { label: "電気をつけて", query: "リビングの電気をつけて" },
+        { label: "電気を消して", query: "リビングの電気を消して" },
+        { label: "部屋の温度", query: "現在の部屋の温度は何度ですか" },
+        { label: "音楽を再生", query: "音楽を再生して" },
+        { label: "今何時", query: "今何時ですか" },
+        { label: "自己紹介", query: "あなたは誰ですか" }
+      ]
+    };
+
+    function renderChips() {
+      const container = document.getElementById('quick-chips');
+      container.innerHTML = '';
+      const chips = CHIPS_BY_LANG[currentLang] || CHIPS_BY_LANG.en;
+      chips.forEach(c => {
+        const div = document.createElement('div');
+        div.className = 'chip';
+        div.textContent = c.label;
+        div.onclick = () => ask(c.query);
+        container.appendChild(div);
+      });
+    }
+
+    async function setLanguage(lang) {
+      currentLang = lang;
+      document.querySelectorAll('.lang-btn').forEach(btn => {
+        btn.classList.toggle('active', btn.id === `btn-lang-${lang}`);
+      });
+      renderChips();
+      try {
+        await fetch('/api/settings/language', {
+          method: 'POST',
+          headers: {'Content-Type': 'application/json'},
+          body: JSON.stringify({language: lang})
+        });
+      } catch (e) {
+        console.error(e);
+      }
+      refreshState();
+    }
 
     function switchTab(index) {
       currentTab = index;
@@ -540,13 +623,13 @@ HTML_PAGE = """<!DOCTYPE html>
       const scr = document.getElementById('screen');
       scr.className = 'screen listening';
       document.getElementById('query-disp').textContent = `"${q}"`;
-      document.getElementById('resp-disp').textContent = 'Đang xử lý...';
+      document.getElementById('resp-disp').textContent = '...';
 
       try {
         const res = await fetch('/api/query', {
           method: 'POST',
           headers: {'Content-Type': 'application/json'},
-          body: JSON.stringify({query: q})
+          body: JSON.stringify({query: q, language: currentLang})
         });
         const data = await res.json();
 
@@ -555,7 +638,8 @@ HTML_PAGE = """<!DOCTYPE html>
 
         if ('speechSynthesis' in window) {
           const utterance = new SpeechSynthesisUtterance(data.response);
-          utterance.lang = data.language === 'en' ? 'en-US' : 'vi-VN';
+          const langMap = { vi: 'vi-VN', en: 'en-US', ja: 'ja-JP' };
+          utterance.lang = langMap[data.language || currentLang] || 'vi-VN';
           window.speechSynthesis.speak(utterance);
         }
 
@@ -565,7 +649,12 @@ HTML_PAGE = """<!DOCTYPE html>
           scr.className = 'screen';
         }, 3500);
       } catch (err) {
-        document.getElementById('resp-disp').textContent = 'Lỗi kết nối tới trợ lý ảo.';
+        const errMap = {
+          vi: 'Lỗi kết nối tới trợ lý ảo.',
+          en: 'Failed to connect to assistant engine.',
+          ja: 'アシスタントへの接続に失敗しました。'
+        };
+        document.getElementById('resp-disp').textContent = errMap[currentLang] || errMap.en;
         scr.className = 'screen';
       }
       input.value = '';
@@ -585,14 +674,30 @@ HTML_PAGE = """<!DOCTYPE html>
         const res = await fetch('/api/state');
         const data = await res.json();
 
+        if (data.language && data.language !== currentLang) {
+          currentLang = data.language;
+          document.querySelectorAll('.lang-btn').forEach(btn => {
+            btn.classList.toggle('active', btn.id === `btn-lang-${currentLang}`);
+          });
+          renderChips();
+        }
+
+        const i18n = data.i18n || {};
+        if (i18n.tab_assistant) document.getElementById('tab-nav-0').textContent = i18n.tab_assistant;
+        if (i18n.tab_home) document.getElementById('tab-nav-1').textContent = i18n.tab_home;
+        if (i18n.tab_spotify) document.getElementById('tab-nav-2').textContent = i18n.tab_spotify;
+        if (i18n.status_ready) document.getElementById('conn-text').textContent = i18n.status_ready;
+        if (i18n.hint_prompt) document.getElementById('query-input').placeholder = i18n.hint_prompt;
+        if (i18n.btn_send) document.getElementById('send-btn').textContent = i18n.btn_send;
+
         // 1. Render Smart Home
         const grid = document.getElementById('devices-list');
         grid.innerHTML = '';
         if (!data.smarthome_configured || !data.devices || data.devices.length === 0) {
           grid.innerHTML = `
             <div class="unconfigured-card" style="grid-column: 1 / -1;">
-              <div class="unconf-title">CHƯA CẤU HÌNH NHÀ THÔNG MINH</div>
-              <div class="unconf-desc">Chưa kết nối Home Assistant hoặc MQTT. Hãy cấu hình thông tin trong daqiao.toml để đồng bộ và điều khiển thiết bị.</div>
+              <div class="unconf-title">${i18n.smarthome_unconfigured_title || 'SMART HOME NOT CONFIGURED'}</div>
+              <div class="unconf-desc">${i18n.smarthome_unconfigured_desc || 'Home Assistant or MQTT is not connected. Configure credentials in daqiao.toml to sync and control devices.'}</div>
               <div class="unconf-code">[smarthome] provider = "homeassistant"</div>
             </div>
           `;
@@ -626,14 +731,14 @@ HTML_PAGE = """<!DOCTYPE html>
         if (!pb.is_configured) {
           spCont.innerHTML = `
             <div class="unconfigured-card">
-              <div class="unconf-title">CHƯA CẤU HÌNH SPOTIFY</div>
-              <div class="unconf-desc">Chưa thiết lập Spotify credentials. Vui lòng thêm client_id và client_secret vào daqiao.toml để phát nhạc.</div>
+              <div class="unconf-title">${i18n.spotify_unconfigured_title || 'SPOTIFY NOT CONFIGURED'}</div>
+              <div class="unconf-desc">${i18n.spotify_unconfigured_desc || 'Spotify credentials not set. Please add client_id and client_secret to daqiao.toml to play music.'}</div>
               <div class="unconf-code">[spotify] client_id = "..."</div>
             </div>
           `;
         } else {
           spCont.innerHTML = `
-            <div style="font-size: 15px; font-weight: 600; margin-bottom: 4px;">${pb.current_track ? pb.current_track.title : 'Chưa phát nhạc'}</div>
+            <div style="font-size: 15px; font-weight: 600; margin-bottom: 4px;">${pb.current_track ? pb.current_track.title : (i18n.no_music || 'No track playing')}</div>
             <div style="font-size: 12px; color: var(--text-muted); margin-bottom: 16px;">${pb.current_track ? pb.current_track.artist : 'Spotify'}</div>
           `;
         }
@@ -642,6 +747,7 @@ HTML_PAGE = """<!DOCTYPE html>
       }
     }
 
+    renderChips();
     refreshState();
   </script>
 </body>
@@ -656,13 +762,49 @@ class WebDemoHandler(http.server.BaseHTTPRequestHandler):
             self.send_header("Content-Type", "text/html; charset=utf-8")
             self.end_headers()
             self.wfile.write(HTML_PAGE.encode("utf-8"))
+        elif self.path == "/api/settings/language":
+            self.send_response(200)
+            self.send_header("Content-Type", "application/json")
+            self.end_headers()
+            resp = {
+                "language": get_i18n().default_language,
+                "available": get_i18n().get_available_languages(),
+            }
+            self.wfile.write(json.dumps(resp).encode("utf-8"))
         elif self.path == "/api/state":
             devices = [d.to_dict() for d in sh_manager.list_devices()]
             playback = sp_client.get_playback_state().to_dict()
+            cur_lang = get_i18n().default_language
             payload = {
+                "language": cur_lang,
+                "available_languages": get_i18n().get_available_languages(),
                 "smarthome_configured": sh_manager.is_configured,
                 "devices": devices,
                 "playback": playback,
+                "i18n": {
+                    "tab_assistant": t("gui.tab_assistant", lang=cur_lang),
+                    "tab_home": t("gui.tab_home", lang=cur_lang),
+                    "tab_spotify": t("gui.tab_spotify", lang=cur_lang),
+                    "status_ready": t("gui.status_ready", lang=cur_lang),
+                    "status_listening": t("gui.status_listening", lang=cur_lang),
+                    "status_speaking": t("gui.status_speaking", lang=cur_lang),
+                    "hint_prompt": t("gui.hint_prompt", lang=cur_lang),
+                    "btn_listen": t("gui.btn_listen", lang=cur_lang),
+                    "btn_send": t("gui.btn_send", lang=cur_lang),
+                    "smarthome_unconfigured_title": t(
+                        "gui.smarthome_unconfigured_title", lang=cur_lang
+                    ),
+                    "smarthome_unconfigured_desc": t(
+                        "gui.smarthome_unconfigured_desc", lang=cur_lang
+                    ),
+                    "spotify_unconfigured_title": t(
+                        "gui.spotify_unconfigured_title", lang=cur_lang
+                    ),
+                    "spotify_unconfigured_desc": t(
+                        "gui.spotify_unconfigured_desc", lang=cur_lang
+                    ),
+                    "no_music": t("gui.no_music", lang=cur_lang),
+                },
             }
             self.send_response(200)
             self.send_header("Content-Type", "application/json")
@@ -679,21 +821,36 @@ class WebDemoHandler(http.server.BaseHTTPRequestHandler):
 
         if self.path == "/api/query":
             query = data.get("query", "")
-            result = engine.process_query(query)
-            is_en = any(
-                w in query.lower() for w in ["what", "how", "time", "turn", "light"]
-            )
+            req_lang = data.get("language") or get_i18n().default_language
+            result = engine.process_query(query, context={"language": req_lang})
+            det_lang = detect_language(query)
+            effective_lang = req_lang or det_lang
             response = {
                 "query": result.query,
                 "response": result.response,
                 "source": result.source,
                 "latency_ms": result.latency_ms,
-                "language": "en" if is_en else "vi",
+                "language": effective_lang,
             }
             self.send_response(200)
             self.send_header("Content-Type", "application/json")
             self.end_headers()
             self.wfile.write(json.dumps(response).encode("utf-8"))
+
+        elif self.path == "/api/settings/language":
+            new_lang = data.get("language")
+            if new_lang:
+                get_i18n().set_default_language(new_lang)
+                config.i18n.default_language = new_lang
+                config.speech.language = new_lang
+            self.send_response(200)
+            self.send_header("Content-Type", "application/json")
+            self.end_headers()
+            self.wfile.write(
+                json.dumps(
+                    {"status": "ok", "language": get_i18n().default_language}
+                ).encode("utf-8")
+            )
 
         elif self.path == "/api/device/toggle":
             dev_id = data.get("id")
@@ -759,9 +916,20 @@ if __name__ == "__main__":
         default=8080,
         help="Port to listen on (default: 8080)",
     )
+    parser.add_argument(
+        "--lang",
+        "--language",
+        dest="language",
+        default=None,
+        help="Initial language (vi, en, ja)",
+    )
     args, unknown = parser.parse_known_args()
     if unknown and unknown[0].isdigit():
         port = int(unknown[0])
     else:
         port = args.port
+    if args.language:
+        get_i18n().set_default_language(args.language)
+        config.i18n.default_language = args.language
+        config.speech.language = args.language
     start_server(host=args.host, port=port)

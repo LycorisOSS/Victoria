@@ -32,5 +32,21 @@
   },
   "greeting": {
     "welcome": "こんにちは、Daqiaoスマートアシスタントです。"
+  },
+  "gui": {
+    "tab_assistant": "アシスタント",
+    "tab_home": "ホーム",
+    "tab_spotify": "Spotify",
+    "status_ready": "オンライン",
+    "status_listening": "聞き取り中",
+    "status_speaking": "応答中",
+    "hint_prompt": "質問や指示を入力してください...",
+    "btn_listen": "音声",
+    "btn_send": "送信",
+    "smarthome_unconfigured_title": "スマートホーム未設定",
+    "smarthome_unconfigured_desc": "Home AssistantまたはMQTTが接続されていません。デバイスの同期と制御を行うにはdaqiao.tomlを設定してください。",
+    "spotify_unconfigured_title": "SPOTIFY未設定",
+    "spotify_unconfigured_desc": "Spotifyの認証情報が設定されていません。音楽を再生するにはdaqiao.tomlにclient_idとclient_secretを設定してください。",
+    "no_music": "再生停止中"
   }
 }

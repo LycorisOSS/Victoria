@@ -32,5 +32,21 @@
   },
   "greeting": {
     "welcome": "Xin chào, tôi là trợ lý ảo Daqiao."
+  },
+  "gui": {
+    "tab_assistant": "Trợ lý",
+    "tab_home": "Nhà",
+    "tab_spotify": "Spotify",
+    "status_ready": "TRỰC TUYẾN",
+    "status_listening": "LẮNG NGHE",
+    "status_speaking": "PHẢN HỒI",
+    "hint_prompt": "Nhập câu lệnh hoặc trò chuyện...",
+    "btn_listen": "Nghe",
+    "btn_send": "Gửi",
+    "smarthome_unconfigured_title": "CHƯA CẤU HÌNH NHÀ THÔNG MINH",
+    "smarthome_unconfigured_desc": "Chưa kết nối Home Assistant hoặc MQTT. Hãy cấu hình thông tin trong daqiao.toml để đồng bộ và điều khiển thiết bị.",
+    "spotify_unconfigured_title": "CHƯA CẤU HÌNH SPOTIFY",
+    "spotify_unconfigured_desc": "Chưa thiết lập Spotify credentials. Vui lòng thêm client_id và client_secret vào daqiao.toml để phát nhạc.",
+    "no_music": "Chưa phát nhạc"
   }
 }

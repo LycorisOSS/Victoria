@@ -32,5 +32,21 @@
   },
   "greeting": {
     "welcome": "Hello, I am Daqiao Smart Assistant."
+  },
+  "gui": {
+    "tab_assistant": "Assistant",
+    "tab_home": "Home",
+    "tab_spotify": "Spotify",
+    "status_ready": "ONLINE",
+    "status_listening": "LISTENING",
+    "status_speaking": "SPEAKING",
+    "hint_prompt": "Ask me anything or use voice...",
+    "btn_listen": "Listen",
+    "btn_send": "Send",
+    "smarthome_unconfigured_title": "SMART HOME NOT CONFIGURED",
+    "smarthome_unconfigured_desc": "Home Assistant or MQTT is not connected. Configure credentials in daqiao.toml to sync and control devices.",
+    "spotify_unconfigured_title": "SPOTIFY NOT CONFIGURED",
+    "spotify_unconfigured_desc": "Spotify credentials not set. Please add client_id and client_secret to daqiao.toml to play music.",
+    "no_music": "No track playing"
   }
 }
