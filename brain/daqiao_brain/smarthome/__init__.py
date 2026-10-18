@@ -8,6 +8,7 @@ from .client import (
     HomeAssistantClient,
     MockSmartHomeClient,
     MQTTClient,
+    UnconfiguredSmartHomeClient,
 )
 from .device import Device, DeviceType
 from .manager import SmartHomeManager
@@ -20,6 +21,7 @@ __all__ = [
     "MockSmartHomeClient",
     "HomeAssistantClient",
     "MQTTClient",
+    "UnconfiguredSmartHomeClient",
     "SmartHomeIntent",
     "SmartHomeIntentParser",
     "SmartHomeManager",

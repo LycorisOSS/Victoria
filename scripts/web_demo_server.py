@@ -68,67 +68,86 @@ HTML_PAGE = """<!DOCTYPE html>
       padding: 24px 16px;
     }
 
-    /* Hardware Chassis with Visible RGBY Halo */
-    .chassis {
+    /* Screen Wrapper with Edge Glow */
+    .screen-wrapper {
       position: relative;
       width: 480px;
       height: 480px;
-      display: flex;
-      align-items: center;
-      justify-content: center;
       margin-bottom: 24px;
-    }
-
-    .glow-ring {
-      position: absolute;
-      inset: -8px;
-      border-radius: 52px;
-      background: conic-gradient(
-        from 0deg,
-        #4285F4 0deg,
-        #EA4335 90deg,
-        #FBBC05 180deg,
-        #34A853 270deg,
-        #4285F4 360deg
-      );
-      filter: blur(14px);
-      opacity: 0.9;
-      animation: rotate-glow 4s linear infinite;
-      z-index: 1;
-      pointer-events: none;
-      transition: filter 0.3s ease, opacity 0.3s ease;
-    }
-
-    .glow-ring.listening {
-      opacity: 1;
-      filter: blur(22px);
-      animation-duration: 1.8s;
-    }
-
-    .glow-ring.speaking {
-      opacity: 1;
-      filter: blur(18px);
-      animation-duration: 2.6s;
-    }
-
-    @keyframes rotate-glow {
-      from { transform: rotate(0deg); }
-      to { transform: rotate(360deg); }
     }
 
     .screen {
       position: relative;
-      z-index: 2;
       width: 480px;
       height: 480px;
       background: var(--bg);
-      border: 1px solid #262626;
+      border: 1.5px solid #222222;
       border-radius: 44px;
       overflow: hidden;
       display: flex;
       flex-direction: column;
       padding: 24px;
-      box-shadow: inset 0 0 20px rgba(0, 0, 0, 0.8);
+      /* Edge Glow: clean perimeter glow hugging the edges of the OLED frame */
+      box-shadow: 0 0 16px rgba(66, 133, 244, 0.22),
+                  inset 0 0 16px rgba(66, 133, 244, 0.08);
+      transition: box-shadow 0.3s ease, border-color 0.3s ease;
+    }
+
+    /* Edge Glow active states */
+    .screen.listening {
+      border-color: rgba(66, 133, 244, 0.7);
+      box-shadow: 0 0 28px rgba(66, 133, 244, 0.55),
+                  0 0 55px rgba(52, 168, 83, 0.25),
+                  inset 0 0 24px rgba(66, 133, 244, 0.25);
+    }
+
+    .screen.speaking {
+      border-color: rgba(52, 168, 83, 0.7);
+      box-shadow: 0 0 28px rgba(52, 168, 83, 0.55),
+                  0 0 55px rgba(251, 188, 5, 0.25),
+                  inset 0 0 24px rgba(52, 168, 83, 0.2);
+    }
+
+    /* Ambient bottom edge lightbar */
+    .edge-glow-bar {
+      position: absolute;
+      bottom: 0;
+      left: 28px;
+      right: 28px;
+      height: 3px;
+      border-radius: 3px 3px 0 0;
+      background: linear-gradient(
+        90deg,
+        #4285F4 0%,
+        #4285F4 25%,
+        #EA4335 25%,
+        #EA4335 50%,
+        #FBBC05 50%,
+        #FBBC05 75%,
+        #34A853 75%,
+        #34A853 100%
+      );
+      box-shadow: 0 -2px 14px rgba(66, 133, 244, 0.8),
+                  0 -2px 20px rgba(52, 168, 83, 0.6);
+      opacity: 0.8;
+      transition: height 0.3s ease, opacity 0.3s ease, box-shadow 0.3s ease;
+      z-index: 10;
+      pointer-events: none;
+    }
+
+    .screen.listening .edge-glow-bar {
+      height: 5px;
+      opacity: 1;
+      box-shadow: 0 -4px 24px rgba(66, 133, 244, 1),
+                  0 -4px 32px rgba(234, 67, 53, 0.8),
+                  0 -4px 32px rgba(52, 168, 83, 0.9);
+    }
+
+    .screen.speaking .edge-glow-bar {
+      height: 4px;
+      opacity: 0.95;
+      box-shadow: 0 -3px 20px rgba(52, 168, 83, 0.9),
+                  0 -3px 28px rgba(251, 188, 5, 0.8);
     }
 
     /* Top Bar */
@@ -250,7 +269,7 @@ HTML_PAGE = """<!DOCTYPE html>
       max-width: 90%;
     }
 
-    /* Tab 1: Smart Home Devices (No Icons, Pure Industrial) */
+    /* Tab 1: Smart Home Devices */
     .devices-header {
       font-size: 11px;
       font-weight: 700;
@@ -329,87 +348,50 @@ HTML_PAGE = """<!DOCTYPE html>
       margin-top: 2px;
     }
 
-    /* Tab 2: Spotify (No Icons, Pure Industrial) */
+    /* Unconfigured Card Alert */
+    .unconfigured-card {
+      background: #101010;
+      border: 1px dashed #333333;
+      border-radius: 18px;
+      padding: 28px 20px;
+      text-align: center;
+      margin-top: 24px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .unconf-title {
+      font-size: 13px;
+      font-weight: 700;
+      color: #EA4335;
+      letter-spacing: 0.8px;
+    }
+
+    .unconf-desc {
+      font-size: 12px;
+      color: var(--text-muted);
+      line-height: 1.5;
+      max-width: 320px;
+    }
+
+    .unconf-code {
+      font-family: monospace;
+      font-size: 11px;
+      background: #181818;
+      border: 1px solid #282828;
+      padding: 5px 12px;
+      border-radius: 8px;
+      color: #aaa;
+      margin-top: 4px;
+    }
+
+    /* Tab 2: Spotify */
     .spotify-view {
       align-items: center;
       justify-content: center;
       text-align: center;
-    }
-
-    .vinyl-disc {
-      width: 110px;
-      height: 110px;
-      border-radius: 50%;
-      background: radial-gradient(circle, var(--spotify-green) 16%, #181818 18%, #262626 65%, #0f0f0f 100%);
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      margin-bottom: 16px;
-      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.8);
-      animation: spin-vinyl 10s linear infinite;
-      animation-play-state: paused;
-    }
-
-    .vinyl-disc.playing {
-      animation-play-state: running;
-      box-shadow: 0 8px 28px rgba(29, 185, 84, 0.35);
-    }
-
-    @keyframes spin-vinyl {
-      from { transform: rotate(0deg); }
-      to { transform: rotate(360deg); }
-    }
-
-    .vinyl-center {
-      width: 26px;
-      height: 26px;
-      background: #000;
-      border-radius: 50%;
-      border: 2px solid rgba(255, 255, 255, 0.3);
-    }
-
-    .track-title {
-      font-size: 16px;
-      font-weight: 600;
-      margin-bottom: 4px;
-    }
-
-    .track-artist {
-      font-size: 12px;
-      color: var(--text-muted);
-      margin-bottom: 16px;
-    }
-
-    .media-controls {
-      display: flex;
-      align-items: center;
-      gap: 12px;
-      margin-top: 6px;
-    }
-
-    .btn-ctrl {
-      background: rgba(255, 255, 255, 0.08);
-      border: 1px solid #333333;
-      color: #ffffff;
-      padding: 8px 14px;
-      border-radius: 12px;
-      font-size: 11px;
-      font-weight: 700;
-      letter-spacing: 0.8px;
-      cursor: pointer;
-      transition: all 0.2s;
-    }
-
-    .btn-ctrl:hover {
-      background: rgba(255, 255, 255, 0.16);
-    }
-
-    .btn-ctrl.btn-main {
-      background: var(--spotify-green);
-      color: #000000;
-      border-color: var(--spotify-green);
-      padding: 10px 20px;
-      font-size: 12px;
     }
 
     /* Bottom Input Console */
@@ -478,10 +460,10 @@ HTML_PAGE = """<!DOCTYPE html>
 </head>
 <body>
 
-  <!-- Chassis with Visible Glowing Halo -->
-  <div class="chassis">
-    <div class="glow-ring" id="glow"></div>
+  <!-- Screen Frame with Authentic Edge Glow -->
+  <div class="screen-wrapper">
     <div class="screen" id="screen">
+      <div class="edge-glow-bar"></div>
 
       <!-- Top Bar -->
       <div class="top-bar">
@@ -516,22 +498,13 @@ HTML_PAGE = """<!DOCTYPE html>
 
       <!-- Tab 2: Spotify Player -->
       <div class="view-container spotify-view" id="tab-2">
-        <div class="vinyl-disc" id="vinyl">
-          <div class="vinyl-center"></div>
-        </div>
-        <div class="track-title" id="track-title">CHƯA CẤU HÌNH</div>
-        <div class="track-artist" id="track-artist">Thêm Client ID & Secret trong daqiao.toml</div>
-        <div class="media-controls">
-          <button class="btn-ctrl" onclick="mediaAction('prev')">PREV</button>
-          <button class="btn-ctrl btn-main" id="play-btn" onclick="mediaAction('toggle')">PLAY</button>
-          <button class="btn-ctrl" onclick="mediaAction('next')">NEXT</button>
-        </div>
+        <div id="spotify-container" style="width: 100%;"></div>
       </div>
 
     </div>
   </div>
 
-  <!-- Interactive Console (No Emojis) -->
+  <!-- Interactive Console -->
   <div class="interaction-panel">
     <div class="input-row">
       <input type="text" id="query-input" placeholder="Nhập câu lệnh voice..." onkeydown="if(event.key==='Enter') sendQuery()">
@@ -543,7 +516,6 @@ HTML_PAGE = """<!DOCTYPE html>
       <div class="chip" onclick="ask('Nhiệt độ hiện tại là bao nhiêu')">Nhiệt độ phòng</div>
       <div class="chip" onclick="ask('Phát nhạc lofi')">Phát nhạc lofi</div>
       <div class="chip" onclick="ask('Dừng phát nhạc')">Dừng phát nhạc</div>
-      <div class="chip" onclick="ask('Chuyển bài tiếp theo')">Chuyển bài</div>
       <div class="chip" onclick="ask('Mấy giờ rồi')">Mấy giờ rồi</div>
       <div class="chip" onclick="ask('Bạn là ai')">Giới thiệu</div>
       <div class="chip" onclick="ask('Turn on living room light')">Turn on light</div>
@@ -552,7 +524,6 @@ HTML_PAGE = """<!DOCTYPE html>
 
   <script>
     let currentTab = 0;
-    let isPlaying = false;
 
     function switchTab(index) {
       currentTab = index;
@@ -575,8 +546,8 @@ HTML_PAGE = """<!DOCTYPE html>
       if (!q) return;
 
       switchTab(0);
-      const glow = document.getElementById('glow');
-      glow.className = 'glow-ring listening';
+      const scr = document.getElementById('screen');
+      scr.className = 'screen listening';
       document.getElementById('query-disp').textContent = `"${q}"`;
       document.getElementById('resp-disp').textContent = 'Đang xử lý...';
 
@@ -588,7 +559,7 @@ HTML_PAGE = """<!DOCTYPE html>
         });
         const data = await res.json();
 
-        glow.className = 'glow-ring speaking';
+        scr.className = 'screen speaking';
         document.getElementById('resp-disp').textContent = data.response;
 
         if ('speechSynthesis' in window) {
@@ -600,11 +571,11 @@ HTML_PAGE = """<!DOCTYPE html>
         refreshState();
 
         setTimeout(() => {
-          glow.className = 'glow-ring';
+          scr.className = 'screen';
         }, 3500);
       } catch (err) {
         document.getElementById('resp-disp').textContent = 'Lỗi kết nối tới trợ lý ảo.';
-        glow.className = 'glow-ring';
+        scr.className = 'screen';
       }
       input.value = '';
     }
@@ -618,58 +589,62 @@ HTML_PAGE = """<!DOCTYPE html>
       refreshState();
     }
 
-    async function mediaAction(act) {
-      await fetch('/api/media/action', {
-        method: 'POST',
-        headers: {'Content-Type': 'application/json'},
-        body: JSON.stringify({action: act})
-      });
-      refreshState();
-    }
-
     async function refreshState() {
       try {
         const res = await fetch('/api/state');
         const data = await res.json();
 
+        // 1. Render Smart Home
         const grid = document.getElementById('devices-list');
         grid.innerHTML = '';
-        data.devices.forEach(dev => {
-          const on = dev.state === 'on' || dev.state === 'unlocked';
-          const card = document.createElement('div');
-          card.className = `device-card ${on ? 'on' : ''}`;
-          card.onclick = () => toggleDevice(dev.id);
-
-          const typeName = (dev.device_type || 'device').replace('DeviceType.', '');
-          const statusText = dev.device_type === 'sensor' ? (dev.state + '°C') : (on ? 'ON' : 'OFF');
-
-          card.innerHTML = `
-            <div class="dev-top">
-              <span class="dev-type-badge">${typeName}</span>
-              <span class="dev-pill">${statusText}</span>
-            </div>
-            <div>
-              <div class="dev-name">${dev.name}</div>
-              <div class="dev-detail">${dev.room || 'Default Room'}</div>
+        if (!data.smarthome_configured || !data.devices || data.devices.length === 0) {
+          grid.innerHTML = `
+            <div class="unconfigured-card" style="grid-column: 1 / -1;">
+              <div class="unconf-title">CHƯA CẤU HÌNH NHÀ THÔNG MINH</div>
+              <div class="unconf-desc">Chưa kết nối Home Assistant hoặc MQTT. Hãy cấu hình thông tin trong daqiao.toml để đồng bộ và điều khiển thiết bị.</div>
+              <div class="unconf-code">[smarthome] provider = "homeassistant"</div>
             </div>
           `;
-          grid.appendChild(card);
-        });
-
-        const pb = data.playback;
-        isPlaying = pb.is_playing;
-        if (!pb.is_configured) {
-          document.getElementById('track-title').textContent = 'CHƯA CẤU HÌNH';
-          document.getElementById('track-artist').textContent = 'Thêm Client ID & Secret trong daqiao.toml';
-          document.getElementById('play-btn').textContent = 'UNCONFIGURED';
-          document.getElementById('play-btn').style.opacity = '0.5';
-          document.getElementById('vinyl').className = 'vinyl-disc';
         } else {
-          document.getElementById('track-title').textContent = pb.current_track ? pb.current_track.title : 'Chưa phát nhạc';
-          document.getElementById('track-artist').textContent = pb.current_track ? pb.current_track.artist : 'Spotify';
-          document.getElementById('play-btn').textContent = isPlaying ? 'PAUSE' : 'PLAY';
-          document.getElementById('play-btn').style.opacity = '1';
-          document.getElementById('vinyl').className = `vinyl-disc ${isPlaying ? 'playing' : ''}`;
+          data.devices.forEach(dev => {
+            const on = dev.state === 'on' || dev.state === 'unlocked';
+            const card = document.createElement('div');
+            card.className = `device-card ${on ? 'on' : ''}`;
+            card.onclick = () => toggleDevice(dev.id);
+
+            const typeName = (dev.device_type || 'device').replace('DeviceType.', '');
+            const statusText = dev.device_type === 'sensor' ? (dev.state + '°C') : (on ? 'ON' : 'OFF');
+
+            card.innerHTML = `
+              <div class="dev-top">
+                <span class="dev-type-badge">${typeName}</span>
+                <span class="dev-pill">${statusText}</span>
+              </div>
+              <div>
+                <div class="dev-name">${dev.name}</div>
+                <div class="dev-detail">${dev.room || 'Default Room'}</div>
+              </div>
+            `;
+            grid.appendChild(card);
+          });
+        }
+
+        // 2. Render Spotify
+        const spCont = document.getElementById('spotify-container');
+        const pb = data.playback;
+        if (!pb.is_configured) {
+          spCont.innerHTML = `
+            <div class="unconfigured-card">
+              <div class="unconf-title">CHƯA CẤU HÌNH SPOTIFY</div>
+              <div class="unconf-desc">Chưa thiết lập Spotify credentials. Vui lòng thêm client_id và client_secret vào daqiao.toml để phát nhạc.</div>
+              <div class="unconf-code">[spotify] client_id = "..."</div>
+            </div>
+          `;
+        } else {
+          spCont.innerHTML = `
+            <div style="font-size: 15px; font-weight: 600; margin-bottom: 4px;">${pb.current_track ? pb.current_track.title : 'Chưa phát nhạc'}</div>
+            <div style="font-size: 12px; color: var(--text-muted); margin-bottom: 16px;">${pb.current_track ? pb.current_track.artist : 'Spotify'}</div>
+          `;
         }
       } catch (e) {
         console.error(e);
@@ -694,6 +669,7 @@ class WebDemoHandler(http.server.BaseHTTPRequestHandler):
             devices = [d.to_dict() for d in sh_manager.list_devices()]
             playback = sp_client.get_playback_state().to_dict()
             payload = {
+                "smarthome_configured": sh_manager.is_configured,
                 "devices": devices,
                 "playback": playback,
             }
@@ -730,7 +706,7 @@ class WebDemoHandler(http.server.BaseHTTPRequestHandler):
 
         elif self.path == "/api/device/toggle":
             dev_id = data.get("id")
-            if dev_id:
+            if dev_id and sh_manager.is_configured:
                 dev = sh_manager.get_device(dev_id)
                 if dev:
                     next_st = "off" if dev.state == "on" else "on"
@@ -752,15 +728,16 @@ class WebDemoHandler(http.server.BaseHTTPRequestHandler):
 
         elif self.path == "/api/media/action":
             act = data.get("action")
-            if act == "toggle":
-                if sp_client.get_playback_state().is_playing:
-                    sp_client.pause()
-                else:
-                    sp_client.resume()
-            elif act == "next":
-                sp_client.next_track()
-            elif act == "prev":
-                sp_client.previous_track()
+            if sp_client.is_configured:
+                if act == "toggle":
+                    if sp_client.get_playback_state().is_playing:
+                        sp_client.pause()
+                    else:
+                        sp_client.resume()
+                elif act == "next":
+                    sp_client.next_track()
+                elif act == "prev":
+                    sp_client.previous_track()
             self.send_response(200)
             self.send_header("Content-Type", "application/json")
             self.end_headers()

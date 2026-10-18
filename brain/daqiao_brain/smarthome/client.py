@@ -16,6 +16,10 @@ logger = logging.getLogger(__name__)
 
 
 class BaseSmartHomeClient(ABC):
+    @property
+    def is_configured(self) -> bool:
+        return True
+
     @abstractmethod
     def list_devices(self) -> List[Device]:
         pass
@@ -27,6 +31,23 @@ class BaseSmartHomeClient(ABC):
     @abstractmethod
     def set_state(self, device_id: str, state: str, **kwargs: Any) -> bool:
         pass
+
+
+class UnconfiguredSmartHomeClient(BaseSmartHomeClient):
+    """Fallback client when smart home integration is not configured."""
+
+    @property
+    def is_configured(self) -> bool:
+        return False
+
+    def list_devices(self) -> List[Device]:
+        return []
+
+    def get_device(self, device_id: str) -> Optional[Device]:
+        return None
+
+    def set_state(self, device_id: str, state: str, **kwargs: Any) -> bool:
+        return False
 
 
 class MockSmartHomeClient(BaseSmartHomeClient):
@@ -111,6 +132,10 @@ class HomeAssistantClient(BaseSmartHomeClient):
             "Content-Type": "application/json",
         }
 
+    @property
+    def is_configured(self) -> bool:
+        return bool(self.token)
+
     def _request(
         self, endpoint: str, data: Optional[Dict[str, Any]] = None, method: str = "GET"
     ) -> Optional[Any]:
@@ -190,6 +215,10 @@ class MQTTClient(BaseSmartHomeClient):
         self.port = port
         self.topic_prefix = topic_prefix.rstrip("/")
         self._cache: Dict[str, Device] = {}
+
+    @property
+    def is_configured(self) -> bool:
+        return bool(self.host and self.host not in ("", "none"))
 
     def list_devices(self) -> List[Device]:
         return list(self._cache.values())

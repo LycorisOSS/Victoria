@@ -7,7 +7,7 @@ import logging
 from typing import List, Optional
 
 from ..db import AssistantDB
-from .client import BaseSmartHomeClient, MockSmartHomeClient
+from .client import BaseSmartHomeClient, UnconfiguredSmartHomeClient
 from .device import Device
 from .parser import SmartHomeIntent
 
@@ -22,12 +22,16 @@ class SmartHomeManager:
         client: Optional[BaseSmartHomeClient] = None,
         db: Optional[AssistantDB] = None,
     ) -> None:
-        self.client = client or MockSmartHomeClient()
+        self.client = client or UnconfiguredSmartHomeClient()
         self.db = db
         self._sync_to_db()
 
+    @property
+    def is_configured(self) -> bool:
+        return self.client.is_configured
+
     def _sync_to_db(self) -> None:
-        if not self.db:
+        if not self.db or not self.is_configured:
             return
         devices = self.client.list_devices()
         for d in devices:
@@ -49,6 +53,14 @@ class SmartHomeManager:
     def execute_intent(
         self, intent: SmartHomeIntent, lang: str = "vi"
     ) -> tuple[bool, str]:
+        if not self.is_configured:
+            msg = (
+                "Nhà thông minh chưa được cấu hình. Vui lòng thiết lập kết nối Home Assistant hoặc MQTT trong daqiao.toml."
+                if lang == "vi"
+                else "Smart home is not configured. Please configure Home Assistant or MQTT in daqiao.toml."
+            )
+            return False, msg
+
         device_id = intent.device_id
         if not device_id:
             msg = (

@@ -20,13 +20,12 @@ from .llm import (
 )
 from .smarthome import (
     HomeAssistantClient,
-    MockSmartHomeClient,
     MQTTClient,
     SmartHomeManager,
+    UnconfiguredSmartHomeClient,
 )
 from .speech import create_stt_engine, create_tts_engine
 from .spotify import (
-    MockSpotifyClient,
     SpotifyWebClient,
     UnconfiguredSpotifyClient,
 )
@@ -107,18 +106,30 @@ def build_engine(
         router.add_provider(MockLocalProvider())
 
     # Smart Home Client
-    if config and config.smarthome.provider == "homeassistant":
-        sh_client = HomeAssistantClient(
-            url=config.smarthome.ha_url, token=config.smarthome.ha_token
-        )
-    elif config and config.smarthome.provider == "mqtt":
+    ha_token = (
+        (config.smarthome.ha_token if config else "")
+        or os.environ.get("HASS_TOKEN", "")
+        or os.environ.get("HOMEASSISTANT_TOKEN", "")
+    )
+    ha_url = (config.smarthome.ha_url if config else "") or os.environ.get(
+        "HASS_URL", "http://localhost:8123"
+    )
+    mqtt_host = (config.smarthome.mqtt_host if config else "") or os.environ.get(
+        "MQTT_HOST", ""
+    )
+
+    if config and config.smarthome.provider == "homeassistant" and ha_token:
+        sh_client = HomeAssistantClient(base_url=ha_url, token=ha_token)
+    elif config and config.smarthome.provider == "mqtt" and mqtt_host:
         sh_client = MQTTClient(
-            host=config.smarthome.mqtt_host,
-            port=config.smarthome.mqtt_port,
-            topic_prefix=config.smarthome.mqtt_topic_prefix,
+            host=mqtt_host,
+            port=config.smarthome.mqtt_port if config else 1883,
+            topic_prefix=config.smarthome.mqtt_topic_prefix
+            if config
+            else "daqiao/home",
         )
     else:
-        sh_client = MockSmartHomeClient()
+        sh_client = UnconfiguredSmartHomeClient()
     sh_manager = SmartHomeManager(client=sh_client, db=db)
 
     # Spotify Client
@@ -141,8 +152,6 @@ def build_engine(
         )
     elif spotify_token:
         sp_client = SpotifyWebClient(access_token=spotify_token)
-    elif os.environ.get("DAQIAO_SPOTIFY_MOCK"):
-        sp_client = MockSpotifyClient(configured=True)
     else:
         sp_client = UnconfiguredSpotifyClient()
 

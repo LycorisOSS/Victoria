@@ -14,6 +14,7 @@ from daqiao_brain.smarthome import (
     MockSmartHomeClient,
     SmartHomeIntentParser,
     SmartHomeManager,
+    UnconfiguredSmartHomeClient,
 )
 
 
@@ -109,6 +110,25 @@ class TestSmartHome(unittest.TestCase):
         res_sensor = engine.process_query("nhiệt độ bây giờ là bao nhiêu")
         self.assertEqual(res_sensor.source, "hook")
         self.assertIn("26.5°C", res_sensor.response)
+
+    def test_unconfigured_smarthome_flow(self):
+        unconf_client = UnconfiguredSmartHomeClient()
+        self.assertFalse(unconf_client.is_configured)
+        self.assertEqual(len(unconf_client.list_devices()), 0)
+
+        manager = SmartHomeManager(client=unconf_client, db=self.db)
+        self.assertFalse(manager.is_configured)
+
+        router = MultiProviderRouter([MockLocalProvider()])
+        engine = AssistantEngine(db=self.db, router=router, smarthome_manager=manager)
+
+        res_vi = engine.process_query("bật đèn phòng khách")
+        self.assertEqual(res_vi.source, "hook")
+        self.assertIn("chưa được cấu hình", res_vi.response)
+
+        res_en = engine.process_query("turn on the light")
+        self.assertEqual(res_en.source, "hook")
+        self.assertIn("not configured", res_en.response)
 
 
 if __name__ == "__main__":
