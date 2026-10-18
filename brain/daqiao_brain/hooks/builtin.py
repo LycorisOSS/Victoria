@@ -9,6 +9,7 @@ import re
 import time
 from typing import Any, Dict
 
+from ..db import normalize_query
 from .base import BaseHook, HookResult
 
 
@@ -19,22 +20,53 @@ class TimeHook(BaseHook):
 
     def can_handle(self, query: str) -> bool:
         q = query.lower()
+        folded = normalize_query(query, strip_diacritics=True)
         patterns = [
             r"\b(what('s| is) the time)\b",
             r"\b(current time)\b",
             r"\b(what time is it)\b",
             r"\b(today('s| is) date)\b",
             r"\b(what day is it)\b",
+            r"\b(may gio)\b",
+            r"\b(ngay may)\b",
+            r"\b(thu may)\b",
         ]
-        return any(re.search(p, q) for p in patterns)
+        return any(re.search(p, q) for p in patterns) or any(
+            re.search(p, folded) for p in patterns
+        )
 
     def execute(self, query: str, context: Dict[str, Any]) -> HookResult:
         now = datetime.datetime.now()
-        q = query.lower()
-        if "date" in q or "day" in q:
-            resp = now.strftime("Today is %A, %B %d, %Y.")
+        folded = normalize_query(query, strip_diacritics=True)
+        is_vi = (
+            any(k in folded for k in ["may gio", "ngay may", "thu may", "hom nay"])
+            or context.get("language") == "vi"
+        )
+
+        if "date" in folded or "day" in folded or "ngay" in folded or "thu" in folded:
+            if is_vi:
+                days = [
+                    "Thứ Hai",
+                    "Thứ Ba",
+                    "Thứ Tư",
+                    "Thứ Năm",
+                    "Thứ Sáu",
+                    "Thứ Bảy",
+                    "Chủ Nhật",
+                ]
+                day_str = days[now.weekday()]
+                resp = f"Hôm nay là {day_str}, ngày {now.day} tháng {now.month} năm {now.year}."
+            else:
+                resp = now.strftime("Today is %A, %B %d, %Y.")
         else:
-            resp = now.strftime("The current time is %I:%M %p.")
+            if is_vi:
+                period = (
+                    "sáng" if now.hour < 12 else ("chiều" if now.hour < 18 else "tối")
+                )
+                h12 = now.hour % 12 or 12
+                resp = f"Bây giờ là {h12}:{now.minute:02d} {period}."
+            else:
+                resp = now.strftime("The current time is %I:%M %p.")
         return HookResult(handled=True, response=resp)
 
 
@@ -45,18 +77,29 @@ class SystemInfoHook(BaseHook):
 
     def can_handle(self, query: str) -> bool:
         q = query.lower()
-        return any(
-            phrase in q
-            for phrase in [
-                "system status",
-                "device info",
-                "what platform",
-                "hardware status",
-            ]
-        )
+        folded = normalize_query(query, strip_diacritics=True)
+        phrases = [
+            "system status",
+            "device info",
+            "what platform",
+            "hardware status",
+            "thong tin he thong",
+            "trang thai he thong",
+            "trang thai thiet bi",
+        ]
+        return any(p in q or p in folded for p in phrases)
 
     def execute(self, query: str, context: Dict[str, Any]) -> HookResult:
-        info = f"Running on {platform.system()} ({platform.machine()}), node {platform.node()}."
+        folded = normalize_query(query, strip_diacritics=True)
+        is_vi = (
+            "he thong" in folded
+            or "thiet bi" in folded
+            or context.get("language") == "vi"
+        )
+        if is_vi:
+            info = f"Hệ thống đang chạy trên {platform.system()} ({platform.machine()}), nút {platform.node()}."
+        else:
+            info = f"Running on {platform.system()} ({platform.machine()}), node {platform.node()}."
         return HookResult(
             handled=True,
             response=info,

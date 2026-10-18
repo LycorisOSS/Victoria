@@ -12,6 +12,7 @@ from .builtin import (
     TimeHook,
     UserNameHook,
 )
+from .smarthome import SmartHomeHook, detect_language
 
 __all__ = [
     "BaseHook",
@@ -23,4 +24,6 @@ __all__ = [
     "NoteHook",
     "AlarmHook",
     "UserNameHook",
+    "SmartHomeHook",
+    "detect_language",
 ]

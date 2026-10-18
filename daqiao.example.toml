@@ -60,3 +60,20 @@ language = "vi"                # "vi" for Vietnamese, "en" for English
 # Screen dimensions and orientation for flutter-pi DRM/KMS
 dimensions = "480,480"
 orientation = 0
+
+[smarthome]
+# Smart home integration mode: "mock" (offline demo), "homeassistant", or "mqtt"
+provider = "mock"
+ha_url = "http://localhost:8123"
+ha_token = ""                      # Home Assistant Long-Lived Access Token
+mqtt_host = "localhost"
+mqtt_port = 1883
+mqtt_topic_prefix = "daqiao/home"
+
+[spotify]
+# Spotify Connect & Web API integration
+client_id = ""                     # Spotify Developer Dashboard Client ID
+client_secret = ""                 # Spotify Developer Dashboard Client Secret
+redirect_uri = "http://localhost:8888/callback"
+device_name = "Daqiao Speaker"     # Target Spotify Connect playback device
+mock_mode = true                   # Set false when using active Spotify credentials

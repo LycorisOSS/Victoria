@@ -84,6 +84,25 @@ class SpeechConfig:
 
 
 @dataclass
+class SmartHomeConfig:
+    provider: str = "mock"  # "mock", "homeassistant", "mqtt"
+    ha_url: str = "http://localhost:8123"
+    ha_token: str = ""
+    mqtt_host: str = "localhost"
+    mqtt_port: int = 1883
+    mqtt_topic_prefix: str = "daqiao/home"
+
+
+@dataclass
+class SpotifyConfig:
+    client_id: str = ""
+    client_secret: str = ""
+    redirect_uri: str = "http://localhost:8888/callback"
+    device_name: str = "Daqiao Speaker"
+    mock_mode: bool = True
+
+
+@dataclass
 class AppConfig:
     daemon: DaemonConfig = field(default_factory=DaemonConfig)
     audio: AudioConfig = field(default_factory=AudioConfig)
@@ -92,6 +111,8 @@ class AppConfig:
     providers: ProvidersConfig = field(default_factory=ProvidersConfig)
     gui: GuiConfig = field(default_factory=GuiConfig)
     speech: SpeechConfig = field(default_factory=SpeechConfig)
+    smarthome: SmartHomeConfig = field(default_factory=SmartHomeConfig)
+    spotify: SpotifyConfig = field(default_factory=SpotifyConfig)
 
     @classmethod
     def find_and_load(cls, explicit_path: Optional[str] = None) -> "AppConfig":
@@ -131,6 +152,8 @@ class AppConfig:
         providers_data = data.get("providers", {})
         gui_data = data.get("gui", {})
         speech_data = data.get("speech", {})
+        smarthome_data = data.get("smarthome", {})
+        spotify_data = data.get("spotify", {})
 
         gemini_data = providers_data.get("gemini", {})
         openai_data = providers_data.get("openai", {})
@@ -184,5 +207,24 @@ class AppConfig:
                 tts_engine=speech_data.get("tts_engine", "piper"),
                 tts_model_path=speech_data.get("tts_model_path", ""),
                 language=speech_data.get("language", "vi"),
+            ),
+            smarthome=SmartHomeConfig(
+                provider=smarthome_data.get("provider", "mock"),
+                ha_url=smarthome_data.get("ha_url", "http://localhost:8123"),
+                ha_token=smarthome_data.get("ha_token", ""),
+                mqtt_host=smarthome_data.get("mqtt_host", "localhost"),
+                mqtt_port=int(smarthome_data.get("mqtt_port", 1883)),
+                mqtt_topic_prefix=smarthome_data.get(
+                    "mqtt_topic_prefix", "daqiao/home"
+                ),
+            ),
+            spotify=SpotifyConfig(
+                client_id=spotify_data.get("client_id", ""),
+                client_secret=spotify_data.get("client_secret", ""),
+                redirect_uri=spotify_data.get(
+                    "redirect_uri", "http://localhost:8888/callback"
+                ),
+                device_name=spotify_data.get("device_name", "Daqiao Speaker"),
+                mock_mode=spotify_data.get("mock_mode", True),
             ),
         )

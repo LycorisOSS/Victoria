@@ -3,6 +3,7 @@
 # SPDX-License-Identifier: Apache-2.0
 #
 
+import json
 import re
 import sqlite3
 import time
@@ -10,7 +11,7 @@ import unicodedata
 from dataclasses import dataclass
 from difflib import SequenceMatcher
 from pathlib import Path
-from typing import Optional
+from typing import Any, Dict, List, Optional
 
 
 @dataclass
@@ -37,20 +38,19 @@ def normalize_query(query: str, strip_diacritics: bool = False) -> str:
 class AssistantDB:
     def __init__(self, db_path: str | Path = "daqiao.db"):
         self.db_path = str(db_path)
-        self._mem_conn: Optional[sqlite3.Connection] = None
-        if self.db_path == ":memory:":
-            self._mem_conn = sqlite3.connect(":memory:", check_same_thread=False)
-            self._mem_conn.row_factory = sqlite3.Row
+        self._conn = sqlite3.connect(self.db_path, check_same_thread=False)
+        self._conn.row_factory = sqlite3.Row
+        if self.db_path != ":memory:":
+            self._conn.execute("PRAGMA journal_mode = WAL")
+            self._conn.execute("PRAGMA synchronous = NORMAL")
         self._init_db()
 
     def _connect(self) -> sqlite3.Connection:
-        if self._mem_conn is not None:
-            return self._mem_conn
-        conn = sqlite3.connect(self.db_path)
-        conn.row_factory = sqlite3.Row
-        conn.execute("PRAGMA journal_mode = WAL")
-        conn.execute("PRAGMA synchronous = NORMAL")
-        return conn
+        return self._conn
+
+    def close(self) -> None:
+        if self._conn:
+            self._conn.close()
 
     def _init_db(self) -> None:
         with self._connect() as conn:
@@ -114,6 +114,27 @@ class AssistantDB:
 
                 CREATE INDEX IF NOT EXISTS idx_notes_status
                 ON notes(status, created_at);
+
+                CREATE TABLE IF NOT EXISTS smarthome_devices (
+                    id TEXT PRIMARY KEY,
+                    name TEXT NOT NULL,
+                    device_type TEXT NOT NULL,
+                    state TEXT NOT NULL,
+                    room TEXT NOT NULL,
+                    attributes_json TEXT NOT NULL DEFAULT '{}',
+                    updated_at REAL NOT NULL
+                );
+
+                CREATE TABLE IF NOT EXISTS smarthome_events (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    device_id TEXT NOT NULL,
+                    action TEXT NOT NULL,
+                    source TEXT NOT NULL,
+                    created_at REAL NOT NULL
+                );
+
+                CREATE INDEX IF NOT EXISTS idx_smarthome_events_time
+                ON smarthome_events(created_at DESC);
                 """
             )
 
@@ -128,12 +149,32 @@ class AssistantDB:
             ("what is your name", "My name is Daqiao.", "identity"),
             (
                 "what can you do",
-                "I can answer questions, check the time, set timers, take notes, and run local skills.",
+                "I can answer questions, check the time, set timers, take notes, and control smart home devices.",
                 "capabilities",
             ),
             (
                 "help",
-                "Ask questions, set timers, take notes, or check system status.",
+                "Ask questions, set timers, take notes, control smart home devices, or play music.",
+                "general",
+            ),
+            (
+                "ban la ai",
+                "Tôi là Daqiao, trợ lý ảo nhà thông minh nguồn mở.",
+                "identity",
+            ),
+            (
+                "ai tao ra ban",
+                "Tôi được phát triển bởi Vũ Tuấn Anh trong đề tài nghiên cứu tốt nghiệp.",
+                "identity",
+            ),
+            (
+                "ban co the lam gi",
+                "Tôi có thể điều khiển thiết bị nhà thông minh, phát nhạc, hẹn giờ, và trả lời câu hỏi.",
+                "capabilities",
+            ),
+            (
+                "giup do",
+                "Bạn có thể yêu cầu bật tắt đèn, kiểm tra nhiệt độ, phát nhạc, hoặc xem giờ.",
                 "general",
             ),
         ]
@@ -482,3 +523,101 @@ class AssistantDB:
         with self._connect() as conn:
             cursor = conn.execute("DELETE FROM notes WHERE id = ?", (note_id,))
             return cursor.rowcount > 0
+
+    # --- Smart Home Devices & Events ---
+    def upsert_device(
+        self,
+        device_id: str,
+        name: str,
+        device_type: str,
+        state: str,
+        room: str = "general",
+        attributes: Optional[Dict[str, Any]] = None,
+    ) -> None:
+        now = time.time()
+        attrs_str = json.dumps(attributes or {})
+        with self._connect() as conn:
+            conn.execute(
+                """
+                INSERT INTO smarthome_devices (id, name, device_type, state, room, attributes_json, updated_at)
+                VALUES (?, ?, ?, ?, ?, ?, ?)
+                ON CONFLICT(id) DO UPDATE SET
+                    name = excluded.name,
+                    device_type = excluded.device_type,
+                    state = excluded.state,
+                    room = excluded.room,
+                    attributes_json = excluded.attributes_json,
+                    updated_at = excluded.updated_at
+                """,
+                (device_id, name, device_type, state, room, attrs_str, now),
+            )
+
+    def get_device(self, device_id: str) -> Optional[dict]:
+        with self._connect() as conn:
+            row = conn.execute(
+                """
+                SELECT id, name, device_type, state, room, attributes_json, updated_at
+                FROM smarthome_devices
+                WHERE id = ?
+                """,
+                (device_id,),
+            ).fetchone()
+            if not row:
+                return None
+            res = dict(row)
+            try:
+                res["attributes"] = json.loads(res.pop("attributes_json", "{}"))
+            except Exception:
+                res["attributes"] = {}
+            return res
+
+    def list_devices(
+        self, room: Optional[str] = None, device_type: Optional[str] = None
+    ) -> List[dict]:
+        with self._connect() as conn:
+            query = "SELECT id, name, device_type, state, room, attributes_json, updated_at FROM smarthome_devices WHERE 1=1"
+            params: list[Any] = []
+            if room:
+                query += " AND room = ?"
+                params.append(room)
+            if device_type:
+                query += " AND device_type = ?"
+                params.append(device_type)
+            query += " ORDER BY room ASC, name ASC"
+            rows = conn.execute(query, tuple(params)).fetchall()
+            results = []
+            for r in rows:
+                item = dict(r)
+                try:
+                    item["attributes"] = json.loads(item.pop("attributes_json", "{}"))
+                except Exception:
+                    item["attributes"] = {}
+                results.append(item)
+            return results
+
+    def log_smarthome_event(
+        self, device_id: str, action: str, source: str = "voice"
+    ) -> int:
+        now = time.time()
+        with self._connect() as conn:
+            cur = conn.execute(
+                """
+                INSERT INTO smarthome_events (device_id, action, source, created_at)
+                VALUES (?, ?, ?, ?)
+                """,
+                (device_id, action, source, now),
+            )
+            return cur.lastrowid or 0
+
+    def get_recent_smarthome_events(self, limit: int = 20) -> List[dict]:
+        with self._connect() as conn:
+            rows = conn.execute(
+                """
+                SELECT id, device_id, action, source, created_at
+                FROM smarthome_events
+                ORDER BY id DESC
+                LIMIT ?
+                """,
+                (limit,),
+            ).fetchall()
+            return [dict(r) for r in rows]
