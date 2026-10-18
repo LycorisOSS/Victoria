@@ -25,7 +25,11 @@ from .smarthome import (
     SmartHomeManager,
 )
 from .speech import create_stt_engine, create_tts_engine
-from .spotify import MockSpotifyClient, SpotifyWebClient
+from .spotify import (
+    MockSpotifyClient,
+    SpotifyWebClient,
+    UnconfiguredSpotifyClient,
+)
 
 
 def build_engine(
@@ -118,14 +122,29 @@ def build_engine(
     sh_manager = SmartHomeManager(client=sh_client, db=db)
 
     # Spotify Client
-    if config and not config.spotify.mock_mode and config.spotify.client_id:
-        sp_client = SpotifyWebClient(
-            client_id=config.spotify.client_id,
-            client_secret=config.spotify.client_secret,
-            redirect_uri=config.spotify.redirect_uri,
+    spotify_client_id = (config.spotify.client_id if config else "") or os.environ.get(
+        "SPOTIFY_CLIENT_ID", ""
+    )
+    spotify_client_secret = (
+        config.spotify.client_secret if config else ""
+    ) or os.environ.get("SPOTIFY_CLIENT_SECRET", "")
+    spotify_token = os.environ.get("SPOTIFY_ACCESS_TOKEN", "")
+
+    if spotify_client_id and spotify_client_secret:
+        redirect_uri = (
+            config.spotify.redirect_uri if config else "http://localhost:8888/callback"
         )
+        sp_client = SpotifyWebClient(
+            client_id=spotify_client_id,
+            client_secret=spotify_client_secret,
+            redirect_uri=redirect_uri,
+        )
+    elif spotify_token:
+        sp_client = SpotifyWebClient(access_token=spotify_token)
+    elif os.environ.get("DAQIAO_SPOTIFY_MOCK"):
+        sp_client = MockSpotifyClient(configured=True)
     else:
-        sp_client = MockSpotifyClient()
+        sp_client = UnconfiguredSpotifyClient()
 
     return AssistantEngine(
         db=db,

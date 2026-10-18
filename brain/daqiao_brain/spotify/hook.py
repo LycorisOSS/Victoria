@@ -31,6 +31,19 @@ class SpotifyHook(BaseHook):
             return HookResult(handled=False)
 
         lang = context.get("language") or detect_language(query)
+
+        if not self.client.is_configured:
+            reply = (
+                "Spotify chưa được cấu hình. Vui lòng thiết lập thông tin Spotify trong cài đặt."
+                if lang == "vi"
+                else "Spotify is not configured. Please set your Spotify credentials in daqiao.toml."
+            )
+            return HookResult(
+                handled=True,
+                response=reply,
+                data={"status": "not_configured"},
+            )
+
         action = intent.action
         success = False
         reply = ""

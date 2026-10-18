@@ -119,13 +119,9 @@ class SpotifyIntentParser:
         ]
         for p in play_prefixes:
             if folded.startswith(p) or f" {p}" in folded:
-                sub = re.sub(
-                    r"^.*?(phat bai hat|phat bai|phat nhac|bat bai hat|bat bai|bat nhac|play song|play track|play music|play)\s*",
-                    "",
-                    folded,
-                ).strip()
-                return SpotifyIntent(
-                    action="play", query=sub if sub else None, raw_query=text
-                )
+                idx = folded.find(p)
+                raw_sub = text[idx + len(p) :].strip() if idx != -1 else ""
+                sub = raw_sub if raw_sub else None
+                return SpotifyIntent(action="play", query=sub, raw_query=text)
 
         return None

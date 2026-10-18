@@ -11,6 +11,7 @@ from daqiao_brain.spotify import (
     MockSpotifyClient,
     SpotifyHook,
     SpotifyIntentParser,
+    UnconfiguredSpotifyClient,
 )
 
 
@@ -119,6 +120,36 @@ class TestSpotifyIntegration(unittest.TestCase):
         res_next_en = engine.process_query("next song")
         self.assertEqual(res_next_en.source, "hook")
         self.assertIn("Skipped", res_next_en.response)
+
+    def test_unconfigured_spotify_flow(self):
+        unconf_client = UnconfiguredSpotifyClient()
+        self.assertFalse(unconf_client.is_configured)
+        self.assertFalse(unconf_client.play("jazz"))
+        self.assertFalse(unconf_client.get_playback_state().is_configured)
+
+        router = MultiProviderRouter([MockLocalProvider()])
+        engine = AssistantEngine(router=router, spotify_client=unconf_client)
+
+        res_vi = engine.process_query("phát nhạc lofi")
+        self.assertEqual(res_vi.source, "hook")
+        self.assertIn("chưa được cấu hình", res_vi.response)
+
+        res_en = engine.process_query("play some jazz music")
+        self.assertEqual(res_en.source, "hook")
+        self.assertIn("not configured", res_en.response)
+
+    def test_dynamic_song_resolution(self):
+        # Asking for an arbitrary song not in any preloaded playlist
+        self.client.play("Shape of You by Ed Sheeran")
+        state = self.client.get_playback_state()
+        self.assertTrue(state.is_playing)
+        self.assertEqual(state.current_track.title, "Shape Of You")
+        self.assertEqual(state.current_track.artist, "Ed Sheeran")
+
+        self.client.play("Cắt Đôi Nỗi Sầu cua Tăng Duy Tân")
+        state2 = self.client.get_playback_state()
+        self.assertEqual(state2.current_track.title, "Cắt Đôi Nỗi Sầu")
+        self.assertEqual(state2.current_track.artist, "Tăng Duy Tân")
 
 
 if __name__ == "__main__":

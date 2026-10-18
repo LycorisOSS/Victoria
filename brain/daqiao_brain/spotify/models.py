@@ -31,6 +31,7 @@ class Track:
 
 @dataclass
 class PlaybackState:
+    is_configured: bool = True
     is_playing: bool = False
     current_track: Optional[Track] = None
     progress_ms: int = 0
@@ -39,6 +40,7 @@ class PlaybackState:
 
     def to_dict(self) -> Dict[str, Any]:
         return {
+            "is_configured": self.is_configured,
             "is_playing": self.is_playing,
             "current_track": self.current_track.to_dict()
             if self.current_track

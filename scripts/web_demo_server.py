@@ -519,8 +519,8 @@ HTML_PAGE = """<!DOCTYPE html>
         <div class="vinyl-disc" id="vinyl">
           <div class="vinyl-center"></div>
         </div>
-        <div class="track-title" id="track-title">Lofi Study Session</div>
-        <div class="track-artist" id="track-artist">ChilledCow - Spotify</div>
+        <div class="track-title" id="track-title">CHƯA CẤU HÌNH</div>
+        <div class="track-artist" id="track-artist">Thêm Client ID & Secret trong daqiao.toml</div>
         <div class="media-controls">
           <button class="btn-ctrl" onclick="mediaAction('prev')">PREV</button>
           <button class="btn-ctrl btn-main" id="play-btn" onclick="mediaAction('toggle')">PLAY</button>
@@ -658,10 +658,19 @@ HTML_PAGE = """<!DOCTYPE html>
 
         const pb = data.playback;
         isPlaying = pb.is_playing;
-        document.getElementById('track-title').textContent = pb.current_track ? pb.current_track.title : 'No playback';
-        document.getElementById('track-artist').textContent = pb.current_track ? pb.current_track.artist : 'Spotify';
-        document.getElementById('play-btn').textContent = isPlaying ? 'PAUSE' : 'PLAY';
-        document.getElementById('vinyl').className = `vinyl-disc ${isPlaying ? 'playing' : ''}`;
+        if (!pb.is_configured) {
+          document.getElementById('track-title').textContent = 'CHƯA CẤU HÌNH';
+          document.getElementById('track-artist').textContent = 'Thêm Client ID & Secret trong daqiao.toml';
+          document.getElementById('play-btn').textContent = 'UNCONFIGURED';
+          document.getElementById('play-btn').style.opacity = '0.5';
+          document.getElementById('vinyl').className = 'vinyl-disc';
+        } else {
+          document.getElementById('track-title').textContent = pb.current_track ? pb.current_track.title : 'Chưa phát nhạc';
+          document.getElementById('track-artist').textContent = pb.current_track ? pb.current_track.artist : 'Spotify';
+          document.getElementById('play-btn').textContent = isPlaying ? 'PAUSE' : 'PLAY';
+          document.getElementById('play-btn').style.opacity = '1';
+          document.getElementById('vinyl').className = `vinyl-disc ${isPlaying ? 'playing' : ''}`;
+        }
       } catch (e) {
         console.error(e);
       }
@@ -761,10 +770,14 @@ class WebDemoHandler(http.server.BaseHTTPRequestHandler):
         pass
 
 
+class ThreadingServer(socketserver.ThreadingTCPServer):
+    allow_reuse_address = True
+
+
 def start_server(host: str = "0.0.0.0", port: int = 8080):
     handler = WebDemoHandler
-    with socketserver.ThreadingTCPServer((host, port), handler) as httpd:
-        print(f"\n[INFO] Server listening on http://{host}:{port}/")
+    with ThreadingServer((host, port), handler) as httpd:
+        print(f"[INFO] Server listening on http://{host}:{port}/")
         httpd.serve_forever()
 
 
