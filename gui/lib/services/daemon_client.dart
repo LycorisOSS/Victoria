@@ -19,11 +19,63 @@ class DaemonService {
 
   final _eventController = StreamController<AssistantEvent>.broadcast();
   Stream<AssistantEvent> get events => _eventController.stream;
+
+  final _mediaController = StreamController<MediaState>.broadcast();
+  Stream<MediaState> get mediaEvents => _mediaController.stream;
+
+  final _deviceController =
+      StreamController<List<SmartHomeDeviceState>>.broadcast();
+  Stream<List<SmartHomeDeviceState>> get deviceEvents =>
+      _deviceController.stream;
+
   bool get isConnected => _isConnected;
 
   String? lastQuery;
   String? lastResponse;
   AssistantState currentState = AssistantState.idle;
+  MediaState currentMedia = const MediaState();
+
+  List<SmartHomeDeviceState> devices = [
+    const SmartHomeDeviceState(
+      id: 'light.living_room',
+      name: 'Living Room Light',
+      deviceType: 'light',
+      state: 'off',
+      room: 'Living Room',
+      attributes: {'brightness': 100},
+    ),
+    const SmartHomeDeviceState(
+      id: 'light.bedroom',
+      name: 'Bedroom Light',
+      deviceType: 'light',
+      state: 'off',
+      room: 'Bedroom',
+      attributes: {'brightness': 80},
+    ),
+    const SmartHomeDeviceState(
+      id: 'climate.ac',
+      name: 'Air Conditioner',
+      deviceType: 'climate',
+      state: 'off',
+      room: 'Living Room',
+      attributes: {'target_temperature': 24},
+    ),
+    const SmartHomeDeviceState(
+      id: 'lock.front_door',
+      name: 'Front Door Lock',
+      deviceType: 'lock',
+      state: 'locked',
+      room: 'Entrance',
+    ),
+    const SmartHomeDeviceState(
+      id: 'sensor.temperature',
+      name: 'Temperature',
+      deviceType: 'sensor',
+      state: '26.5',
+      room: 'Living Room',
+      attributes: {'unit': '°C', 'humidity': 60},
+    ),
+  ];
 
   Timer? _reconnectTimer;
   Timer? _speechTimeoutTimer;
@@ -43,6 +95,8 @@ class DaemonService {
     _speechTimeoutTimer?.cancel();
     _socket?.destroy();
     _eventController.close();
+    _mediaController.close();
+    _deviceController.close();
   }
 
   void _connect() async {
@@ -118,7 +172,8 @@ class DaemonService {
 
           // Return to idle after simulated speech display duration
           _speechTimeoutTimer?.cancel();
-          final durationMs = ((lastResponse?.length ?? 20) * 80).clamp(3000, 10000);
+          final durationMs =
+              ((lastResponse?.length ?? 20) * 80).clamp(3000, 10000);
           _speechTimeoutTimer = Timer(Duration(milliseconds: durationMs), () {
             _updateState(AssistantState.idle);
           });
@@ -126,6 +181,30 @@ class DaemonService {
 
         case 'playback_done':
           _updateState(AssistantState.idle);
+          break;
+
+        case 'media_status':
+          currentMedia = MediaState.fromJson(json);
+          _mediaController.add(currentMedia);
+          break;
+
+        case 'device_state_changed':
+          final devId = json['id'] as String?;
+          final devState = json['state'] as String?;
+          if (devId != null && devState != null) {
+            final idx = devices.indexWhere((d) => d.id == devId);
+            if (idx != -1) {
+              devices[idx] = SmartHomeDeviceState(
+                id: devices[idx].id,
+                name: devices[idx].name,
+                deviceType: devices[idx].deviceType,
+                state: devState,
+                room: devices[idx].room,
+                attributes: devices[idx].attributes,
+              );
+              _deviceController.add(List.from(devices));
+            }
+          }
           break;
       }
     } catch (_) {
@@ -140,6 +219,45 @@ class DaemonService {
       query: query ?? lastQuery,
       response: response ?? lastResponse,
     ));
+  }
+
+  void toggleDevice(String deviceId) {
+    final idx = devices.indexWhere((d) => d.id == deviceId);
+    if (idx != -1) {
+      final current = devices[idx];
+      final nextState = current.isOn ? 'off' : 'on';
+      devices[idx] = SmartHomeDeviceState(
+        id: current.id,
+        name: current.name,
+        deviceType: current.deviceType,
+        state: nextState,
+        room: current.room,
+        attributes: current.attributes,
+      );
+      _deviceController.add(List.from(devices));
+
+      // Send to daemon if connected
+      if (_socket != null && _isConnected) {
+        final cmd = jsonEncode({
+          'type': 'device_command',
+          'device_id': deviceId,
+          'state': nextState,
+        });
+        _socket!.writeln(cmd);
+      }
+    }
+  }
+
+  void simulateMediaToggle() {
+    currentMedia = MediaState(
+      isPlaying: !currentMedia.isPlaying,
+      title: 'Lofi Study Session',
+      artist: 'ChilledCow - Spotify',
+      album: 'Midnight Beats',
+      progressMs: 45000,
+      durationMs: 180000,
+    );
+    _mediaController.add(currentMedia);
   }
 
   void simulateState(AssistantState state, {String? query, String? response}) {

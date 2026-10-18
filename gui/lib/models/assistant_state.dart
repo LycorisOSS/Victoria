@@ -21,3 +21,67 @@ class AssistantEvent {
     this.response,
   });
 }
+
+class MediaState {
+  final bool isPlaying;
+  final String title;
+  final String artist;
+  final String album;
+  final String? albumArtUrl;
+  final int progressMs;
+  final int durationMs;
+
+  const MediaState({
+    this.isPlaying = false,
+    this.title = 'No Media Playing',
+    this.artist = 'Daqiao Assistant',
+    this.album = '',
+    this.albumArtUrl,
+    this.progressMs = 0,
+    this.durationMs = 180000,
+  });
+
+  factory MediaState.fromJson(Map<String, dynamic> json) {
+    final track = json['current_track'] as Map<String, dynamic>?;
+    return MediaState(
+      isPlaying: json['is_playing'] as bool? ?? false,
+      title: track?['title'] as String? ?? 'No Media Playing',
+      artist: track?['artist'] as String? ?? 'Spotify',
+      album: track?['album'] as String? ?? '',
+      albumArtUrl: track?['album_art_url'] as String?,
+      progressMs: json['progress_ms'] as int? ?? 0,
+      durationMs: track?['duration_ms'] as int? ?? 180000,
+    );
+  }
+}
+
+class SmartHomeDeviceState {
+  final String id;
+  final String name;
+  final String deviceType;
+  final String state;
+  final String room;
+  final Map<String, dynamic> attributes;
+
+  const SmartHomeDeviceState({
+    required this.id,
+    required this.name,
+    required this.deviceType,
+    required this.state,
+    this.room = 'general',
+    this.attributes = const {},
+  });
+
+  bool get isOn => state == 'on' || state == 'open' || state == 'unlocked';
+
+  factory SmartHomeDeviceState.fromJson(Map<String, dynamic> json) {
+    return SmartHomeDeviceState(
+      id: json['id'] as String? ?? '',
+      name: json['name'] as String? ?? '',
+      deviceType: json['device_type'] as String? ?? 'switch',
+      state: json['state'] as String? ?? 'off',
+      room: json['room'] as String? ?? 'general',
+      attributes: json['attributes'] as Map<String, dynamic>? ?? const {},
+    );
+  }
+}
