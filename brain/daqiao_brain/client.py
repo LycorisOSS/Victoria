@@ -114,6 +114,9 @@ class DaemonClient:
                 },
             )
         )
+        if hasattr(self.engine, "spotify_client") and self.engine.spotify_client:
+            state = self.engine.spotify_client.get_playback_state()
+            self._send_message(IPCMessage("media_status", state.to_dict()))
         if self.tts_engine:
             threading.Thread(
                 target=self._synthesize_and_play,

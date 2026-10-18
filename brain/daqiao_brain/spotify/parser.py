@@ -1,0 +1,131 @@
+#
+# SPDX-FileCopyrightText: LycorisOSS
+# SPDX-License-Identifier: Apache-2.0
+#
+
+import re
+from dataclasses import dataclass
+from typing import Optional
+
+from ..db import normalize_query
+
+
+@dataclass
+class SpotifyIntent:
+    action: str  # "play", "pause", "resume", "next", "previous", "query", "volume"
+    query: Optional[str] = None
+    target_value: Optional[int] = None
+    raw_query: str = ""
+
+
+class SpotifyIntentParser:
+    """Parses natural language music playback commands in Vietnamese and English."""
+
+    def parse(self, text: str) -> Optional[SpotifyIntent]:
+        folded = normalize_query(text, strip_diacritics=True)
+        if not folded:
+            return None
+
+        # 1. Volume command
+        if any(w in folded for w in ["am luong", "volume"]):
+            num_match = re.search(r"\b(\d+)\s*(%|percent)?\b", folded)
+            vol = int(num_match.group(1)) if num_match else 70
+            return SpotifyIntent(action="volume", target_value=vol, raw_query=text)
+
+        # 2. Skip / next track
+        if any(
+            w in folded
+            for w in [
+                "bai tiep theo",
+                "chuyen bai",
+                "chuyen bai hat",
+                "next song",
+                "next track",
+                "skip song",
+                "skip this song",
+                "skip",
+            ]
+        ):
+            return SpotifyIntent(action="next", raw_query=text)
+
+        # 3. Previous track
+        if any(
+            w in folded
+            for w in [
+                "bai truoc",
+                "quay lai bai truoc",
+                "previous song",
+                "previous track",
+                "play previous",
+            ]
+        ):
+            return SpotifyIntent(action="previous", raw_query=text)
+
+        # 4. Pause / Stop music
+        if any(
+            w in folded
+            for w in [
+                "tam dung nhac",
+                "tam dung",
+                "dung nhac",
+                "ngung phat",
+                "pause music",
+                "pause",
+                "stop music",
+            ]
+        ):
+            return SpotifyIntent(action="pause", raw_query=text)
+
+        # 5. Resume
+        if any(
+            w in folded
+            for w in [
+                "tiep tuc phat",
+                "tiep tuc",
+                "phat tiep",
+                "resume music",
+                "resume",
+            ]
+        ):
+            return SpotifyIntent(action="resume", raw_query=text)
+
+        # 6. Query currently playing
+        if any(
+            w in folded
+            for w in [
+                "dang phat bai gi",
+                "bai hat gi day",
+                "ten bai hat",
+                "what song is this",
+                "what song is playing",
+                "what is playing",
+                "currently playing",
+            ]
+        ):
+            return SpotifyIntent(action="query", raw_query=text)
+
+        # 7. Play music (optionally with song/artist query)
+        play_prefixes = [
+            "phat bai hat",
+            "phat bai",
+            "phat nhac",
+            "bat bai hat",
+            "bat bai",
+            "bat nhac",
+            "play song",
+            "play track",
+            "play music",
+            "play",
+        ]
+        for p in play_prefixes:
+            if folded.startswith(p) or f" {p}" in folded:
+                sub = re.sub(
+                    r"^.*?(phat bai hat|phat bai|phat nhac|bat bai hat|bat bai|bat nhac|play song|play track|play music|play)\s*",
+                    "",
+                    folded,
+                ).strip()
+                return SpotifyIntent(
+                    action="play", query=sub if sub else None, raw_query=text
+                )
+
+        return None

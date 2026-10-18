@@ -19,6 +19,7 @@ from .hooks import (
 )
 from .llm import LLMResponse, MockLocalProvider, MultiProviderRouter
 from .smarthome import SmartHomeManager
+from .spotify import BaseSpotifyClient, MockSpotifyClient, SpotifyHook
 
 
 @dataclass
@@ -37,10 +38,12 @@ class AssistantEngine:
         router: Optional[MultiProviderRouter] = None,
         hooks: Optional[HookRegistry] = None,
         smarthome_manager: Optional[SmartHomeManager] = None,
+        spotify_client: Optional[BaseSpotifyClient] = None,
     ):
         self.db = db or AssistantDB()
         self.router = router or MultiProviderRouter([MockLocalProvider()])
         self.smarthome_manager = smarthome_manager or SmartHomeManager(db=self.db)
+        self.spotify_client = spotify_client or MockSpotifyClient()
         if hooks is None:
             self.hooks = HookRegistry()
             self.hooks.register(TimeHook())
@@ -50,6 +53,7 @@ class AssistantEngine:
             self.hooks.register(AlarmHook(db=self.db))
             self.hooks.register(UserNameHook(db=self.db))
             self.hooks.register(SmartHomeHook(manager=self.smarthome_manager))
+            self.hooks.register(SpotifyHook(client=self.spotify_client))
         else:
             self.hooks = hooks
 
