@@ -1,0 +1,395 @@
+#!/usr/bin/env bash
+#
+# SPDX-FileCopyrightText: LycorisOSS
+# SPDX-License-Identifier: Apache-2.0
+#
+# Turnkey Appliance Image Builder for Daqiao Smart Assistant on Raspberry Pi 4B.
+# Injects cross-compiled daemon, brain code, systemd services, and configuration
+# into an official Raspberry Pi OS Lite (64-bit) image.
+#
+
+set -euo pipefail
+
+# Default configuration parameters
+DEFAULT_IMAGE_URL="https://downloads.raspberrypi.com/raspios_lite_arm64_latest"
+BASE_IMAGE=""
+OUTPUT_FILE="daqiao-pi4b-arm64.img.xz"
+DAEMON_BIN=""
+APPLIANCE_HOSTNAME="daqiao"
+DEFAULT_LANG="vi"
+WIFI_SSID=""
+WIFI_PASS=""
+GEMINI_API_KEY=""
+EXPAND_MB=1500
+CACHE_DIR="${HOME}/.cache/daqiao-build"
+WORK_DIR=""
+LOOP_DEV=""
+
+print_usage() {
+    cat << EOF
+Daqiao Smart Assistant - Raspberry Pi 4B Appliance Image Builder
+
+Usage:
+  sudo ./scripts/build_image.sh [options]
+
+Options:
+  --image <path_or_url>   Path to local .img/.img.xz or HTTP(S) URL
+                          (Default: $DEFAULT_IMAGE_URL)
+  --output <path>         Output path for generated image (.img or .img.xz)
+                          (Default: $OUTPUT_FILE)
+  --daemon-bin <path>     Path to precompiled aarch64 daqiao-daemon binary
+                          (Default: checks target/aarch64-unknown-linux-gnu/release/daqiao-daemon)
+  --hostname <name>       Appliance hostname (Default: $APPLIANCE_HOSTNAME)
+  --lang <vi|en|ja>       Default assistant language (Default: $DEFAULT_LANG)
+  --wifi-ssid <ssid>      Pre-configure Wi-Fi network SSID (optional)
+  --wifi-pass <password>  Pre-configure Wi-Fi network password (optional)
+  --gemini-key <key>      Gemini API key for daqiao.toml (optional)
+  --expand <MB>           Megabytes to expand root partition (Default: $EXPAND_MB)
+  -h, --help              Show this help message
+EOF
+}
+
+# Parse command line options
+while [[ $# -gt 0 ]]; do
+    case "$1" in
+        --image)
+            BASE_IMAGE="$2"
+            shift 2
+            ;;
+        --output)
+            OUTPUT_FILE="$2"
+            shift 2
+            ;;
+        --daemon-bin)
+            DAEMON_BIN="$2"
+            shift 2
+            ;;
+        --hostname)
+            APPLIANCE_HOSTNAME="$2"
+            shift 2
+            ;;
+        --lang)
+            DEFAULT_LANG="$2"
+            shift 2
+            ;;
+        --wifi-ssid)
+            WIFI_SSID="$2"
+            shift 2
+            ;;
+        --wifi-pass)
+            WIFI_PASS="$2"
+            shift 2
+            ;;
+        --gemini-key)
+            GEMINI_API_KEY="$2"
+            shift 2
+            ;;
+        --expand)
+            EXPAND_MB="$2"
+            shift 2
+            ;;
+        -h|--help)
+            print_usage
+            exit 0
+            ;;
+        *)
+            echo "[ERROR] Unknown argument: $1" >&2
+            print_usage
+            exit 1
+            ;;
+    esac
+done
+
+# Ensure running with root privileges for loopback and mount operations
+if [[ "$EUID" -ne 0 ]]; then
+    echo "[ERROR] This script requires root privileges to mount and resize disk images." >&2
+    echo "Please re-run with: sudo $0 $*" >&2
+    exit 1
+fi
+
+# Locate repository root relative to script
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+REPO_ROOT="$(cd "${SCRIPT_DIR}/.." && pwd)"
+
+# Check required host utilities
+REQUIRED_TOOLS=("parted" "losetup" "e2fsck" "resize2fs" "xz")
+for tool in "${REQUIRED_TOOLS[@]}"; do
+    if ! command -v "$tool" &> /dev/null; then
+        echo "[ERROR] Missing required host utility '$tool'. Please install it." >&2
+        exit 1
+    fi
+done
+
+# Fallback daemon binary discovery
+if [[ -z "$DAEMON_BIN" ]]; then
+    CANDIDATES=(
+        "${REPO_ROOT}/target/aarch64-unknown-linux-gnu/release/daqiao-daemon"
+        "${REPO_ROOT}/target/release/daqiao-daemon"
+    )
+    for c in "${CANDIDATES[@]}"; do
+        if [[ -f "$c" ]]; then
+            DAEMON_BIN="$c"
+            break
+        fi
+    done
+fi
+
+if [[ -n "$DAEMON_BIN" && -f "$DAEMON_BIN" ]]; then
+    echo "[INFO] Using daqiao-daemon binary: $DAEMON_BIN"
+else
+    echo "[WARN] No precompiled daqiao-daemon binary found. Daemon will need compilation on device." >&2
+fi
+
+# Setup cleanup trap
+cleanup() {
+    echo "[INFO] Cleaning up temporary mounts and loop devices..."
+    set +e
+    if [[ -n "$WORK_DIR" && -d "$WORK_DIR" ]]; then
+        if mountpoint -q "${WORK_DIR}/rootfs/boot/firmware" 2>/dev/null; then
+            umount -l "${WORK_DIR}/rootfs/boot/firmware"
+        elif mountpoint -q "${WORK_DIR}/rootfs/boot" 2>/dev/null; then
+            umount -l "${WORK_DIR}/rootfs/boot"
+        fi
+        if mountpoint -q "${WORK_DIR}/rootfs" 2>/dev/null; then
+            umount -l "${WORK_DIR}/rootfs"
+        fi
+    fi
+    if [[ -n "$LOOP_DEV" ]]; then
+        losetup -d "$LOOP_DEV" 2>/dev/null || true
+    fi
+    if [[ -n "$WORK_DIR" && -d "$WORK_DIR" ]]; then
+        rm -rf "$WORK_DIR"
+    fi
+}
+trap cleanup EXIT INT TERM
+
+# Step 1: Resolve base image source
+mkdir -p "$CACHE_DIR"
+if [[ -z "$BASE_IMAGE" ]]; then
+    BASE_IMAGE="$DEFAULT_IMAGE_URL"
+fi
+
+IMAGE_ARCHIVE=""
+if [[ "$BASE_IMAGE" =~ ^https?:// ]]; then
+    ARCHIVE_NAME="base_image_$(echo -n "$BASE_IMAGE" | md5sum | cut -d' ' -f1).img.xz"
+    CACHED_DOWNLOAD="${CACHE_DIR}/${ARCHIVE_NAME}"
+    if [[ ! -f "$CACHED_DOWNLOAD" ]]; then
+        echo "[INFO] Downloading base image from: $BASE_IMAGE"
+        if command -v curl &> /dev/null; then
+            curl -L -o "$CACHED_DOWNLOAD" "$BASE_IMAGE"
+        elif command -v wget &> /dev/null; then
+            wget -O "$CACHED_DOWNLOAD" "$BASE_IMAGE"
+        else
+            echo "[ERROR] Neither curl nor wget found to download image." >&2
+            exit 1
+        fi
+    else
+        echo "[INFO] Using cached base image: $CACHED_DOWNLOAD"
+    fi
+    IMAGE_ARCHIVE="$CACHED_DOWNLOAD"
+else
+    if [[ ! -f "$BASE_IMAGE" ]]; then
+        echo "[ERROR] Local image not found: $BASE_IMAGE" >&2
+        exit 1
+    fi
+    IMAGE_ARCHIVE="$BASE_IMAGE"
+fi
+
+# Step 2: Prepare working raw image
+WORK_DIR=$(mktemp -d /tmp/daqiao-build.XXXXXX)
+WORK_IMG="${WORK_DIR}/appliance.img"
+
+echo "[INFO] Extracting raw image to working space..."
+if [[ "$IMAGE_ARCHIVE" =~ \.xz$ ]]; then
+    xz -dc "$IMAGE_ARCHIVE" > "$WORK_IMG"
+elif [[ "$IMAGE_ARCHIVE" =~ \.zip$ ]]; then
+    unzip -p "$IMAGE_ARCHIVE" > "$WORK_IMG"
+else
+    cp "$IMAGE_ARCHIVE" "$WORK_IMG"
+fi
+
+# Step 3: Expand image and resize root filesystem
+echo "[INFO] Expanding image by +${EXPAND_MB}MB..."
+truncate -s "+${EXPAND_MB}M" "$WORK_IMG"
+
+echo "[INFO] Resizing second (root) partition..."
+parted "$WORK_IMG" --script resizepart 2 100%
+
+LOOP_DEV=$(losetup -Pf --show "$WORK_IMG")
+echo "[INFO] Attached loop device: $LOOP_DEV"
+
+# Refresh partition table
+partprobe "$LOOP_DEV" 2>/dev/null || true
+sleep 1
+
+ROOT_PART="${LOOP_DEV}p2"
+BOOT_PART="${LOOP_DEV}p1"
+
+echo "[INFO] Resizing ext4 filesystem on $ROOT_PART..."
+e2fsck -fy "$ROOT_PART" || true
+resize2fs "$ROOT_PART"
+
+# Step 4: Mount root and boot partitions
+ROOT_MNT="${WORK_DIR}/rootfs"
+mkdir -p "$ROOT_MNT"
+mount "$ROOT_PART" "$ROOT_MNT"
+
+# Determine boot mount point (Bookworm uses /boot/firmware; Bullseye uses /boot)
+if [[ -d "${ROOT_MNT}/boot/firmware" ]]; then
+    BOOT_MNT="${ROOT_MNT}/boot/firmware"
+else
+    BOOT_MNT="${ROOT_MNT}/boot"
+fi
+mount "$BOOT_PART" "$BOOT_MNT"
+
+# Step 5: Inject Daqiao components
+echo "[INFO] Injecting Daqiao Assistant components..."
+
+# 1. Daemon binary
+mkdir -p "${ROOT_MNT}/usr/local/bin"
+if [[ -n "$DAEMON_BIN" && -f "$DAEMON_BIN" ]]; then
+    cp "$DAEMON_BIN" "${ROOT_MNT}/usr/local/bin/daqiao-daemon"
+    chmod 755 "${ROOT_MNT}/usr/local/bin/daqiao-daemon"
+fi
+
+# 2. Brain codebase and scripts
+mkdir -p "${ROOT_MNT}/opt/daqiao"
+cp -r "${REPO_ROOT}/brain" "${ROOT_MNT}/opt/daqiao/"
+cp -r "${REPO_ROOT}/scripts" "${ROOT_MNT}/opt/daqiao/"
+mkdir -p "${ROOT_MNT}/opt/daqiao/models"
+
+# 3. Appliance configuration (/etc/daqiao/daqiao.toml)
+mkdir -p "${ROOT_MNT}/etc/daqiao"
+CONFIG_DEST="${ROOT_MNT}/etc/daqiao/daqiao.toml"
+cp "${REPO_ROOT}/daqiao.example.toml" "$CONFIG_DEST"
+
+# Update language in config
+sed -i "s/language = \"vi\"/language = \"${DEFAULT_LANG}\"/g" "$CONFIG_DEST"
+sed -i "s/default_language = \"vi\"/default_language = \"${DEFAULT_LANG}\"/g" "$CONFIG_DEST"
+
+# Inject API key if supplied
+if [[ -n "$GEMINI_API_KEY" ]]; then
+    sed -i "s/api_key = \"\"/api_key = \"${GEMINI_API_KEY}\"/g" "$CONFIG_DEST"
+fi
+
+# 4. Systemd services
+echo "[INFO] Installing and enabling systemd services..."
+mkdir -p "${ROOT_MNT}/etc/systemd/system/multi-user.target.wants"
+if [[ -d "${REPO_ROOT}/systemd" ]]; then
+    cp "${REPO_ROOT}/systemd/"*.service "${ROOT_MNT}/etc/systemd/system/"
+    ln -sf /etc/systemd/system/daqiao-daemon.service "${ROOT_MNT}/etc/systemd/system/multi-user.target.wants/daqiao-daemon.service"
+    ln -sf /etc/systemd/system/daqiao-brain.service "${ROOT_MNT}/etc/systemd/system/multi-user.target.wants/daqiao-brain.service"
+fi
+
+# 5. First-boot automated initialization service
+FIRSTBOOT_SCRIPT="${ROOT_MNT}/opt/daqiao/firstboot_setup.sh"
+cat << 'EOF' > "$FIRSTBOOT_SCRIPT"
+#!/usr/bin/env bash
+set -e
+# Setup Python virtual environment on first boot
+if [ ! -d "/opt/daqiao/venv" ]; then
+    echo "[INFO] Setting up Python virtual environment..."
+    python3 -m venv /opt/daqiao/venv
+    /opt/daqiao/venv/bin/pip install --upgrade pip
+    if [ -f "/opt/daqiao/brain/pyproject.toml" ]; then
+        /opt/daqiao/venv/bin/pip install -e /opt/daqiao/brain/
+    fi
+fi
+# Disable this first-boot service
+systemctl disable daqiao-firstboot.service || true
+echo "[INFO] First-boot service initialization complete."
+EOF
+chmod 755 "$FIRSTBOOT_SCRIPT"
+
+FIRSTBOOT_UNIT="${ROOT_MNT}/etc/systemd/system/daqiao-firstboot.service"
+cat << 'EOF' > "$FIRSTBOOT_UNIT"
+[Unit]
+Description=Daqiao Assistant First Boot Initializer
+After=network-online.target
+Wants=network-online.target
+Before=daqiao-brain.service
+
+[Service]
+Type=oneshot
+ExecStart=/opt/daqiao/firstboot_setup.sh
+RemainAfterExit=yes
+StandardOutput=journal+console
+
+[Install]
+WantedBy=multi-user.target
+EOF
+ln -sf /etc/systemd/system/daqiao-firstboot.service "${ROOT_MNT}/etc/systemd/system/multi-user.target.wants/daqiao-firstboot.service"
+
+# Step 6: Pre-configure headless networking & host settings
+echo "[INFO] Configuring headless networking and hostname..."
+
+# Enable SSH unconditionally
+touch "${BOOT_MNT}/ssh"
+touch "${BOOT_MNT}/ssh.txt"
+
+# Set hostname
+echo "$APPLIANCE_HOSTNAME" > "${ROOT_MNT}/etc/hostname"
+if [[ -f "${ROOT_MNT}/etc/hosts" ]]; then
+    sed -i "s/127\.0\.1\.1.*/127.0.1.1\t${APPLIANCE_HOSTNAME}/g" "${ROOT_MNT}/etc/hosts" || true
+fi
+
+# NetworkManager Wi-Fi configuration (Bookworm / Trixie)
+if [[ -n "$WIFI_SSID" ]]; then
+    echo "[INFO] Pre-configuring NetworkManager Wi-Fi profile for SSID: $WIFI_SSID"
+    NM_DIR="${ROOT_MNT}/etc/NetworkManager/system-connections"
+    mkdir -p "$NM_DIR"
+    NM_CONF="${NM_DIR}/preconfigured.nmconnection"
+    cat << EOF > "$NM_CONF"
+[connection]
+id=preconfigured
+uuid=$(cat /proc/sys/kernel/random/uuid 2>/dev/null || echo "a1b2c3d4-e5f6-7890-abcd-ef1234567890")
+type=wifi
+interface-name=wlan0
+
+[wifi]
+mode=infrastructure
+ssid=${WIFI_SSID}
+
+[wifi-security]
+auth-alg=open
+key-mgmt=wpa-psk
+psk=${WIFI_PASS}
+
+[ipv4]
+method=auto
+
+[ipv6]
+addr-gen-mode=default
+method=auto
+EOF
+    chmod 600 "$NM_CONF"
+fi
+
+# Sync files to disk
+sync
+
+# Step 7: Unmount partitions and detach loopback
+echo "[INFO] Unmounting partitions cleanly..."
+umount "$BOOT_MNT"
+umount "$ROOT_MNT"
+losetup -d "$LOOP_DEV"
+LOOP_DEV=""
+
+# Step 8: Package final image
+echo "[INFO] Generating final output image: $OUTPUT_FILE"
+mkdir -p "$(dirname "$OUTPUT_FILE")"
+
+if [[ "$OUTPUT_FILE" =~ \.xz$ ]]; then
+    echo "[INFO] Compressing output with multi-threaded xz (-T0)..."
+    xz -T0 -v -c "$WORK_IMG" > "$OUTPUT_FILE"
+else
+    mv "$WORK_IMG" "$OUTPUT_FILE"
+fi
+
+# Compute SHA-256 checksum
+SHA_FILE="${OUTPUT_FILE}.sha256"
+sha256sum "$OUTPUT_FILE" > "$SHA_FILE"
+
+FINAL_SIZE=$(du -h "$OUTPUT_FILE" | cut -f1)
+echo "[INFO] Appliance image build complete: $OUTPUT_FILE ($FINAL_SIZE)"
+echo "[INFO] SHA-256 checksum generated at $SHA_FILE"
