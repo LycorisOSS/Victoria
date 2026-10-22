@@ -43,8 +43,9 @@ impl Default for VirtualAudioDriver {
 impl AudioDriver for VirtualAudioDriver {
     fn next_frame(&mut self) -> Option<Vec<i16>> {
         let mut buffer = Vec::with_capacity(self.frame_size);
+        let burst_length = if self.pulse_interval_frames > 3 { 2 } else { 1 };
         let inject_energy = self.pulse_interval_frames > 0
-            && (self.current_frame % self.pulse_interval_frames == 0);
+            && (self.current_frame % self.pulse_interval_frames < burst_length);
 
         for _ in 0..self.frame_size {
             let sample = if inject_energy {

@@ -44,6 +44,16 @@ pub struct DaemonAudioConfig {
     pub pulse_interval: usize,
     #[serde(default = "default_preroll_frames")]
     pub preroll_frames: usize,
+    #[serde(default = "default_min_speech_frames")]
+    pub min_speech_frames: usize,
+    #[serde(default = "default_max_utterance_frames")]
+    pub max_utterance_frames: usize,
+    #[serde(default = "default_hysteresis_ratio")]
+    pub hysteresis_ratio: f32,
+    #[serde(default = "default_preamble_ms")]
+    pub preamble_ms: usize,
+    #[serde(default = "default_adaptive_noise")]
+    pub adaptive_noise: bool,
     #[serde(default = "default_device_hints")]
     pub device_hints: Vec<String>,
 }
@@ -59,6 +69,11 @@ impl Default for DaemonAudioConfig {
             silence_frames: default_silence_frames(),
             pulse_interval: default_pulse_interval(),
             preroll_frames: default_preroll_frames(),
+            min_speech_frames: default_min_speech_frames(),
+            max_utterance_frames: default_max_utterance_frames(),
+            hysteresis_ratio: default_hysteresis_ratio(),
+            preamble_ms: default_preamble_ms(),
+            adaptive_noise: default_adaptive_noise(),
             device_hints: default_device_hints(),
         }
     }
@@ -111,6 +126,26 @@ fn default_pulse_interval() -> usize {
 
 fn default_preroll_frames() -> usize {
     3
+}
+
+fn default_min_speech_frames() -> usize {
+    2
+}
+
+fn default_max_utterance_frames() -> usize {
+    350
+}
+
+fn default_hysteresis_ratio() -> f32 {
+    0.6
+}
+
+fn default_preamble_ms() -> usize {
+    300
+}
+
+fn default_adaptive_noise() -> bool {
+    true
 }
 
 fn default_device_hints() -> Vec<String> {
@@ -189,5 +224,9 @@ energy_threshold = 1500.0
         assert_eq!(audio.energy_threshold, 1500.0);
         assert_eq!(audio.sample_rate, 16000);
         assert_eq!(audio.preroll_frames, 3);
+        assert_eq!(audio.min_speech_frames, 2);
+        assert_eq!(audio.max_utterance_frames, 350);
+        assert_eq!(audio.preamble_ms, 300);
+        assert!(audio.adaptive_noise);
     }
 }

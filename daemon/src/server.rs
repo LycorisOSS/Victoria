@@ -5,6 +5,8 @@
 
 use crate::protocol::{BrainCommand, DaemonEvent};
 use std::net::SocketAddr;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::Arc;
 use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
 use tokio::net::{TcpListener, TcpStream};
 use tokio::sync::broadcast;
@@ -12,33 +14,43 @@ use tokio::sync::broadcast;
 pub struct IpcServer {
     addr: SocketAddr,
     tx_events: broadcast::Sender<DaemonEvent>,
+    is_playing: Arc<AtomicBool>,
 }
 
 impl IpcServer {
     pub fn new(addr: SocketAddr) -> Self {
         let (tx_events, _) = broadcast::channel(128);
-        Self { addr, tx_events }
+        Self {
+            addr,
+            tx_events,
+            is_playing: Arc::new(AtomicBool::new(false)),
+        }
     }
 
     pub fn event_sender(&self) -> broadcast::Sender<DaemonEvent> {
         self.tx_events.clone()
     }
 
+    pub fn playback_state(&self) -> Arc<AtomicBool> {
+        self.is_playing.clone()
+    }
+
     pub async fn run(self) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
         let listener = TcpListener::bind(self.addr).await?;
-        println!("[IPC Server] Listening on {}", self.addr);
+        println!("[INFO] IPC Server listening on {}", self.addr);
 
         loop {
             let (stream, peer) = listener.accept().await?;
-            println!("[IPC Server] Connection accepted from {}", peer);
+            println!("[INFO] Connection accepted from {}", peer);
             let mut rx_events = self.tx_events.subscribe();
             let tx_events = self.tx_events.clone();
+            let is_playing = self.is_playing.clone();
 
             tokio::spawn(async move {
-                if let Err(e) = Self::handle_client(stream, &mut rx_events, tx_events).await {
-                    eprintln!("[IPC Server] Error handling client {}: {}", peer, e);
+                if let Err(e) = Self::handle_client(stream, &mut rx_events, tx_events, is_playing).await {
+                    eprintln!("[ERROR] Error handling client {}: {}", peer, e);
                 }
-                println!("[IPC Server] Connection closed for {}", peer);
+                println!("[INFO] Connection closed for {}", peer);
             });
         }
     }
@@ -47,6 +59,7 @@ impl IpcServer {
         stream: TcpStream,
         rx_events: &mut broadcast::Receiver<DaemonEvent>,
         tx_events: broadcast::Sender<DaemonEvent>,
+        is_playing: Arc<AtomicBool>,
     ) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
         let (read_half, mut write_half) = stream.into_split();
         let mut reader = BufReader::new(read_half);
@@ -71,11 +84,11 @@ impl IpcServer {
                     if let Ok(cmd) = BrainCommand::from_line(&line_buf) {
                         match cmd {
                             BrainCommand::ClientHello { client } => {
-                                println!("[IPC Server] Registered client: {}", client);
+                                println!("[INFO] Registered client: {}", client);
                             }
                             BrainCommand::AssistantResponse { query, response, source, latency_ms } => {
                                 println!(
-                                    "[IPC Server] Received response for '{}' [{}] ({}ms): {}",
+                                    "[INFO] Assistant response for '{}' [{}] ({:.1}ms): {}",
                                     query, source, latency_ms, response
                                 );
                                 let _ = tx_events.send(DaemonEvent::AssistantResponse {
@@ -90,8 +103,11 @@ impl IpcServer {
                                 write_half.write_all(pong.as_bytes()).await?;
                             }
                             BrainCommand::PlayAudio { stream_id, format, data_base64 } => {
-                                println!("[IPC Server] Received audio stream {} ({})", stream_id, format);
+                                println!("[INFO] Received audio stream {} ({})", stream_id, format);
+                                is_playing.store(true, Ordering::SeqCst);
                                 let tx_done = tx_events.clone();
+                                let is_playing_done = is_playing.clone();
+
                                 tokio::spawn(async move {
                                     use base64::Engine;
                                     if let Ok(bytes) = base64::engine::general_purpose::STANDARD.decode(&data_base64) {
@@ -106,6 +122,7 @@ impl IpcServer {
                                             let _ = child.wait().await;
                                         }
                                     }
+                                    is_playing_done.store(false, Ordering::SeqCst);
                                     let _ = tx_done.send(DaemonEvent::PlaybackDone);
                                 });
                             }

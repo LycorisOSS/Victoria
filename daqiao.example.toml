@@ -27,6 +27,13 @@ preroll_frames = 3             # Ring buffer to preserve initial consonants/plos
 # Priority device hints for auto-discovery (matches /proc/asound/cards)
 device_hints = ["usb-audio", "usb", "respeaker", "seeed", "jabra", "emeet", "luna"]
 
+# Advanced SoundTrigger settings
+min_speech_frames = 2          # Impulse rejection: consecutive active frames before trigger
+max_utterance_frames = 350     # Safety timeout: max frames (~11s) before forced utterance end
+hysteresis_ratio = 0.6         # Deactivation threshold = energy_threshold * hysteresis_ratio
+preamble_ms = 300              # Time-based audio buffer preserved before speech onset (ms)
+adaptive_noise = true          # Track ambient noise floor dynamically with exponential moving average
+
 
 [user]
 # User profile and personalization

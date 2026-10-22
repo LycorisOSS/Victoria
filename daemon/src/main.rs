@@ -16,44 +16,46 @@ use protocol::DaemonEvent;
 use server::IpcServer;
 use std::net::SocketAddr;
 use std::path::PathBuf;
+use std::sync::atomic::Ordering;
 use std::time::Duration;
-use trigger::SoundTrigger;
+use trigger::{SoundTrigger, SoundTriggerConfig};
 
 #[derive(Parser, Debug)]
-#[command(author, version, about = "Daqiao Audio & Trigger Daemon")]
+#[command(name = "daqiao-daemon")]
+#[command(about = "Audio Capture and Wake-word Daemon for Daqiao Assistant")]
 struct Cli {
-    #[arg(long)]
+    #[arg(short = 'c', long, help = "Path to daqiao.toml configuration file")]
     config: Option<PathBuf>,
 
-    #[arg(long)]
+    #[arg(long, help = "Host address to bind")]
     host: Option<String>,
 
-    #[arg(long)]
+    #[arg(short, long, help = "Port to listen on")]
     port: Option<u16>,
 
-    #[arg(long)]
+    #[arg(long, help = "Energy threshold for sound trigger")]
     threshold: Option<f32>,
 
-    #[arg(long)]
+    #[arg(long, help = "Number of silent frames to consider utterance ended")]
     silence_frames: Option<usize>,
 
-    #[arg(long)]
+    #[arg(long, help = "Interval of simulated voice frames (VirtualAudioDriver only)")]
     pulse_interval: Option<usize>,
 
-    #[arg(long)]
+    #[arg(long, help = "Number of frames to buffer before trigger onset")]
     preroll_frames: Option<usize>,
 
-    #[arg(long)]
+    #[arg(long, help = "Test query text to send upon trigger instead of recording")]
     test_query: Option<String>,
 }
 
 #[tokio::main]
 async fn main() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
     let cli = Cli::parse();
-    let file_cfg = DaemonConfig::find_and_load(cli.config.as_deref());
+    let config = DaemonConfig::find_and_load(cli.config.as_deref());
 
-    let server_cfg = file_cfg.daemon.unwrap_or_default();
-    let audio_cfg = file_cfg.audio.unwrap_or_default();
+    let server_cfg = config.daemon.unwrap_or_default();
+    let audio_cfg = config.audio.unwrap_or_default();
 
     let host = cli.host.unwrap_or(server_cfg.host);
     let port = cli.port.unwrap_or(server_cfg.port);
@@ -65,14 +67,31 @@ async fn main() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
     let sample_rate = audio_cfg.sample_rate;
     let device_hints = audio_cfg.device_hints.clone();
 
-    let addr: SocketAddr = format!("{}:{}", host, port).parse()?;
+    // Android-inspired capture preamble calculation (ms to frames)
+    let preamble_frames = if audio_cfg.preamble_ms > 0 {
+        ((audio_cfg.preamble_ms as u32 * sample_rate) / (512 * 1000)).max(1) as usize
+    } else {
+        preroll_frames
+    };
 
+    let addr: SocketAddr = format!("{}:{}", host, port).parse()?;
     let server = IpcServer::new(addr);
     let event_tx = server.event_sender();
+    let is_playing = server.playback_state();
 
     // Start background audio processing and trigger pipeline
     let test_query = cli.test_query;
     let event_tx_clone = event_tx.clone();
+
+    let trigger_config = SoundTriggerConfig {
+        energy_threshold: threshold,
+        silence_timeout_frames: silence_frames,
+        min_speech_frames: audio_cfg.min_speech_frames,
+        max_utterance_frames: audio_cfg.max_utterance_frames,
+        hysteresis_ratio: audio_cfg.hysteresis_ratio,
+        adaptive_noise: audio_cfg.adaptive_noise,
+        noise_adapt_rate: 0.05,
+    };
 
     tokio::spawn(async move {
         let active_device =
@@ -80,23 +99,31 @@ async fn main() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
         let mut alsa = AlsaAudioDriver::new(&active_device, sample_rate, 1, 512);
         let use_alsa = alsa.is_alive();
         if use_alsa {
-            println!("[Audio Daemon] Capturing from ALSA device: {}", active_device);
+            println!("[INFO] Capturing from ALSA device: {}", active_device);
         } else {
             println!(
-                "[Audio Daemon] Using virtual audio driver (pulse_interval={})",
+                "[INFO] Using virtual audio driver (pulse_interval={})",
                 pulse_interval
             );
         }
 
         let mut virtual_driver = VirtualAudioDriver::new(sample_rate, 512, pulse_interval);
-        let mut trigger = SoundTrigger::new(threshold, silence_frames);
+        let mut trigger = SoundTrigger::with_config(trigger_config);
         let mut interval = tokio::time::interval(Duration::from_millis(32));
         let mut utterance_samples: Vec<i16> = Vec::new();
         let mut preroll_buffer: std::collections::VecDeque<Vec<i16>> =
-            std::collections::VecDeque::with_capacity(preroll_frames + 1);
+            std::collections::VecDeque::with_capacity(preamble_frames + 1);
 
         loop {
             interval.tick().await;
+
+            // Acoustic Echo Cancellation (AEC) gate: suppress trigger while audio is playing
+            if is_playing.load(Ordering::Relaxed) {
+                trigger.reset();
+                preroll_buffer.clear();
+                utterance_samples.clear();
+                continue;
+            }
 
             let frame = if use_alsa {
                 alsa.next_frame()
@@ -105,31 +132,34 @@ async fn main() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
             };
 
             if let Some(samples) = frame {
-                let (state, started, ended) = trigger.process_frame(&samples);
+                let res = trigger.process_frame_extended(&samples);
 
-                if started {
-                    println!("[Audio Daemon] Sound trigger started!");
+                if res.started {
+                    println!(
+                        "[INFO] Sound trigger started (rms: {:.1}, noise: {:.1}, conf: {:.2})",
+                        res.rms, res.noise_floor, res.confidence
+                    );
                     utterance_samples.clear();
-                    // Prepend pre-roll frames to preserve initial plosives and onset syllables
+                    // Prepend pre-roll preamble frames to preserve initial plosives and onset syllables
                     for pre_frame in preroll_buffer.drain(..) {
                         utterance_samples.extend(pre_frame);
                     }
                     utterance_samples.extend_from_slice(&samples);
                     let _ = event_tx_clone.send(DaemonEvent::TriggerDetected {
                         trigger_type: "energy_peak".to_string(),
-                        confidence: 0.95,
+                        confidence: res.confidence,
                     });
-                } else if state == trigger::TriggerState::Active {
+                } else if res.state == trigger::TriggerState::Active {
                     utterance_samples.extend_from_slice(&samples);
-                } else if preroll_frames > 0 {
+                } else if preamble_frames > 0 {
                     preroll_buffer.push_back(samples.clone());
-                    if preroll_buffer.len() > preroll_frames {
+                    if preroll_buffer.len() > preamble_frames {
                         preroll_buffer.pop_front();
                     }
                 }
 
-                if ended {
-                    println!("[Audio Daemon] Utterance finished (silence detected).");
+                if res.ended {
+                    println!("[INFO] Utterance finished (silence or timeout detected).");
                     preroll_buffer.clear();
 
                     if let Some(ref q) = test_query {
@@ -152,7 +182,6 @@ async fn main() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
             }
         }
     });
-
 
     server.run().await?;
     Ok(())
