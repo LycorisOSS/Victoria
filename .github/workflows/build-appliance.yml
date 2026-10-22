@@ -1,0 +1,82 @@
+#
+# SPDX-FileCopyrightText: LycorisOSS
+# SPDX-License-Identifier: Apache-2.0
+#
+
+name: Build Daqiao appliance image
+
+on:
+  workflow_dispatch:
+    inputs:
+      image_url:
+        description: 'Base Raspberry Pi OS Lite 64-bit image URL'
+        required: false
+        default: 'https://downloads.raspberrypi.com/raspios_lite_arm64_latest'
+      default_language:
+        description: 'Default assistant language'
+        required: false
+        default: 'vi'
+        type: choice
+        options:
+          - vi
+          - en
+          - ja
+  push:
+    tags:
+      - 'v*'
+
+jobs:
+  build-image:
+    name: Build and package Pi 4B image
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install system utilities and ARM64 cross-compiler
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            gcc-aarch64-linux-gnu \
+            g++-aarch64-linux-gnu \
+            xz-utils \
+            parted \
+            dosfstools \
+            e2fsprogs \
+            curl
+
+      - name: Set up Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-unknown-linux-gnu
+
+      - name: Compile daqiao-daemon for aarch64
+        run: |
+          CARGO_TARGET_AARCH64_UNKNOWN_LINUX_GNU_LINKER=aarch64-linux-gnu-gcc \
+          cargo build --release --target aarch64-unknown-linux-gnu --manifest-path daemon/Cargo.toml
+
+      - name: Build appliance disk image
+        run: |
+          mkdir -p dist
+          sudo ./scripts/build_image.sh \
+            --image "${{ inputs.image_url || 'https://downloads.raspberrypi.com/raspios_lite_arm64_latest' }}" \
+            --daemon-bin target/aarch64-unknown-linux-gnu/release/daqiao-daemon \
+            --lang "${{ inputs.default_language || 'vi' }}" \
+            --output dist/daqiao-pi4b-arm64.img.xz
+
+      - name: Upload image artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: daqiao-pi4b-appliance-image
+          path: dist/*
+          retention-days: 14
+
+      - name: Publish to GitHub release
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: dist/*
+          generate_release_notes: true
