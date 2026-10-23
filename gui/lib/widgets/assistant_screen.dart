@@ -4,6 +4,7 @@
 //
 
 import 'dart:async';
+import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -50,9 +51,39 @@ class _AssistantScreenState extends State<AssistantScreen>
     Color(0xFF34A853),
   ];
 
+
+  void _checkFirstBoot() {
+    try {
+      final home = Platform.environment['HOME'] ?? '';
+      final setupFile = File(
+        home.isNotEmpty
+            ? '$home/.config/daqiao/.setup_done'
+            : '/tmp/.daqiao_setup_done',
+      );
+      if (!setupFile.existsSync()) {
+        _showSetupWizard = true;
+      }
+    } catch (_) {}
+  }
+
+  void _markSetupComplete() {
+    try {
+      final home = Platform.environment['HOME'] ?? '';
+      final configDir = Directory(
+        home.isNotEmpty ? '$home/.config/daqiao' : '/tmp',
+      );
+      if (!configDir.existsSync()) {
+        configDir.createSync(parents: true);
+      }
+      final setupFile = File('${configDir.path}/.setup_done');
+      setupFile.writeAsStringSync(DateTime.now().toIso8601String());
+    } catch (_) {}
+  }
+
   @override
   void initState() {
     super.initState();
+    _checkFirstBoot();
     _currentTime = DateTime.now();
     _pageController = PageController();
 
@@ -212,10 +243,21 @@ class _AssistantScreenState extends State<AssistantScreen>
                           padding: const EdgeInsets.fromLTRB(16, 44, 16, 20),
                           child: SetupWizardWidget(
                             daemonService: widget.daemonService,
-                            onFinish: () =>
-                                setState(() => _showSetupWizard = false),
-                            onCancel: () =>
-                                setState(() => _showSetupWizard = false),
+                            onFinish: () {
+                              _markSetupComplete();
+                              setState(() => _showSetupWizard = false);
+                              final isVi = widget.daemonService.language.startsWith('vi');
+                              widget.daemonService.simulateState(
+                                AssistantState.speaking,
+                                response: isVi
+                                    ? 'Xin chào! Thiết bị đã sẵn sàng sử dụng.'
+                                    : 'Hello! Your assistant is ready to use.',
+                              );
+                            },
+                            onCancel: () {
+                              _markSetupComplete();
+                              setState(() => _showSetupWizard = false);
+                            },
                           ),
                         )
                       : PageView(
