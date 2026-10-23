@@ -6,6 +6,7 @@
 import argparse
 import os
 import time
+from typing import Optional, Tuple
 
 from .client import DaemonClient
 from .config import AppConfig
@@ -26,30 +27,17 @@ from .smarthome import (
 )
 from .speech import create_stt_engine, create_tts_engine
 from .spotify import (
+    BaseSpotifyClient,
     SpotifyWebClient,
     UnconfiguredSpotifyClient,
 )
 
 
-def build_engine(
-    db_path: str = "daqiao.db", config: AppConfig | None = None
-) -> AssistantEngine:
-    db = AssistantDB(db_path=db_path)
+def build_providers_for_engine(
+    config: Optional[AppConfig] = None,
+    db: Optional[AssistantDB] = None,
+) -> Tuple[MultiProviderRouter, SmartHomeManager, BaseSpotifyClient]:
     router = MultiProviderRouter()
-
-    # Configure i18n subsystem
-    lang = os.environ.get("DAQIAO_LANGUAGE") or (
-        config.i18n.default_language if config and hasattr(config, "i18n") else "vi"
-    )
-    custom_locales = (
-        config.i18n.custom_locales_dir if config and hasattr(config, "i18n") else None
-    )
-    get_i18n(custom_locales_dir=custom_locales or None, default_lang=lang)
-
-    # Pre-seed user name from config if provided and not yet stored
-    if config and config.user.name and not db.get_setting("user_name"):
-        db.set_setting("user_name", config.user.name)
-
     has_cloud = False
 
     # Gemini
@@ -109,8 +97,18 @@ def build_engine(
         )
         has_cloud = True
 
-    if not has_cloud:
-        router.add_provider(OllamaProvider())
+    # Ollama Local
+    ollama_url = (
+        config.providers.ollama.base_url
+        if config and config.providers.ollama.base_url
+        else "http://localhost:11434/v1"
+    )
+    ollama_model = (
+        config.providers.ollama.model
+        if config and config.providers.ollama.model
+        else "llama3.2"
+    )
+    router.add_provider(OllamaProvider(base_url=ollama_url, model=ollama_model))
 
     # Smart Home Client
     ha_token = (
@@ -174,6 +172,40 @@ def build_engine(
         )
     else:
         sp_client = UnconfiguredSpotifyClient()
+
+    return router, sh_manager, sp_client
+
+
+def reload_engine_providers(
+    engine: AssistantEngine, config: AppConfig
+) -> None:
+    router, sh_manager, sp_client = build_providers_for_engine(config, engine.db)
+    engine.update_providers(
+        router=router,
+        smarthome_manager=sh_manager,
+        spotify_client=sp_client,
+    )
+
+
+def build_engine(
+    db_path: str = "daqiao.db", config: AppConfig | None = None
+) -> AssistantEngine:
+    db = AssistantDB(db_path=db_path)
+
+    # Configure i18n subsystem
+    lang = os.environ.get("DAQIAO_LANGUAGE") or (
+        config.i18n.default_language if config and hasattr(config, "i18n") else "vi"
+    )
+    custom_locales = (
+        config.i18n.custom_locales_dir if config and hasattr(config, "i18n") else None
+    )
+    get_i18n(custom_locales_dir=custom_locales or None, default_lang=lang)
+
+    # Pre-seed user name from config if provided and not yet stored
+    if config and config.user.name and not db.get_setting("user_name"):
+        db.set_setting("user_name", config.user.name)
+
+    router, sh_manager, sp_client = build_providers_for_engine(config, db)
 
     return AssistantEngine(
         db=db,
@@ -285,7 +317,12 @@ def main() -> None:
             f"Connecting to audio daemon at {host}:{port} with STT={stt.name}, TTS={tts.name}..."
         )
         client = DaemonClient(
-            engine=engine, host=host, port=port, tts_engine=tts, stt_engine=stt
+            engine=engine,
+            host=host,
+            port=port,
+            tts_engine=tts,
+            stt_engine=stt,
+            config=config,
         )
 
         client.start()

@@ -31,6 +31,19 @@ class DaemonService {
   final _languageController = StreamController<String>.broadcast();
   Stream<String> get languageEvents => _languageController.stream;
 
+  final _configResponseController =
+      StreamController<Map<String, dynamic>>.broadcast();
+  Stream<Map<String, dynamic>> get configResponses =>
+      _configResponseController.stream;
+
+  final _oauthPromptController =
+      StreamController<Map<String, dynamic>>.broadcast();
+  Stream<Map<String, dynamic>> get oauthPrompts =>
+      _oauthPromptController.stream;
+
+  final _oauthSuccessController = StreamController<String>.broadcast();
+  Stream<String> get oauthSuccesses => _oauthSuccessController.stream;
+
   bool get isConnected => _isConnected;
 
   String? lastQuery;
@@ -108,6 +121,56 @@ class DaemonService {
     }
   }
 
+  void updateConfig({
+    String? language,
+    String? llmProvider,
+    String? geminiApiKey,
+    String? openaiApiKey,
+    String? openaiBaseUrl,
+    String? openaiModel,
+    String? ollamaEndpoint,
+    String? ollamaModel,
+    String? smarthomeProvider,
+    String? haUrl,
+    String? haToken,
+    String? spotifyClientId,
+    String? spotifyClientSecret,
+    String? spotifyRefreshToken,
+  }) {
+    if (_socket != null && _isConnected) {
+      final payload = <String, dynamic>{
+        'type': 'config_update',
+        if (language != null) 'language': language,
+        if (llmProvider != null) 'llm_provider': llmProvider,
+        if (geminiApiKey != null) 'gemini_api_key': geminiApiKey,
+        if (openaiApiKey != null) 'openai_api_key': openaiApiKey,
+        if (openaiBaseUrl != null) 'openai_base_url': openaiBaseUrl,
+        if (openaiModel != null) 'openai_model': openaiModel,
+        if (ollamaEndpoint != null) 'ollama_endpoint': ollamaEndpoint,
+        if (ollamaModel != null) 'ollama_model': ollamaModel,
+        if (smarthomeProvider != null) 'smarthome_provider': smarthomeProvider,
+        if (haUrl != null) 'ha_url': haUrl,
+        if (haToken != null) 'ha_token': haToken,
+        if (spotifyClientId != null) 'spotify_client_id': spotifyClientId,
+        if (spotifyClientSecret != null)
+          'spotify_client_secret': spotifyClientSecret,
+        if (spotifyRefreshToken != null)
+          'spotify_refresh_token': spotifyRefreshToken,
+      };
+      _socket!.writeln(jsonEncode(payload));
+    }
+  }
+
+  void startOAuth(String provider) {
+    if (_socket != null && _isConnected) {
+      final cmd = jsonEncode({
+        'type': 'start_oauth',
+        'provider': provider,
+      });
+      _socket!.writeln(cmd);
+    }
+  }
+
   void dispose() {
     _disposed = true;
     _reconnectTimer?.cancel();
@@ -117,6 +180,9 @@ class DaemonService {
     _mediaController.close();
     _deviceController.close();
     _languageController.close();
+    _configResponseController.close();
+    _oauthPromptController.close();
+    _oauthSuccessController.close();
   }
 
   void _connect() async {
@@ -225,6 +291,19 @@ class DaemonService {
               _deviceController.add(List.from(devices));
             }
           }
+          break;
+
+        case 'config_response':
+          _configResponseController.add(json);
+          break;
+
+        case 'oauth_prompt':
+          _oauthPromptController.add(json);
+          break;
+
+        case 'oauth_success':
+          final provider = json['provider'] as String? ?? 'auth';
+          _oauthSuccessController.add(provider);
           break;
       }
     } catch (_) {

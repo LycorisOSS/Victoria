@@ -3,10 +3,19 @@
 # SPDX-License-Identifier: Apache-2.0
 #
 
+import json
 import os
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any, Dict, Optional
+from typing import Any, Dict, List, Optional
+
+try:
+    import tomllib
+except ImportError:
+    try:
+        import tomli as tomllib  # type: ignore
+    except ImportError:
+        tomllib = None  # type: ignore
 
 DEFAULT_DEVICE_HINTS = [
     "usb-audio",
@@ -16,15 +25,9 @@ DEFAULT_DEVICE_HINTS = [
     "jabra",
     "emeet",
     "luna",
+    "ac108",
+    "wm8960",
 ]
-
-try:
-    import tomllib
-except ModuleNotFoundError:
-    try:
-        import tomli as tomllib  # type: ignore
-    except ModuleNotFoundError:
-        tomllib = None  # type: ignore
 
 
 @dataclass
@@ -41,7 +44,9 @@ class AudioConfig:
     channels: int = 1
     energy_threshold: float = 2000.0
     silence_frames: int = 15
-    device_hints: list[str] = field(default_factory=lambda: list(DEFAULT_DEVICE_HINTS))
+    device_hints: List[str] = field(
+        default_factory=lambda: list(DEFAULT_DEVICE_HINTS)
+    )
 
 
 @dataclass
@@ -76,6 +81,12 @@ class ProvidersConfig:
         default_factory=lambda: ProviderConfig(
             base_url="https://api.groq.com/openai/v1",
             model="llama-3.3-70b-versatile",
+        )
+    )
+    ollama: ProviderConfig = field(
+        default_factory=lambda: ProviderConfig(
+            base_url="http://localhost:11434/v1",
+            model="llama3.2",
         )
     )
 
@@ -132,13 +143,16 @@ class AppConfig:
     smarthome: SmartHomeConfig = field(default_factory=SmartHomeConfig)
     spotify: SpotifyConfig = field(default_factory=SpotifyConfig)
     i18n: I18nConfig = field(default_factory=I18nConfig)
+    loaded_path: Optional[str] = None
 
     @classmethod
     def find_and_load(cls, explicit_path: Optional[str] = None) -> "AppConfig":
         if explicit_path:
             p = Path(explicit_path)
             if p.is_file():
-                return cls.from_file(p)
+                cfg = cls.from_file(p)
+                cfg.loaded_path = str(p)
+                return cfg
 
         candidates = [
             Path("daqiao.toml"),
@@ -148,7 +162,9 @@ class AppConfig:
 
         for candidate in candidates:
             if candidate.is_file():
-                return cls.from_file(candidate)
+                cfg = cls.from_file(candidate)
+                cfg.loaded_path = str(candidate)
+                return cfg
 
         return cls()
 
@@ -160,7 +176,9 @@ class AppConfig:
         with open(path, "rb") as f:
             data = tomllib.load(f)
 
-        return cls.from_dict(data)
+        cfg = cls.from_dict(data)
+        cfg.loaded_path = str(path)
+        return cfg
 
     @classmethod
     def from_dict(cls, data: Dict[str, Any]) -> "AppConfig":
@@ -178,6 +196,7 @@ class AppConfig:
         gemini_data = providers_data.get("gemini", {})
         openai_data = providers_data.get("openai", {})
         groq_data = providers_data.get("groq", {})
+        ollama_data = providers_data.get("ollama", {})
 
         default_lang = (
             i18n_data.get("default_language")
@@ -224,6 +243,11 @@ class AppConfig:
                     ),
                     model=groq_data.get("model", "llama-3.3-70b-versatile"),
                 ),
+                ollama=ProviderConfig(
+                    api_key=ollama_data.get("api_key", ""),
+                    base_url=ollama_data.get("base_url", "http://localhost:11434/v1"),
+                    model=ollama_data.get("model", "llama3.2"),
+                ),
             ),
             gui=GuiConfig(
                 dimensions=gui_data.get("dimensions", "480,480"),
@@ -260,3 +284,127 @@ class AppConfig:
                 custom_locales_dir=i18n_data.get("custom_locales_dir", ""),
             ),
         )
+
+    def apply_update(self, update: Dict[str, Any]) -> None:
+        if "language" in update and update["language"]:
+            self.i18n.default_language = update["language"]
+            self.speech.language = update["language"]
+        if "llm_provider" in update and update["llm_provider"]:
+            self.brain.default_provider = update["llm_provider"]
+        if "gemini_api_key" in update and update["gemini_api_key"] is not None:
+            self.providers.gemini.api_key = update["gemini_api_key"]
+        if "openai_api_key" in update and update["openai_api_key"] is not None:
+            self.providers.openai.api_key = update["openai_api_key"]
+        if "openai_base_url" in update and update["openai_base_url"]:
+            self.providers.openai.base_url = update["openai_base_url"]
+        if "openai_model" in update and update["openai_model"]:
+            self.providers.openai.model = update["openai_model"]
+        if "ollama_endpoint" in update and update["ollama_endpoint"]:
+            self.providers.ollama.base_url = update["ollama_endpoint"]
+        if "ollama_model" in update and update["ollama_model"]:
+            self.providers.ollama.model = update["ollama_model"]
+        if "smarthome_provider" in update and update["smarthome_provider"]:
+            self.smarthome.provider = update["smarthome_provider"]
+        if "ha_url" in update and update["ha_url"]:
+            self.smarthome.ha_url = update["ha_url"]
+        if "ha_token" in update and update["ha_token"] is not None:
+            self.smarthome.ha_token = update["ha_token"]
+        if "spotify_client_id" in update and update["spotify_client_id"] is not None:
+            self.spotify.client_id = update["spotify_client_id"]
+        if "spotify_client_secret" in update and update["spotify_client_secret"] is not None:
+            self.spotify.client_secret = update["spotify_client_secret"]
+        if "spotify_refresh_token" in update and update["spotify_refresh_token"] is not None:
+            self.spotify.refresh_token = update["spotify_refresh_token"]
+
+    def to_toml(self) -> str:
+        lines = [
+            "#",
+            "# Daqiao Appliance Configuration",
+            "# Automatically maintained by Daqiao Assistant",
+            "#",
+            "",
+            "[daemon]",
+            f'host = "{self.daemon.host}"',
+            f"port = {self.daemon.port}",
+            "",
+            "[audio]",
+            f'capture_device = "{self.audio.capture_device}"',
+            f'playback_device = "{self.audio.playback_device}"',
+            f"sample_rate = {self.audio.sample_rate}",
+            f"channels = {self.audio.channels}",
+            f"energy_threshold = {self.audio.energy_threshold}",
+            f"silence_frames = {self.audio.silence_frames}",
+            f"device_hints = {json.dumps(self.audio.device_hints)}",
+            "",
+            "[user]",
+            f'name = "{self.user.name}"',
+            "",
+            "[brain]",
+            f'db_path = "{self.brain.db_path}"',
+            f'default_provider = "{self.brain.default_provider}"',
+            "",
+            "[providers.gemini]",
+            f'api_key = "{self.providers.gemini.api_key}"',
+            f'model = "{self.providers.gemini.model}"',
+            "",
+            "[providers.openai]",
+            f'api_key = "{self.providers.openai.api_key}"',
+            f'base_url = "{self.providers.openai.base_url}"',
+            f'model = "{self.providers.openai.model}"',
+            "",
+            "[providers.groq]",
+            f'api_key = "{self.providers.groq.api_key}"',
+            f'base_url = "{self.providers.groq.base_url}"',
+            f'model = "{self.providers.groq.model}"',
+            "",
+            "[providers.ollama]",
+            f'base_url = "{self.providers.ollama.base_url}"',
+            f'model = "{self.providers.ollama.model}"',
+            "",
+            "[gui]",
+            f'dimensions = "{self.gui.dimensions}"',
+            f"orientation = {self.gui.orientation}",
+            "",
+            "[speech]",
+            f'stt_engine = "{self.speech.stt_engine}"',
+            f'stt_model_path = "{self.speech.stt_model_path}"',
+            f'tts_engine = "{self.speech.tts_engine}"',
+            f'tts_model_path = "{self.speech.tts_model_path}"',
+            f'language = "{self.speech.language}"',
+            "",
+            "[smarthome]",
+            f'provider = "{self.smarthome.provider}"',
+            f'ha_url = "{self.smarthome.ha_url}"',
+            f'ha_token = "{self.smarthome.ha_token}"',
+            f'mqtt_host = "{self.smarthome.mqtt_host}"',
+            f"mqtt_port = {self.smarthome.mqtt_port}",
+            f'mqtt_topic_prefix = "{self.smarthome.mqtt_topic_prefix}"',
+            "",
+            "[spotify]",
+            f'client_id = "{self.spotify.client_id}"',
+            f'client_secret = "{self.spotify.client_secret}"',
+            f'refresh_token = "{self.spotify.refresh_token}"',
+            f'redirect_uri = "{self.spotify.redirect_uri}"',
+            f'device_name = "{self.spotify.device_name}"',
+            "",
+            "[i18n]",
+            f'default_language = "{self.i18n.default_language}"',
+            f'custom_locales_dir = "{self.i18n.custom_locales_dir}"',
+            "",
+        ]
+        return "\n".join(lines)
+
+    def save(self, path: Optional[Path] = None) -> Path:
+        target = path
+        if not target:
+            if self.loaded_path:
+                target = Path(self.loaded_path)
+            else:
+                config_dir = Path.home() / ".config" / "daqiao"
+                config_dir.mkdir(parents=True, exist_ok=True)
+                target = config_dir / "daqiao.toml"
+        target.parent.mkdir(parents=True, exist_ok=True)
+        with open(target, "w", encoding="utf-8") as f:
+            f.write(self.to_toml())
+        self.loaded_path = str(target)
+        return target

@@ -7,8 +7,9 @@ import base64
 import socket
 import threading
 import time
-from typing import Optional
+from typing import Any, Dict, Optional
 
+from .config import AppConfig
 from .engine import AssistantEngine
 from .protocol import IPCMessage
 from .speech import BaseSTTEngine, BaseTTSEngine
@@ -22,12 +23,14 @@ class DaemonClient:
         port: int = 48123,
         tts_engine: Optional[BaseTTSEngine] = None,
         stt_engine: Optional[BaseSTTEngine] = None,
+        config: Optional[AppConfig] = None,
     ):
         self.engine = engine
         self.host = host
         self.port = port
         self.tts_engine = tts_engine
         self.stt_engine = stt_engine
+        self.config = config
         self._sock: Optional[socket.socket] = None
 
         self._running = False
@@ -71,7 +74,10 @@ class DaemonClient:
 
     def _send_message(self, msg: IPCMessage) -> None:
         if self._sock:
-            self._sock.sendall(msg.to_line())
+            try:
+                self._sock.sendall(msg.to_line())
+            except OSError:
+                pass
 
     def _read_stream(self, sock: socket.socket) -> None:
         f = sock.makefile("r", encoding="utf-8")
@@ -100,6 +106,88 @@ class DaemonClient:
                         self._process_and_reply(transcribed)
                 except Exception:
                     pass
+        elif msg.msg_type == "config_update":
+            if self.config:
+                self.config.apply_update(msg.payload)
+                saved_path = self.config.save()
+                from .cli import reload_engine_providers
+
+                reload_engine_providers(self.engine, self.config)
+                self._send_message(
+                    IPCMessage(
+                        "config_response",
+                        {
+                            "success": True,
+                            "message": f"Saved configuration to {saved_path.name} and reloaded providers",
+                        },
+                    )
+                )
+        elif msg.msg_type == "start_oauth":
+            provider = msg.payload.get("provider", "google")
+            if provider == "google":
+                self._start_google_oauth()
+
+    def _start_google_oauth(self) -> None:
+        from .auth import initiate_google_device_flow, poll_google_device_token
+
+        cid = ""
+        if self.config:
+            cid = self.config.providers.gemini.api_key
+        res = initiate_google_device_flow(client_id=cid)
+        if res.get("success"):
+            user_code = res.get("user_code", "")
+            verification_url = res.get(
+                "verification_url", "https://www.google.com/device"
+            )
+            expires_in = res.get("expires_in", 1800)
+            self._send_message(
+                IPCMessage(
+                    "oauth_prompt",
+                    {
+                        "provider": "google",
+                        "user_code": user_code,
+                        "verification_url": verification_url,
+                        "expires_in": expires_in,
+                    },
+                )
+            )
+
+            device_code = res.get("device_code", "")
+
+            def _on_success(token_data: Dict[str, Any]) -> None:
+                token = token_data.get("access_token") or token_data.get("refresh_token")
+                if token and self.config:
+                    self.config.providers.gemini.api_key = token
+                    self.config.save()
+                    from .cli import reload_engine_providers
+
+                    reload_engine_providers(self.engine, self.config)
+                self._send_message(
+                    IPCMessage("oauth_success", {"provider": "google"})
+                )
+
+            threading.Thread(
+                target=poll_google_device_token,
+                kwargs={
+                    "client_id": cid,
+                    "client_secret": "",
+                    "device_code": device_code,
+                    "interval": res.get("interval", 5),
+                    "timeout": expires_in,
+                    "on_success": _on_success,
+                },
+                daemon=True,
+            ).start()
+        else:
+            self._send_message(
+                IPCMessage(
+                    "config_response",
+                    {
+                        "success": False,
+                        "message": res.get("error", "Failed to start Google OAuth"),
+                    },
+                )
+            )
 
     def _process_and_reply(self, query: str) -> None:
         result = self.engine.process_query(query)

@@ -59,6 +59,21 @@ class AssistantEngine:
         else:
             self.hooks = hooks
 
+    def update_providers(
+        self,
+        router: Optional[MultiProviderRouter] = None,
+        smarthome_manager: Optional[SmartHomeManager] = None,
+        spotify_client: Optional[BaseSpotifyClient] = None,
+    ) -> None:
+        if router is not None:
+            self.router = router
+        if smarthome_manager is not None:
+            self.smarthome_manager = smarthome_manager
+            self.hooks.register(SmartHomeHook(manager=self.smarthome_manager))
+        if spotify_client is not None:
+            self.spotify_client = spotify_client
+            self.hooks.register(SpotifyHook(client=self.spotify_client))
+
     def process_query(
         self,
         query: str,

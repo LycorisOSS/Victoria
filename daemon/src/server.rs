@@ -77,7 +77,7 @@ impl IpcServer {
 
         loop {
             tokio::select! {
-                // Incoming commands from brain client
+                // Incoming commands from brain or gui client
                 read_res = reader.read_line(&mut line_buf) => {
                     let bytes_read = read_res?;
                     if bytes_read == 0 {
@@ -154,7 +154,6 @@ impl IpcServer {
                             }
                             BrainCommand::MediaCommand { action } => {
                                 println!("[INFO] Media command received: {}", action);
-                                // Broadcast as text query so brain can execute playback action via Spotify hook
                                 let query_text = match action.as_str() {
                                     "play" => "resume music".to_string(),
                                     "pause" => "pause music".to_string(),
@@ -178,6 +177,64 @@ impl IpcServer {
                             }
                             BrainCommand::DeviceStateChanged { id, state } => {
                                 let _ = tx_events.send(DaemonEvent::DeviceStateChanged { id, state });
+                            }
+                            BrainCommand::ConfigUpdate {
+                                language,
+                                llm_provider,
+                                gemini_api_key,
+                                openai_api_key,
+                                openai_base_url,
+                                openai_model,
+                                ollama_endpoint,
+                                ollama_model,
+                                smarthome_provider,
+                                ha_url,
+                                ha_token,
+                                spotify_client_id,
+                                spotify_client_secret,
+                                spotify_refresh_token,
+                            } => {
+                                println!("[INFO] Config update forwarded to brain");
+                                let _ = tx_events.send(DaemonEvent::ConfigUpdate {
+                                    language,
+                                    llm_provider,
+                                    gemini_api_key,
+                                    openai_api_key,
+                                    openai_base_url,
+                                    openai_model,
+                                    ollama_endpoint,
+                                    ollama_model,
+                                    smarthome_provider,
+                                    ha_url,
+                                    ha_token,
+                                    spotify_client_id,
+                                    spotify_client_secret,
+                                    spotify_refresh_token,
+                                });
+                            }
+                            BrainCommand::StartOAuth { provider } => {
+                                println!("[INFO] Start OAuth request for {}", provider);
+                                let _ = tx_events.send(DaemonEvent::StartOAuth { provider });
+                            }
+                            BrainCommand::ConfigResponse { success, message } => {
+                                let _ = tx_events.send(DaemonEvent::ConfigResponse { success, message });
+                            }
+                            BrainCommand::OAuthPrompt {
+                                provider,
+                                user_code,
+                                verification_url,
+                                expires_in,
+                            } => {
+                                let _ = tx_events.send(DaemonEvent::OAuthPrompt {
+                                    provider,
+                                    user_code,
+                                    verification_url,
+                                    expires_in,
+                                });
+                            }
+                            BrainCommand::OAuthSuccess { provider } => {
+                                println!("[INFO] OAuth succeeded for {}", provider);
+                                let _ = tx_events.send(DaemonEvent::OAuthSuccess { provider });
                             }
                         }
                     }

@@ -70,8 +70,59 @@ pub enum DaemonEvent {
         id: String,
         state: String,
     },
+    #[serde(rename = "config_update")]
+    ConfigUpdate {
+        #[serde(default)]
+        language: Option<String>,
+        #[serde(default)]
+        llm_provider: Option<String>,
+        #[serde(default)]
+        gemini_api_key: Option<String>,
+        #[serde(default)]
+        openai_api_key: Option<String>,
+        #[serde(default)]
+        openai_base_url: Option<String>,
+        #[serde(default)]
+        openai_model: Option<String>,
+        #[serde(default)]
+        ollama_endpoint: Option<String>,
+        #[serde(default)]
+        ollama_model: Option<String>,
+        #[serde(default)]
+        smarthome_provider: Option<String>,
+        #[serde(default)]
+        ha_url: Option<String>,
+        #[serde(default)]
+        ha_token: Option<String>,
+        #[serde(default)]
+        spotify_client_id: Option<String>,
+        #[serde(default)]
+        spotify_client_secret: Option<String>,
+        #[serde(default)]
+        spotify_refresh_token: Option<String>,
+    },
+    #[serde(rename = "start_oauth")]
+    StartOAuth {
+        provider: String,
+    },
+    #[serde(rename = "config_response")]
+    ConfigResponse {
+        success: bool,
+        message: String,
+    },
+    #[serde(rename = "oauth_prompt")]
+    OAuthPrompt {
+        provider: String,
+        user_code: String,
+        verification_url: String,
+        #[serde(default)]
+        expires_in: u64,
+    },
+    #[serde(rename = "oauth_success")]
+    OAuthSuccess {
+        provider: String,
+    },
 }
-
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 #[serde(tag = "type")]
@@ -133,6 +184,58 @@ pub enum BrainCommand {
         id: String,
         state: String,
     },
+    #[serde(rename = "config_update")]
+    ConfigUpdate {
+        #[serde(default)]
+        language: Option<String>,
+        #[serde(default)]
+        llm_provider: Option<String>,
+        #[serde(default)]
+        gemini_api_key: Option<String>,
+        #[serde(default)]
+        openai_api_key: Option<String>,
+        #[serde(default)]
+        openai_base_url: Option<String>,
+        #[serde(default)]
+        openai_model: Option<String>,
+        #[serde(default)]
+        ollama_endpoint: Option<String>,
+        #[serde(default)]
+        ollama_model: Option<String>,
+        #[serde(default)]
+        smarthome_provider: Option<String>,
+        #[serde(default)]
+        ha_url: Option<String>,
+        #[serde(default)]
+        ha_token: Option<String>,
+        #[serde(default)]
+        spotify_client_id: Option<String>,
+        #[serde(default)]
+        spotify_client_secret: Option<String>,
+        #[serde(default)]
+        spotify_refresh_token: Option<String>,
+    },
+    #[serde(rename = "start_oauth")]
+    StartOAuth {
+        provider: String,
+    },
+    #[serde(rename = "config_response")]
+    ConfigResponse {
+        success: bool,
+        message: String,
+    },
+    #[serde(rename = "oauth_prompt")]
+    OAuthPrompt {
+        provider: String,
+        user_code: String,
+        verification_url: String,
+        #[serde(default)]
+        expires_in: u64,
+    },
+    #[serde(rename = "oauth_success")]
+    OAuthSuccess {
+        provider: String,
+    },
 }
 
 impl DaemonEvent {
@@ -170,6 +273,23 @@ mod tests {
         let cmd = BrainCommand::from_line(line).unwrap();
         match cmd {
             BrainCommand::ClientHello { client } => assert_eq!(client, "test-brain"),
+            _ => panic!("Unexpected command variant"),
+        }
+    }
+
+    #[test]
+    fn test_config_update_serde() {
+        let line = "{\"type\":\"config_update\",\"llm_provider\":\"gemini\",\"gemini_api_key\":\"testkey\"}\n";
+        let cmd = BrainCommand::from_line(line).unwrap();
+        match cmd {
+            BrainCommand::ConfigUpdate {
+                llm_provider,
+                gemini_api_key,
+                ..
+            } => {
+                assert_eq!(llm_provider.as_deref(), Some("gemini"));
+                assert_eq!(gemini_api_key.as_deref(), Some("testkey"));
+            }
             _ => panic!("Unexpected command variant"),
         }
     }
