@@ -11,6 +11,10 @@ import 'widgets/assistant_screen.dart';
 void main(List<String> args) {
   WidgetsFlutterBinding.ensureInitialized();
 
+  // Bound decoded image cache to 40 MB to prevent heap pressure on embedded systems
+  PaintingBinding.instance.imageCache.maximumSizeBytes = 40 * 1024 * 1024;
+  PaintingBinding.instance.imageCache.maximumSize = 20;
+
   String host = '127.0.0.1';
   int port = 48123;
 

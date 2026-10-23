@@ -4,6 +4,7 @@
 #
 
 import argparse
+import gc
 import os
 import sys
 import time
@@ -32,6 +33,13 @@ from .spotify import (
     SpotifyWebClient,
     UnconfiguredSpotifyClient,
 )
+
+
+def optimize_runtime_gc() -> None:
+    """Tune GC thresholds and freeze immutable objects to prevent latency spikes."""
+    gc.set_threshold(50000, 10, 10)
+    if hasattr(gc, "freeze"):
+        gc.freeze()
 
 
 def build_providers_for_engine(
@@ -271,6 +279,7 @@ def main() -> None:
         model_path=config.speech.tts_model_path,
         language=config.speech.language,
     )
+    optimize_runtime_gc()
 
     if args.command == "voice":
         print(f"Speech Engines: STT={stt.name}, TTS={tts.name}")

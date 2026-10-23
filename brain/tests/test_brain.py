@@ -286,6 +286,13 @@ class TestDaqiaoBrain(unittest.TestCase):
         self.assertEqual(cfg.providers.gemini.api_key, "new_gemini_key")
         self.assertEqual(cfg.smarthome.provider, "mqtt")
 
+    def test_optimize_runtime_gc(self):
+        import gc
+
+        from daqiao_brain.cli import optimize_runtime_gc
+        optimize_runtime_gc()
+        self.assertEqual(gc.get_threshold()[0], 50000)
+
 
 if __name__ == "__main__":
     unittest.main()
