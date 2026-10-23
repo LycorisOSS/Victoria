@@ -244,7 +244,17 @@ def main() -> None:
         "--query", help="Process text query with TTS audio output"
     )
 
+    parser.add_argument(
+        "--allow-root",
+        action="store_true",
+        help="Allow running as root (not recommended)",
+    )
+
     args = parser.parse_args()
+
+    if hasattr(os, "geteuid") and os.geteuid() == 0 and not args.allow_root:
+        sys.stderr.write("[ERROR] Refusing to run as root. Run as user daqiao or pass --allow-root.\n")
+        sys.exit(1)
     config = AppConfig.find_and_load(args.config)
     if args.language:
         config.i18n.default_language = args.language

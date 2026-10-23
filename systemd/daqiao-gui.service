@@ -10,8 +10,11 @@ Requires=daqiao-daemon.service
 
 [Service]
 Type=simple
-User=pi
+User=daqiao
+Group=daqiao
 WorkingDirectory=/opt/daqiao/gui
+NoNewPrivileges=true
+RestrictSUIDSGID=true
 ExecStart=/usr/local/bin/flutter-pi --release --dimensions 480,480 /opt/daqiao/gui/build/flutter_assets
 Restart=on-failure
 RestartSec=5

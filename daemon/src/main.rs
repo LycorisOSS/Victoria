@@ -50,11 +50,25 @@ struct Cli {
 
     #[arg(long, help = "Test query text to send upon trigger instead of recording")]
     test_query: Option<String>,
+
+    #[arg(long, help = "Allow running as root (not recommended)")]
+    allow_root: bool,
 }
 
 #[tokio::main]
 async fn main() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
     let cli = Cli::parse();
+
+    #[cfg(unix)]
+    {
+        extern "C" {
+            fn geteuid() -> u32;
+        }
+        if unsafe { geteuid() == 0 } && !cli.allow_root {
+            eprintln!("[ERROR] Refusing to run as root for security reasons. Run as user 'daqiao' or pass --allow-root.");
+            std::process::exit(1);
+        }
+    }
     let config = DaemonConfig::find_and_load(cli.config.as_deref());
 
     let server_cfg = config.daemon.unwrap_or_default();

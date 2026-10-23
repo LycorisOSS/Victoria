@@ -272,7 +272,31 @@ if [[ -n "$GEMINI_API_KEY" ]]; then
     sed -i "s/api_key = \"\"/api_key = \"${GEMINI_API_KEY}\"/g" "$CONFIG_DEST"
 fi
 
-# 4. Systemd services
+# 4. Provision dedicated unprivileged appliance user
+echo "[INFO] Provisioning dedicated 'daqiao' system user..."
+if ! grep -q "^daqiao:" "${ROOT_MNT}/etc/passwd"; then
+    echo "daqiao:x:1000:1000:Daqiao Appliance User:/home/daqiao:/bin/bash" >> "${ROOT_MNT}/etc/passwd"
+    echo "daqiao:x:1000:" >> "${ROOT_MNT}/etc/group"
+    echo "daqiao:*:19000:0:99999:7:::" >> "${ROOT_MNT}/etc/shadow"
+    for grp in audio video render input gpio dialout; do
+        if grep -q "^${grp}:" "${ROOT_MNT}/etc/group"; then
+            sed -i "s/^${grp}:.*/&,daqiao/" "${ROOT_MNT}/etc/group"
+            sed -i "s/:,daqiao/:daqiao/" "${ROOT_MNT}/etc/group"
+        fi
+    done
+fi
+mkdir -p "${ROOT_MNT}/home/daqiao/.config/daqiao"
+chown -R 1000:1000 "${ROOT_MNT}/home/daqiao" "${ROOT_MNT}/opt/daqiao" "${ROOT_MNT}/etc/daqiao"
+
+# Udev rules for unprivileged hardware access
+mkdir -p "${ROOT_MNT}/etc/udev/rules.d"
+cat << 'EOF' > "${ROOT_MNT}/etc/udev/rules.d/99-daqiao-hardware.rules"
+KERNEL=="event*", SUBSYSTEM=="input", MODE="0660", GROUP="input"
+KERNEL=="card*", SUBSYSTEM=="drm", MODE="0660", GROUP="video"
+SUBSYSTEM=="sound", MODE="0660", GROUP="audio"
+EOF
+
+# 5. Systemd services
 echo "[INFO] Installing and enabling systemd services..."
 mkdir -p "${ROOT_MNT}/etc/systemd/system/multi-user.target.wants"
 if [[ -d "${REPO_ROOT}/systemd" ]]; then
@@ -282,7 +306,7 @@ if [[ -d "${REPO_ROOT}/systemd" ]]; then
     ln -sf /etc/systemd/system/daqiao-gui.service "${ROOT_MNT}/etc/systemd/system/multi-user.target.wants/daqiao-gui.service"
 fi
 
-# 5. First-boot automated initialization service
+# 6. First-boot automated initialization service
 FIRSTBOOT_SCRIPT="${ROOT_MNT}/opt/daqiao/firstboot_setup.sh"
 cat << 'EOF' > "$FIRSTBOOT_SCRIPT"
 #!/usr/bin/env bash
@@ -321,7 +345,7 @@ WantedBy=multi-user.target
 EOF
 ln -sf /etc/systemd/system/daqiao-firstboot.service "${ROOT_MNT}/etc/systemd/system/multi-user.target.wants/daqiao-firstboot.service"
 
-# Step 6: Pre-configure headless networking & host settings
+# Step 7: Pre-configure headless networking & host settings
 echo "[INFO] Configuring headless networking and hostname..."
 
 # Enable SSH unconditionally

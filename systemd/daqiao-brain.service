@@ -10,9 +10,14 @@ Requires=daqiao-daemon.service
 
 [Service]
 Type=simple
-User=pi
+User=daqiao
+Group=daqiao
 WorkingDirectory=/opt/daqiao
 Environment=PYTHONUNBUFFERED=1
+NoNewPrivileges=true
+ProtectSystem=full
+ProtectHome=false
+RestrictSUIDSGID=true
 ExecStart=/opt/daqiao/venv/bin/daqiao-brain connect --config /etc/daqiao/daqiao.toml
 Restart=on-failure
 RestartSec=3

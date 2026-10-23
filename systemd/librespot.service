@@ -9,7 +9,12 @@ After=sound.target network.target
 
 [Service]
 Type=simple
-User=pi
+User=daqiao
+Group=daqiao
+NoNewPrivileges=true
+ProtectSystem=full
+ProtectHome=false
+RestrictSUIDSGID=true
 ExecStart=/usr/local/bin/librespot --name "Daqiao Speaker" --device-type speaker --backend alsa --device default --bitrate 320 --initial-volume 75
 Restart=on-failure
 RestartSec=5

@@ -6,10 +6,16 @@
 [Unit]
 Description=Daqiao Audio Trigger & ALSA IPC Daemon
 After=sound.target network.target
+Wants=sound.target
 
 [Service]
 Type=simple
-User=pi
+User=daqiao
+Group=daqiao
+NoNewPrivileges=true
+ProtectSystem=full
+ProtectHome=false
+RestrictSUIDSGID=true
 ExecStart=/usr/local/bin/daqiao-daemon --config /etc/daqiao/daqiao.toml
 Restart=on-failure
 RestartSec=3
