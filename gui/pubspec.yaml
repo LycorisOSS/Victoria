@@ -14,6 +14,8 @@ environment:
 dependencies:
   flutter:
     sdk: flutter
+  flare_flutter:
+    path: third_party/flare_flutter
 
 dev_dependencies:
   flutter_test:
@@ -22,6 +24,9 @@ dev_dependencies:
 
 flutter:
   uses-material-design: true
+
+  assets:
+    - assets/froggy/
 
   fonts:
     - family: GoogleSansFlex

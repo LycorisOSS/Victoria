@@ -10,6 +10,7 @@ import 'package:flutter/services.dart';
 
 import '../models/assistant_state.dart';
 import '../services/daemon_client.dart';
+import 'froggy_ambient_view.dart';
 import 'glowing_border.dart';
 import 'media_card.dart';
 import 'setup_wizard.dart';
@@ -34,6 +35,7 @@ class _AssistantScreenState extends State<AssistantScreen>
   String? _response;
   bool _showDebugPanel = false;
   bool _showSetupWizard = false;
+  bool _enableFroggy = true;
 
   late PageController _pageController;
   int _currentPage = 0;
@@ -44,13 +46,7 @@ class _AssistantScreenState extends State<AssistantScreen>
   Timer? _clockTimer;
   late AnimationController _waveController;
 
-  static const List<Color> _googleColors = [
-    Color(0xFF4285F4),
-    Color(0xFFEA4335),
-    Color(0xFFFBBC05),
-    Color(0xFF34A853),
-  ];
-
+  static const List<Color> _googleColors = [\n    Color(0xFF4285F4),\n    Color(0xFFEA4335),\n    Color(0xFFFBBC05),\n    Color(0xFF34A853),\n  ];
 
   void _checkFirstBoot() {
     try {
@@ -131,9 +127,9 @@ class _AssistantScreenState extends State<AssistantScreen>
   void dispose() {
     _clockTimer?.cancel();
     _waveController.dispose();
+    _pageController.dispose();
     _eventsSubscription?.cancel();
     _languageSubscription?.cancel();
-    _pageController.dispose();
     super.dispose();
   }
 
@@ -141,8 +137,8 @@ class _AssistantScreenState extends State<AssistantScreen>
     if (_pageController.hasClients) {
       _pageController.animateToPage(
         page,
-        duration: const Duration(milliseconds: 300),
-        curve: Curves.easeInOutCubic,
+        duration: const Duration(milliseconds: 350),
+        curve: Curves.easeOutCubic,
       );
     }
   }
@@ -220,6 +216,8 @@ class _AssistantScreenState extends State<AssistantScreen>
           } else if (event.logicalKey == LogicalKeyboardKey.digit8 ||
               event.logicalKey == LogicalKeyboardKey.keyW) {
             setState(() => _showSetupWizard = !_showSetupWizard);
+          } else if (event.logicalKey == LogicalKeyboardKey.keyF) {
+            setState(() => _enableFroggy = !_enableFroggy);
           } else if (event.logicalKey == LogicalKeyboardKey.keyM) {
             widget.daemonService.togglePlayback();
           } else if (event.logicalKey == LogicalKeyboardKey.keyD) {
@@ -265,12 +263,24 @@ class _AssistantScreenState extends State<AssistantScreen>
                           onPageChanged: (page) =>
                               setState(() => _currentPage = page),
                           children: [
-                            // Page 0: Voice Assistant Core
-                            Center(
-                              child: Padding(
-                                padding: const EdgeInsets.all(32.0),
-                                child: _buildCenterContent(),
-                              ),
+                            // Page 0: Voice Assistant Core with Froggy Ambient Backdrop
+                            ClipRRect(
+                              borderRadius: BorderRadius.circular(36),
+                              child: _enableFroggy
+                                  ? FroggyAmbientView(
+                                      overlayContent: Center(
+                                        child: Padding(
+                                          padding: const EdgeInsets.all(32.0),
+                                          child: _buildCenterContent(),
+                                        ),
+                                      ),
+                                    )
+                                  : Center(
+                                      child: Padding(
+                                        padding: const EdgeInsets.all(32.0),
+                                        child: _buildCenterContent(),
+                                      ),
+                                    ),
                             ),
                             // Page 1: Smart Home Dashboard
                             Padding(
@@ -301,8 +311,7 @@ class _AssistantScreenState extends State<AssistantScreen>
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
                   Row(
-                    children: [
-                      Container(
+                    children: [\n                      Container(
                         width: 8,
                         height: 8,
                         decoration: BoxDecoration(
@@ -336,7 +345,7 @@ class _AssistantScreenState extends State<AssistantScreen>
                         _pageDot(2, Icons.music_note_outlined),
                       ],
                     ),
-                  // Top right actions: Language chip, Setup wizard, Debug panel
+                  // Top right actions: Language chip, Froggy toggle, Setup wizard, Debug panel
                   Row(
                     children: [
                       GestureDetector(
@@ -366,6 +375,19 @@ class _AssistantScreenState extends State<AssistantScreen>
                         ),
                       ),
                       const SizedBox(width: 6),
+                      IconButton(
+                        icon: Icon(
+                          _enableFroggy ? Icons.park : Icons.park_outlined,
+                          size: 16,
+                          color: _enableFroggy
+                              ? const Color(0xFF34A853)
+                              : Colors.white.withOpacity(0.35),
+                        ),
+                        onPressed: () => setState(
+                          () => _enableFroggy = !_enableFroggy,
+                        ),
+                        tooltip: 'Toggle Froggy Ambient (Key: F)',
+                      ),
                       IconButton(
                         icon: Icon(
                           Icons.auto_fix_high,
@@ -444,15 +466,22 @@ class _AssistantScreenState extends State<AssistantScreen>
           children: [
             _buildListeningWaveform(),
             const SizedBox(height: 24),
-            Text(
-              widget.daemonService.language == 'vi-VN'
-                  ? 'Đang lắng nghe...'
-                  : 'Listening...',
-              style: const TextStyle(
-                color: Colors.white,
-                fontSize: 20,
-                fontWeight: FontWeight.w400,
-                letterSpacing: 0.5,
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+              decoration: BoxDecoration(
+                color: Colors.black.withOpacity(0.5),
+                borderRadius: BorderRadius.circular(16),
+              ),
+              child: Text(
+                widget.daemonService.language == 'vi-VN'
+                    ? 'Đang lắng nghe...'
+                    : 'Listening...',
+                style: const TextStyle(
+                  color: Colors.white,
+                  fontSize: 18,
+                  fontWeight: FontWeight.w400,
+                  letterSpacing: 0.5,
+                ),
               ),
             ),
           ],
@@ -463,16 +492,23 @@ class _AssistantScreenState extends State<AssistantScreen>
           mainAxisSize: MainAxisSize.min,
           children: [
             if (_query != null) ...[
-              Text(
-                '"$_query"',
-                textAlign: TextAlign.center,
-                style: TextStyle(
-                  color: Colors.white.withOpacity(0.7),
-                  fontSize: 16,
-                  fontStyle: FontStyle.italic,
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+                decoration: BoxDecoration(
+                  color: Colors.black.withOpacity(0.55),
+                  borderRadius: BorderRadius.circular(14),
+                ),
+                child: Text(
+                  '"$_query"',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    color: Colors.white.withOpacity(0.9),
+                    fontSize: 15,
+                    fontStyle: FontStyle.italic,
+                  ),
                 ),
               ),
-              const SizedBox(height: 20),
+              const SizedBox(height: 16),
             ],
             const SizedBox(
               width: 24,
@@ -490,24 +526,38 @@ class _AssistantScreenState extends State<AssistantScreen>
           mainAxisSize: MainAxisSize.min,
           children: [
             if (_query != null) ...[
-              Text(
-                _query!,
-                textAlign: TextAlign.center,
-                style: TextStyle(
-                  color: Colors.white.withOpacity(0.5),
-                  fontSize: 14,
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
+                decoration: BoxDecoration(
+                  color: Colors.black.withOpacity(0.4),
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: Text(
+                  _query!,
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    color: Colors.white.withOpacity(0.75),
+                    fontSize: 13,
+                  ),
                 ),
               ),
-              const SizedBox(height: 12),
+              const SizedBox(height: 10),
             ],
-            Text(
-              _response ?? '',
-              textAlign: TextAlign.center,
-              style: const TextStyle(
-                color: Colors.white,
-                fontSize: 22,
-                fontWeight: FontWeight.w400,
-                height: 1.3,
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+              decoration: BoxDecoration(
+                color: Colors.black.withOpacity(0.6),
+                borderRadius: BorderRadius.circular(16),
+              ),
+              child: Text(
+                _response ?? '',
+                textAlign: TextAlign.center,
+                style: const TextStyle(
+                  color: Colors.white,
+                  fontSize: 20,
+                  fontWeight: FontWeight.w400,
+                  height: 1.3,
+                ),
               ),
             ),
           ],
@@ -528,19 +578,31 @@ class _AssistantScreenState extends State<AssistantScreen>
           _formatTime(_currentTime),
           style: const TextStyle(
             color: Colors.white,
-            fontSize: 48,
+            fontSize: 50,
             fontWeight: FontWeight.w200,
             letterSpacing: -1.0,
             height: 1.0,
+            shadows: [
+              Shadow(
+                color: Colors.black87,
+                blurRadius: 10,
+              ),
+            ],
           ),
         ),
         const SizedBox(height: 6),
         Text(
           _formatDate(_currentTime),
           style: TextStyle(
-            color: Colors.white.withOpacity(0.5),
+            color: Colors.white.withOpacity(0.85),
             fontSize: 13,
             fontWeight: FontWeight.w400,
+            shadows: const [
+              Shadow(
+                color: Colors.black87,
+                blurRadius: 8,
+              ),
+            ],
           ),
         ),
         if (tempSensor != null) ...[
@@ -548,9 +610,9 @@ class _AssistantScreenState extends State<AssistantScreen>
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
             decoration: BoxDecoration(
-              color: Colors.white.withOpacity(0.05),
+              color: Colors.black.withOpacity(0.4),
               borderRadius: BorderRadius.circular(12),
-              border: Border.all(color: Colors.white.withOpacity(0.08)),
+              border: Border.all(color: Colors.white.withOpacity(0.12)),
             ),
             child: Row(
               mainAxisSize: MainAxisSize.min,
@@ -564,7 +626,7 @@ class _AssistantScreenState extends State<AssistantScreen>
                 Text(
                   '${tempSensor.state}°C • Living Room',
                   style: TextStyle(
-                    color: Colors.white.withOpacity(0.7),
+                    color: Colors.white.withOpacity(0.85),
                     fontSize: 11,
                   ),
                 ),
@@ -573,7 +635,7 @@ class _AssistantScreenState extends State<AssistantScreen>
           ),
         ],
         const SizedBox(height: 20),
-        _buildGoogleDots(opacity: 0.6),
+        _buildGoogleDots(opacity: 0.8),
       ],
     );
   }
@@ -654,7 +716,7 @@ class _AssistantScreenState extends State<AssistantScreen>
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
               Text(
-                'Debug Simulator (Keys: 1-4 Voice, 5-7 Pages, 8 Setup, M Media, D)',
+                'Debug Simulator (Keys: 1-4 Voice, 5-7 Pages, 8 Setup, F Froggy, M Media, D)',
                 style: TextStyle(
                   color: Colors.white.withOpacity(0.7),
                   fontSize: 11,
@@ -708,6 +770,10 @@ class _AssistantScreenState extends State<AssistantScreen>
               _debugBtn(
                 'Setup Wizard (8)',
                 () => setState(() => _showSetupWizard = !_showSetupWizard),
+              ),
+              _debugBtn(
+                'Toggle Froggy (F)',
+                () => setState(() => _enableFroggy = !_enableFroggy),
               ),
               _debugBtn(
                 'Toggle Music (M)',

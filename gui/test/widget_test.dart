@@ -7,7 +7,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:daqiao_gui/models/assistant_state.dart';
+import 'package:daqiao_gui/models/weather_data.dart';
 import 'package:daqiao_gui/services/daemon_client.dart';
+import 'package:daqiao_gui/services/froggy_catalog.dart';
 import 'package:daqiao_gui/widgets/glowing_border.dart';
 import 'package:daqiao_gui/widgets/setup_wizard.dart';
 
@@ -68,5 +70,30 @@ void main() {
     expect(finished, isTrue);
 
     daemonService.dispose();
+  });
+
+  test('FroggyCatalog resolves valid landscape and animation assets', () {
+    final assets = FroggyCatalog.resolve(
+      scene: 'fields',
+      dayPart: DayPart.morning,
+      condition: WeatherCondition.sunny,
+    );
+
+    expect(assets.background, 'assets/froggy/fields_morning_sunny_bg.webp');
+    expect(assets.frog, 'assets/froggy/fields_morning_sunny_frog.flr');
+  });
+
+  test('WeatherData dayPart calculation reflects time of day', () {
+    final morning = dayPartFor(DateTime(2026, 10, 23, 7, 30), null, null);
+    expect(morning, DayPart.morning);
+
+    final day = dayPartFor(DateTime(2026, 10, 23, 14, 0), null, null);
+    expect(day, DayPart.day);
+
+    final sunset = dayPartFor(DateTime(2026, 10, 23, 18, 0), null, null);
+    expect(sunset, DayPart.sunset);
+
+    final night = dayPartFor(DateTime(2026, 10, 23, 23, 0), null, null);
+    expect(night, DayPart.night);
   });
 }

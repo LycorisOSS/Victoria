@@ -256,6 +256,9 @@ fi
 mkdir -p "${ROOT_MNT}/opt/daqiao"
 cp -r "${REPO_ROOT}/brain" "${ROOT_MNT}/opt/daqiao/"
 cp -r "${REPO_ROOT}/scripts" "${ROOT_MNT}/opt/daqiao/"
+if [[ -d "${REPO_ROOT}/gui" ]]; then
+    cp -r "${REPO_ROOT}/gui" "${ROOT_MNT}/opt/daqiao/"
+fi
 mkdir -p "${ROOT_MNT}/opt/daqiao/models"
 
 # 3. Appliance configuration (/etc/daqiao/daqiao.toml)

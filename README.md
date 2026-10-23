@@ -4,6 +4,11 @@
 
 Daqiao is designed to run across multiple device and operating-system environments.
 
+## Credits
+
+- Assets are Google's, reused under fair use. Not affiliated with Google.
+- @R0rt1z2 for [Froggy](https://github.com/R0rt1z2/Froggy)
+
 ## Usage
 
 Refer to [USAGE.md](USAGE.md) for build, execution, and testing instructions.
