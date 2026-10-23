@@ -127,6 +127,58 @@ impl IpcServer {
                                     let _ = tx_done.send(DaemonEvent::PlaybackDone);
                                 });
                             }
+                            BrainCommand::MediaStatus {
+                                is_configured,
+                                is_playing: media_playing,
+                                title,
+                                artist,
+                                album,
+                                album_art_url,
+                                progress_ms,
+                                duration_ms,
+                                volume_percent,
+                                device_name,
+                            } => {
+                                let _ = tx_events.send(DaemonEvent::MediaStatus {
+                                    is_configured,
+                                    is_playing: media_playing,
+                                    title,
+                                    artist,
+                                    album,
+                                    album_art_url,
+                                    progress_ms,
+                                    duration_ms,
+                                    volume_percent,
+                                    device_name,
+                                });
+                            }
+                            BrainCommand::MediaCommand { action } => {
+                                println!("[INFO] Media command received: {}", action);
+                                // Broadcast as text query so brain can execute playback action via Spotify hook
+                                let query_text = match action.as_str() {
+                                    "play" => "resume music".to_string(),
+                                    "pause" => "pause music".to_string(),
+                                    "toggle" => "resume music".to_string(),
+                                    "next" => "skip to next song".to_string(),
+                                    "previous" => "play previous track".to_string(),
+                                    _ => action,
+                                };
+                                let _ = tx_events.send(DaemonEvent::TextQuery { text: query_text });
+                            }
+                            BrainCommand::DeviceCommand { device_id, state } => {
+                                println!("[INFO] SmartHome device command: {} -> {}", device_id, state);
+                                let action_query = if state == "on" {
+                                    format!("turn on {}", device_id)
+                                } else if state == "off" {
+                                    format!("turn off {}", device_id)
+                                } else {
+                                    format!("set {} to {}", device_id, state)
+                                };
+                                let _ = tx_events.send(DaemonEvent::TextQuery { text: action_query });
+                            }
+                            BrainCommand::DeviceStateChanged { id, state } => {
+                                let _ = tx_events.send(DaemonEvent::DeviceStateChanged { id, state });
+                            }
                         }
                     }
                     line_buf.clear();

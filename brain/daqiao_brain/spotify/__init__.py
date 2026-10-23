@@ -5,7 +5,6 @@
 
 from .client import (
     BaseSpotifyClient,
-    MockSpotifyClient,
     SpotifyWebClient,
     UnconfiguredSpotifyClient,
 )
@@ -17,7 +16,6 @@ __all__ = [
     "Track",
     "PlaybackState",
     "BaseSpotifyClient",
-    "MockSpotifyClient",
     "SpotifyWebClient",
     "UnconfiguredSpotifyClient",
     "SpotifyIntent",

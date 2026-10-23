@@ -97,7 +97,7 @@ class SpeechConfig:
 
 @dataclass
 class SmartHomeConfig:
-    provider: str = "mock"  # "mock", "homeassistant", "mqtt"
+    provider: str = "homeassistant"  # "homeassistant", "mqtt"
     ha_url: str = "http://localhost:8123"
     ha_token: str = ""
     mqtt_host: str = "localhost"
@@ -109,9 +109,9 @@ class SmartHomeConfig:
 class SpotifyConfig:
     client_id: str = ""
     client_secret: str = ""
+    refresh_token: str = ""
     redirect_uri: str = "http://localhost:8888/callback"
     device_name: str = "Daqiao Speaker"
-    mock_mode: bool = True
 
 
 @dataclass
@@ -237,7 +237,7 @@ class AppConfig:
                 language=default_lang,
             ),
             smarthome=SmartHomeConfig(
-                provider=smarthome_data.get("provider", "mock"),
+                provider=smarthome_data.get("provider", "homeassistant"),
                 ha_url=smarthome_data.get("ha_url", "http://localhost:8123"),
                 ha_token=smarthome_data.get("ha_token", ""),
                 mqtt_host=smarthome_data.get("mqtt_host", "localhost"),
@@ -249,11 +249,11 @@ class AppConfig:
             spotify=SpotifyConfig(
                 client_id=spotify_data.get("client_id", ""),
                 client_secret=spotify_data.get("client_secret", ""),
+                refresh_token=spotify_data.get("refresh_token", ""),
                 redirect_uri=spotify_data.get(
                     "redirect_uri", "http://localhost:8888/callback"
                 ),
                 device_name=spotify_data.get("device_name", "Daqiao Speaker"),
-                mock_mode=spotify_data.get("mock_mode", True),
             ),
             i18n=I18nConfig(
                 default_language=default_lang,

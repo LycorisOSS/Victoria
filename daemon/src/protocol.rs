@@ -42,6 +42,34 @@ pub enum DaemonEvent {
     PlaybackDone,
     #[serde(rename = "pong")]
     Pong,
+    #[serde(rename = "media_status")]
+    MediaStatus {
+        #[serde(default)]
+        is_configured: bool,
+        #[serde(default)]
+        is_playing: bool,
+        #[serde(default)]
+        title: String,
+        #[serde(default)]
+        artist: String,
+        #[serde(default)]
+        album: String,
+        #[serde(default)]
+        album_art_url: String,
+        #[serde(default)]
+        progress_ms: u64,
+        #[serde(default)]
+        duration_ms: u64,
+        #[serde(default)]
+        volume_percent: u8,
+        #[serde(default)]
+        device_name: String,
+    },
+    #[serde(rename = "device_state_changed")]
+    DeviceStateChanged {
+        id: String,
+        state: String,
+    },
 }
 
 
@@ -68,6 +96,43 @@ pub enum BrainCommand {
     },
     #[serde(rename = "ping")]
     Ping,
+    #[serde(rename = "media_status")]
+    MediaStatus {
+        #[serde(default)]
+        is_configured: bool,
+        #[serde(default)]
+        is_playing: bool,
+        #[serde(default)]
+        title: String,
+        #[serde(default)]
+        artist: String,
+        #[serde(default)]
+        album: String,
+        #[serde(default)]
+        album_art_url: String,
+        #[serde(default)]
+        progress_ms: u64,
+        #[serde(default)]
+        duration_ms: u64,
+        #[serde(default)]
+        volume_percent: u8,
+        #[serde(default)]
+        device_name: String,
+    },
+    #[serde(rename = "media_command")]
+    MediaCommand {
+        action: String,
+    },
+    #[serde(rename = "device_command")]
+    DeviceCommand {
+        device_id: String,
+        state: String,
+    },
+    #[serde(rename = "device_state_changed")]
+    DeviceStateChanged {
+        id: String,
+        state: String,
+    },
 }
 
 impl DaemonEvent {

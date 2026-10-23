@@ -7,8 +7,8 @@ from .router import (
     BaseLLMProvider,
     GeminiProvider,
     LLMResponse,
-    MockLocalProvider,
     MultiProviderRouter,
+    OllamaProvider,
     OpenAICompatibleProvider,
 )
 
@@ -16,7 +16,7 @@ __all__ = [
     "BaseLLMProvider",
     "OpenAICompatibleProvider",
     "GeminiProvider",
-    "MockLocalProvider",
+    "OllamaProvider",
     "MultiProviderRouter",
     "LLMResponse",
 ]

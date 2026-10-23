@@ -118,7 +118,7 @@ Daqiao supports multi-language (Vietnamese & English) smart home voice commands:
 - **Security**: `"Khóa cửa chính"`, `"Unlock front door"`
 - **Sensors**: `"Nhiệt độ hiện tại là bao nhiêu"`, `"What is the temperature?"`
 
-Configure in `daqiao.toml` under `[smarthome]` with provider `"mock"`, `"homeassistant"`, or `"mqtt"`.
+Configure in `daqiao.toml` under `[smarthome]` with provider `"homeassistant"` or `"mqtt"`.
 
 ## 8. Spotify Integration
 

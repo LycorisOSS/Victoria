@@ -6,12 +6,14 @@
 import os
 import tempfile
 import unittest
+from unittest.mock import patch
 
 from daqiao_brain.db import AssistantDB
 from daqiao_brain.engine import AssistantEngine
-from daqiao_brain.llm import MockLocalProvider, MultiProviderRouter
+from daqiao_brain.llm import MultiProviderRouter, OllamaProvider
 from daqiao_brain.smarthome import (
-    MockSmartHomeClient,
+    HomeAssistantClient,
+    MQTTClient,
     SmartHomeIntentParser,
     SmartHomeManager,
     UnconfiguredSmartHomeClient,
@@ -23,12 +25,81 @@ class TestSmartHome(unittest.TestCase):
         self.tmp_dir = tempfile.TemporaryDirectory()
         self.db_path = os.path.join(self.tmp_dir.name, "test_smarthome.db")
         self.db = AssistantDB(self.db_path)
-        self.client = MockSmartHomeClient()
-        self.manager = SmartHomeManager(client=self.client, db=self.db)
+        self.client = HomeAssistantClient(base_url="http://localhost:8123", token="test_token")
+
+        self.ha_state_map = {
+            "light.living_room": "off",
+            "light.bedroom": "off",
+            "climate.ac": "off",
+            "lock.front_door": "locked",
+            "sensor.temperature": "26.5",
+        }
+
+        with patch.object(self.client, "_request", side_effect=self._mock_ha_api):
+            self.manager = SmartHomeManager(client=self.client, db=self.db)
         self.parser = SmartHomeIntentParser()
 
     def tearDown(self):
         self.tmp_dir.cleanup()
+
+    def _mock_ha_api(self, endpoint, data=None, method="GET"):
+        if endpoint == "/api/states":
+            return [
+                {
+                    "entity_id": "light.living_room",
+                    "state": self.ha_state_map["light.living_room"],
+                    "attributes": {"friendly_name": "Living Room Light"},
+                },
+                {
+                    "entity_id": "light.bedroom",
+                    "state": self.ha_state_map["light.bedroom"],
+                    "attributes": {"friendly_name": "Bedroom Light"},
+                },
+                {
+                    "entity_id": "climate.ac",
+                    "state": self.ha_state_map["climate.ac"],
+                    "attributes": {"friendly_name": "Air Conditioner", "target_temperature": 24},
+                },
+                {
+                    "entity_id": "lock.front_door",
+                    "state": self.ha_state_map["lock.front_door"],
+                    "attributes": {"friendly_name": "Front Door Lock"},
+                },
+                {
+                    "entity_id": "sensor.temperature",
+                    "state": self.ha_state_map["sensor.temperature"],
+                    "attributes": {"friendly_name": "Indoor Temperature", "unit_of_measurement": "°C"},
+                },
+            ]
+        elif endpoint.startswith("/api/services/"):
+            parts = endpoint.replace("/api/services/", "").split("/")
+            if len(parts) == 2 and data and "entity_id" in data:
+                _, service = parts
+                dev_id = data["entity_id"]
+                if service == "turn_on":
+                    self.ha_state_map[dev_id] = "on"
+                elif service == "turn_off":
+                    self.ha_state_map[dev_id] = "off"
+                elif service == "lock":
+                    self.ha_state_map[dev_id] = "locked"
+                elif service == "unlock":
+                    self.ha_state_map[dev_id] = "unlocked"
+            return {"success": True}
+        elif endpoint.startswith("/api/states/"):
+            entity_id = endpoint.replace("/api/states/", "")
+            names = {
+                "light.living_room": "Living Room Light",
+                "light.bedroom": "Bedroom Light",
+                "climate.ac": "Air Conditioner",
+                "lock.front_door": "Front Door Lock",
+                "sensor.temperature": "Indoor Temperature",
+            }
+            return {
+                "entity_id": entity_id,
+                "state": self.ha_state_map.get(entity_id, "off"),
+                "attributes": {"friendly_name": names.get(entity_id, entity_id)},
+            }
+        return {"success": True}
 
     def test_parser_english(self):
         intent = self.parser.parse("turn on the living room light")
@@ -71,16 +142,31 @@ class TestSmartHome(unittest.TestCase):
         self.assertEqual(intent_lock.action, "lock")
         self.assertEqual(intent_lock.device_id, "lock.front_door")
 
+    def test_home_assistant_client(self):
+        self.assertTrue(self.client.is_configured)
+        with patch.object(self.client, "_request", side_effect=self._mock_ha_api):
+            devices = self.client.list_devices()
+            self.assertEqual(len(devices), 5)
+            self.assertEqual(devices[0].name, "Living Room Light")
+
+            dev = self.client.get_device("light.bedroom")
+            self.assertIsNotNone(dev)
+            self.assertEqual(dev.name, "Bedroom Light")
+
+            ok = self.client.set_state("light.bedroom", "on")
+            self.assertTrue(ok)
+
+    def test_mqtt_client(self):
+        mqtt = MQTTClient(host="localhost", port=1883, topic_prefix="daqiao/home")
+        self.assertTrue(mqtt.is_configured)
+        self.assertEqual(mqtt.host, "localhost")
+
     def test_manager_execution_and_db_sync(self):
         intent = self.parser.parse("bật đèn phòng khách")
-        success, reply = self.manager.execute_intent(intent, lang="vi")
-        self.assertTrue(success)
-        self.assertIn("Đã bật Living Room Light", reply)
-
-        # Verify device state in memory client
-        dev = self.client.get_device("light.living_room")
-        self.assertIsNotNone(dev)
-        self.assertEqual(dev.state, "on")
+        with patch.object(self.client, "_request", side_effect=self._mock_ha_api):
+            success, reply = self.manager.execute_intent(intent, lang="vi")
+            self.assertTrue(success)
+            self.assertIn("Đã bật Living Room Light", reply)
 
         # Verify device state in SQLite db
         db_dev = self.db.get_device("light.living_room")
@@ -94,22 +180,23 @@ class TestSmartHome(unittest.TestCase):
         self.assertEqual(events[0]["action"], "turn_on")
 
     def test_engine_smarthome_voice_flow(self):
-        router = MultiProviderRouter([MockLocalProvider()])
+        router = MultiProviderRouter([OllamaProvider()])
         engine = AssistantEngine(
             db=self.db, router=router, smarthome_manager=self.manager
         )
 
-        res = engine.process_query("bật đèn phòng khách")
-        self.assertEqual(res.source, "hook")
-        self.assertIn("Đã bật Living Room Light", res.response)
+        with patch.object(self.client, "_request", side_effect=self._mock_ha_api):
+            res = engine.process_query("bật đèn phòng khách")
+            self.assertEqual(res.source, "hook")
+            self.assertIn("Đã bật Living Room Light", res.response)
 
-        res_en = engine.process_query("turn off the living room light")
-        self.assertEqual(res_en.source, "hook")
-        self.assertIn("Turned off", res_en.response)
+            res_en = engine.process_query("turn off the living room light")
+            self.assertEqual(res_en.source, "hook")
+            self.assertIn("Turned off", res_en.response)
 
-        res_sensor = engine.process_query("nhiệt độ bây giờ là bao nhiêu")
-        self.assertEqual(res_sensor.source, "hook")
-        self.assertIn("26.5°C", res_sensor.response)
+            res_sensor = engine.process_query("nhiệt độ bây giờ là bao nhiêu")
+            self.assertEqual(res_sensor.source, "hook")
+            self.assertIn("26.5°C", res_sensor.response)
 
     def test_unconfigured_smarthome_flow(self):
         unconf_client = UnconfiguredSmartHomeClient()
@@ -119,7 +206,7 @@ class TestSmartHome(unittest.TestCase):
         manager = SmartHomeManager(client=unconf_client, db=self.db)
         self.assertFalse(manager.is_configured)
 
-        router = MultiProviderRouter([MockLocalProvider()])
+        router = MultiProviderRouter([OllamaProvider()])
         engine = AssistantEngine(db=self.db, router=router, smarthome_manager=manager)
 
         res_vi = engine.process_query("bật đèn phòng khách")

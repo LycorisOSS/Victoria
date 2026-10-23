@@ -98,43 +98,12 @@ class FasterWhisperSTTEngine(BaseSTTEngine):
             return self.transcribe_file(tmp.name)
 
 
-class MockSTTEngine(BaseSTTEngine):
-    """
-    Mock STT engine for unit testing and headless simulation.
-    """
-
-    def __init__(self, default_text: str = "bật đèn phòng khách"):
-        self.default_text = default_text
-
-    @property
-    def name(self) -> str:
-        return "mock"
-
-    def is_available(self) -> bool:
-        return True
-
-    def transcribe_file(self, wav_path: str) -> str:
-        return self.default_text
-
-    def transcribe_bytes(self, pcm_bytes: bytes, sample_rate: int = 16000) -> str:
-        return self.default_text
-
-
 def create_stt_engine(
     engine_name: str = "faster_whisper",
     model_path: Optional[str] = None,
     language: str = "vi",
 ) -> BaseSTTEngine:
-    engine_lower = (engine_name or "faster_whisper").lower()
-    if engine_lower in ("faster_whisper", "faster-whisper", "whisper"):
-        model_target = model_path or "tiny"
-        engine = FasterWhisperSTTEngine(
-            model_size_or_path=model_target, language=language
-        )
-        if engine.is_available():
-            return engine
-        return MockSTTEngine()
-    elif engine_lower == "mock":
-        return MockSTTEngine()
-
-    return MockSTTEngine()
+    model_target = model_path or "tiny"
+    return FasterWhisperSTTEngine(
+        model_size_or_path=model_target, language=language
+    )

@@ -77,8 +77,7 @@ class _MediaCardWidgetState extends State<MediaCardWidget>
     return Center(
       child: Column(
         mainAxisSize: MainAxisSize.min,
-        children: [
-          // Vinyl Record Disc
+        children: [\n          // Vinyl Record Disc
           AnimatedBuilder(
             animation: _rotationController,
             builder: (context, child) {
@@ -198,13 +197,13 @@ class _MediaCardWidgetState extends State<MediaCardWidget>
                 icon: const Icon(Icons.skip_previous, color: Colors.white),
                 iconSize: 26,
                 onPressed: () {
-                  widget.daemonService.simulateMediaToggle();
+                  widget.daemonService.skipPrevious();
                 },
               ),
               const SizedBox(width: 12),
               GestureDetector(
                 onTap: () {
-                  widget.daemonService.simulateMediaToggle();
+                  widget.daemonService.togglePlayback();
                 },
                 child: Container(
                   width: 44,
@@ -225,7 +224,7 @@ class _MediaCardWidgetState extends State<MediaCardWidget>
                 icon: const Icon(Icons.skip_next, color: Colors.white),
                 iconSize: 26,
                 onPressed: () {
-                  widget.daemonService.simulateMediaToggle();
+                  widget.daemonService.skipNext();
                 },
               ),
             ],

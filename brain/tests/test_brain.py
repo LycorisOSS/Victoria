@@ -10,7 +10,8 @@ import unittest
 from daqiao_brain.config import AppConfig
 from daqiao_brain.db import AssistantDB, normalize_query, strip_accents
 from daqiao_brain.engine import AssistantEngine
-from daqiao_brain.llm import MockLocalProvider, MultiProviderRouter
+from unittest.mock import patch
+from daqiao_brain.llm import LLMResponse, MultiProviderRouter, OllamaProvider, OpenAICompatibleProvider
 from daqiao_brain.protocol import IPCMessage
 
 
@@ -69,23 +70,31 @@ class TestDaqiaoBrain(unittest.TestCase):
         self.assertEqual(hit_folded.answer, "Hôm nay trời có mưa nhẹ")
 
     def test_engine_fast_path_and_caching(self):
-        router = MultiProviderRouter([MockLocalProvider()])
-        engine = AssistantEngine(db=self.db, router=router)
+        provider = OpenAICompatibleProvider(api_key="test_key")
+        with patch.object(provider, "generate") as mock_gen:
+            mock_gen.return_value = LLMResponse(
+                content="Here is a riddle: What gets wetter as it dries?",
+                provider="openai",
+                model="gpt-4o-mini",
+                latency_ms=12.0,
+            )
+            router = MultiProviderRouter([provider])
+            engine = AssistantEngine(db=self.db, router=router)
 
-        # Hook hit
-        res_hook = engine.process_query("what is the time")
-        self.assertEqual(res_hook.source, "hook")
-        self.assertIn("The current time is", res_hook.response)
+            # Hook hit
+            res_hook = engine.process_query("what is the time")
+            self.assertEqual(res_hook.source, "hook")
+            self.assertIn("The current time is", res_hook.response)
 
-        # LLM fallback
-        res_llm = engine.process_query("tell me a random riddle")
-        self.assertTrue(res_llm.source.startswith("llm:"))
-        self.assertIn("[Offline Assistant]", res_llm.response)
+            # LLM fallback
+            res_llm = engine.process_query("tell me a random riddle")
+            self.assertTrue(res_llm.source.startswith("llm:"))
+            self.assertIn("What gets wetter", res_llm.response)
 
-        # Cache hit on second invocation
-        res_cache = engine.process_query("tell me a random riddle")
-        self.assertTrue(res_cache.source.startswith("cache:"))
-        self.assertEqual(res_cache.response, res_llm.response)
+            # Cache hit on second invocation
+            res_cache = engine.process_query("tell me a random riddle")
+            self.assertTrue(res_cache.source.startswith("cache:"))
+            self.assertEqual(res_cache.response, res_llm.response)
 
     def test_protocol_framing(self):
         msg = IPCMessage("test_event", {"payload_key": 123})
@@ -184,7 +193,7 @@ class TestDaqiaoBrain(unittest.TestCase):
         self.assertTrue(self.db.delete_note(note_id))
 
     def test_engine_new_hooks(self):
-        router = MultiProviderRouter([MockLocalProvider()])
+        router = MultiProviderRouter([OllamaProvider()])
         engine = AssistantEngine(db=self.db, router=router)
 
         # Offline knowledge hook

@@ -31,7 +31,7 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget>
 
   late String _selectedLanguage;
   String _selectedEngine = 'local';
-  String _selectedSmartHome = 'mock';
+  String _selectedSmartHome = 'homeassistant';
   bool _enableSpotify = true;
 
   bool _isTestingSpeaker = false;
@@ -448,7 +448,6 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget>
                       underline: const SizedBox.shrink(),
                       style: const TextStyle(color: _googleBlue, fontSize: 12),
                       items: const [
-                        DropdownMenuItem(value: 'mock', child: Text('Mock Driver')),
                         DropdownMenuItem(
                           value: 'homeassistant',
                           child: Text('Home Assistant'),

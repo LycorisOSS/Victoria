@@ -13,7 +13,7 @@ from daqiao_brain.client import DaemonClient
 from daqiao_brain.db import AssistantDB
 from daqiao_brain.engine import AssistantEngine
 from daqiao_brain.hooks import HookRegistry, TimeHook
-from daqiao_brain.llm import MockLocalProvider, MultiProviderRouter
+from daqiao_brain.llm import MultiProviderRouter, OllamaProvider
 
 
 class TestEndToEndIntegration(unittest.TestCase):
@@ -63,7 +63,7 @@ class TestEndToEndIntegration(unittest.TestCase):
             db = AssistantDB(":memory:")
             hooks = HookRegistry()
             hooks.register(TimeHook())
-            router = MultiProviderRouter([MockLocalProvider()])
+            router = MultiProviderRouter([OllamaProvider()])
             engine = AssistantEngine(db=db, router=router, hooks=hooks)
 
             client = DaemonClient(engine=engine, host="127.0.0.1", port=port)

@@ -144,26 +144,19 @@ class GeminiProvider(BaseLLMProvider):
         )
 
 
-class MockLocalProvider(BaseLLMProvider):
-    def __init__(self, name: str = "mock_local"):
-        self._name = name
-
-    @property
-    def name(self) -> str:
-        return self._name
-
-    def generate(
-        self, messages: List[Dict[str, str]], temperature: float = 0.7
-    ) -> LLMResponse:
-        start = time.perf_counter()
-        last_msg = messages[-1]["content"] if messages else ""
-        content = f"[Offline Assistant] Acknowledged: '{last_msg}'."
-        latency_ms = (time.perf_counter() - start) * 1000
-        return LLMResponse(
-            content=content,
-            provider=self.name,
-            model="mock-v1",
-            latency_ms=latency_ms,
+class OllamaProvider(OpenAICompatibleProvider):
+    def __init__(
+        self,
+        base_url: str = "http://localhost:11434/v1",
+        model: str = "qwen2.5:1.5b",
+        timeout_seconds: float = 30.0,
+    ):
+        super().__init__(
+            name="ollama_local",
+            api_key="ollama",
+            base_url=base_url,
+            model=model,
+            timeout_seconds=timeout_seconds,
         )
 
 

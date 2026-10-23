@@ -268,16 +268,40 @@ class DaemonService {
     }
   }
 
-  void simulateMediaToggle() {
+  void sendMediaCommand(String action) {
+    if (_socket != null && _isConnected) {
+      final cmd = jsonEncode({
+        'type': 'media_command',
+        'action': action,
+      });
+      _socket!.writeln(cmd);
+    }
+  }
+
+  void togglePlayback() {
+    final nextPlaying = !currentMedia.isPlaying;
     currentMedia = MediaState(
-      isPlaying: !currentMedia.isPlaying,
-      title: 'Lofi Study Session',
-      artist: 'ChilledCow - Spotify',
-      album: 'Midnight Beats',
-      progressMs: 45000,
-      durationMs: 180000,
+      isConfigured: currentMedia.isConfigured,
+      isPlaying: nextPlaying,
+      title: currentMedia.title,
+      artist: currentMedia.artist,
+      album: currentMedia.album,
+      albumArtUrl: currentMedia.albumArtUrl,
+      progressMs: currentMedia.progressMs,
+      durationMs: currentMedia.durationMs,
+      volumePercent: currentMedia.volumePercent,
+      deviceName: currentMedia.deviceName,
     );
     _mediaController.add(currentMedia);
+    sendMediaCommand(nextPlaying ? 'play' : 'pause');
+  }
+
+  void skipNext() {
+    sendMediaCommand('next');
+  }
+
+  void skipPrevious() {
+    sendMediaCommand('previous');
   }
 
   void simulateState(AssistantState state, {String? query, String? response}) {

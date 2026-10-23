@@ -190,7 +190,7 @@ class _AssistantScreenState extends State<AssistantScreen>
               event.logicalKey == LogicalKeyboardKey.keyW) {
             setState(() => _showSetupWizard = !_showSetupWizard);
           } else if (event.logicalKey == LogicalKeyboardKey.keyM) {
-            widget.daemonService.simulateMediaToggle();
+            widget.daemonService.togglePlayback();
           } else if (event.logicalKey == LogicalKeyboardKey.keyD) {
             setState(() => _showDebugPanel = !_showDebugPanel);
           }
@@ -669,7 +669,7 @@ class _AssistantScreenState extends State<AssistantScreen>
               ),
               _debugBtn(
                 'Toggle Music (M)',
-                () => widget.daemonService.simulateMediaToggle(),
+                () => widget.daemonService.togglePlayback(),
               ),
             ],
           ),

@@ -208,49 +208,6 @@ class Pyttsx3TTSEngine(BaseTTSEngine):
             return False
 
 
-class MockTTSEngine(BaseTTSEngine):
-    """
-    Mock TTS engine for testing and headless simulations.
-    Generates synthetic valid WAV headers so downstream audio players can parse.
-    """
-
-    def __init__(self):
-        self.last_spoken_text: Optional[str] = None
-
-    @property
-    def name(self) -> str:
-        return "mock"
-
-    def synthesize_to_file(self, text: str, output_wav_path: str) -> bool:
-        self.last_spoken_text = text
-        try:
-            with wave.open(output_wav_path, "wb") as wf:
-                wf.setnchannels(1)
-                wf.setsampwidth(2)
-                wf.setframerate(16000)
-                # 0.1s of silence
-                wf.writeframes(b"\x00" * 3200)
-            return True
-        except Exception:
-            return False
-
-    def synthesize_to_bytes(self, text: str) -> Optional[bytes]:
-        self.last_spoken_text = text
-        import io
-
-        buf = io.BytesIO()
-        with wave.open(buf, "wb") as wf:
-            wf.setnchannels(1)
-            wf.setsampwidth(2)
-            wf.setframerate(16000)
-            wf.writeframes(b"\x00" * 3200)
-        return buf.getvalue()
-
-    def speak(self, text: str) -> bool:
-        self.last_spoken_text = text
-        return True
-
-
 def create_tts_engine(
     engine_name: str = "piper",
     model_path: Optional[str] = None,
@@ -261,22 +218,16 @@ def create_tts_engine(
         engine = PiperTTSEngine(model_path=model_path)
         if engine.is_available():
             return engine
-        # Fallback to espeak if available
         espeak = ESpeakTTSEngine(language=language)
         if espeak.is_available():
             return espeak
-        return MockTTSEngine()
+        pyttsx = Pyttsx3TTSEngine()
+        if pyttsx.is_available():
+            return pyttsx
+        return engine
     elif engine_lower == "espeak":
-        espeak = ESpeakTTSEngine(language=language)
-        if espeak.is_available():
-            return espeak
-        return MockTTSEngine()
+        return ESpeakTTSEngine(language=language)
     elif engine_lower == "pyttsx3":
-        engine = Pyttsx3TTSEngine()
-        if engine.is_available():
-            return engine
-        return MockTTSEngine()
-    elif engine_lower == "mock":
-        return MockTTSEngine()
+        return Pyttsx3TTSEngine()
 
-    return MockTTSEngine()
+    return PiperTTSEngine(model_path=model_path)

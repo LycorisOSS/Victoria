@@ -19,23 +19,23 @@ sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "brain"))
 
 from daqiao_brain.db import AssistantDB
 from daqiao_brain.engine import AssistantEngine
-from daqiao_brain.llm import MockLocalProvider, MultiProviderRouter
-from daqiao_brain.smarthome import MockSmartHomeClient, SmartHomeManager
-from daqiao_brain.speech import MockSTTEngine, MockTTSEngine
-from daqiao_brain.spotify import MockSpotifyClient
+from daqiao_brain.llm import MultiProviderRouter, OllamaProvider
+from daqiao_brain.smarthome import SmartHomeManager, UnconfiguredSmartHomeClient
+from daqiao_brain.speech import create_stt_engine, create_tts_engine
+from daqiao_brain.spotify import UnconfiguredSpotifyClient
 
 
 def run_benchmark():
     with tempfile.TemporaryDirectory() as tmp_dir:
         db_path = os.path.join(tmp_dir, "bench.db")
         db = AssistantDB(db_path)
-        sh_client = MockSmartHomeClient()
+        sh_client = UnconfiguredSmartHomeClient()
         sh_manager = SmartHomeManager(client=sh_client, db=db)
-        sp_client = MockSpotifyClient()
-        stt = MockSTTEngine()
-        tts = MockTTSEngine()
+        sp_client = UnconfiguredSpotifyClient()
+        stt = create_stt_engine()
+        tts = create_tts_engine()
 
-        router = MultiProviderRouter([MockLocalProvider()])
+        router = MultiProviderRouter([OllamaProvider()])
         engine = AssistantEngine(
             db=db,
             router=router,
@@ -78,7 +78,7 @@ def run_benchmark():
             except Exception as e:
                 failures.append(f"{label}: {e}")
 
-        # Benchmark speech mock components
+        # Benchmark speech synthesis components
         stt_start = time.perf_counter()
         stt.transcribe_bytes(b"\x00" * 32000)
         stt_ms = (time.perf_counter() - stt_start) * 1000.0

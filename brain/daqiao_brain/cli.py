@@ -14,8 +14,8 @@ from .engine import AssistantEngine
 from .i18n import get_i18n
 from .llm import (
     GeminiProvider,
-    MockLocalProvider,
     MultiProviderRouter,
+    OllamaProvider,
     OpenAICompatibleProvider,
 )
 from .smarthome import (
@@ -110,7 +110,7 @@ def build_engine(
         has_cloud = True
 
     if not has_cloud:
-        router.add_provider(MockLocalProvider())
+        router.add_provider(OllamaProvider())
 
     # Smart Home Client
     ha_token = (
@@ -146,19 +146,32 @@ def build_engine(
     spotify_client_secret = (
         config.spotify.client_secret if config else ""
     ) or os.environ.get("SPOTIFY_CLIENT_SECRET", "")
+    spotify_refresh_token = (
+        config.spotify.refresh_token if config else ""
+    ) or os.environ.get("SPOTIFY_REFRESH_TOKEN", "")
     spotify_token = os.environ.get("SPOTIFY_ACCESS_TOKEN", "")
+    spotify_device = (
+        config.spotify.device_name if config else ""
+    ) or "Daqiao Speaker"
 
-    if spotify_client_id and spotify_client_secret:
+    has_spotify_creds = bool(
+        spotify_token
+        or (spotify_refresh_token and spotify_client_id and spotify_client_secret)
+        or (spotify_client_id and spotify_client_secret)
+    )
+
+    if has_spotify_creds:
         redirect_uri = (
             config.spotify.redirect_uri if config else "http://localhost:8888/callback"
         )
         sp_client = SpotifyWebClient(
             client_id=spotify_client_id,
             client_secret=spotify_client_secret,
+            access_token=spotify_token,
+            refresh_token=spotify_refresh_token,
             redirect_uri=redirect_uri,
+            device_name=spotify_device,
         )
-    elif spotify_token:
-        sp_client = SpotifyWebClient(access_token=spotify_token)
     else:
         sp_client = UnconfiguredSpotifyClient()
 
