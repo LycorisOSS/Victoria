@@ -1,4 +1,7 @@
 # Contributions
+## Privacy
+- Do not go anywhere else except this folder unless the user explicitly tell you to do.
+
 ## Coding style
 - Avoid writing long comment unless really needed.
 - Use informative logging. Example:
