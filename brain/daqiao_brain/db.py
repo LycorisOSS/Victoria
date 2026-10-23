@@ -46,11 +46,27 @@ class AssistantDB:
         self._init_db()
 
     def _connect(self) -> sqlite3.Connection:
+        if self._conn is None:
+            self._conn = sqlite3.connect(self.db_path, check_same_thread=False)
+            self._conn.row_factory = sqlite3.Row
         return self._conn
 
     def close(self) -> None:
         if self._conn:
-            self._conn.close()
+            try:
+                self._conn.close()
+            except sqlite3.Error:
+                pass
+            self._conn = None
+
+    def __del__(self) -> None:
+        self.close()
+
+    def __enter__(self) -> "AssistantDB":
+        return self
+
+    def __exit__(self, exc_type: Any, exc_val: Any, exc_tb: Any) -> None:
+        self.close()
 
     def _init_db(self) -> None:
         with self._connect() as conn:

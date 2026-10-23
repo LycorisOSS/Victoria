@@ -13,6 +13,35 @@ from ..db import normalize_query
 from ..i18n import detect_language, t
 from .base import BaseHook, HookResult
 
+TIME_PATTERNS = [
+    re.compile(p, re.IGNORECASE)
+    for p in [
+        r"\b(what('s| is) the time)\b",
+        r"\b(current time)\b",
+        r"\b(what time is it)\b",
+        r"\b(today('s| is) date)\b",
+        r"\b(what day is it)\b",
+        r"\b(may gio)\b",
+        r"\b(ngay may)\b",
+        r"\b(thu may)\b",
+        r"今何時",
+        r"何時",
+        r"何日",
+        r"今日の日付",
+    ]
+]
+
+VI_WEEKDAYS = [
+    "Thứ Hai",
+    "Thứ Ba",
+    "Thứ Tư",
+    "Thứ Năm",
+    "Thứ Sáu",
+    "Thứ Bảy",
+    "Chủ Nhật",
+]
+JA_WEEKDAYS = ["月曜日", "火曜日", "水曜日", "木曜日", "金曜日", "土曜日", "日曜日"]
+
 
 class TimeHook(BaseHook):
     @property
@@ -20,25 +49,8 @@ class TimeHook(BaseHook):
         return "time"
 
     def can_handle(self, query: str) -> bool:
-        q = query.lower()
         folded = normalize_query(query, strip_diacritics=True)
-        patterns = [
-            r"\b(what('s| is) the time)\b",
-            r"\b(current time)\b",
-            r"\b(what time is it)\b",
-            r"\b(today('s| is) date)\b",
-            r"\b(what day is it)\b",
-            r"\b(may gio)\b",
-            r"\b(ngay may)\b",
-            r"\b(thu may)\b",
-            r"今何時",
-            r"何時",
-            r"何日",
-            r"今日の日付",
-        ]
-        return any(re.search(p, q) for p in patterns) or any(
-            re.search(p, folded) for p in patterns
-        )
+        return any(p.search(query) or p.search(folded) for p in TIME_PATTERNS)
 
     def execute(self, query: str, context: dict[str, Any]) -> HookResult:
         now = datetime.datetime.now()
@@ -60,42 +72,43 @@ class TimeHook(BaseHook):
             or "日付" in query
         ):
             if lang == "vi":
-                days = [
-                    "Thứ Hai",
-                    "Thứ Ba",
-                    "Thứ Tư",
-                    "Thứ Năm",
-                    "Thứ Sáu",
-                    "Thứ Bảy",
-                    "Chủ Nhật",
-                ]
-                day_str = days[now.weekday()]
-                resp = f"Hôm nay là {day_str}, ngày {now.day} tháng {now.month} năm {now.year}."
+                resp = t(
+                    "time.current_date",
+                    lang="vi",
+                    day_name=VI_WEEKDAYS[now.weekday()],
+                    day=now.day,
+                    month=now.month,
+                    year=now.year,
+                )
             elif lang == "ja":
-                days = [
-                    "月曜日",
-                    "火曜日",
-                    "水曜日",
-                    "木曜日",
-                    "金曜日",
-                    "土曜日",
-                    "日曜日",
-                ]
-                day_str = days[now.weekday()]
-                resp = f"今日は{now.year}年{now.month}月{now.day}日（{day_str}）です。"
+                resp = t(
+                    "time.current_date",
+                    lang="ja",
+                    day_name=JA_WEEKDAYS[now.weekday()],
+                    day=now.day,
+                    month=now.month,
+                    year=now.year,
+                )
             else:
-                resp = now.strftime("Today is %A, %B %d, %Y.")
+                resp = t(
+                    "time.current_date",
+                    lang="en",
+                    day_name=now.strftime("%A"),
+                    month_name=now.strftime("%B"),
+                    day=now.day,
+                    year=now.year,
+                )
         else:
             if lang == "vi":
-                period = (
-                    "sáng" if now.hour < 12 else ("chiều" if now.hour < 18 else "tối")
-                )
+                period = "sáng" if now.hour < 12 else ("chiều" if now.hour < 18 else "tối")
                 h12 = now.hour % 12 or 12
-                resp = f"Bây giờ là {h12}:{now.minute:02d} {period}."
+                time_str = f"{h12}:{now.minute:02d} {period}"
             elif lang == "ja":
-                resp = f"現在の時刻は{now.hour}時{now.minute:02d}分です。"
+                time_str = f"{now.hour}時{now.minute:02d}分"
             else:
-                resp = now.strftime("The current time is %I:%M %p.")
+                time_str = now.strftime("%I:%M %p")
+            resp = t("time.current_time", lang=lang, time=time_str)
+
         return HookResult(handled=True, response=resp)
 
 

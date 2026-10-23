@@ -4,7 +4,7 @@
 #
 
 name: daqiao_gui
-description: "WearOS-inspired OLED assistant interface for Daqiao"
+description: "OLED assistant interface for Daqiao"
 publish_to: "none"
 version: 0.1.0
 

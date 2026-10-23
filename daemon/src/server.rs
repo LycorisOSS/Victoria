@@ -4,6 +4,8 @@
 //
 
 use crate::protocol::{BrainCommand, DaemonEvent};
+use base64::engine::general_purpose::STANDARD as BASE64_STANDARD;
+use base64::Engine;
 use std::net::SocketAddr;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
@@ -109,8 +111,7 @@ impl IpcServer {
                                 let is_playing_done = is_playing.clone();
 
                                 tokio::spawn(async move {
-                                    use base64::Engine;
-                                    if let Ok(bytes) = base64::engine::general_purpose::STANDARD.decode(&data_base64) {
+                                    if let Ok(bytes) = BASE64_STANDARD.decode(&data_base64) {
                                         if let Ok(mut child) = tokio::process::Command::new("aplay")
                                             .arg("-q")
                                             .stdin(std::process::Stdio::piped())

@@ -3,6 +3,7 @@
 // SPDX-License-Identifier: Apache-2.0
 //
 
+import 'dart:async';
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
 
@@ -22,6 +23,7 @@ class _MediaCardWidgetState extends State<MediaCardWidget>
     with SingleTickerProviderStateMixin {
   late AnimationController _rotationController;
   late MediaState _media;
+  StreamSubscription<MediaState>? _mediaSubscription;
 
   @override
   void initState() {
@@ -36,7 +38,7 @@ class _MediaCardWidgetState extends State<MediaCardWidget>
       _rotationController.repeat();
     }
 
-    widget.daemonService.mediaEvents.listen((media) {
+    _mediaSubscription = widget.daemonService.mediaEvents.listen((media) {
       if (mounted) {
         setState(() {
           _media = media;
@@ -54,6 +56,7 @@ class _MediaCardWidgetState extends State<MediaCardWidget>
 
   @override
   void dispose() {
+    _mediaSubscription?.cancel();
     _rotationController.dispose();
     super.dispose();
   }

@@ -56,11 +56,12 @@ pub struct SoundTrigger {
 impl SoundTrigger {
     #[allow(dead_code)]
     pub fn new(energy_threshold: f32, silence_timeout_frames: usize) -> Self {
-        let mut config = SoundTriggerConfig::default();
-        config.energy_threshold = energy_threshold;
-        config.silence_timeout_frames = silence_timeout_frames;
-        config.min_speech_frames = 1;
-        Self::with_config(config)
+        Self::with_config(SoundTriggerConfig {
+            energy_threshold,
+            silence_timeout_frames,
+            min_speech_frames: 1,
+            ..Default::default()
+        })
     }
 
     pub fn with_config(config: SoundTriggerConfig) -> Self {
@@ -84,17 +85,11 @@ impl SoundTrigger {
     }
 
     #[allow(dead_code)]
-    pub fn current_noise_floor(&self) -> f32 {
+    pub fn noise_floor(&self) -> f32 {
         self.noise_floor
     }
 
-    #[allow(dead_code)]
-    pub fn process_frame(&mut self, samples: &[i16]) -> (TriggerState, bool, bool) {
-        let res = self.process_frame_extended(samples);
-        (res.state, res.started, res.ended)
-    }
-
-    pub fn process_frame_extended(&mut self, samples: &[i16]) -> TriggerResult {
+    pub fn process_frame(&mut self, samples: &[i16]) -> TriggerResult {
         let rms = Self::compute_rms(samples);
         let mut trigger_started = false;
         let mut trigger_ended = false;
@@ -166,7 +161,7 @@ impl SoundTrigger {
     }
 
     #[allow(dead_code)]
-    pub fn current_state(&self) -> TriggerState {
+    pub fn state(&self) -> TriggerState {
         self.state
     }
 
@@ -198,27 +193,27 @@ mod tests {
     #[test]
     fn test_trigger_state_transition() {
         let mut trigger = SoundTrigger::new(500.0, 2);
-        assert_eq!(trigger.current_state(), TriggerState::Idle);
+        assert_eq!(trigger.state(), TriggerState::Idle);
 
         // Frame with high energy
         let loud_frame = vec![1000i16; 256];
-        let (state, started, ended) = trigger.process_frame(&loud_frame);
-        assert_eq!(state, TriggerState::Active);
-        assert!(started);
-        assert!(!ended);
+        let res = trigger.process_frame(&loud_frame);
+        assert_eq!(res.state, TriggerState::Active);
+        assert!(res.started);
+        assert!(!res.ended);
 
         // Silence frame 1
         let quiet_frame = vec![10i16; 256];
-        let (state, started, ended) = trigger.process_frame(&quiet_frame);
-        assert_eq!(state, TriggerState::Active);
-        assert!(!started);
-        assert!(!ended);
+        let res = trigger.process_frame(&quiet_frame);
+        assert_eq!(res.state, TriggerState::Active);
+        assert!(!res.started);
+        assert!(!res.ended);
 
         // Silence frame 2 -> reaches silence_timeout_frames
-        let (state, started, ended) = trigger.process_frame(&quiet_frame);
-        assert_eq!(state, TriggerState::Idle);
-        assert!(!started);
-        assert!(ended);
+        let res = trigger.process_frame(&quiet_frame);
+        assert_eq!(res.state, TriggerState::Idle);
+        assert!(!res.started);
+        assert!(res.ended);
     }
 
     #[test]
@@ -233,18 +228,18 @@ mod tests {
         let quiet_frame = vec![10i16; 256];
 
         // Frame 1 of loud noise: should not trigger yet
-        let res1 = trigger.process_frame_extended(&loud_frame);
+        let res1 = trigger.process_frame(&loud_frame);
         assert_eq!(res1.state, TriggerState::Idle);
         assert!(!res1.started);
 
         // Quiet frame resets speech count
-        let res2 = trigger.process_frame_extended(&quiet_frame);
+        let res2 = trigger.process_frame(&quiet_frame);
         assert_eq!(res2.state, TriggerState::Idle);
 
         // Now 3 consecutive loud frames
-        assert!(!trigger.process_frame_extended(&loud_frame).started);
-        assert!(!trigger.process_frame_extended(&loud_frame).started);
-        let res_final = trigger.process_frame_extended(&loud_frame);
+        assert!(!trigger.process_frame(&loud_frame).started);
+        assert!(!trigger.process_frame(&loud_frame).started);
+        let res_final = trigger.process_frame(&loud_frame);
         assert_eq!(res_final.state, TriggerState::Active);
         assert!(res_final.started);
     }
@@ -264,16 +259,16 @@ mod tests {
         let quiet_frame = vec![100i16; 256]; // below 500
 
         // Trigger starts
-        assert!(trigger.process_frame_extended(&loud_frame).started);
+        assert!(trigger.process_frame(&loud_frame).started);
 
         // Medium frame is sustained speech because of hysteresis
-        let res_med = trigger.process_frame_extended(&medium_frame);
+        let res_med = trigger.process_frame(&medium_frame);
         assert_eq!(res_med.state, TriggerState::Active);
         assert!(!res_med.ended);
 
         // Quiet frames drop below hysteresis stop threshold
-        trigger.process_frame_extended(&quiet_frame);
-        let res_quiet2 = trigger.process_frame_extended(&quiet_frame);
+        trigger.process_frame(&quiet_frame);
+        let res_quiet2 = trigger.process_frame(&quiet_frame);
         assert_eq!(res_quiet2.state, TriggerState::Idle);
         assert!(res_quiet2.ended);
     }
@@ -290,15 +285,15 @@ mod tests {
         let loud_frame = vec![800i16; 256];
 
         // Frame 1: active (started)
-        let r1 = trigger.process_frame_extended(&loud_frame);
+        let r1 = trigger.process_frame(&loud_frame);
         assert!(r1.started);
 
         // Frame 2: active
-        let r2 = trigger.process_frame_extended(&loud_frame);
+        let r2 = trigger.process_frame(&loud_frame);
         assert_eq!(r2.state, TriggerState::Active);
 
         // Frame 3: reaches max_utterance_frames -> terminates even if still loud!
-        let r3 = trigger.process_frame_extended(&loud_frame);
+        let r3 = trigger.process_frame(&loud_frame);
         assert_eq!(r3.state, TriggerState::Idle);
         assert!(r3.ended);
     }
@@ -311,14 +306,14 @@ mod tests {
         config.noise_adapt_rate = 0.5;
 
         let mut trigger = SoundTrigger::with_config(config);
-        let initial_noise = trigger.current_noise_floor();
+        let initial_noise = trigger.noise_floor();
 
         // Feed soft ambient noise frame (RMS = 200)
         let ambient_frame = vec![200i16; 256];
-        trigger.process_frame_extended(&ambient_frame);
+        trigger.process_frame(&ambient_frame);
 
         // Noise floor should adapt upwards towards 200
-        assert!(trigger.current_noise_floor() > initial_noise);
+        assert!(trigger.noise_floor() > initial_noise);
     }
 
     #[test]
@@ -326,9 +321,9 @@ mod tests {
         let mut trigger = SoundTrigger::new(500.0, 5);
         let loud_frame = vec![1000i16; 256];
         trigger.process_frame(&loud_frame);
-        assert_eq!(trigger.current_state(), TriggerState::Active);
+        assert_eq!(trigger.state(), TriggerState::Active);
 
         trigger.reset();
-        assert_eq!(trigger.current_state(), TriggerState::Idle);
+        assert_eq!(trigger.state(), TriggerState::Idle);
     }
 }

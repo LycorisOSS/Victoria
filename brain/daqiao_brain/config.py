@@ -3,9 +3,20 @@
 # SPDX-License-Identifier: Apache-2.0
 #
 
+import os
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Dict, Optional
+
+DEFAULT_DEVICE_HINTS = [
+    "usb-audio",
+    "usb",
+    "respeaker",
+    "seeed",
+    "jabra",
+    "emeet",
+    "luna",
+]
 
 try:
     import tomllib
@@ -30,17 +41,7 @@ class AudioConfig:
     channels: int = 1
     energy_threshold: float = 2000.0
     silence_frames: int = 15
-    device_hints: list[str] = field(
-        default_factory=lambda: [
-            "usb-audio",
-            "usb",
-            "respeaker",
-            "seeed",
-            "jabra",
-            "emeet",
-            "luna",
-        ]
-    )
+    device_hints: list[str] = field(default_factory=lambda: list(DEFAULT_DEVICE_HINTS))
 
 
 @dataclass
@@ -178,8 +179,6 @@ class AppConfig:
         openai_data = providers_data.get("openai", {})
         groq_data = providers_data.get("groq", {})
 
-        import os
-
         default_lang = (
             i18n_data.get("default_language")
             or speech_data.get("language")
@@ -199,18 +198,7 @@ class AppConfig:
                 channels=audio_data.get("channels", 1),
                 energy_threshold=float(audio_data.get("energy_threshold", 2000.0)),
                 silence_frames=audio_data.get("silence_frames", 15),
-                device_hints=audio_data.get(
-                    "device_hints",
-                    [
-                        "usb-audio",
-                        "usb",
-                        "respeaker",
-                        "seeed",
-                        "jabra",
-                        "emeet",
-                        "luna",
-                    ],
-                ),
+                device_hints=audio_data.get("device_hints", list(DEFAULT_DEVICE_HINTS)),
             ),
             user=UserConfig(
                 name=user_data.get("name", ""),

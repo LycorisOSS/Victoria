@@ -60,19 +60,23 @@ def run_benchmark():
         for _, q in test_queries:
             engine.process_query(q)
 
-        print("=" * 70)
-        print(" DAQIAO EMBEDDED PIPELINE BENCHMARK (Raspberry Pi 4B Architecture)")
-        print("=" * 70)
-        print(f"{'Category':<30} | {'Latency (ms)':<15} | {'Source':<12}")
-        print("-" * 70)
+        total_tests = len(test_queries)
+        print(f"[INFO] Benchmarking pipeline latency across {total_tests} queries...")
 
+        passes = []
+        failures = []
         latencies = []
-        for label, q in test_queries:
-            start = time.perf_counter()
-            res = engine.process_query(q)
-            elapsed_ms = (time.perf_counter() - start) * 1000.0
-            latencies.append(elapsed_ms)
-            print(f"{label:<30} | {elapsed_ms:>10.3f} ms | {res.source:<12}")
+
+        for idx, (label, q) in enumerate(test_queries, 1):
+            print(f"[INFO] Benchmarking query [{idx}/{total_tests}]: {label}")
+            try:
+                start = time.perf_counter()
+                res = engine.process_query(q)
+                elapsed_ms = (time.perf_counter() - start) * 1000.0
+                latencies.append(elapsed_ms)
+                passes.append(f"{label} ({elapsed_ms:.2f}ms, source: {res.source})")
+            except Exception as e:
+                failures.append(f"{label}: {e}")
 
         # Benchmark speech mock components
         stt_start = time.perf_counter()
@@ -83,18 +87,22 @@ def run_benchmark():
         tts.synthesize_to_bytes("Đã bật đèn phòng khách thành công.")
         tts_ms = (time.perf_counter() - tts_start) * 1000.0
 
-        avg_hook_latency = sum(latencies) / len(latencies)
+        avg_hook_latency = sum(latencies) / len(latencies) if latencies else 0.0
+        total_latency = avg_hook_latency + stt_ms + tts_ms
 
-        print("-" * 70)
-        print(f"{'Average Hook / Cache Dispatch':<30} | {avg_hook_latency:>10.3f} ms |")
-        print(f"{'Audio Framing & STT Emulation':<30} | {stt_ms:>10.3f} ms |")
-        print(f"{'TTS Synthesis Emulation':<30} | {tts_ms:>10.3f} ms |")
-        print("=" * 70)
+        print("\nTest passes are:")
+        for p in passes:
+            print(f"- {p}")
+
+        if failures:
+            print("\nFailed tests:")
+            for f in failures:
+                print(f"- {f}")
+
         print(
-            f" TOTAL END-TO-END LATENCY: ~{avg_hook_latency + stt_ms + tts_ms:.2f} ms (Target: < 500 ms)"
+            f"\n[INFO] Latency summary: hook={avg_hook_latency:.2f}ms, "
+            f"stt={stt_ms:.2f}ms, tts={tts_ms:.2f}ms, total=~{total_latency:.2f}ms"
         )
-        print(" Status: PASSED (Well within real-time voice interaction budget)")
-        print("=" * 70)
 
 
 if __name__ == "__main__":

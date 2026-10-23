@@ -169,7 +169,9 @@ class MockLocalProvider(BaseLLMProvider):
 
 class MultiProviderRouter:
     def __init__(self, providers: Optional[List[BaseLLMProvider]] = None):
-        self.providers: List[BaseLLMProvider] = providers or [MockLocalProvider()]
+        self.providers: List[BaseLLMProvider] = (
+            list(providers) if providers is not None else []
+        )
 
     def add_provider(self, provider: BaseLLMProvider) -> None:
         self.providers.append(provider)

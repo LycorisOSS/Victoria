@@ -3,6 +3,7 @@
 // SPDX-License-Identifier: Apache-2.0
 //
 
+import 'dart:async';
 import 'package:flutter/material.dart';
 
 import '../models/assistant_state.dart';
@@ -19,18 +20,25 @@ class SmartHomeGridWidget extends StatefulWidget {
 
 class _SmartHomeGridWidgetState extends State<SmartHomeGridWidget> {
   late List<SmartHomeDeviceState> _devices;
+  StreamSubscription<List<SmartHomeDeviceState>>? _deviceSubscription;
 
   @override
   void initState() {
     super.initState();
     _devices = widget.daemonService.devices;
-    widget.daemonService.deviceEvents.listen((devs) {
+    _deviceSubscription = widget.daemonService.deviceEvents.listen((devs) {
       if (mounted) {
         setState(() {
           _devices = devs;
         });
       }
     });
+  }
+
+  @override
+  void dispose() {
+    _deviceSubscription?.cancel();
+    super.dispose();
   }
 
   IconData _iconForType(String type) {

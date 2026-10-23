@@ -72,7 +72,6 @@ class AssistantEngine:
                 latency_ms=0.0,
             )
 
-        # 1. Exact / normalized cache check
         cached = self.db.get_cached_answer(query_str)
         if cached:
             self.db.log_message(session_id, "user", query_str)
@@ -85,7 +84,6 @@ class AssistantEngine:
                 confidence=cached.confidence,
             )
 
-        # 2. Local hooks / fast-path dispatch
         hook_res = self.hooks.dispatch(query_str, context)
         if hook_res.handled and hook_res.response:
             self.db.log_message(session_id, "user", query_str)
@@ -97,14 +95,11 @@ class AssistantEngine:
                 latency_ms=1.0,
             )
 
-        # 3. Multi-provider LLM fallback
         history = self.db.get_recent_history(session_id, limit=6)
         messages = [{"role": m["role"], "content": m["content"]} for m in history]
         messages.append({"role": "user", "content": query_str})
 
         llm_res: LLMResponse = self.router.route_request(messages)
-
-        # Cache high confidence answers
         self.db.cache_answer(query_str, llm_res.content, source=llm_res.provider)
         self.db.log_message(session_id, "user", query_str)
         self.db.log_message(session_id, "assistant", llm_res.content)

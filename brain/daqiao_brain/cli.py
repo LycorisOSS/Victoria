@@ -4,12 +4,14 @@
 #
 
 import argparse
+import os
 import time
 
 from .client import DaemonClient
 from .config import AppConfig
 from .db import AssistantDB
 from .engine import AssistantEngine
+from .i18n import get_i18n
 from .llm import (
     GeminiProvider,
     MockLocalProvider,
@@ -36,10 +38,6 @@ def build_engine(
     router = MultiProviderRouter()
 
     # Configure i18n subsystem
-    import os
-
-    from .i18n import get_i18n
-
     lang = os.environ.get("DAQIAO_LANGUAGE") or (
         config.i18n.default_language if config and hasattr(config, "i18n") else "vi"
     )

@@ -10,10 +10,13 @@ mod server;
 mod trigger;
 
 use audio::{AlsaAudioDriver, AudioDriver, VirtualAudioDriver};
+use base64::engine::general_purpose::STANDARD as BASE64_STANDARD;
+use base64::Engine;
 use clap::Parser;
 use config::DaemonConfig;
 use protocol::DaemonEvent;
 use server::IpcServer;
+use std::collections::VecDeque;
 use std::net::SocketAddr;
 use std::path::PathBuf;
 use std::sync::atomic::Ordering;
@@ -67,7 +70,6 @@ async fn main() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
     let sample_rate = audio_cfg.sample_rate;
     let device_hints = audio_cfg.device_hints.clone();
 
-    // Android-inspired capture preamble calculation (ms to frames)
     let preamble_frames = if audio_cfg.preamble_ms > 0 {
         ((audio_cfg.preamble_ms as u32 * sample_rate) / (512 * 1000)).max(1) as usize
     } else {
@@ -79,7 +81,6 @@ async fn main() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
     let event_tx = server.event_sender();
     let is_playing = server.playback_state();
 
-    // Start background audio processing and trigger pipeline
     let test_query = cli.test_query;
     let event_tx_clone = event_tx.clone();
 
@@ -93,14 +94,30 @@ async fn main() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
         noise_adapt_rate: 0.05,
     };
 
+    let use_virtual = cli.pulse_interval.is_some()
+        || capture_device == "virtual"
+        || capture_device == "none";
+
     tokio::spawn(async move {
-        let active_device =
-            audio::detect_best_capture_device(&capture_device, &device_hints);
-        let mut alsa = AlsaAudioDriver::new(&active_device, sample_rate, 1, 512);
-        let use_alsa = alsa.is_alive();
-        if use_alsa {
-            println!("[INFO] Capturing from ALSA device: {}", active_device);
+        let mut alsa = if !use_virtual {
+            let active_device =
+                audio::detect_best_capture_device(&capture_device, &device_hints);
+            let mut driver = AlsaAudioDriver::new(&active_device, sample_rate, 1, 512);
+            if driver.is_alive() {
+                println!("[INFO] Capturing from ALSA device: {}", active_device);
+                Some(driver)
+            } else {
+                println!(
+                    "[WARN] ALSA capture on '{}' unavailable, falling back to virtual driver",
+                    active_device
+                );
+                None
+            }
         } else {
+            None
+        };
+
+        if alsa.is_none() {
             println!(
                 "[INFO] Using virtual audio driver (pulse_interval={})",
                 pulse_interval
@@ -111,13 +128,12 @@ async fn main() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
         let mut trigger = SoundTrigger::with_config(trigger_config);
         let mut interval = tokio::time::interval(Duration::from_millis(32));
         let mut utterance_samples: Vec<i16> = Vec::new();
-        let mut preroll_buffer: std::collections::VecDeque<Vec<i16>> =
-            std::collections::VecDeque::with_capacity(preamble_frames + 1);
+        let mut preroll_buffer: VecDeque<Vec<i16>> =
+            VecDeque::with_capacity(preamble_frames + 1);
 
         loop {
             interval.tick().await;
 
-            // Acoustic Echo Cancellation (AEC) gate: suppress trigger while audio is playing
             if is_playing.load(Ordering::Relaxed) {
                 trigger.reset();
                 preroll_buffer.clear();
@@ -125,14 +141,21 @@ async fn main() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
                 continue;
             }
 
-            let frame = if use_alsa {
-                alsa.next_frame()
+            let frame = if let Some(ref mut driver) = alsa {
+                let f = driver.next_frame();
+                if f.is_none() {
+                    println!("[WARN] ALSA capture stream ended, switching to virtual driver");
+                    alsa = None;
+                    virtual_driver.next_frame()
+                } else {
+                    f
+                }
             } else {
                 virtual_driver.next_frame()
             };
 
             if let Some(samples) = frame {
-                let res = trigger.process_frame_extended(&samples);
+                let res = trigger.process_frame(&samples);
 
                 if res.started {
                     println!(
@@ -140,7 +163,6 @@ async fn main() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
                         res.rms, res.noise_floor, res.confidence
                     );
                     utterance_samples.clear();
-                    // Prepend pre-roll preamble frames to preserve initial plosives and onset syllables
                     for pre_frame in preroll_buffer.drain(..) {
                         utterance_samples.extend(pre_frame);
                     }
@@ -166,8 +188,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
                         let _ = event_tx_clone.send(DaemonEvent::TextQuery { text: q.clone() });
                     } else if !utterance_samples.is_empty() {
                         let wav_bytes = audio::encode_pcm_to_wav(&utterance_samples, sample_rate, 1);
-                        use base64::Engine;
-                        let b64 = base64::engine::general_purpose::STANDARD.encode(&wav_bytes);
+                        let b64 = BASE64_STANDARD.encode(&wav_bytes);
                         let _ = event_tx_clone.send(DaemonEvent::UtteranceAudio {
                             format: "wav".to_string(),
                             data_base64: b64,

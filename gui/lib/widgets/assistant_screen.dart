@@ -3,6 +3,7 @@
 // SPDX-License-Identifier: Apache-2.0
 //
 
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -32,12 +33,13 @@ class _AssistantScreenState extends State<AssistantScreen> {
 
   late PageController _pageController;
   int _currentPage = 0;
+  StreamSubscription<AssistantEvent>? _eventsSubscription;
 
   @override
   void initState() {
     super.initState();
     _pageController = PageController();
-    widget.daemonService.events.listen((event) {
+    _eventsSubscription = widget.daemonService.events.listen((event) {
       if (mounted) {
         setState(() {
           _state = event.state;
@@ -62,6 +64,7 @@ class _AssistantScreenState extends State<AssistantScreen> {
 
   @override
   void dispose() {
+    _eventsSubscription?.cancel();
     _pageController.dispose();
     super.dispose();
   }

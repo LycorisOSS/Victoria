@@ -86,7 +86,7 @@ pub struct AlsaAudioDriver {
 
 impl AlsaAudioDriver {
     pub fn new(device: &str, sample_rate: u32, channels: u16, frame_size: usize) -> Self {
-        let child = Command::new("arecord")
+        let mut child = Command::new("arecord")
             .args([
                 "-q",
                 "-t",
@@ -105,6 +105,13 @@ impl AlsaAudioDriver {
             .spawn()
             .ok();
 
+        if let Some(ref mut c) = child {
+            std::thread::sleep(std::time::Duration::from_millis(30));
+            if let Ok(Some(_)) = c.try_wait() {
+                child = None;
+            }
+        }
+
         Self {
             sample_rate,
             channels,
@@ -114,7 +121,17 @@ impl AlsaAudioDriver {
     }
 
     pub fn is_alive(&mut self) -> bool {
-        self.child.is_some()
+        if let Some(ref mut c) = self.child {
+            match c.try_wait() {
+                Ok(None) => true,
+                _ => {
+                    self.child = None;
+                    false
+                }
+            }
+        } else {
+            false
+        }
     }
 }
 
@@ -133,12 +150,15 @@ impl AudioDriver for AlsaAudioDriver {
                 let mut byte_buf = vec![0u8; self.frame_size * 2];
                 if stdout.read_exact(&mut byte_buf).is_ok() {
                     let samples: Vec<i16> = byte_buf
-                        .chunks_exact(2)
-                        .map(|c| i16::from_le_bytes([c[0], c[1]]))
+                        .as_chunks::<2>()
+                        .0
+                        .iter()
+                        .map(|c| i16::from_le_bytes(*c))
                         .collect();
                     return Some(samples);
                 }
             }
+            self.child = None;
         }
         None
     }
@@ -181,7 +201,6 @@ pub fn encode_pcm_to_wav(samples: &[i16], sample_rate: u32, channels: u16) -> Ve
 pub fn parse_asound_cards(content: &str, hints: &[String]) -> Option<String> {
     let lines: Vec<&str> = content.lines().collect();
 
-    // 1. Check priority device hints
     for hint in hints {
         let hint_lower = hint.to_lowercase();
         for line in &lines {
@@ -196,7 +215,6 @@ pub fn parse_asound_cards(content: &str, hints: &[String]) -> Option<String> {
         }
     }
 
-    // 2. Fallback to any physical audio device (filter virtual/dummy/loopback)
     for line in &lines {
         let lower = line.to_lowercase();
         if !lower.contains("dummy")
