@@ -11,6 +11,7 @@ import '../models/assistant_state.dart';
 import '../services/daemon_client.dart';
 import 'glowing_border.dart';
 import 'media_card.dart';
+import 'setup_wizard.dart';
 import 'smarthome_grid.dart';
 
 class AssistantScreen extends StatefulWidget {
@@ -25,20 +26,47 @@ class AssistantScreen extends StatefulWidget {
   State<AssistantScreen> createState() => _AssistantScreenState();
 }
 
-class _AssistantScreenState extends State<AssistantScreen> {
+class _AssistantScreenState extends State<AssistantScreen>
+    with TickerProviderStateMixin {
   AssistantState _state = AssistantState.idle;
   String? _query;
   String? _response;
   bool _showDebugPanel = false;
+  bool _showSetupWizard = false;
 
   late PageController _pageController;
   int _currentPage = 0;
   StreamSubscription<AssistantEvent>? _eventsSubscription;
+  StreamSubscription<String>? _languageSubscription;
+
+  late DateTime _currentTime;
+  Timer? _clockTimer;
+  late AnimationController _waveController;
+
+  static const List<Color> _googleColors = [
+    Color(0xFF4285F4),
+    Color(0xFFEA4335),
+    Color(0xFFFBBC05),
+    Color(0xFF34A853),
+  ];
 
   @override
   void initState() {
     super.initState();
+    _currentTime = DateTime.now();
     _pageController = PageController();
+
+    _clockTimer = Timer.periodic(const Duration(seconds: 1), (_) {
+      if (mounted) {
+        setState(() => _currentTime = DateTime.now());
+      }
+    });
+
+    _waveController = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 1000),
+    )..repeat();
+
     _eventsSubscription = widget.daemonService.events.listen((event) {
       if (mounted) {
         setState(() {
@@ -47,9 +75,11 @@ class _AssistantScreenState extends State<AssistantScreen> {
           _response = event.response;
         });
 
-        // Automatically return to assistant screen when active voice conversation occurs
         if (event.state == AssistantState.listening ||
             event.state == AssistantState.speaking) {
+          if (_showSetupWizard) {
+            setState(() => _showSetupWizard = false);
+          }
           if (_currentPage != 0 && _pageController.hasClients) {
             _pageController.animateToPage(
               0,
@@ -60,11 +90,18 @@ class _AssistantScreenState extends State<AssistantScreen> {
         }
       }
     });
+
+    _languageSubscription = widget.daemonService.languageEvents.listen((_) {
+      if (mounted) setState(() {});
+    });
   }
 
   @override
   void dispose() {
+    _clockTimer?.cancel();
+    _waveController.dispose();
     _eventsSubscription?.cancel();
+    _languageSubscription?.cancel();
     _pageController.dispose();
     super.dispose();
   }
@@ -76,6 +113,52 @@ class _AssistantScreenState extends State<AssistantScreen> {
         duration: const Duration(milliseconds: 300),
         curve: Curves.easeInOutCubic,
       );
+    }
+  }
+
+  void _toggleLanguage() {
+    final next = widget.daemonService.language == 'vi-VN' ? 'en-US' : 'vi-VN';
+    widget.daemonService.setLanguage(next);
+  }
+
+  String _formatTime(DateTime dt) {
+    final h = dt.hour.toString().padLeft(2, '0');
+    final m = dt.minute.toString().padLeft(2, '0');
+    return '$h:$m';
+  }
+
+  String _formatDate(DateTime dt) {
+    final isVi = widget.daemonService.language == 'vi-VN';
+    const viDays = [
+      'Thứ Hai',
+      'Thứ Ba',
+      'Thứ Tư',
+      'Thứ Năm',
+      'Thứ Sáu',
+      'Thứ Bảy',
+      'Chủ Nhật'
+    ];
+    const enDays = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+    const enMonths = [
+      'Jan',
+      'Feb',
+      'Mar',
+      'Apr',
+      'May',
+      'Jun',
+      'Jul',
+      'Aug',
+      'Sep',
+      'Oct',
+      'Nov',
+      'Dec'
+    ];
+
+    final weekday = dt.weekday - 1;
+    if (isVi) {
+      return '${viDays[weekday]}, ${dt.day} thg ${dt.month}';
+    } else {
+      return '${enDays[weekday]}, ${enMonths[dt.month - 1]} ${dt.day}';
     }
   }
 
@@ -103,6 +186,9 @@ class _AssistantScreenState extends State<AssistantScreen> {
             _goToPage(1);
           } else if (event.logicalKey == LogicalKeyboardKey.digit7) {
             _goToPage(2);
+          } else if (event.logicalKey == LogicalKeyboardKey.digit8 ||
+              event.logicalKey == LogicalKeyboardKey.keyW) {
+            setState(() => _showSetupWizard = !_showSetupWizard);
           } else if (event.logicalKey == LogicalKeyboardKey.keyM) {
             widget.daemonService.simulateMediaToggle();
           } else if (event.logicalKey == LogicalKeyboardKey.keyD) {
@@ -111,7 +197,7 @@ class _AssistantScreenState extends State<AssistantScreen> {
         }
       },
       child: Scaffold(
-        backgroundColor: Colors.black, // Pure black for OLED
+        backgroundColor: Colors.black,
         body: Stack(
           children: [
             // Glowing RGBY Border Frame
@@ -121,39 +207,50 @@ class _AssistantScreenState extends State<AssistantScreen> {
                 child: GlowingAssistantBorder(
                   state: _state,
                   cornerRadius: 36.0,
-                  child: PageView(
-                    controller: _pageController,
-                    onPageChanged: (page) =>
-                        setState(() => _currentPage = page),
-                    children: [
-                      // Page 0: Voice Assistant Core
-                      Center(
-                        child: Padding(
-                          padding: const EdgeInsets.all(32.0),
-                          child: _buildCenterContent(),
+                  child: _showSetupWizard
+                      ? Padding(
+                          padding: const EdgeInsets.fromLTRB(16, 44, 16, 20),
+                          child: SetupWizardWidget(
+                            daemonService: widget.daemonService,
+                            onFinish: () =>
+                                setState(() => _showSetupWizard = false),
+                            onCancel: () =>
+                                setState(() => _showSetupWizard = false),
+                          ),
+                        )
+                      : PageView(
+                          controller: _pageController,
+                          onPageChanged: (page) =>
+                              setState(() => _currentPage = page),
+                          children: [
+                            // Page 0: Voice Assistant Core
+                            Center(
+                              child: Padding(
+                                padding: const EdgeInsets.all(32.0),
+                                child: _buildCenterContent(),
+                              ),
+                            ),
+                            // Page 1: Smart Home Dashboard
+                            Padding(
+                              padding: const EdgeInsets.fromLTRB(16, 52, 16, 32),
+                              child: SmartHomeGridWidget(
+                                daemonService: widget.daemonService,
+                              ),
+                            ),
+                            // Page 2: Spotify Now Playing
+                            Padding(
+                              padding: const EdgeInsets.fromLTRB(16, 52, 16, 32),
+                              child: MediaCardWidget(
+                                daemonService: widget.daemonService,
+                              ),
+                            ),
+                          ],
                         ),
-                      ),
-                      // Page 1: Smart Home Dashboard
-                      Padding(
-                        padding: const EdgeInsets.fromLTRB(16, 52, 16, 32),
-                        child: SmartHomeGridWidget(
-                          daemonService: widget.daemonService,
-                        ),
-                      ),
-                      // Page 2: Spotify Now Playing
-                      Padding(
-                        padding: const EdgeInsets.fromLTRB(16, 52, 16, 32),
-                        child: MediaCardWidget(
-                          daemonService: widget.daemonService,
-                        ),
-                      ),
-                    ],
-                  ),
                 ),
               ),
             ),
 
-            // Top Status Bar (Connection badge & Tab navigation)
+            // Top Status Bar
             Positioned(
               top: 24,
               left: 28,
@@ -169,8 +266,8 @@ class _AssistantScreenState extends State<AssistantScreen> {
                         decoration: BoxDecoration(
                           shape: BoxShape.circle,
                           color: widget.daemonService.isConnected
-                              ? const Color(0xFF34A853) // Green
-                              : const Color(0xFFFBBC05), // Yellow
+                              ? const Color(0xFF34A853)
+                              : const Color(0xFFFBBC05),
                         ),
                       ),
                       const SizedBox(width: 8),
@@ -187,25 +284,70 @@ class _AssistantScreenState extends State<AssistantScreen> {
                     ],
                   ),
                   // Page Indicators
+                  if (!_showSetupWizard)
+                    Row(
+                      children: [
+                        _pageDot(0, Icons.mic),
+                        const SizedBox(width: 8),
+                        _pageDot(1, Icons.home_outlined),
+                        const SizedBox(width: 8),
+                        _pageDot(2, Icons.music_note_outlined),
+                      ],
+                    ),
+                  // Top right actions: Language chip, Setup wizard, Debug panel
                   Row(
                     children: [
-                      _pageDot(0, Icons.mic),
-                      const SizedBox(width: 8),
-                      _pageDot(1, Icons.home_outlined),
-                      const SizedBox(width: 8),
-                      _pageDot(2, Icons.music_note_outlined),
+                      GestureDetector(
+                        onTap: _toggleLanguage,
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 6,
+                            vertical: 2,
+                          ),
+                          decoration: BoxDecoration(
+                            color: Colors.white.withOpacity(0.08),
+                            borderRadius: BorderRadius.circular(8),
+                            border: Border.all(
+                              color: Colors.white.withOpacity(0.15),
+                            ),
+                          ),
+                          child: Text(
+                            widget.daemonService.language == 'vi-VN'
+                                ? 'VI'
+                                : 'EN',
+                            style: const TextStyle(
+                              color: Colors.white,
+                              fontSize: 10,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 6),
+                      IconButton(
+                        icon: Icon(
+                          Icons.auto_fix_high,
+                          size: 16,
+                          color: _showSetupWizard
+                              ? const Color(0xFF4285F4)
+                              : Colors.white.withOpacity(0.35),
+                        ),
+                        onPressed: () => setState(
+                          () => _showSetupWizard = !_showSetupWizard,
+                        ),
+                        tooltip: 'Setup Wizard (Key: 8)',
+                      ),
+                      IconButton(
+                        icon: Icon(
+                          Icons.tune,
+                          size: 16,
+                          color: Colors.white.withOpacity(0.35),
+                        ),
+                        onPressed: () =>
+                            setState(() => _showDebugPanel = !_showDebugPanel),
+                        tooltip: 'Toggle Debug Panel (Key: D)',
+                      ),
                     ],
-                  ),
-                  IconButton(
-                    icon: Icon(
-                      Icons.tune,
-                      size: 18,
-                      color: Colors.white.withOpacity(0.3),
-                    ),
-                    onPressed: () {
-                      setState(() => _showDebugPanel = !_showDebugPanel);
-                    },
-                    tooltip: 'Toggle Debug Panel (Key: D)',
                   ),
                 ],
               ),
@@ -241,7 +383,9 @@ class _AssistantScreenState extends State<AssistantScreen> {
         child: Icon(
           icon,
           size: 14,
-          color: isSelected ? const Color(0xFF4285F4) : Colors.white.withOpacity(0.3),
+          color: isSelected
+              ? const Color(0xFF4285F4)
+              : Colors.white.withOpacity(0.3),
         ),
       ),
     );
@@ -250,32 +394,19 @@ class _AssistantScreenState extends State<AssistantScreen> {
   Widget _buildCenterContent() {
     switch (_state) {
       case AssistantState.idle:
-        return Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            _buildGoogleDots(opacity: 0.5),
-            const SizedBox(height: 24),
-            Text(
-              'Daqiao Assistant',
-              style: TextStyle(
-                color: Colors.white.withOpacity(0.5),
-                fontSize: 16,
-                fontWeight: FontWeight.w300,
-                letterSpacing: 1.0,
-              ),
-            ),
-          ],
-        );
+        return _buildAmbientIdleScreen();
 
       case AssistantState.listening:
         return Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            _buildGoogleDots(opacity: 1.0, expanded: true),
-            const SizedBox(height: 28),
-            const Text(
-              'Listening...',
-              style: TextStyle(
+            _buildListeningWaveform(),
+            const SizedBox(height: 24),
+            Text(
+              widget.daemonService.language == 'vi-VN'
+                  ? 'Đang lắng nghe...'
+                  : 'Listening...',
+              style: const TextStyle(
                 color: Colors.white,
                 fontSize: 20,
                 fontWeight: FontWeight.w400,
@@ -342,14 +473,104 @@ class _AssistantScreenState extends State<AssistantScreen> {
     }
   }
 
-  Widget _buildGoogleDots({double opacity = 1.0, bool expanded = false}) {
-    final colors = const [
-      Color(0xFF4285F4),
-      Color(0xFFEA4335),
-      Color(0xFFFBBC05),
-      Color(0xFF34A853),
-    ];
+  Widget _buildAmbientIdleScreen() {
+    final tempSensor = widget.daemonService.devices.cast<SmartHomeDeviceState?>().firstWhere(
+      (d) => d?.id == 'sensor.temperature',
+      orElse: () => null,
+    );
 
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Text(
+          _formatTime(_currentTime),
+          style: const TextStyle(
+            color: Colors.white,
+            fontSize: 48,
+            fontWeight: FontWeight.w200,
+            letterSpacing: -1.0,
+            height: 1.0,
+          ),
+        ),
+        const SizedBox(height: 6),
+        Text(
+          _formatDate(_currentTime),
+          style: TextStyle(
+            color: Colors.white.withOpacity(0.5),
+            fontSize: 13,
+            fontWeight: FontWeight.w400,
+          ),
+        ),
+        if (tempSensor != null) ...[
+          const SizedBox(height: 8),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
+            decoration: BoxDecoration(
+              color: Colors.white.withOpacity(0.05),
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(color: Colors.white.withOpacity(0.08)),
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const Icon(
+                  Icons.thermostat,
+                  size: 12,
+                  color: Color(0xFF34A853),
+                ),
+                const SizedBox(width: 4),
+                Text(
+                  '${tempSensor.state}°C • Living Room',
+                  style: TextStyle(
+                    color: Colors.white.withOpacity(0.7),
+                    fontSize: 11,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+        const SizedBox(height: 20),
+        _buildGoogleDots(opacity: 0.6),
+      ],
+    );
+  }
+
+  Widget _buildListeningWaveform() {
+    return AnimatedBuilder(
+      animation: _waveController,
+      builder: (context, _) {
+        final phase = _waveController.value * 2 * 3.14159;
+        return Row(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.center,
+          children: List.generate(4, (index) {
+            final sinVal = (0.5 + 0.5 * (1.0 + (index * 0.7) + phase).abs() % 1.0);
+            final height = 12.0 + (sinVal * 20.0);
+
+            return Container(
+              margin: const EdgeInsets.symmetric(horizontal: 5),
+              width: 8,
+              height: height,
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(4),
+                color: _googleColors[index],
+                boxShadow: [
+                  BoxShadow(
+                    color: _googleColors[index].withOpacity(0.6),
+                    blurRadius: 10,
+                    spreadRadius: 1,
+                  ),
+                ],
+              ),
+            );
+          }),
+        );
+      },
+    );
+  }
+
+  Widget _buildGoogleDots({double opacity = 1.0, bool expanded = false}) {
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: List.generate(4, (index) {
@@ -360,11 +581,11 @@ class _AssistantScreenState extends State<AssistantScreen> {
           height: expanded ? 12 : 8,
           decoration: BoxDecoration(
             shape: BoxShape.circle,
-            color: colors[index].withOpacity(opacity),
+            color: _googleColors[index].withOpacity(opacity),
             boxShadow: expanded
                 ? [
                     BoxShadow(
-                      color: colors[index].withOpacity(0.6),
+                      color: _googleColors[index].withOpacity(0.6),
                       blurRadius: 8,
                       spreadRadius: 2,
                     ),
@@ -391,7 +612,7 @@ class _AssistantScreenState extends State<AssistantScreen> {
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
               Text(
-                'Debug Simulator (Keys: 1-4 Voice, 5-7 Pages, M Media, D)',
+                'Debug Simulator (Keys: 1-4 Voice, 5-7 Pages, 8 Setup, M Media, D)',
                 style: TextStyle(
                   color: Colors.white.withOpacity(0.7),
                   fontSize: 11,
@@ -422,20 +643,30 @@ class _AssistantScreenState extends State<AssistantScreen> {
                 'Thinking (3)',
                 () => _simulate(
                   AssistantState.thinking,
-                  query: 'Bật đèn phòng khách',
+                  query: widget.daemonService.language == 'vi-VN'
+                      ? 'Bật đèn phòng khách'
+                      : 'Turn on living room light',
                 ),
               ),
               _debugBtn(
                 'Speaking (4)',
                 () => _simulate(
                   AssistantState.speaking,
-                  query: 'Bật đèn phòng khách',
-                  response: 'Đã bật Living Room Light.',
+                  query: widget.daemonService.language == 'vi-VN'
+                      ? 'Bật đèn phòng khách'
+                      : 'Turn on living room light',
+                  response: widget.daemonService.language == 'vi-VN'
+                      ? 'Đã bật Living Room Light.'
+                      : 'Turned on Living Room Light.',
                 ),
               ),
               _debugBtn('Assistant (5)', () => _goToPage(0)),
               _debugBtn('Smart Home (6)', () => _goToPage(1)),
               _debugBtn('Spotify (7)', () => _goToPage(2)),
+              _debugBtn(
+                'Setup Wizard (8)',
+                () => setState(() => _showSetupWizard = !_showSetupWizard),
+              ),
               _debugBtn(
                 'Toggle Music (M)',
                 () => widget.daemonService.simulateMediaToggle(),
@@ -448,17 +679,25 @@ class _AssistantScreenState extends State<AssistantScreen> {
   }
 
   Widget _debugBtn(String label, VoidCallback onPressed) {
-    return ElevatedButton(
-      style: ElevatedButton.styleFrom(
-        backgroundColor: const Color(0xFF2C2C2C),
-        foregroundColor: Colors.white,
+    return InkWell(
+      onTap: onPressed,
+      borderRadius: BorderRadius.circular(8),
+      child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-        minimumSize: Size.zero,
-        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-        textStyle: const TextStyle(fontSize: 11),
+        decoration: BoxDecoration(
+          color: Colors.white.withOpacity(0.06),
+          borderRadius: BorderRadius.circular(8),
+          border: Border.all(color: Colors.white.withOpacity(0.1)),
+        ),
+        child: Text(
+          label,
+          style: const TextStyle(
+            color: Colors.white,
+            fontSize: 11,
+            fontWeight: FontWeight.w400,
+          ),
+        ),
       ),
-      onPressed: onPressed,
-      child: Text(label),
     );
   }
 

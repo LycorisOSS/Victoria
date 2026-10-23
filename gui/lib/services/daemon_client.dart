@@ -28,12 +28,17 @@ class DaemonService {
   Stream<List<SmartHomeDeviceState>> get deviceEvents =>
       _deviceController.stream;
 
+  final _languageController = StreamController<String>.broadcast();
+  Stream<String> get languageEvents => _languageController.stream;
+
   bool get isConnected => _isConnected;
 
   String? lastQuery;
   String? lastResponse;
   AssistantState currentState = AssistantState.idle;
   MediaState currentMedia = const MediaState();
+  String _language = 'vi-VN';
+  String get language => _language;
 
   List<SmartHomeDeviceState> devices = [
     const SmartHomeDeviceState(
@@ -89,6 +94,20 @@ class DaemonService {
     _connect();
   }
 
+  void setLanguage(String lang) {
+    if (_language != lang) {
+      _language = lang;
+      _languageController.add(_language);
+      if (_socket != null && _isConnected) {
+        final cmd = jsonEncode({
+          'type': 'set_language',
+          'language': lang,
+        });
+        _socket!.writeln(cmd);
+      }
+    }
+  }
+
   void dispose() {
     _disposed = true;
     _reconnectTimer?.cancel();
@@ -97,6 +116,7 @@ class DaemonService {
     _eventController.close();
     _mediaController.close();
     _deviceController.close();
+    _languageController.close();
   }
 
   void _connect() async {

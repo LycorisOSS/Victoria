@@ -99,6 +99,7 @@ Desktop simulation shortcuts:
 - `7`: Navigate to Spotify Now Playing card
 - `M`: Toggle simulated Spotify music playback
 - `D`: Toggle debug overlay panel
+- `8` / `W`: Toggle Setup Wizard screen
 
 ### Embedded Linux / Raspberry Pi (flutter-pi)
 
