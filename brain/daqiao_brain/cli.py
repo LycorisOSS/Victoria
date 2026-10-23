@@ -5,6 +5,7 @@
 
 import argparse
 import os
+import sys
 import time
 from typing import Optional, Tuple
 
@@ -38,7 +39,6 @@ def build_providers_for_engine(
     db: Optional[AssistantDB] = None,
 ) -> Tuple[MultiProviderRouter, SmartHomeManager, BaseSpotifyClient]:
     router = MultiProviderRouter()
-    has_cloud = False
 
     # Gemini
     gemini_key = (config.providers.gemini.api_key if config else "") or os.environ.get(
@@ -51,7 +51,6 @@ def build_providers_for_engine(
             else "gemini-1.5-flash"
         )
         router.add_provider(GeminiProvider(api_key=gemini_key, model=model))
-        has_cloud = True
 
     # OpenAI
     openai_key = (config.providers.openai.api_key if config else "") or os.environ.get(
@@ -73,7 +72,6 @@ def build_providers_for_engine(
                 name="openai", api_key=openai_key, base_url=base_url, model=model
             )
         )
-        has_cloud = True
 
     # Groq
     groq_key = (config.providers.groq.api_key if config else "") or os.environ.get(
@@ -95,7 +93,6 @@ def build_providers_for_engine(
                 name="groq", api_key=groq_key, base_url=base_url, model=model
             )
         )
-        has_cloud = True
 
     # Ollama Local
     ollama_url = (

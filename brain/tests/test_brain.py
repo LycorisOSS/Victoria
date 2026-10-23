@@ -6,12 +6,17 @@
 import os
 import tempfile
 import unittest
+from unittest.mock import patch
 
 from daqiao_brain.config import AppConfig
 from daqiao_brain.db import AssistantDB, normalize_query, strip_accents
 from daqiao_brain.engine import AssistantEngine
-from unittest.mock import patch
-from daqiao_brain.llm import LLMResponse, MultiProviderRouter, OllamaProvider, OpenAICompatibleProvider
+from daqiao_brain.llm import (
+    LLMResponse,
+    MultiProviderRouter,
+    OllamaProvider,
+    OpenAICompatibleProvider,
+)
 from daqiao_brain.protocol import IPCMessage
 
 

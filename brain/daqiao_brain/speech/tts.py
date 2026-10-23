@@ -7,7 +7,6 @@ import os
 import shutil
 import subprocess
 import tempfile
-import wave
 from abc import ABC, abstractmethod
 from typing import Optional
 

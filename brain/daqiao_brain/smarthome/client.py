@@ -10,7 +10,7 @@ import urllib.request
 from abc import ABC, abstractmethod
 from typing import Any, Dict, List, Optional
 
-from .device import Device, DeviceType
+from .device import Device
 
 logger = logging.getLogger(__name__)
 
