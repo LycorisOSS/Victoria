@@ -76,6 +76,7 @@ Follow good Git style:
 - Wrap the body at 72 characters
 - Keep the body short and concise (omit it entirely if not useful)
 - Avoid using bullet point for commit, use meaningful short paragraph
+- Use correct name for brand name/acronyms. E.g. Google not google. Same goes with GUI, not gui.
 - Add "Assisted-by: LLM" before "Signed-off-by:" if the users are actually writing good codes with the help of you. If not, do exactly as Slopping guidelines.
 
 ## Slopping guidelines
