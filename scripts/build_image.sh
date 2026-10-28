@@ -348,6 +348,12 @@ exec /usr/local/bin/flutter-pi --release --dimensions 480,480 /opt/daqiao/gui/bu
 EOF
 chmod 755 "${ROOT_MNT}/usr/local/bin/daqiao-gui"
 
+# 1e. Diagnostic log dumper utility
+if [[ -f "${REPO_ROOT}/scripts/dump_logs.sh" ]]; then
+    cp "${REPO_ROOT}/scripts/dump_logs.sh" "${ROOT_MNT}/usr/local/bin/daqiao-dump"
+    chmod 755 "${ROOT_MNT}/usr/local/bin/daqiao-dump"
+fi
+
 # 2. Brain codebase, GUI assets, and scripts
 mkdir -p "${ROOT_MNT}/opt/daqiao"
 cp -r "${REPO_ROOT}/brain" "${ROOT_MNT}/opt/daqiao/"
@@ -424,6 +430,9 @@ if [ ! -d "/opt/daqiao/venv" ]; then
             /opt/daqiao/venv/bin/pip install -e /opt/daqiao/brain/ 2>/dev/null || true
         fi
     fi
+fi
+if [ -x "/usr/local/bin/daqiao-dump" ]; then
+    /usr/local/bin/daqiao-dump 2>/dev/null || true
 fi
 systemctl disable daqiao-firstboot.service 2>/dev/null || true
 echo "[INFO] First-boot service initialization complete."
