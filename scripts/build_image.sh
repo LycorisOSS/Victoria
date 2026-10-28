@@ -15,6 +15,8 @@ DEFAULT_IMAGE_URL="https://downloads.raspberrypi.com/raspios_lite_arm64_latest"
 BASE_IMAGE=""
 OUTPUT_FILE="daqiao-pi4b-arm64.img.xz"
 DAEMON_BIN=""
+FLUTTER_ASSETS=""
+FLUTTER_PI_BIN=""
 APPLIANCE_HOSTNAME="daqiao"
 DEFAULT_LANG="vi"
 WIFI_SSID=""
@@ -39,6 +41,9 @@ Options:
                           (Default: $OUTPUT_FILE)
   --daemon-bin <path>     Path to precompiled aarch64 daqiao-daemon binary
                           (Default: checks target/aarch64-unknown-linux-gnu/release/daqiao-daemon)
+  --flutter-assets <dir>  Path to precompiled Flutter assets bundle
+                          (Default: checks gui/build/flutter_assets)
+  --flutter-pi-bin <path> Path to precompiled aarch64 flutter-pi binary
   --hostname <name>       Appliance hostname (Default: $APPLIANCE_HOSTNAME)
   --lang <vi|en|ja>       Default assistant language (Default: $DEFAULT_LANG)
   --wifi-ssid <ssid>      Pre-configure Wi-Fi network SSID (optional)
@@ -62,6 +67,14 @@ while [[ $# -gt 0 ]]; do
             ;;
         --daemon-bin)
             DAEMON_BIN="$2"
+            shift 2
+            ;;
+        --flutter-assets)
+            FLUTTER_ASSETS="$2"
+            shift 2
+            ;;
+        --flutter-pi-bin)
+            FLUTTER_PI_BIN="$2"
             shift 2
             ;;
         --hostname)
@@ -138,6 +151,51 @@ if [[ -n "$DAEMON_BIN" && -f "$DAEMON_BIN" ]]; then
     echo "[INFO] Using daqiao-daemon binary: $DAEMON_BIN"
 else
     echo "[WARN] No precompiled daqiao-daemon binary found. Daemon will need compilation on device." >&2
+fi
+
+# Fallback discovery for flutter assets
+if [[ -z "$FLUTTER_ASSETS" ]]; then
+    if [[ -d "${REPO_ROOT}/gui/build/flutter_assets" ]]; then
+        FLUTTER_ASSETS="${REPO_ROOT}/gui/build/flutter_assets"
+    fi
+fi
+if [[ -n "$FLUTTER_ASSETS" && -d "$FLUTTER_ASSETS" ]]; then
+    echo "[INFO] Using Flutter assets bundle: $FLUTTER_ASSETS"
+else
+    echo "[WARN] No Flutter assets bundle found. GUI service will be installed but inactive until built." >&2
+fi
+
+# Fallback discovery for flutter-pi binary
+if [[ -z "$FLUTTER_PI_BIN" ]]; then
+    CANDIDATES=(
+        "${REPO_ROOT}/bin-aarch64/flutter-pi"
+        "${REPO_ROOT}/bin/flutter-pi"
+        "${CACHE_DIR}/flutter-pi-aarch64/flutter-pi"
+    )
+    for c in "${CANDIDATES[@]}"; do
+        if [[ -f "$c" ]]; then
+            FLUTTER_PI_BIN="$c"
+            break
+        fi
+    done
+fi
+
+if [[ -z "$FLUTTER_PI_BIN" || ! -f "$FLUTTER_PI_BIN" ]]; then
+    echo "[INFO] Attempting to fetch precompiled aarch64 flutter-pi binary..."
+    mkdir -p "${CACHE_DIR}/flutter-pi-aarch64"
+    if [[ ! -f "${CACHE_DIR}/flutter-pi.tar.gz" ]]; then
+        curl -sL "https://github.com/ardera/flutter-pi/releases/download/v0.3.0/flutterpi-aarch64-linux-gnu-release.tar.gz" -o "${CACHE_DIR}/flutter-pi.tar.gz" 2>/dev/null || true
+    fi
+    if [[ -f "${CACHE_DIR}/flutter-pi.tar.gz" ]]; then
+        tar -xzf "${CACHE_DIR}/flutter-pi.tar.gz" -C "${CACHE_DIR}/flutter-pi-aarch64/" 2>/dev/null || true
+        if [[ -f "${CACHE_DIR}/flutter-pi-aarch64/flutter-pi" ]]; then
+            FLUTTER_PI_BIN="${CACHE_DIR}/flutter-pi-aarch64/flutter-pi"
+        fi
+    fi
+fi
+
+if [[ -n "$FLUTTER_PI_BIN" && -f "$FLUTTER_PI_BIN" ]]; then
+    echo "[INFO] Using flutter-pi binary: $FLUTTER_PI_BIN"
 fi
 
 # Setup cleanup trap
@@ -245,19 +303,61 @@ mount "$BOOT_PART" "$BOOT_MNT"
 # Step 5: Inject Daqiao components
 echo "[INFO] Injecting Daqiao Assistant components..."
 
-# 1. Daemon binary
+# 1. Daemon binary & service launcher scripts
 mkdir -p "${ROOT_MNT}/usr/local/bin"
 if [[ -n "$DAEMON_BIN" && -f "$DAEMON_BIN" ]]; then
     cp "$DAEMON_BIN" "${ROOT_MNT}/usr/local/bin/daqiao-daemon"
     chmod 755 "${ROOT_MNT}/usr/local/bin/daqiao-daemon"
 fi
 
-# 2. Brain codebase and scripts
+# 1b. Python Brain service launcher (works immediately with system Python, upgrades to venv once ready)
+cat << 'EOF' > "${ROOT_MNT}/usr/local/bin/daqiao-brain"
+#!/usr/bin/env bash
+set -e
+if [ -x "/opt/daqiao/venv/bin/daqiao-brain" ]; then
+    exec /opt/daqiao/venv/bin/daqiao-brain "$@"
+else
+    export PYTHONPATH="/opt/daqiao/brain:${PYTHONPATH:-}"
+    exec /usr/bin/python3 -m daqiao_brain.cli "$@"
+fi
+EOF
+chmod 755 "${ROOT_MNT}/usr/local/bin/daqiao-brain"
+
+# 1c. flutter-pi binary
+if [[ -n "$FLUTTER_PI_BIN" && -f "$FLUTTER_PI_BIN" ]]; then
+    cp "$FLUTTER_PI_BIN" "${ROOT_MNT}/usr/local/bin/flutter-pi"
+    chmod 755 "${ROOT_MNT}/usr/local/bin/flutter-pi"
+fi
+
+# 1d. GUI service launcher (graceful DRM/KMS check)
+cat << 'EOF' > "${ROOT_MNT}/usr/local/bin/daqiao-gui"
+#!/usr/bin/env bash
+if [ ! -x "/usr/local/bin/flutter-pi" ]; then
+    echo "[WARN] flutter-pi not found at /usr/local/bin/flutter-pi. Running headless." >&2
+    exit 0
+fi
+if [ ! -d "/opt/daqiao/gui/build/flutter_assets" ]; then
+    echo "[WARN] Flutter assets not found at /opt/daqiao/gui/build/flutter_assets. Running headless." >&2
+    exit 0
+fi
+if [ ! -e "/dev/dri/card0" ] && [ ! -e "/dev/dri/card1" ]; then
+    echo "[INFO] No DRM graphics card found. Running headless."
+    exit 0
+fi
+exec /usr/local/bin/flutter-pi --release --dimensions 480,480 /opt/daqiao/gui/build/flutter_assets "$@"
+EOF
+chmod 755 "${ROOT_MNT}/usr/local/bin/daqiao-gui"
+
+# 2. Brain codebase, GUI assets, and scripts
 mkdir -p "${ROOT_MNT}/opt/daqiao"
 cp -r "${REPO_ROOT}/brain" "${ROOT_MNT}/opt/daqiao/"
 cp -r "${REPO_ROOT}/scripts" "${ROOT_MNT}/opt/daqiao/"
 if [[ -d "${REPO_ROOT}/gui" ]]; then
     cp -r "${REPO_ROOT}/gui" "${ROOT_MNT}/opt/daqiao/"
+fi
+if [[ -n "$FLUTTER_ASSETS" && -d "$FLUTTER_ASSETS" ]]; then
+    mkdir -p "${ROOT_MNT}/opt/daqiao/gui/build/flutter_assets"
+    cp -r "$FLUTTER_ASSETS"/* "${ROOT_MNT}/opt/daqiao/gui/build/flutter_assets/"
 fi
 mkdir -p "${ROOT_MNT}/opt/daqiao/models"
 
@@ -281,7 +381,7 @@ if ! grep -q "^daqiao:" "${ROOT_MNT}/etc/passwd"; then
     echo "daqiao:x:1000:1000:Daqiao Appliance User:/home/daqiao:/bin/bash" >> "${ROOT_MNT}/etc/passwd"
     echo "daqiao:x:1000:" >> "${ROOT_MNT}/etc/group"
     echo "daqiao:*:19000:0:99999:7:::" >> "${ROOT_MNT}/etc/shadow"
-    for grp in audio video render input gpio dialout; do
+    for grp in audio video render input gpio dialout tty; do
         if grep -q "^${grp}:" "${ROOT_MNT}/etc/group"; then
             sed -i "s/^${grp}:.*/&,daqiao/" "${ROOT_MNT}/etc/group"
             sed -i "s/:,daqiao/:daqiao/" "${ROOT_MNT}/etc/group"
@@ -296,6 +396,8 @@ mkdir -p "${ROOT_MNT}/etc/udev/rules.d"
 cat << 'EOF' > "${ROOT_MNT}/etc/udev/rules.d/99-daqiao-hardware.rules"
 KERNEL=="event*", SUBSYSTEM=="input", MODE="0660", GROUP="input"
 KERNEL=="card*", SUBSYSTEM=="drm", MODE="0660", GROUP="video"
+KERNEL=="renderD*", SUBSYSTEM=="drm", MODE="0660", GROUP="render"
+KERNEL=="tty[0-9]*", MODE="0660", GROUP="tty"
 SUBSYSTEM=="sound", MODE="0660", GROUP="audio"
 EOF
 
@@ -313,18 +415,17 @@ fi
 FIRSTBOOT_SCRIPT="${ROOT_MNT}/opt/daqiao/firstboot_setup.sh"
 cat << 'EOF' > "$FIRSTBOOT_SCRIPT"
 #!/usr/bin/env bash
-set -e
-# Setup Python virtual environment on first boot
+set +e
+echo "[INFO] Running Daqiao first-boot initialization..."
 if [ ! -d "/opt/daqiao/venv" ]; then
-    echo "[INFO] Setting up Python virtual environment..."
-    python3 -m venv /opt/daqiao/venv
-    /opt/daqiao/venv/bin/pip install --upgrade pip
-    if [ -f "/opt/daqiao/brain/pyproject.toml" ]; then
-        /opt/daqiao/venv/bin/pip install -e /opt/daqiao/brain/
+    if python3 -m venv /opt/daqiao/venv 2>/dev/null; then
+        /opt/daqiao/venv/bin/pip install --upgrade pip 2>/dev/null || true
+        if [ -f "/opt/daqiao/brain/pyproject.toml" ]; then
+            /opt/daqiao/venv/bin/pip install -e /opt/daqiao/brain/ 2>/dev/null || true
+        fi
     fi
 fi
-# Disable this first-boot service
-systemctl disable daqiao-firstboot.service || true
+systemctl disable daqiao-firstboot.service 2>/dev/null || true
 echo "[INFO] First-boot service initialization complete."
 EOF
 chmod 755 "$FIRSTBOOT_SCRIPT"
@@ -333,9 +434,7 @@ FIRSTBOOT_UNIT="${ROOT_MNT}/etc/systemd/system/daqiao-firstboot.service"
 cat << 'EOF' > "$FIRSTBOOT_UNIT"
 [Unit]
 Description=Daqiao Assistant First Boot Initializer
-After=network-online.target
-Wants=network-online.target
-Before=daqiao-brain.service
+After=network.target
 
 [Service]
 Type=oneshot

@@ -6,7 +6,7 @@
 [Unit]
 Description=Daqiao OLED Assistant GUI (flutter-pi DRM/KMS)
 After=daqiao-daemon.service daqiao-brain.service
-Requires=daqiao-daemon.service
+Wants=daqiao-daemon.service
 
 [Service]
 Type=simple
@@ -16,8 +16,8 @@ WorkingDirectory=/opt/daqiao/gui
 Environment=HOME=/home/daqiao
 NoNewPrivileges=true
 RestrictSUIDSGID=true
-ExecStart=/usr/local/bin/flutter-pi --release --dimensions 480,480 /opt/daqiao/gui/build/flutter_assets
-Restart=on-failure
+ExecStart=/usr/local/bin/daqiao-gui
+Restart=always
 RestartSec=5
 StandardOutput=journal
 StandardError=journal

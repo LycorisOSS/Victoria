@@ -6,7 +6,7 @@
 [Unit]
 Description=Daqiao Assistant Brain Engine (STT, TTS, LLM, Smart Home)
 After=daqiao-daemon.service
-Requires=daqiao-daemon.service
+Wants=daqiao-daemon.service
 
 [Service]
 Type=simple
@@ -19,8 +19,8 @@ NoNewPrivileges=true
 ProtectSystem=full
 ProtectHome=false
 RestrictSUIDSGID=true
-ExecStart=/opt/daqiao/venv/bin/daqiao-brain connect --config /etc/daqiao/daqiao.toml
-Restart=on-failure
+ExecStart=/usr/local/bin/daqiao-brain connect --config /etc/daqiao/daqiao.toml
+Restart=always
 RestartSec=3
 StandardOutput=journal
 StandardError=journal

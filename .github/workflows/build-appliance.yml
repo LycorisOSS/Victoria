@@ -58,12 +58,34 @@ jobs:
           CARGO_TARGET_AARCH64_UNKNOWN_LINUX_GNU_LINKER=aarch64-linux-gnu-gcc \
           cargo build --release --target aarch64-unknown-linux-gnu --manifest-path daemon/Cargo.toml
 
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: 'stable'
+          cache: true
+
+      - name: Build Flutter GUI assets
+        run: |
+          cd gui
+          flutter pub get
+          flutter build bundle
+
+      - name: Download flutter-pi for aarch64
+        run: |
+          mkdir -p bin-aarch64
+          curl -sL https://github.com/ardera/flutter-pi/releases/download/v0.3.0/flutterpi-aarch64-linux-gnu-release.tar.gz -o /tmp/flutter-pi.tar.gz || true
+          if [ -f /tmp/flutter-pi.tar.gz ]; then
+            tar -xzf /tmp/flutter-pi.tar.gz -C bin-aarch64/ || true
+          fi
+
       - name: Build appliance disk image
         run: |
           mkdir -p dist
           sudo ./scripts/build_image.sh \
             --image "${{ inputs.image_url || 'https://downloads.raspberrypi.com/raspios_lite_arm64_latest' }}" \
             --daemon-bin target/aarch64-unknown-linux-gnu/release/daqiao-daemon \
+            --flutter-assets gui/build/flutter_assets \
+            --flutter-pi-bin bin-aarch64/flutter-pi \
             --lang "${{ inputs.default_language || 'vi' }}" \
             --output dist/daqiao-pi4b-arm64.img.xz
 
