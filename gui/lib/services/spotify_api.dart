@@ -1,0 +1,184 @@
+//
+// SPDX-FileCopyrightText: LycorisOSS
+// SPDX-License-Identifier: Apache-2.0
+//
+
+import 'dart:convert';
+import 'dart:io';
+
+class SpotifyApiClient {
+  static const String baseUrl = 'https://api.spotify.com/v1';
+  final HttpClient _httpClient = HttpClient();
+
+  Future<dynamic> _request(
+    String method,
+    String endpoint,
+    String token, {
+    Map<String, dynamic>? body,
+  }) async {
+    if (token.isEmpty) return null;
+    try {
+      final uri = Uri.parse(
+        endpoint.startsWith('http') ? endpoint : '$baseUrl$endpoint',
+      );
+      final request = await _httpClient.openUrl(method, uri);
+      request.headers.set(HttpHeaders.authorizationHeader, 'Bearer $token');
+      request.headers.set(HttpHeaders.contentTypeHeader, 'application/json');
+
+      if (body != null) {
+        request.write(jsonEncode(body));
+      }
+
+      final response = await request.close();
+      if (response.statusCode == 204) {
+        return <String, dynamic>{};
+      }
+
+      final bodyString = await response.transform(utf8.decoder).join();
+      if (response.statusCode >= 200 && response.statusCode < 300) {
+        if (bodyString.isEmpty) return <String, dynamic>{};
+        return jsonDecode(bodyString);
+      }
+      return null;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  Future<List<Map<String, dynamic>>> getMyPlaylists(String token) async {
+    final res = await _request('GET', '/me/playlists?limit=50', token);
+    if (res is Map<String, dynamic> && res['items'] is List) {
+      return List<Map<String, dynamic>>.from(res['items']);
+    }
+    return [];
+  }
+
+  Future<List<Map<String, dynamic>>> getLikedTracks(String token) async {
+    final res = await _request('GET', '/me/tracks?limit=50', token);
+    if (res is Map<String, dynamic> && res['items'] is List) {
+      return List<Map<String, dynamic>>.from(res['items']);
+    }
+    return [];
+  }
+
+  Future<Map<String, dynamic>?> getPlaylist(
+    String playlistId,
+    String token,
+  ) async {
+    final res = await _request('GET', '/playlists/$playlistId', token);
+    if (res is Map<String, dynamic>) {
+      return res;
+    }
+    return null;
+  }
+
+  Future<Map<String, dynamic>?> search(String query, String token) async {
+    final encoded = Uri.encodeComponent(query);
+    final res = await _request(
+      'GET',
+      '/search?q=$encoded&type=playlist,track&limit=20',
+      token,
+    );
+    if (res is Map<String, dynamic>) {
+      return res;
+    }
+    return null;
+  }
+
+  Future<bool> play(
+    String token, {
+    String? contextUri,
+    String? trackUri,
+    List<String>? uris,
+  }) async {
+    final Map<String, dynamic> body = {};
+    if (contextUri != null) {
+      body['context_uri'] = contextUri;
+      if (trackUri != null) {
+        body['offset'] = {'uri': trackUri};
+      }
+    } else if (uris != null && uris.isNotEmpty) {
+      body['uris'] = uris;
+      if (trackUri != null) {
+        body['offset'] = {'uri': trackUri};
+      }
+    } else if (trackUri != null) {
+      body['uris'] = [trackUri];
+    }
+
+    final res = await _request(
+      'PUT',
+      '/me/player/play',
+      token,
+      body: body.isEmpty ? null : body,
+    );
+    return res != null;
+  }
+
+  Future<bool> pause(String token) async {
+    final res = await _request('PUT', '/me/player/pause', token);
+    return res != null;
+  }
+
+  Future<bool> resume(String token) async {
+    final res = await _request('PUT', '/me/player/play', token);
+    return res != null;
+  }
+
+  Future<bool> next(String token) async {
+    final res = await _request('POST', '/me/player/next', token);
+    return res != null;
+  }
+
+  Future<bool> previous(String token) async {
+    final res = await _request('POST', '/me/player/previous', token);
+    return res != null;
+  }
+
+  Future<bool> followPlaylist(String playlistId, String token) async {
+    final res = await _request('PUT', '/playlists/$playlistId/followers', token);
+    return res != null;
+  }
+
+  Future<bool> unfollowPlaylist(String playlistId, String token) async {
+    final res =
+        await _request('DELETE', '/playlists/$playlistId/followers', token);
+    return res != null;
+  }
+
+  Future<bool> checkIsFollowing(
+    String playlistId,
+    String token, {
+    String? userId,
+  }) async {
+    final user = userId ?? 'me';
+    final res = await _request(
+      'GET',
+      '/playlists/$playlistId/followers/contains?ids=$user',
+      token,
+    );
+    if (res is List && res.isNotEmpty) {
+      return res[0] == true;
+    }
+    return false;
+  }
+
+  Future<bool> checkIsTrackLiked(String trackId, String token) async {
+    final res =
+        await _request('GET', '/me/tracks/contains?ids=$trackId', token);
+    if (res is List && res.isNotEmpty) {
+      return res[0] == true;
+    }
+    return false;
+  }
+
+  Future<bool> likeTrack(String trackId, String token) async {
+    final res = await _request('PUT', '/me/tracks?ids=$trackId', token);
+    return res != null;
+  }
+
+  Future<bool> unlikeTrack(String trackId, String token) async {
+    final res = await _request('DELETE', '/me/tracks?ids=$trackId', token);
+    return res != null;
+  }
+}

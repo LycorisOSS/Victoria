@@ -206,7 +206,11 @@ class SpotifyWebClient(BaseSpotifyClient):
                         with urllib.request.urlopen(req, timeout=4.0) as resp2:
                             if resp2.status in (200, 201):
                                 content = resp2.read()
-                                return json.loads(content.decode("utf-8")) if content else {}
+                                return (
+                                    json.loads(content.decode("utf-8"))
+                                    if content
+                                    else {}
+                                )
                             elif resp2.status == 204:
                                 return {}
                     except Exception:
@@ -222,7 +226,10 @@ class SpotifyWebClient(BaseSpotifyClient):
         data = self._request("/me/player/devices")
         if data and "devices" in data:
             for dev in data["devices"]:
-                if self.device_name and self.device_name.lower() in dev.get("name", "").lower():
+                if (
+                    self.device_name
+                    and self.device_name.lower() in dev.get("name", "").lower()
+                ):
                     self._target_device_id = dev.get("id")
                     return self._target_device_id
                 if dev.get("is_active"):
@@ -243,7 +250,9 @@ class SpotifyWebClient(BaseSpotifyClient):
             if tracks:
                 payload["uris"] = [tracks[0]["uri"]]
         dev_id = self.get_device_id()
-        endpoint = f"/me/player/play?device_id={dev_id}" if dev_id else "/me/player/play"
+        endpoint = (
+            f"/me/player/play?device_id={dev_id}" if dev_id else "/me/player/play"
+        )
         res = self._request(endpoint, method="PUT", data=payload)
         return res is not None
 
@@ -251,7 +260,9 @@ class SpotifyWebClient(BaseSpotifyClient):
         if not self.is_configured:
             return False
         dev_id = self.get_device_id()
-        endpoint = f"/me/player/pause?device_id={dev_id}" if dev_id else "/me/player/pause"
+        endpoint = (
+            f"/me/player/pause?device_id={dev_id}" if dev_id else "/me/player/pause"
+        )
         res = self._request(endpoint, method="PUT")
         return res is not None
 
@@ -259,7 +270,9 @@ class SpotifyWebClient(BaseSpotifyClient):
         if not self.is_configured:
             return False
         dev_id = self.get_device_id()
-        endpoint = f"/me/player/play?device_id={dev_id}" if dev_id else "/me/player/play"
+        endpoint = (
+            f"/me/player/play?device_id={dev_id}" if dev_id else "/me/player/play"
+        )
         res = self._request(endpoint, method="PUT")
         return res is not None
 
@@ -267,7 +280,9 @@ class SpotifyWebClient(BaseSpotifyClient):
         if not self.is_configured:
             return False
         dev_id = self.get_device_id()
-        endpoint = f"/me/player/next?device_id={dev_id}" if dev_id else "/me/player/next"
+        endpoint = (
+            f"/me/player/next?device_id={dev_id}" if dev_id else "/me/player/next"
+        )
         res = self._request(endpoint, method="POST")
         return res is not None
 
@@ -275,16 +290,25 @@ class SpotifyWebClient(BaseSpotifyClient):
         if not self.is_configured:
             return False
         dev_id = self.get_device_id()
-        endpoint = f"/me/player/previous?device_id={dev_id}" if dev_id else "/me/player/previous"
+        endpoint = (
+            f"/me/player/previous?device_id={dev_id}"
+            if dev_id
+            else "/me/player/previous"
+        )
         res = self._request(endpoint, method="POST")
         return res is not None
 
     def get_playback_state(self) -> PlaybackState:
         if not self.is_configured:
             return PlaybackState(is_configured=False, is_playing=False)
+        self._ensure_access_token()
         data = self._request("/me/player/currently-playing")
         if not data or "item" not in data:
-            return PlaybackState(is_configured=True, is_playing=False)
+            return PlaybackState(
+                is_configured=True,
+                is_playing=False,
+                access_token=self.access_token,
+            )
         item = data["item"]
         track = Track(
             id=item.get("id", ""),
@@ -304,6 +328,7 @@ class SpotifyWebClient(BaseSpotifyClient):
             is_playing=data.get("is_playing", False),
             current_track=track,
             progress_ms=data.get("progress_ms", 0),
+            access_token=self.access_token,
         )
 
     def set_volume(self, volume_percent: int) -> bool:
@@ -318,4 +343,3 @@ class SpotifyWebClient(BaseSpotifyClient):
         )
         res = self._request(endpoint, method="PUT")
         return res is not None
-

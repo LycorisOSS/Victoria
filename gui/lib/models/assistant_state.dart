@@ -23,6 +23,7 @@ class AssistantEvent {
 }
 
 class MediaState {
+  final bool isConfigured;
   final bool isPlaying;
   final String title;
   final String artist;
@@ -30,8 +31,12 @@ class MediaState {
   final String? albumArtUrl;
   final int progressMs;
   final int durationMs;
+  final int volumePercent;
+  final String? deviceName;
+  final String? accessToken;
 
   const MediaState({
+    this.isConfigured = true,
     this.isPlaying = false,
     this.title = 'No Media Playing',
     this.artist = 'Daqiao Assistant',
@@ -39,11 +44,15 @@ class MediaState {
     this.albumArtUrl,
     this.progressMs = 0,
     this.durationMs = 180000,
+    this.volumePercent = 50,
+    this.deviceName,
+    this.accessToken,
   });
 
   factory MediaState.fromJson(Map<String, dynamic> json) {
     final track = json['current_track'] as Map<String, dynamic>?;
     return MediaState(
+      isConfigured: json['is_configured'] as bool? ?? true,
       isPlaying: json['is_playing'] as bool? ?? false,
       title: track?['title'] as String? ?? 'No Media Playing',
       artist: track?['artist'] as String? ?? 'Spotify',
@@ -51,6 +60,9 @@ class MediaState {
       albumArtUrl: track?['album_art_url'] as String?,
       progressMs: json['progress_ms'] as int? ?? 0,
       durationMs: track?['duration_ms'] as int? ?? 180000,
+      volumePercent: json['volume_percent'] as int? ?? 50,
+      deviceName: json['device_name'] as String?,
+      accessToken: json['access_token'] as String?,
     );
   }
 }

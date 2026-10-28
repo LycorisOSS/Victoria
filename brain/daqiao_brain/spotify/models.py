@@ -37,6 +37,7 @@ class PlaybackState:
     progress_ms: int = 0
     volume_percent: int = 70
     device_name: str = "Daqiao Speaker"
+    access_token: str = ""
 
     def to_dict(self) -> Dict[str, Any]:
         return {
@@ -48,4 +49,5 @@ class PlaybackState:
             "progress_ms": self.progress_ms,
             "volume_percent": self.volume_percent,
             "device_name": self.device_name,
+            "access_token": self.access_token,
         }

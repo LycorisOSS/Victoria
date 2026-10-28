@@ -15,6 +15,7 @@ import 'glowing_border.dart';
 import 'media_card.dart';
 import 'setup_wizard.dart';
 import 'smarthome_grid.dart';
+import 'spotify_car_thing.dart';
 
 class AssistantScreen extends StatefulWidget {
   final DaemonService daemonService;
@@ -143,6 +144,29 @@ class _AssistantScreenState extends State<AssistantScreen>
     }
   }
 
+  void _openSpotifyActivity({bool startInPlayer = false}) {
+    Navigator.of(context).push(
+      PageRouteBuilder(
+        pageBuilder: (context, animation, secondaryAnimation) =>
+            SpotifyCarThingActivity(
+          daemonService: widget.daemonService,
+          startInPlayer: startInPlayer,
+        ),
+        transitionsBuilder: (context, animation, secondaryAnimation, child) {
+          const begin = Offset(0.0, 1.0);
+          const end = Offset.zero;
+          const curve = Curves.easeOutCubic;
+          final tween =
+              Tween(begin: begin, end: end).chain(CurveTween(curve: curve));
+          return SlideTransition(
+            position: animation.drive(tween),
+            child: child,
+          );
+        },
+      ),
+    );
+  }
+
   void _toggleLanguage() {
     final next = widget.daemonService.language == 'vi-VN' ? 'en-US' : 'vi-VN';
     widget.daemonService.setLanguage(next);
@@ -212,7 +236,7 @@ class _AssistantScreenState extends State<AssistantScreen>
           } else if (event.logicalKey == LogicalKeyboardKey.digit6) {
             _goToPage(1);
           } else if (event.logicalKey == LogicalKeyboardKey.digit7) {
-            _goToPage(2);
+            _openSpotifyActivity(startInPlayer: true);
           } else if (event.logicalKey == LogicalKeyboardKey.digit8 ||
               event.logicalKey == LogicalKeyboardKey.keyW) {
             setState(() => _showSetupWizard = !_showSetupWizard);
@@ -289,13 +313,6 @@ class _AssistantScreenState extends State<AssistantScreen>
                                 daemonService: widget.daemonService,
                               ),
                             ),
-                            // Page 2: Spotify Now Playing
-                            Padding(
-                              padding: const EdgeInsets.fromLTRB(16, 52, 16, 32),
-                              child: MediaCardWidget(
-                                daemonService: widget.daemonService,
-                              ),
-                            ),
                           ],
                         ),
                 ),
@@ -341,8 +358,6 @@ class _AssistantScreenState extends State<AssistantScreen>
                         _pageDot(0, Icons.mic),
                         const SizedBox(width: 8),
                         _pageDot(1, Icons.home_outlined),
-                        const SizedBox(width: 8),
-                        _pageDot(2, Icons.music_note_outlined),
                       ],
                     ),
                   // Top right actions: Language chip, Froggy toggle, Setup wizard, Debug panel
@@ -634,7 +649,12 @@ class _AssistantScreenState extends State<AssistantScreen>
             ),
           ),
         ],
-        const SizedBox(height: 20),
+        const SizedBox(height: 14),
+        SpotifyHomeWidget(
+          daemonService: widget.daemonService,
+          onTap: () => _openSpotifyActivity(),
+        ),
+        const SizedBox(height: 14),
         _buildGoogleDots(opacity: 0.8),
       ],
     );
@@ -766,7 +786,10 @@ class _AssistantScreenState extends State<AssistantScreen>
               ),
               _debugBtn('Assistant (5)', () => _goToPage(0)),
               _debugBtn('Smart Home (6)', () => _goToPage(1)),
-              _debugBtn('Spotify (7)', () => _goToPage(2)),
+              _debugBtn(
+                'Spotify Car Thing (7)',
+                () => _openSpotifyActivity(),
+              ),
               _debugBtn(
                 'Setup Wizard (8)',
                 () => setState(() => _showSetupWizard = !_showSetupWizard),

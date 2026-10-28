@@ -12,6 +12,7 @@ import 'package:daqiao_gui/services/daemon_client.dart';
 import 'package:daqiao_gui/services/froggy_catalog.dart';
 import 'package:daqiao_gui/widgets/glowing_border.dart';
 import 'package:daqiao_gui/widgets/setup_wizard.dart';
+import 'package:daqiao_gui/widgets/spotify_car_thing.dart';
 
 void main() {
   testWidgets('GlowingAssistantBorder renders child widget', (WidgetTester tester) async {
@@ -68,6 +69,71 @@ void main() {
     await tester.tap(find.text('Finish'));
     await tester.pumpAndSettle();
     expect(finished, isTrue);
+
+    daemonService.dispose();
+  });
+
+  testWidgets('SpotifyHomeWidget renders track info and triggers tap callback',
+      (WidgetTester tester) async {
+    final daemonService = DaemonService();
+    daemonService.currentMedia = const MediaState(
+      isPlaying: true,
+      title: 'Blinding Lights',
+      artist: 'The Weeknd',
+    );
+    bool tapped = false;
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: SpotifyHomeWidget(
+            daemonService: daemonService,
+            onTap: () => tapped = true,
+          ),
+        ),
+      ),
+    );
+
+    expect(find.text('Blinding Lights'), findsOneWidget);
+    expect(find.text('The Weeknd'), findsOneWidget);
+
+    await tester.tap(find.text('Blinding Lights'));
+    expect(tapped, isTrue);
+
+    daemonService.dispose();
+  });
+
+  testWidgets(
+      'SpotifyCarThingActivity renders Car Thing UI tabs and player controls',
+      (WidgetTester tester) async {
+    final daemonService = DaemonService();
+    daemonService.currentMedia = const MediaState(
+      isPlaying: true,
+      title: 'Starboy',
+      artist: 'The Weeknd',
+      album: 'Starboy',
+    );
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: SpotifyCarThingActivity(
+            daemonService: daemonService,
+          ),
+        ),
+      ),
+    );
+
+    expect(find.text('Home'), findsOneWidget);
+    expect(find.text('Search'), findsOneWidget);
+    expect(find.text('Your Library'), findsOneWidget);
+    expect(find.text('Liked Songs'), findsOneWidget);
+
+    await tester.tap(find.byTooltip('Now Playing'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Starboy'), findsWidgets);
+    expect(find.text('The Weeknd'), findsOneWidget);
 
     daemonService.dispose();
   });

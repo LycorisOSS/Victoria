@@ -138,6 +138,7 @@ impl IpcServer {
                                 duration_ms,
                                 volume_percent,
                                 device_name,
+                                access_token,
                             } => {
                                 let _ = tx_events.send(DaemonEvent::MediaStatus {
                                     is_configured,
@@ -150,6 +151,7 @@ impl IpcServer {
                                     duration_ms,
                                     volume_percent,
                                     device_name,
+                                    access_token,
                                 });
                             }
                             BrainCommand::MediaCommand { action } => {

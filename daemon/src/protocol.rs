@@ -64,6 +64,8 @@ pub enum DaemonEvent {
         volume_percent: u8,
         #[serde(default)]
         device_name: String,
+        #[serde(default)]
+        access_token: String,
     },
     #[serde(rename = "device_state_changed")]
     DeviceStateChanged {
@@ -169,6 +171,8 @@ pub enum BrainCommand {
         volume_percent: u8,
         #[serde(default)]
         device_name: String,
+        #[serde(default)]
+        access_token: String,
     },
     #[serde(rename = "media_command")]
     MediaCommand {
