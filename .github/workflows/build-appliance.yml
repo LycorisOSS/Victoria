@@ -21,6 +21,34 @@ on:
           - vi
           - en
           - ja
+      hostname:
+        description: 'Appliance hostname'
+        required: false
+        default: 'daqiao'
+      wifi_ssid:
+        description: 'Pre-configured Wi-Fi SSID'
+        required: false
+      wifi_pass:
+        description: 'Pre-configured Wi-Fi password'
+        required: false
+      gemini_key:
+        description: 'Gemini API key'
+        required: false
+      password:
+        description: 'Custom password for daqiao user'
+        required: false
+      ssh_key:
+        description: 'SSH public key string (e.g. ssh-ed25519 ...)'
+        required: false
+      enable_ssh:
+        description: 'Enable SSH service'
+        required: false
+        type: boolean
+        default: false
+      expand_mb:
+        description: 'Megabytes to expand root partition'
+        required: false
+        default: '1500'
   push:
     tags:
       - 'v*'
@@ -81,13 +109,38 @@ jobs:
       - name: Build appliance disk image
         run: |
           mkdir -p dist
-          sudo ./scripts/build_image.sh \
-            --image "${{ inputs.image_url || 'https://downloads.raspberrypi.com/raspios_lite_arm64_latest' }}" \
-            --daemon-bin target/aarch64-unknown-linux-gnu/release/daqiao-daemon \
-            --flutter-assets gui/build/flutter_assets \
-            --flutter-pi-bin bin-aarch64/flutter-pi \
-            --lang "${{ inputs.default_language || 'vi' }}" \
+          BUILD_ARGS=(
+            --image "${{ inputs.image_url || 'https://downloads.raspberrypi.com/raspios_lite_arm64_latest' }}"
+            --daemon-bin target/aarch64-unknown-linux-gnu/release/daqiao-daemon
+            --flutter-assets gui/build/flutter_assets
+            --flutter-pi-bin bin-aarch64/flutter-pi
+            --lang "${{ inputs.default_language || 'vi' }}"
+            --hostname "${{ inputs.hostname || 'daqiao' }}"
+            --expand "${{ inputs.expand_mb || '1500' }}"
             --output dist/daqiao-pi4b-arm64.img.xz
+          )
+
+          if [ -n "${{ inputs.wifi_ssid }}" ]; then
+            BUILD_ARGS+=(--wifi-ssid "${{ inputs.wifi_ssid }}")
+          fi
+          if [ -n "${{ inputs.wifi_pass }}" ]; then
+            BUILD_ARGS+=(--wifi-pass "${{ inputs.wifi_pass }}")
+          fi
+          if [ -n "${{ inputs.gemini_key }}" ]; then
+            BUILD_ARGS+=(--gemini-key "${{ inputs.gemini_key }}")
+          fi
+          if [ -n "${{ inputs.password }}" ]; then
+            BUILD_ARGS+=(--password "${{ inputs.password }}")
+          fi
+          if [ "${{ inputs.enable_ssh }}" = "true" ]; then
+            BUILD_ARGS+=(--enable-ssh)
+          fi
+          if [ -n "${{ inputs.ssh_key }}" ]; then
+            echo "${{ inputs.ssh_key }}" > /tmp/workflow_ssh_key.pub
+            BUILD_ARGS+=(--ssh-key /tmp/workflow_ssh_key.pub)
+          fi
+
+          sudo ./scripts/build_image.sh "${BUILD_ARGS[@]}"
 
       - name: Upload image artifact
         uses: actions/upload-artifact@v4
