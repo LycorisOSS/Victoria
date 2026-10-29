@@ -77,7 +77,8 @@ class _MediaCardWidgetState extends State<MediaCardWidget>
     return Center(
       child: Column(
         mainAxisSize: MainAxisSize.min,
-        children: [\n          // Vinyl Record Disc
+        children: [
+          // Vinyl Record Disc
           AnimatedBuilder(
             animation: _rotationController,
             builder: (context, child) {

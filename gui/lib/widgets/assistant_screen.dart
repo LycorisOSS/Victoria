@@ -47,7 +47,12 @@ class _AssistantScreenState extends State<AssistantScreen>
   Timer? _clockTimer;
   late AnimationController _waveController;
 
-  static const List<Color> _googleColors = [\n    Color(0xFF4285F4),\n    Color(0xFFEA4335),\n    Color(0xFFFBBC05),\n    Color(0xFF34A853),\n  ];
+  static const List<Color> _googleColors = [
+    Color(0xFF4285F4),
+    Color(0xFFEA4335),
+    Color(0xFFFBBC05),
+    Color(0xFF34A853),
+  ];
 
   void _checkFirstBoot() {
     try {
@@ -70,7 +75,7 @@ class _AssistantScreenState extends State<AssistantScreen>
         home.isNotEmpty ? '$home/.config/daqiao' : '/tmp',
       );
       if (!configDir.existsSync()) {
-        configDir.createSync(parents: true);
+        configDir.createSync(recursive: true);
       }
       final setupFile = File('${configDir.path}/.setup_done');
       setupFile.writeAsStringSync(DateTime.now().toIso8601String());
@@ -328,7 +333,8 @@ class _AssistantScreenState extends State<AssistantScreen>
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
                   Row(
-                    children: [\n                      Container(
+                    children: [
+                      Container(
                         width: 8,
                         height: 8,
                         decoration: BoxDecoration(
