@@ -46,14 +46,14 @@ void main() {
     );
 
     // Initial step: Language selection
-    expect(find.text('Select Assistant Language'), findsOneWidget);
+    expect(find.text('Choose Assistant Language'), findsOneWidget);
     expect(find.text('Tiếng Việt'), findsOneWidget);
     expect(find.text('English'), findsOneWidget);
 
     // Step to audio calibration
     await tester.tap(find.text('Next'));
     await tester.pumpAndSettle();
-    expect(find.text('Audio Hardware Calibration'), findsOneWidget);
+    expect(find.text('Audio Calibration'), findsOneWidget);
 
     // Step to engine
     await tester.tap(find.text('Next'));
@@ -63,10 +63,10 @@ void main() {
     // Step to services
     await tester.tap(find.text('Next'));
     await tester.pumpAndSettle();
-    expect(find.text('Integrations & Providers'), findsOneWidget);
+    expect(find.text('Smart Home & Media'), findsOneWidget);
 
     // Finish wizard
-    await tester.tap(find.text('Finish'));
+    await tester.tap(find.text('Apply & Save'));
     await tester.pumpAndSettle();
     expect(finished, isTrue);
 
