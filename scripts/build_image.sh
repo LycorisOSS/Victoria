@@ -183,13 +183,26 @@ fi
 if [[ -z "$FLUTTER_PI_BIN" || ! -f "$FLUTTER_PI_BIN" ]]; then
     echo "[INFO] Attempting to fetch precompiled aarch64 flutter-pi binary..."
     mkdir -p "${CACHE_DIR}/flutter-pi-aarch64"
-    if [[ ! -f "${CACHE_DIR}/flutter-pi.tar.gz" ]]; then
-        curl -sL "https://github.com/ardera/flutter-pi/releases/download/v0.3.0/flutterpi-aarch64-linux-gnu-release.tar.gz" -o "${CACHE_DIR}/flutter-pi.tar.gz" 2>/dev/null || true
+    FLUTTER_PI_URL="https://github.com/ardera/flutter-pi/releases/download/release/1.1.1/flutterpi-aarch64-linux-gnu-release.tar.xz"
+    CACHED_ARCHIVE="${CACHE_DIR}/flutterpi-aarch64.tar.xz"
+
+    if [[ ! -f "$CACHED_ARCHIVE" ]]; then
+        if curl -f -sSL "$FLUTTER_PI_URL" -o "$CACHED_ARCHIVE"; then
+            echo "[INFO] Downloaded flutter-pi aarch64 archive"
+        else
+            echo "[WARN] Failed to download flutter-pi from $FLUTTER_PI_URL" >&2
+            rm -f "$CACHED_ARCHIVE"
+        fi
     fi
-    if [[ -f "${CACHE_DIR}/flutter-pi.tar.gz" ]]; then
-        tar -xzf "${CACHE_DIR}/flutter-pi.tar.gz" -C "${CACHE_DIR}/flutter-pi-aarch64/" 2>/dev/null || true
-        if [[ -f "${CACHE_DIR}/flutter-pi-aarch64/flutter-pi" ]]; then
-            FLUTTER_PI_BIN="${CACHE_DIR}/flutter-pi-aarch64/flutter-pi"
+
+    if [[ -f "$CACHED_ARCHIVE" ]]; then
+        if tar -xJf "$CACHED_ARCHIVE" -C "${CACHE_DIR}/flutter-pi-aarch64/"; then
+            if [[ -f "${CACHE_DIR}/flutter-pi-aarch64/flutter-pi" ]]; then
+                chmod +x "${CACHE_DIR}/flutter-pi-aarch64/flutter-pi"
+                FLUTTER_PI_BIN="${CACHE_DIR}/flutter-pi-aarch64/flutter-pi"
+            fi
+        else
+            rm -f "$CACHED_ARCHIVE"
         fi
     fi
 fi

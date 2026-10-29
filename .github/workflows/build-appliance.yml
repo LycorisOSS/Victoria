@@ -73,10 +73,9 @@ jobs:
       - name: Download flutter-pi for aarch64
         run: |
           mkdir -p bin-aarch64
-          curl -sL https://github.com/ardera/flutter-pi/releases/download/v0.3.0/flutterpi-aarch64-linux-gnu-release.tar.gz -o /tmp/flutter-pi.tar.gz || true
-          if [ -f /tmp/flutter-pi.tar.gz ]; then
-            tar -xzf /tmp/flutter-pi.tar.gz -C bin-aarch64/ || true
-          fi
+          curl -f -sSL https://github.com/ardera/flutter-pi/releases/download/release/1.1.1/flutterpi-aarch64-linux-gnu-release.tar.xz -o /tmp/flutter-pi.tar.xz
+          tar -xJf /tmp/flutter-pi.tar.xz -C bin-aarch64/
+          chmod +x bin-aarch64/flutter-pi
 
       - name: Build appliance disk image
         run: |
