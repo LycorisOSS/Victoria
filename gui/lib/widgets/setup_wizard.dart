@@ -709,7 +709,7 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget>
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           const Text(
-            'Smart Home & Media',
+            'Media',
             style: TextStyle(
               color: Colors.white,
               fontSize: 15,

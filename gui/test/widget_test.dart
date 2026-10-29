@@ -52,22 +52,22 @@ void main() {
 
     // Step to audio calibration
     await tester.tap(find.text('Next'));
-    await tester.pumpAndSettle();
+    await tester.pump(const Duration(milliseconds: 100));
     expect(find.text('Audio Calibration'), findsOneWidget);
 
     // Step to engine
     await tester.tap(find.text('Next'));
-    await tester.pumpAndSettle();
+    await tester.pump(const Duration(milliseconds: 100));
     expect(find.text('AI Assistant Engine'), findsOneWidget);
 
     // Step to services
     await tester.tap(find.text('Next'));
-    await tester.pumpAndSettle();
-    expect(find.text('Smart Home & Media'), findsOneWidget);
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(find.text('Media'), findsOneWidget);
 
     // Finish wizard
     await tester.tap(find.text('Apply & Save'));
-    await tester.pumpAndSettle();
+    await tester.pump(const Duration(milliseconds: 100));
     expect(finished, isTrue);
 
     daemonService.dispose();

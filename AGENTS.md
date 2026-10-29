@@ -32,6 +32,7 @@
     ```
 - Now that you know the style, put some effort on writing informative code instead of writing some random logging style. Do the same for other thing too; don't apply it for the code only.
 - Do not use emojis to indicate status or test results (e.g. avoid emojis like checkmarks or crosses). Use plain bracketed text such as [PASS], [FAIL], [INFO], [WARN], or [ERROR].
+- Keep UI labels, headers, and code identifiers concise and direct. Avoid compound bloated titles like "Smart Home & Media" (e.g. use "Media" if it is media). Always preserve proper capitalization for brand names and acronyms.
 - Remember to run code lint on every commit.
 - If any of our codes is based on some X thing, please don't add it in the code. Instead put it in the commit message. For example:
   - Bad practice:
