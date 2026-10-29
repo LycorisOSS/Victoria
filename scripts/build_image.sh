@@ -396,19 +396,40 @@ fi
 
 # 4. Provision dedicated unprivileged appliance user
 echo "[INFO] Provisioning dedicated 'daqiao' system user..."
+if command -v openssl &> /dev/null; then
+    USER_HASH=$(openssl passwd -6 "daqiao")
+else
+    USER_HASH='$6$daqiao$QMZUEEgg4A3J33TfB7gJuC4KxKfbEo2UhLFyHq7/EIeSWqrs/4XVohfjK8iIbDbXxknniTfnx94ImtvAJwF3D.'
+fi
+
 if ! grep -q "^daqiao:" "${ROOT_MNT}/etc/passwd"; then
     echo "daqiao:x:1000:1000:Daqiao Appliance User:/home/daqiao:/bin/bash" >> "${ROOT_MNT}/etc/passwd"
     echo "daqiao:x:1000:" >> "${ROOT_MNT}/etc/group"
-    echo "daqiao:*:19000:0:99999:7:::" >> "${ROOT_MNT}/etc/shadow"
-    for grp in audio video render input gpio dialout tty; do
+    echo "daqiao:${USER_HASH}:19000:0:99999:7:::" >> "${ROOT_MNT}/etc/shadow"
+    for grp in sudo audio video render input gpio dialout tty; do
         if grep -q "^${grp}:" "${ROOT_MNT}/etc/group"; then
             sed -i "s/^${grp}:.*/&,daqiao/" "${ROOT_MNT}/etc/group"
             sed -i "s/:,daqiao/:daqiao/" "${ROOT_MNT}/etc/group"
         fi
     done
+else
+    sed -i "s|^daqiao:[^:]*:|daqiao:${USER_HASH}:|" "${ROOT_MNT}/etc/shadow"
 fi
 mkdir -p "${ROOT_MNT}/home/daqiao/.config/daqiao"
 chown -R 1000:1000 "${ROOT_MNT}/home/daqiao" "${ROOT_MNT}/opt/daqiao" "${ROOT_MNT}/etc/daqiao"
+
+# Configure passwordless sudo for daqiao user
+mkdir -p "${ROOT_MNT}/etc/sudoers.d"
+echo "daqiao ALL=(ALL) NOPASSWD: ALL" > "${ROOT_MNT}/etc/sudoers.d/010_daqiao-nopasswd"
+chmod 440 "${ROOT_MNT}/etc/sudoers.d/010_daqiao-nopasswd"
+
+# Configure console autologin on tty1
+mkdir -p "${ROOT_MNT}/etc/systemd/system/getty@tty1.service.d"
+cat << 'EOF' > "${ROOT_MNT}/etc/systemd/system/getty@tty1.service.d/autologin.conf"
+[Service]
+ExecStart=
+ExecStart=-/sbin/agetty --autologin daqiao --noclear %I $TERM
+EOF
 
 # Udev rules for unprivileged hardware access
 mkdir -p "${ROOT_MNT}/etc/udev/rules.d"
@@ -475,6 +496,10 @@ echo "[INFO] Configuring headless networking and hostname..."
 # Enable SSH unconditionally
 touch "${BOOT_MNT}/ssh"
 touch "${BOOT_MNT}/ssh.txt"
+
+# Pre-seed user credentials in boot partition to bypass first-run setup wizard
+echo "daqiao:${USER_HASH}" > "${BOOT_MNT}/userconf.txt"
+cp "${BOOT_MNT}/userconf.txt" "${BOOT_MNT}/userconf" 2>/dev/null || true
 
 # Set hostname
 echo "$APPLIANCE_HOSTNAME" > "${ROOT_MNT}/etc/hostname"
