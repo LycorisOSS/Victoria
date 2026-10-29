@@ -45,10 +45,11 @@ void main() {
       ),
     );
 
-    // Initial step: Language selection
+    // Initial step: Language and preferred name selection
     expect(find.text('Choose Assistant Language'), findsOneWidget);
     expect(find.text('Tiếng Việt'), findsOneWidget);
     expect(find.text('English'), findsOneWidget);
+    await tester.enterText(find.byType(TextField).first, 'custom_name');
 
     // Step to audio calibration
     await tester.tap(find.text('Next'));
@@ -69,6 +70,7 @@ void main() {
     await tester.tap(find.text('Apply & Save'));
     await tester.pump(const Duration(milliseconds: 100));
     expect(finished, isTrue);
+    expect(daemonService.userName, 'custom_name');
 
     daemonService.dispose();
   });

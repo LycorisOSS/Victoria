@@ -109,6 +109,10 @@ class DaemonClient:
         elif msg.msg_type == "config_update":
             if self.config:
                 self.config.apply_update(msg.payload)
+                if "user_name" in msg.payload and self.engine.db:
+                    self.engine.db.set_setting(
+                        "user_name", str(msg.payload["user_name"]).strip()
+                    )
                 saved_path = self.config.save()
                 from .cli import reload_engine_providers
 
@@ -155,16 +159,16 @@ class DaemonClient:
             device_code = res.get("device_code", "")
 
             def _on_success(token_data: Dict[str, Any]) -> None:
-                token = token_data.get("access_token") or token_data.get("refresh_token")
+                token = token_data.get("access_token") or token_data.get(
+                    "refresh_token"
+                )
                 if token and self.config:
                     self.config.providers.gemini.api_key = token
                     self.config.save()
                     from .cli import reload_engine_providers
 
                     reload_engine_providers(self.engine, self.config)
-                self._send_message(
-                    IPCMessage("oauth_success", {"provider": "google"})
-                )
+                self._send_message(IPCMessage("oauth_success", {"provider": "google"}))
 
             threading.Thread(
                 target=poll_google_device_token,

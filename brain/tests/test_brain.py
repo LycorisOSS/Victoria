@@ -235,20 +235,21 @@ class TestDaqiaoBrain(unittest.TestCase):
         self.assertEqual(res_who_after.source, "hook")
         self.assertIn("Your name is Alex", res_who_after.response)
 
-
-
     def test_config_update_and_toml_serialization(self):
         cfg = AppConfig()
-        cfg.apply_update({
-            "language": "en",
-            "llm_provider": "gemini",
-            "gemini_api_key": "AIzaSyTestKey",
-            "smarthome_provider": "homeassistant",
-            "ha_url": "http://192.168.1.100:8123",
-            "ha_token": "token123",
-            "spotify_client_id": "sp_id",
-            "spotify_refresh_token": "refresh_xyz",
-        })
+        cfg.apply_update(
+            {
+                "user_name": "custom_name",
+                "language": "en",
+                "llm_provider": "gemini",
+                "gemini_api_key": "AIzaSyTestKey",
+                "smarthome_provider": "homeassistant",
+                "ha_url": "http://192.168.1.100:8123",
+                "ha_token": "token123",
+                "spotify_client_id": "sp_id",
+                "spotify_refresh_token": "refresh_xyz",
+            }
+        )
         self.assertEqual(cfg.speech.language, "en")
         self.assertEqual(cfg.brain.default_provider, "gemini")
         self.assertEqual(cfg.providers.gemini.api_key, "AIzaSyTestKey")
@@ -257,6 +258,8 @@ class TestDaqiaoBrain(unittest.TestCase):
         self.assertEqual(cfg.smarthome.ha_token, "token123")
         self.assertEqual(cfg.spotify.client_id, "sp_id")
         self.assertEqual(cfg.spotify.refresh_token, "refresh_xyz")
+        self.assertEqual(cfg.user.name, "custom_name")
+        self.assertIn('name = "custom_name"', cfg.to_toml())
 
         toml_str = cfg.to_toml()
         self.assertIn('api_key = "AIzaSyTestKey"', toml_str)
@@ -265,12 +268,14 @@ class TestDaqiaoBrain(unittest.TestCase):
 
     def test_auth_google_device_flow(self):
         from daqiao_brain.auth import initiate_google_device_flow
+
         res = initiate_google_device_flow(client_id="")
         self.assertFalse(res["success"])
         self.assertIn("No Google Client ID", res["error"])
 
     def test_daemon_client_config_update_message(self):
         from daqiao_brain.client import DaemonClient
+
         cfg = AppConfig()
         cfg.loaded_path = os.path.join(self.tmp_dir.name, "daqiao.toml")
         engine = AssistantEngine(db=self.db)
@@ -290,6 +295,7 @@ class TestDaqiaoBrain(unittest.TestCase):
         import gc
 
         from daqiao_brain.cli import optimize_runtime_gc
+
         optimize_runtime_gc()
         self.assertEqual(gc.get_threshold()[0], 50000)
 

@@ -181,6 +181,7 @@ impl IpcServer {
                                 let _ = tx_events.send(DaemonEvent::DeviceStateChanged { id, state });
                             }
                             BrainCommand::ConfigUpdate {
+                                user_name,
                                 language,
                                 llm_provider,
                                 gemini_api_key,
@@ -198,6 +199,7 @@ impl IpcServer {
                             } => {
                                 println!("[INFO] Config update forwarded to brain");
                                 let _ = tx_events.send(DaemonEvent::ConfigUpdate {
+                                    user_name,
                                     language,
                                     llm_provider,
                                     gemini_api_key,

@@ -22,6 +22,9 @@ DEFAULT_LANG="vi"
 WIFI_SSID=""
 WIFI_PASS=""
 GEMINI_API_KEY=""
+APPLIANCE_PASS=""
+SSH_KEY_PATH=""
+ENABLE_SSH=false
 EXPAND_MB=1500
 CACHE_DIR="${HOME}/.cache/daqiao-build"
 WORK_DIR=""
@@ -49,6 +52,9 @@ Options:
   --wifi-ssid <ssid>      Pre-configure Wi-Fi network SSID (optional)
   --wifi-pass <password>  Pre-configure Wi-Fi network password (optional)
   --gemini-key <key>      Gemini API key for daqiao.toml (optional)
+  --password <password>   Set custom password for daqiao user (optional)
+  --ssh-key <path>        Path to SSH public key for daqiao user (optional)
+  --enable-ssh            Enable SSH service (Default: disabled)
   --expand <MB>           Megabytes to expand root partition (Default: $EXPAND_MB)
   -h, --help              Show this help message
 EOF
@@ -97,6 +103,19 @@ while [[ $# -gt 0 ]]; do
             GEMINI_API_KEY="$2"
             shift 2
             ;;
+        --password)
+            APPLIANCE_PASS="$2"
+            shift 2
+            ;;
+        --ssh-key)
+            SSH_KEY_PATH="$2"
+            ENABLE_SSH=true
+            shift 2
+            ;;
+        --enable-ssh)
+            ENABLE_SSH=true
+            shift 1
+            ;;
         --expand)
             EXPAND_MB="$2"
             shift 2
@@ -125,7 +144,7 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(cd "${SCRIPT_DIR}/.." && pwd)"
 
 # Check required host utilities
-REQUIRED_TOOLS=("parted" "losetup" "e2fsck" "resize2fs" "xz")
+REQUIRED_TOOLS=("parted" "losetup" "e2fsck" "resize2fs" "xz" "openssl")
 for tool in "${REQUIRED_TOOLS[@]}"; do
     if ! command -v "$tool" &> /dev/null; then
         echo "[ERROR] Missing required host utility '$tool'. Please install it." >&2
@@ -394,12 +413,16 @@ if [[ -n "$GEMINI_API_KEY" ]]; then
     sed -i "s/api_key = \"\"/api_key = \"${GEMINI_API_KEY}\"/g" "$CONFIG_DEST"
 fi
 
+# Secure config file permissions
+chmod 700 "${ROOT_MNT}/etc/daqiao"
+chmod 600 "$CONFIG_DEST"
+
 # 4. Provision dedicated unprivileged appliance user
 echo "[INFO] Provisioning dedicated 'daqiao' system user..."
-if command -v openssl &> /dev/null; then
-    USER_HASH=$(openssl passwd -6 "daqiao")
+if [[ -n "$APPLIANCE_PASS" ]]; then
+    USER_HASH=$(openssl passwd -6 "$APPLIANCE_PASS")
 else
-    USER_HASH='$6$daqiao$QMZUEEgg4A3J33TfB7gJuC4KxKfbEo2UhLFyHq7/EIeSWqrs/4XVohfjK8iIbDbXxknniTfnx94ImtvAJwF3D.'
+    USER_HASH="*"
 fi
 
 if ! grep -q "^daqiao:" "${ROOT_MNT}/etc/passwd"; then
@@ -418,18 +441,15 @@ fi
 mkdir -p "${ROOT_MNT}/home/daqiao/.config/daqiao"
 chown -R 1000:1000 "${ROOT_MNT}/home/daqiao" "${ROOT_MNT}/opt/daqiao" "${ROOT_MNT}/etc/daqiao"
 
-# Configure passwordless sudo for daqiao user
-mkdir -p "${ROOT_MNT}/etc/sudoers.d"
-echo "daqiao ALL=(ALL) NOPASSWD: ALL" > "${ROOT_MNT}/etc/sudoers.d/010_daqiao-nopasswd"
-chmod 440 "${ROOT_MNT}/etc/sudoers.d/010_daqiao-nopasswd"
-
-# Configure console autologin on tty1
-mkdir -p "${ROOT_MNT}/etc/systemd/system/getty@tty1.service.d"
-cat << 'EOF' > "${ROOT_MNT}/etc/systemd/system/getty@tty1.service.d/autologin.conf"
-[Service]
-ExecStart=
-ExecStart=-/sbin/agetty --autologin daqiao --noclear %I $TERM
-EOF
+# Optional SSH authorized keys installation
+if [[ -n "$SSH_KEY_PATH" && -f "$SSH_KEY_PATH" ]]; then
+    echo "[INFO] Installing authorized SSH key for daqiao user..."
+    mkdir -p "${ROOT_MNT}/home/daqiao/.ssh"
+    cp "$SSH_KEY_PATH" "${ROOT_MNT}/home/daqiao/.ssh/authorized_keys"
+    chmod 700 "${ROOT_MNT}/home/daqiao/.ssh"
+    chmod 600 "${ROOT_MNT}/home/daqiao/.ssh/authorized_keys"
+    chown -R 1000:1000 "${ROOT_MNT}/home/daqiao/.ssh"
+fi
 
 # Udev rules for unprivileged hardware access
 mkdir -p "${ROOT_MNT}/etc/udev/rules.d"
@@ -493,12 +513,27 @@ ln -sf /etc/systemd/system/daqiao-firstboot.service "${ROOT_MNT}/etc/systemd/sys
 # Step 7: Pre-configure headless networking & host settings
 echo "[INFO] Configuring headless networking and hostname..."
 
-# Enable SSH unconditionally
-touch "${BOOT_MNT}/ssh"
-touch "${BOOT_MNT}/ssh.txt"
+# Configure silent appliance boot on console (no kernel text or blinking cursor)
+if [[ -f "${BOOT_MNT}/cmdline.txt" ]]; then
+    if ! grep -q "logo.nologo" "${BOOT_MNT}/cmdline.txt"; then
+        sed -i 's/$/ quiet console=tty3 loglevel=0 vt.global_cursor_default=0 logo.nologo/' "${BOOT_MNT}/cmdline.txt"
+    fi
+fi
+
+# Enable SSH if explicitly requested or an authorized key is installed
+if [[ "$ENABLE_SSH" == true ]]; then
+    touch "${BOOT_MNT}/ssh"
+    touch "${BOOT_MNT}/ssh.txt"
+fi
 
 # Pre-seed user credentials in boot partition to bypass first-run setup wizard
-echo "daqiao:${USER_HASH}" > "${BOOT_MNT}/userconf.txt"
+if [[ -n "$APPLIANCE_PASS" ]]; then
+    SEED_HASH="$USER_HASH"
+else
+    SEED_TOKEN=$(openssl rand -hex 16)
+    SEED_HASH=$(openssl passwd -6 "$SEED_TOKEN")
+fi
+echo "daqiao:${SEED_HASH}" > "${BOOT_MNT}/userconf.txt"
 cp "${BOOT_MNT}/userconf.txt" "${BOOT_MNT}/userconf" 2>/dev/null || true
 
 # Set hostname

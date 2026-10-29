@@ -50,6 +50,7 @@ class DaemonService {
   String? lastResponse;
   AssistantState currentState = AssistantState.idle;
   MediaState currentMedia = const MediaState();
+  String? userName;
   String _language = 'vi-VN';
   String get language => _language;
 
@@ -122,6 +123,7 @@ class DaemonService {
   }
 
   void updateConfig({
+    String? userName,
     String? language,
     String? llmProvider,
     String? geminiApiKey,
@@ -137,9 +139,13 @@ class DaemonService {
     String? spotifyClientSecret,
     String? spotifyRefreshToken,
   }) {
+    if (userName != null) {
+      this.userName = userName;
+    }
     if (_socket != null && _isConnected) {
       final payload = <String, dynamic>{
         'type': 'config_update',
+        if (userName != null) 'user_name': userName,
         if (language != null) 'language': language,
         if (llmProvider != null) 'llm_provider': llmProvider,
         if (geminiApiKey != null) 'gemini_api_key': geminiApiKey,

@@ -274,11 +274,17 @@ class _AssistantScreenState extends State<AssistantScreen>
                               _markSetupComplete();
                               setState(() => _showSetupWizard = false);
                               final isVi = widget.daemonService.language.startsWith('vi');
+                              final name = widget.daemonService.userName;
+                              final greeting = (name != null && name.isNotEmpty)
+                                  ? (isVi
+                                      ? 'Xin chào $name! Thiết bị đã sẵn sàng sử dụng.'
+                                      : 'Hello $name! Your assistant is ready to use.')
+                                  : (isVi
+                                      ? 'Xin chào! Thiết bị đã sẵn sàng sử dụng.'
+                                      : 'Hello! Your assistant is ready to use.');
                               widget.daemonService.simulateState(
                                 AssistantState.speaking,
-                                response: isVi
-                                    ? 'Xin chào! Thiết bị đã sẵn sàng sử dụng.'
-                                    : 'Hello! Your assistant is ready to use.',
+                                response: greeting,
                               );
                             },
                             onCancel: () {

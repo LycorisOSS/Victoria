@@ -44,9 +44,7 @@ class AudioConfig:
     channels: int = 1
     energy_threshold: float = 2000.0
     silence_frames: int = 15
-    device_hints: List[str] = field(
-        default_factory=lambda: list(DEFAULT_DEVICE_HINTS)
-    )
+    device_hints: List[str] = field(default_factory=lambda: list(DEFAULT_DEVICE_HINTS))
 
 
 @dataclass
@@ -286,6 +284,8 @@ class AppConfig:
         )
 
     def apply_update(self, update: Dict[str, Any]) -> None:
+        if "user_name" in update and update["user_name"] is not None:
+            self.user.name = str(update["user_name"]).strip()
         if "language" in update and update["language"]:
             self.i18n.default_language = update["language"]
             self.speech.language = update["language"]
@@ -311,9 +311,15 @@ class AppConfig:
             self.smarthome.ha_token = update["ha_token"]
         if "spotify_client_id" in update and update["spotify_client_id"] is not None:
             self.spotify.client_id = update["spotify_client_id"]
-        if "spotify_client_secret" in update and update["spotify_client_secret"] is not None:
+        if (
+            "spotify_client_secret" in update
+            and update["spotify_client_secret"] is not None
+        ):
             self.spotify.client_secret = update["spotify_client_secret"]
-        if "spotify_refresh_token" in update and update["spotify_refresh_token"] is not None:
+        if (
+            "spotify_refresh_token" in update
+            and update["spotify_refresh_token"] is not None
+        ):
             self.spotify.refresh_token = update["spotify_refresh_token"]
 
     def to_toml(self) -> str:

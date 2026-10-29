@@ -75,6 +75,8 @@ pub enum DaemonEvent {
     #[serde(rename = "config_update")]
     ConfigUpdate {
         #[serde(default)]
+        user_name: Option<String>,
+        #[serde(default)]
         language: Option<String>,
         #[serde(default)]
         llm_provider: Option<String>,
@@ -190,6 +192,8 @@ pub enum BrainCommand {
     },
     #[serde(rename = "config_update")]
     ConfigUpdate {
+        #[serde(default)]
+        user_name: Option<String>,
         #[serde(default)]
         language: Option<String>,
         #[serde(default)]

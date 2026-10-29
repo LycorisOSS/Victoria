@@ -38,6 +38,7 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget>
   Timer? _speakerTestTimer;
   late AnimationController _vuController;
 
+  final _nameController = TextEditingController();
   final _geminiKeyController = TextEditingController();
   final _ollamaHostController =
       TextEditingController(text: 'http://localhost:11434/v1');
@@ -67,6 +68,7 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget>
   void initState() {
     super.initState();
     _selectedLanguage = widget.daemonService.language;
+    _nameController.text = widget.daemonService.userName ?? '';
     _vuController = AnimationController(
       vsync: this,
       duration: const Duration(milliseconds: 600),
@@ -104,6 +106,7 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget>
     _oauthSuccessSub?.cancel();
     _vuController.dispose();
 
+    _nameController.dispose();
     _geminiKeyController.dispose();
     _ollamaHostController.dispose();
     _ollamaModelController.dispose();
@@ -123,6 +126,9 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget>
       setState(() => _currentStep++);
     } else {
       widget.daemonService.updateConfig(
+        userName: _nameController.text.trim().isNotEmpty
+            ? _nameController.text.trim()
+            : null,
         language: _selectedLanguage,
         llmProvider: _selectedEngine,
         geminiApiKey: _geminiKeyController.text.trim().isNotEmpty
@@ -425,6 +431,14 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget>
               ),
             ],
           ),
+        ),
+        const SizedBox(height: 10),
+        _buildInputField(
+          controller: _nameController,
+          label: _selectedLanguage.startsWith('vi') ? 'Tên của bạn' : 'Your Name',
+          hint: _selectedLanguage.startsWith('vi')
+              ? 'Nhập tên của bạn'
+              : 'Enter your name',
         ),
       ],
     );

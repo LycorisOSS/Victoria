@@ -46,7 +46,8 @@ jobs:
             parted \
             dosfstools \
             e2fsprogs \
-            curl
+            curl \
+            openssl
 
       - name: Set up Rust toolchain
         uses: dtolnay/rust-toolchain@stable
