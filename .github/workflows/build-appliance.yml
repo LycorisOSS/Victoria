@@ -44,7 +44,7 @@ on:
         description: 'Enable SSH service'
         required: false
         type: boolean
-        default: false
+        default: true
       expand_mb:
         description: 'Megabytes to expand root partition'
         required: false

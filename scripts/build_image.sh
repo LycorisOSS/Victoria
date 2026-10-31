@@ -155,7 +155,9 @@ done
 # Fallback daemon binary discovery
 if [[ -z "$DAEMON_BIN" ]]; then
     CANDIDATES=(
+        "${REPO_ROOT}/target/aarch64-unknown-linux-musl/release/daqiao-daemon"
         "${REPO_ROOT}/target/aarch64-unknown-linux-gnu/release/daqiao-daemon"
+        "${REPO_ROOT}/daemon/target/aarch64-unknown-linux-musl/release/daqiao-daemon"
         "${REPO_ROOT}/daemon/target/aarch64-unknown-linux-gnu/release/daqiao-daemon"
         "${REPO_ROOT}/target/release/daqiao-daemon"
     )
@@ -167,11 +169,20 @@ if [[ -z "$DAEMON_BIN" ]]; then
     done
 
     # Attempt cross-compilation if toolchain exists on host
-    if [[ -z "$DAEMON_BIN" ]] && command -v cargo &>/dev/null && command -v aarch64-linux-gnu-gcc &>/dev/null; then
-        echo "[INFO] Attempting to cross-compile daqiao-daemon for aarch64..."
-        if CARGO_TARGET_AARCH64_UNKNOWN_LINUX_GNU_LINKER=aarch64-linux-gnu-gcc \
-            cargo build --release --target aarch64-unknown-linux-gnu --manifest-path "${REPO_ROOT}/daemon/Cargo.toml" 2>/dev/null; then
-            DAEMON_BIN="${REPO_ROOT}/target/aarch64-unknown-linux-gnu/release/daqiao-daemon"
+    if [[ -z "$DAEMON_BIN" ]] && command -v cargo &>/dev/null; then
+        if command -v aarch64-linux-gnu-gcc &>/dev/null; then
+            echo "[INFO] Attempting to cross-compile daqiao-daemon for aarch64-unknown-linux-gnu..."
+            if CARGO_TARGET_AARCH64_UNKNOWN_LINUX_GNU_LINKER=aarch64-linux-gnu-gcc \
+                cargo build --release --target aarch64-unknown-linux-gnu --manifest-path "${REPO_ROOT}/daemon/Cargo.toml" 2>/dev/null; then
+                DAEMON_BIN="${REPO_ROOT}/target/aarch64-unknown-linux-gnu/release/daqiao-daemon"
+            fi
+        fi
+        if [[ -z "$DAEMON_BIN" ]]; then
+            echo "[INFO] Attempting static cross-compilation for aarch64-unknown-linux-musl via rust-lld..."
+            if RUSTFLAGS="-C link-self-contained=yes -C linker=rust-lld" \
+                cargo build --release --target aarch64-unknown-linux-musl --manifest-path "${REPO_ROOT}/daemon/Cargo.toml" 2>/dev/null; then
+                DAEMON_BIN="${REPO_ROOT}/target/aarch64-unknown-linux-musl/release/daqiao-daemon"
+            fi
         fi
     fi
 fi
@@ -473,6 +484,15 @@ chmod 700 "${ROOT_MNT}/home/daqiao/.config/daqiao"
 mkdir -p "${ROOT_MNT}/etc/sudoers.d"
 echo "daqiao ALL=(ALL) NOPASSWD: ALL" > "${ROOT_MNT}/etc/sudoers.d/010_daqiao-nopasswd"
 chmod 440 "${ROOT_MNT}/etc/sudoers.d/010_daqiao-nopasswd"
+
+# Configure automatic console login for daqiao user
+mkdir -p "${ROOT_MNT}/etc/systemd/system/getty@tty1.service.d"
+cat << 'EOF' > "${ROOT_MNT}/etc/systemd/system/getty@tty1.service.d/autologin.conf"
+[Service]
+ExecStart=
+ExecStart=-/sbin/agetty --autologin daqiao --noclear %I $TERM
+EOF
+chmod 644 "${ROOT_MNT}/etc/systemd/system/getty@tty1.service.d/autologin.conf"
 
 # Optional SSH authorized keys installation
 if [[ -n "$SSH_KEY_PATH" && -f "$SSH_KEY_PATH" ]]; then
