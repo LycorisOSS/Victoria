@@ -144,6 +144,15 @@ jobs:
 
           sudo ./scripts/build_image.sh "${BUILD_ARGS[@]}"
 
+          # Package cached ARM64 deb bundle as a standalone artifact
+          if compgen -G "/root/.cache/daqiao-build/debs/*.deb" > /dev/null; then
+            echo "[INFO] Packaging ARM64 deb bundle into dist/daqiao-debs-arm64.tar.xz..."
+            sudo tar -cJf dist/daqiao-debs-arm64.tar.xz -C "/root/.cache/daqiao-build/debs" .
+          elif compgen -G "${HOME}/.cache/daqiao-build/debs/*.deb" > /dev/null; then
+            echo "[INFO] Packaging ARM64 deb bundle into dist/daqiao-debs-arm64.tar.xz..."
+            tar -cJf dist/daqiao-debs-arm64.tar.xz -C "${HOME}/.cache/daqiao-build/debs" .
+          fi
+
       - name: Upload image artifact
         uses: actions/upload-artifact@v4
         with:

@@ -582,13 +582,18 @@ if [[ -x /usr/bin/qemu-aarch64-static || "$(uname -m)" == "aarch64" ]]; then
         alsa-utils \
         python3-requests 2>/dev/null || true
 
+    # Preserve downloaded deb packages in rootfs and host build cache
+    mkdir -p "${ROOT_MNT}/opt/daqiao/packages" "${CACHE_DIR}/debs"
+    cp "${ROOT_MNT}/var/cache/apt/archives/"*.deb "${ROOT_MNT}/opt/daqiao/packages/" 2>/dev/null || true
+    cp "${ROOT_MNT}/var/cache/apt/archives/"*.deb "${CACHE_DIR}/debs/" 2>/dev/null || true
+
     umount -l "${ROOT_MNT}/sys" 2>/dev/null || true
     umount -l "${ROOT_MNT}/proc" 2>/dev/null || true
     umount -l "${ROOT_MNT}/dev/pts" 2>/dev/null || true
     umount -l "${ROOT_MNT}/dev" 2>/dev/null || true
     rm -f "${ROOT_MNT}/usr/bin/qemu-aarch64-static"
 else
-    echo "[WARN] No ARM64 emulator (qemu-aarch64-static) found. GUI dependencies will be installed on first boot or from bundled debs."
+    echo "[WARN] No ARM64 emulator (qemu-aarch64-static) found. Install with: 'sudo apt install qemu-user-static binfmt-support' to pre-install libraries offline."
 fi
 
 # 5. Systemd services
