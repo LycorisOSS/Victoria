@@ -24,7 +24,7 @@ WIFI_PASS=""
 GEMINI_API_KEY=""
 APPLIANCE_PASS=""
 SSH_KEY_PATH=""
-ENABLE_SSH=false
+ENABLE_SSH=true
 EXPAND_MB=1500
 CACHE_DIR="${HOME}/.cache/daqiao-build"
 WORK_DIR=""
@@ -156,6 +156,7 @@ done
 if [[ -z "$DAEMON_BIN" ]]; then
     CANDIDATES=(
         "${REPO_ROOT}/target/aarch64-unknown-linux-gnu/release/daqiao-daemon"
+        "${REPO_ROOT}/daemon/target/aarch64-unknown-linux-gnu/release/daqiao-daemon"
         "${REPO_ROOT}/target/release/daqiao-daemon"
     )
     for c in "${CANDIDATES[@]}"; do
@@ -164,6 +165,15 @@ if [[ -z "$DAEMON_BIN" ]]; then
             break
         fi
     done
+
+    # Attempt cross-compilation if toolchain exists on host
+    if [[ -z "$DAEMON_BIN" ]] && command -v cargo &>/dev/null && command -v aarch64-linux-gnu-gcc &>/dev/null; then
+        echo "[INFO] Attempting to cross-compile daqiao-daemon for aarch64..."
+        if CARGO_TARGET_AARCH64_UNKNOWN_LINUX_GNU_LINKER=aarch64-linux-gnu-gcc \
+            cargo build --release --target aarch64-unknown-linux-gnu --manifest-path "${REPO_ROOT}/daemon/Cargo.toml" 2>/dev/null; then
+            DAEMON_BIN="${REPO_ROOT}/target/aarch64-unknown-linux-gnu/release/daqiao-daemon"
+        fi
+    fi
 fi
 
 if [[ -n "$DAEMON_BIN" && -f "$DAEMON_BIN" ]]; then
@@ -176,6 +186,12 @@ fi
 if [[ -z "$FLUTTER_ASSETS" ]]; then
     if [[ -d "${REPO_ROOT}/gui/build/flutter_assets" ]]; then
         FLUTTER_ASSETS="${REPO_ROOT}/gui/build/flutter_assets"
+    elif command -v flutter &>/dev/null; then
+        echo "[INFO] Compiling Flutter GUI assets bundle..."
+        (cd "${REPO_ROOT}/gui" && flutter pub get && flutter build bundle) || true
+        if [[ -d "${REPO_ROOT}/gui/build/flutter_assets" ]]; then
+            FLUTTER_ASSETS="${REPO_ROOT}/gui/build/flutter_assets"
+        fi
     fi
 fi
 if [[ -n "$FLUTTER_ASSETS" && -d "$FLUTTER_ASSETS" ]]; then
@@ -361,7 +377,7 @@ if [[ -n "$FLUTTER_PI_BIN" && -f "$FLUTTER_PI_BIN" ]]; then
     chmod 755 "${ROOT_MNT}/usr/local/bin/flutter-pi"
 fi
 
-# 1d. GUI service launcher (graceful DRM/KMS check)
+# 1d. GUI service launcher (graceful DRM/KMS check + remote wireless observatory debugging)
 cat << 'EOF' > "${ROOT_MNT}/usr/local/bin/daqiao-gui"
 #!/usr/bin/env bash
 if [ ! -x "/usr/local/bin/flutter-pi" ]; then
@@ -376,7 +392,11 @@ if [ ! -e "/dev/dri/card0" ] && [ ! -e "/dev/dri/card1" ]; then
     echo "[INFO] No DRM graphics card found. Running headless."
     exit 0
 fi
-exec /usr/local/bin/flutter-pi --release --dimensions 480,480 /opt/daqiao/gui/build/flutter_assets "$@"
+OBSERVATORY_OPTS=()
+if [[ "${DAQIAO_OBSERVATORY:-1}" == "1" ]]; then
+    OBSERVATORY_OPTS=(--observatory-host=0.0.0.0 --observatory-port=50300)
+fi
+exec /usr/local/bin/flutter-pi --release --dimensions 480,480 "${OBSERVATORY_OPTS[@]}" /opt/daqiao/gui/build/flutter_assets "$@"
 EOF
 chmod 755 "${ROOT_MNT}/usr/local/bin/daqiao-gui"
 
@@ -448,6 +468,11 @@ chown -R 1000:1000 "${ROOT_MNT}/home/daqiao" "${ROOT_MNT}/opt/daqiao" "${ROOT_MN
 chmod 700 "${ROOT_MNT}/etc/daqiao"
 chmod 600 "$CONFIG_DEST"
 chmod 700 "${ROOT_MNT}/home/daqiao/.config/daqiao"
+
+# Configure passwordless sudo for daqiao user for seamless debugging
+mkdir -p "${ROOT_MNT}/etc/sudoers.d"
+echo "daqiao ALL=(ALL) NOPASSWD: ALL" > "${ROOT_MNT}/etc/sudoers.d/010_daqiao-nopasswd"
+chmod 440 "${ROOT_MNT}/etc/sudoers.d/010_daqiao-nopasswd"
 
 # Optional SSH authorized keys installation
 if [[ -n "$SSH_KEY_PATH" && -f "$SSH_KEY_PATH" ]]; then
@@ -525,14 +550,7 @@ ln -sf /etc/systemd/system/daqiao-firstboot.service "${ROOT_MNT}/etc/systemd/sys
 # Step 7: Pre-configure headless networking & host settings
 echo "[INFO] Configuring headless networking and hostname..."
 
-# Configure silent appliance boot on console (no kernel text or blinking cursor)
-if [[ -f "${BOOT_MNT}/cmdline.txt" ]]; then
-    if ! grep -q "logo.nologo" "${BOOT_MNT}/cmdline.txt"; then
-        sed -i 's/$/ quiet console=tty3 loglevel=0 vt.global_cursor_default=0 logo.nologo/' "${BOOT_MNT}/cmdline.txt"
-    fi
-fi
-
-# Enable SSH if explicitly requested or an authorized key is installed
+# Enable SSH service by default for wireless debugging
 if [[ "$ENABLE_SSH" == true ]]; then
     touch "${BOOT_MNT}/ssh"
     touch "${BOOT_MNT}/ssh.txt"
