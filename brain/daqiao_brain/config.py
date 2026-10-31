@@ -34,6 +34,7 @@ DEFAULT_DEVICE_HINTS = [
 class DaemonConfig:
     host: str = "127.0.0.1"
     port: int = 48123
+    auth_token: str = ""
 
 
 @dataclass
@@ -207,6 +208,9 @@ class AppConfig:
             daemon=DaemonConfig(
                 host=daemon_data.get("host", "127.0.0.1"),
                 port=daemon_data.get("port", 48123),
+                auth_token=daemon_data.get(
+                    "auth_token", os.environ.get("DAQIAO_AUTH_TOKEN", "")
+                ),
             ),
             audio=AudioConfig(
                 capture_device=audio_data.get("capture_device", "default"),
@@ -309,6 +313,8 @@ class AppConfig:
             self.smarthome.ha_url = update["ha_url"]
         if "ha_token" in update and update["ha_token"] is not None:
             self.smarthome.ha_token = update["ha_token"]
+        if "auth_token" in update and update["auth_token"] is not None:
+            self.daemon.auth_token = update["auth_token"]
         if "spotify_client_id" in update and update["spotify_client_id"] is not None:
             self.spotify.client_id = update["spotify_client_id"]
         if (
@@ -332,6 +338,7 @@ class AppConfig:
             "[daemon]",
             f'host = "{self.daemon.host}"',
             f"port = {self.daemon.port}",
+            f'auth_token = "{self.daemon.auth_token}"',
             "",
             "[audio]",
             f'capture_device = "{self.audio.capture_device}"',
@@ -408,9 +415,21 @@ class AppConfig:
             else:
                 config_dir = Path.home() / ".config" / "daqiao"
                 config_dir.mkdir(parents=True, exist_ok=True)
+                try:
+                    os.chmod(config_dir, 0o700)
+                except OSError:
+                    pass
                 target = config_dir / "daqiao.toml"
         target.parent.mkdir(parents=True, exist_ok=True)
+        try:
+            os.chmod(target.parent, 0o700)
+        except OSError:
+            pass
         with open(target, "w", encoding="utf-8") as f:
             f.write(self.to_toml())
+        try:
+            os.chmod(target, 0o600)
+        except OSError:
+            pass
         self.loaded_path = str(target)
         return target

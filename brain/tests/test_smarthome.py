@@ -25,7 +25,9 @@ class TestSmartHome(unittest.TestCase):
         self.tmp_dir = tempfile.TemporaryDirectory()
         self.db_path = os.path.join(self.tmp_dir.name, "test_smarthome.db")
         self.db = AssistantDB(self.db_path)
-        self.client = HomeAssistantClient(base_url="http://localhost:8123", token="test_token")
+        self.client = HomeAssistantClient(
+            base_url="http://localhost:8123", token="test_token"
+        )
 
         self.ha_state_map = {
             "light.living_room": "off",
@@ -58,7 +60,10 @@ class TestSmartHome(unittest.TestCase):
                 {
                     "entity_id": "climate.ac",
                     "state": self.ha_state_map["climate.ac"],
-                    "attributes": {"friendly_name": "Air Conditioner", "target_temperature": 24},
+                    "attributes": {
+                        "friendly_name": "Air Conditioner",
+                        "target_temperature": 24,
+                    },
                 },
                 {
                     "entity_id": "lock.front_door",
@@ -68,7 +73,10 @@ class TestSmartHome(unittest.TestCase):
                 {
                     "entity_id": "sensor.temperature",
                     "state": self.ha_state_map["sensor.temperature"],
-                    "attributes": {"friendly_name": "Indoor Temperature", "unit_of_measurement": "°C"},
+                    "attributes": {
+                        "friendly_name": "Indoor Temperature",
+                        "unit_of_measurement": "°C",
+                    },
                 },
             ]
         elif endpoint.startswith("/api/services/"):

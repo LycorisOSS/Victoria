@@ -9,28 +9,18 @@ use serde::{Deserialize, Serialize};
 #[serde(tag = "type")]
 pub enum DaemonEvent {
     #[serde(rename = "daemon_ready")]
-    Ready {
-        sample_rate: u32,
-        channels: u16,
-    },
+    Ready { sample_rate: u32, channels: u16 },
     #[serde(rename = "trigger_detected")]
     TriggerDetected {
         trigger_type: String,
         confidence: f32,
     },
     #[serde(rename = "utterance_transcribed")]
-    UtteranceTranscribed {
-        text: String,
-    },
+    UtteranceTranscribed { text: String },
     #[serde(rename = "text_query")]
-    TextQuery {
-        text: String,
-    },
+    TextQuery { text: String },
     #[serde(rename = "utterance_audio")]
-    UtteranceAudio {
-        format: String,
-        data_base64: String,
-    },
+    UtteranceAudio { format: String, data_base64: String },
     #[serde(rename = "assistant_response")]
     AssistantResponse {
         query: String,
@@ -40,6 +30,8 @@ pub enum DaemonEvent {
     },
     #[serde(rename = "playback_done")]
     PlaybackDone,
+    #[serde(rename = "auth_error")]
+    AuthError { message: String },
     #[serde(rename = "pong")]
     Pong,
     #[serde(rename = "media_status")]
@@ -68,10 +60,7 @@ pub enum DaemonEvent {
         access_token: String,
     },
     #[serde(rename = "device_state_changed")]
-    DeviceStateChanged {
-        id: String,
-        state: String,
-    },
+    DeviceStateChanged { id: String, state: String },
     #[serde(rename = "config_update")]
     ConfigUpdate {
         #[serde(default)]
@@ -106,14 +95,9 @@ pub enum DaemonEvent {
         spotify_refresh_token: Option<String>,
     },
     #[serde(rename = "start_oauth")]
-    StartOAuth {
-        provider: String,
-    },
+    StartOAuth { provider: String },
     #[serde(rename = "config_response")]
-    ConfigResponse {
-        success: bool,
-        message: String,
-    },
+    ConfigResponse { success: bool, message: String },
     #[serde(rename = "oauth_prompt")]
     OAuthPrompt {
         provider: String,
@@ -123,9 +107,7 @@ pub enum DaemonEvent {
         expires_in: u64,
     },
     #[serde(rename = "oauth_success")]
-    OAuthSuccess {
-        provider: String,
-    },
+    OAuthSuccess { provider: String },
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
@@ -134,6 +116,8 @@ pub enum BrainCommand {
     #[serde(rename = "client_hello")]
     ClientHello {
         client: String,
+        #[serde(default)]
+        auth_token: Option<String>,
     },
     #[serde(rename = "assistant_response")]
     AssistantResponse {
@@ -177,19 +161,11 @@ pub enum BrainCommand {
         access_token: String,
     },
     #[serde(rename = "media_command")]
-    MediaCommand {
-        action: String,
-    },
+    MediaCommand { action: String },
     #[serde(rename = "device_command")]
-    DeviceCommand {
-        device_id: String,
-        state: String,
-    },
+    DeviceCommand { device_id: String, state: String },
     #[serde(rename = "device_state_changed")]
-    DeviceStateChanged {
-        id: String,
-        state: String,
-    },
+    DeviceStateChanged { id: String, state: String },
     #[serde(rename = "config_update")]
     ConfigUpdate {
         #[serde(default)]
@@ -224,14 +200,9 @@ pub enum BrainCommand {
         spotify_refresh_token: Option<String>,
     },
     #[serde(rename = "start_oauth")]
-    StartOAuth {
-        provider: String,
-    },
+    StartOAuth { provider: String },
     #[serde(rename = "config_response")]
-    ConfigResponse {
-        success: bool,
-        message: String,
-    },
+    ConfigResponse { success: bool, message: String },
     #[serde(rename = "oauth_prompt")]
     OAuthPrompt {
         provider: String,
@@ -241,9 +212,7 @@ pub enum BrainCommand {
         expires_in: u64,
     },
     #[serde(rename = "oauth_success")]
-    OAuthSuccess {
-        provider: String,
-    },
+    OAuthSuccess { provider: String },
 }
 
 impl DaemonEvent {
@@ -277,12 +246,26 @@ mod tests {
 
     #[test]
     fn test_brain_command_deserialize() {
-        let line = "{\"type\":\"client_hello\",\"client\":\"test-brain\"}\n";
+        let line =
+            "{\"type\":\"client_hello\",\"client\":\"test-brain\",\"auth_token\":\"secret123\"}\n";
         let cmd = BrainCommand::from_line(line).unwrap();
         match cmd {
-            BrainCommand::ClientHello { client } => assert_eq!(client, "test-brain"),
+            BrainCommand::ClientHello { client, auth_token } => {
+                assert_eq!(client, "test-brain");
+                assert_eq!(auth_token.as_deref(), Some("secret123"));
+            }
             _ => panic!("Unexpected command variant"),
         }
+    }
+
+    #[test]
+    fn test_auth_error_event_serialize() {
+        let event = DaemonEvent::AuthError {
+            message: "Unauthorized".to_string(),
+        };
+        let line = event.to_line().unwrap();
+        assert!(line.contains("\"type\":\"auth_error\""));
+        assert!(line.contains("\"message\":\"Unauthorized\""));
     }
 
     #[test]

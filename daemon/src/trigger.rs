@@ -130,8 +130,10 @@ impl SoundTrigger {
                     self.silent_frames_count += 1;
                 }
 
-                let silence_reached = self.silent_frames_count >= self.config.silence_timeout_frames;
-                let max_duration_reached = self.active_frames_count >= self.config.max_utterance_frames;
+                let silence_reached =
+                    self.silent_frames_count >= self.config.silence_timeout_frames;
+                let max_duration_reached =
+                    self.active_frames_count >= self.config.max_utterance_frames;
 
                 if silence_reached || max_duration_reached {
                     self.state = TriggerState::Idle;

@@ -135,6 +135,7 @@ class ESpeakTTSEngine(BaseTTSEngine):
                 str(self.speed),
                 "-w",
                 output_wav_path,
+                "--",
                 text,
             ]
             res = subprocess.run(cmd, timeout=8, check=True)
@@ -153,7 +154,7 @@ class ESpeakTTSEngine(BaseTTSEngine):
         if not self.is_available() or not self._bin:
             return False
         try:
-            cmd = [self._bin, "-v", self.language, "-s", str(self.speed), text]
+            cmd = [self._bin, "-v", self.language, "-s", str(self.speed), "--", text]
             res = subprocess.run(cmd, timeout=8)
             return res.returncode == 0
         except Exception:

@@ -5,7 +5,9 @@
 
 import os
 import tempfile
+import time
 import unittest
+from pathlib import Path
 from unittest.mock import patch
 
 from daqiao_brain.config import AppConfig
@@ -298,6 +300,45 @@ class TestDaqiaoBrain(unittest.TestCase):
 
         optimize_runtime_gc()
         self.assertEqual(gc.get_threshold()[0], 50000)
+
+    def test_config_save_file_permissions(self):
+        cfg = AppConfig()
+        dest = Path(self.tmp_dir.name) / "secure" / "daqiao.toml"
+        saved = cfg.save(dest)
+        mode = oct(saved.stat().st_mode & 0o777)
+        self.assertEqual(mode, "0o600")
+        parent_mode = oct(saved.parent.stat().st_mode & 0o777)
+        self.assertEqual(parent_mode, "0o700")
+
+    def test_db_file_permissions(self):
+        db_path = Path(self.tmp_dir.name) / "test_secure.db"
+        AssistantDB(db_path=db_path)
+        mode = oct(db_path.stat().st_mode & 0o777)
+        self.assertEqual(mode, "0o600")
+
+    def test_engine_llm_rate_limiting(self):
+        from daqiao_brain.llm import BaseLLMProvider, LLMResponse
+
+        class MockSlowProvider(BaseLLMProvider):
+            @property
+            def name(self) -> str:
+                return "mock_slow"
+
+            def generate(self, messages, temperature=0.7):
+                return LLMResponse(
+                    content="ok", provider="mock", model="m", latency_ms=1.0
+                )
+
+        engine = AssistantEngine(
+            db=self.db,
+            router=MultiProviderRouter([MockSlowProvider()]),
+            min_llm_interval_seconds=0.1,
+        )
+        t0 = time.monotonic()
+        engine.process_query("what is the capital of mars")
+        engine.process_query("how far away is the moon")
+        t1 = time.monotonic()
+        self.assertGreaterEqual(t1 - t0, 0.09)
 
 
 if __name__ == "__main__":

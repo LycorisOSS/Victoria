@@ -3,6 +3,7 @@
 # SPDX-License-Identifier: Apache-2.0
 #
 
+import time
 from dataclasses import dataclass
 from typing import Any, Dict, Optional
 
@@ -39,9 +40,12 @@ class AssistantEngine:
         hooks: Optional[HookRegistry] = None,
         smarthome_manager: Optional[SmartHomeManager] = None,
         spotify_client: Optional[BaseSpotifyClient] = None,
+        min_llm_interval_seconds: float = 0.5,
     ):
         self.db = db or AssistantDB()
         self.router = router or MultiProviderRouter([OllamaProvider()])
+        self.min_llm_interval_seconds = min_llm_interval_seconds
+        self._last_llm_time: float = 0.0
         self.smarthome_manager = smarthome_manager or SmartHomeManager(
             client=UnconfiguredSmartHomeClient(), db=self.db
         )
@@ -115,6 +119,12 @@ class AssistantEngine:
         history = self.db.get_recent_history(session_id, limit=6)
         messages = [{"role": m["role"], "content": m["content"]} for m in history]
         messages.append({"role": "user", "content": query_str})
+
+        now = time.monotonic()
+        elapsed = now - self._last_llm_time
+        if elapsed < self.min_llm_interval_seconds:
+            time.sleep(self.min_llm_interval_seconds - elapsed)
+        self._last_llm_time = time.monotonic()
 
         llm_res: LLMResponse = self.router.route_request(messages)
         self.db.cache_answer(query_str, llm_res.content, source=llm_res.provider)

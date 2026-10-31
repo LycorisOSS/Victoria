@@ -107,12 +107,16 @@ class TestSpotifyIntegration(unittest.TestCase):
             mock_req.return_value = {}
             ok_play = self.client.play()
             self.assertTrue(ok_play)
-            mock_req.assert_called_with("/me/player/play?device_id=dev_speaker", method="PUT", data={})
+            mock_req.assert_called_with(
+                "/me/player/play?device_id=dev_speaker", method="PUT", data={}
+            )
 
             # 3. Pause
             ok_pause = self.client.pause()
             self.assertTrue(ok_pause)
-            mock_req.assert_called_with("/me/player/pause?device_id=dev_speaker", method="PUT")
+            mock_req.assert_called_with(
+                "/me/player/pause?device_id=dev_speaker", method="PUT"
+            )
 
             # 4. Resume
             ok_resume = self.client.resume()
@@ -138,7 +142,10 @@ class TestSpotifyIntegration(unittest.TestCase):
                     "id": "trk_123",
                     "name": "Lofi Chill Beats",
                     "artists": [{"name": "Daqiao Artist"}],
-                    "album": {"name": "Lofi Study", "images": [{"url": "https://example.com/art.jpg"}]},
+                    "album": {
+                        "name": "Lofi Study",
+                        "images": [{"url": "https://example.com/art.jpg"}],
+                    },
                     "duration_ms": 180000,
                     "uri": "spotify:track:123",
                 },

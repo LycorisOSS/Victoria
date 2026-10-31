@@ -4,6 +4,8 @@
 #
 
 import base64
+import logging
+import os
 import socket
 import threading
 import time
@@ -14,6 +16,8 @@ from .engine import AssistantEngine
 from .protocol import IPCMessage
 from .speech import BaseSTTEngine, BaseTTSEngine
 
+logger = logging.getLogger(__name__)
+
 
 class DaemonClient:
     def __init__(
@@ -21,6 +25,7 @@ class DaemonClient:
         engine: AssistantEngine,
         host: str = "127.0.0.1",
         port: int = 48123,
+        auth_token: Optional[str] = None,
         tts_engine: Optional[BaseTTSEngine] = None,
         stt_engine: Optional[BaseSTTEngine] = None,
         config: Optional[AppConfig] = None,
@@ -28,6 +33,11 @@ class DaemonClient:
         self.engine = engine
         self.host = host
         self.port = port
+        self.auth_token = (
+            auth_token
+            or (config.daemon.auth_token if config and config.daemon else None)
+            or os.environ.get("DAQIAO_AUTH_TOKEN", "")
+        )
         self.tts_engine = tts_engine
         self.stt_engine = stt_engine
         self.config = config
@@ -56,9 +66,10 @@ class DaemonClient:
             try:
                 self._sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
                 self._sock.connect((self.host, self.port))
-                self._send_message(
-                    IPCMessage("client_hello", {"client": "daqiao-brain"})
-                )
+                payload = {"client": "daqiao-brain"}
+                if self.auth_token:
+                    payload["auth_token"] = self.auth_token
+                self._send_message(IPCMessage("client_hello", payload))
                 self._read_stream(self._sock)
             except (ConnectionRefusedError, OSError):
                 if not auto_reconnect or not self._running:
@@ -90,7 +101,12 @@ class DaemonClient:
             self._handle_message(msg)
 
     def _handle_message(self, msg: IPCMessage) -> None:
-        if msg.msg_type == "ping":
+        if msg.msg_type == "auth_error":
+            logger.error(
+                "Daemon IPC authentication rejected: %s", msg.payload.get("message")
+            )
+            self.stop()
+        elif msg.msg_type == "ping":
             self._send_message(IPCMessage("pong", {}))
         elif msg.msg_type in ("utterance_transcribed", "text_query"):
             query = msg.payload.get("text", "")

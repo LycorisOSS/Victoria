@@ -12,6 +12,7 @@ import '../models/assistant_state.dart';
 class DaemonService {
   final String host;
   final int port;
+  final String? authToken;
 
   Socket? _socket;
   bool _isConnected = false;
@@ -102,6 +103,7 @@ class DaemonService {
   DaemonService({
     this.host = '127.0.0.1',
     this.port = 48123,
+    this.authToken,
   });
 
   void start() {
@@ -207,6 +209,7 @@ class DaemonService {
       final hello = jsonEncode({
         'type': 'client_hello',
         'client': 'daqiao-flutter-gui',
+        if (authToken != null && authToken!.isNotEmpty) 'auth_token': authToken,
       });
       socket.writeln(hello);
 
@@ -243,6 +246,10 @@ class DaemonService {
       final type = json['type'] as String?;
 
       switch (type) {
+        case 'auth_error':
+          _onDisconnected();
+          break;
+
         case 'trigger_detected':
           _updateState(AssistantState.listening);
           break;

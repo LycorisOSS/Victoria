@@ -153,9 +153,7 @@ def build_providers_for_engine(
         config.spotify.refresh_token if config else ""
     ) or os.environ.get("SPOTIFY_REFRESH_TOKEN", "")
     spotify_token = os.environ.get("SPOTIFY_ACCESS_TOKEN", "")
-    spotify_device = (
-        config.spotify.device_name if config else ""
-    ) or "Daqiao Speaker"
+    spotify_device = (config.spotify.device_name if config else "") or "Daqiao Speaker"
 
     has_spotify_creds = bool(
         spotify_token
@@ -181,9 +179,7 @@ def build_providers_for_engine(
     return router, sh_manager, sp_client
 
 
-def reload_engine_providers(
-    engine: AssistantEngine, config: AppConfig
-) -> None:
+def reload_engine_providers(engine: AssistantEngine, config: AppConfig) -> None:
     router, sh_manager, sp_client = build_providers_for_engine(config, engine.db)
     engine.update_providers(
         router=router,
@@ -261,7 +257,9 @@ def main() -> None:
     args = parser.parse_args()
 
     if hasattr(os, "geteuid") and os.geteuid() == 0 and not args.allow_root:
-        sys.stderr.write("[ERROR] Refusing to run as root. Run as user daqiao or pass --allow-root.\n")
+        sys.stderr.write(
+            "[ERROR] Refusing to run as root. Run as user daqiao or pass --allow-root.\n"
+        )
         sys.exit(1)
     config = AppConfig.find_and_load(args.config)
     if args.language:

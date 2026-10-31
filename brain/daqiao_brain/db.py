@@ -4,6 +4,7 @@
 #
 
 import json
+import os
 import re
 import sqlite3
 import time
@@ -43,6 +44,11 @@ class AssistantDB:
         if self.db_path != ":memory:":
             self._conn.execute("PRAGMA journal_mode = WAL")
             self._conn.execute("PRAGMA synchronous = NORMAL")
+            if os.path.exists(self.db_path):
+                try:
+                    os.chmod(self.db_path, 0o600)
+                except OSError:
+                    pass
         self._init_db()
 
     def _connect(self) -> sqlite3.Connection:

@@ -62,6 +62,16 @@ class HomeAssistantClient(BaseSmartHomeClient):
             "Authorization": f"Bearer {token}",
             "Content-Type": "application/json",
         }
+        if self.base_url.startswith("http://"):
+            host_candidate = (
+                self.base_url.split("://", 1)[1].split(":")[0].split("/")[0]
+            )
+            if host_candidate not in ("localhost", "127.0.0.1", "::1"):
+                logger.warning(
+                    "[WARN] Home Assistant connection (%s) uses unencrypted HTTP. "
+                    "Bearer token transmitted in plaintext across local network.",
+                    self.base_url,
+                )
 
     @property
     def is_configured(self) -> bool:

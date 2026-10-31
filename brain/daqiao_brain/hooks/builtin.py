@@ -100,7 +100,9 @@ class TimeHook(BaseHook):
                 )
         else:
             if lang == "vi":
-                period = "sáng" if now.hour < 12 else ("chiều" if now.hour < 18 else "tối")
+                period = (
+                    "sáng" if now.hour < 12 else ("chiều" if now.hour < 18 else "tối")
+                )
                 h12 = now.hour % 12 or 12
                 time_str = f"{h12}:{now.minute:02d} {period}"
             elif lang == "ja":

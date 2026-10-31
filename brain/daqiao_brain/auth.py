@@ -29,9 +29,7 @@ def initiate_google_device_flow(
         }
 
     url = "https://oauth2.googleapis.com/device/code"
-    data = urllib.parse.urlencode({"client_id": cid, "scope": scope}).encode(
-        "utf-8"
-    )
+    data = urllib.parse.urlencode({"client_id": cid, "scope": scope}).encode("utf-8")
     req = urllib.request.Request(
         url,
         data=data,

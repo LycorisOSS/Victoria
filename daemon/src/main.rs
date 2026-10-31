@@ -42,14 +42,23 @@ struct Cli {
     #[arg(long, help = "Number of silent frames to consider utterance ended")]
     silence_frames: Option<usize>,
 
-    #[arg(long, help = "Interval of simulated voice frames (VirtualAudioDriver only)")]
+    #[arg(
+        long,
+        help = "Interval of simulated voice frames (VirtualAudioDriver only)"
+    )]
     pulse_interval: Option<usize>,
 
     #[arg(long, help = "Number of frames to buffer before trigger onset")]
     preroll_frames: Option<usize>,
 
-    #[arg(long, help = "Test query text to send upon trigger instead of recording")]
+    #[arg(
+        long,
+        help = "Test query text to send upon trigger instead of recording"
+    )]
     test_query: Option<String>,
+
+    #[arg(long, help = "Secret token required for IPC client authentication")]
+    auth_token: Option<String>,
 
     #[arg(long, help = "Allow running as root (not recommended)")]
     allow_root: bool,
@@ -76,6 +85,16 @@ async fn main() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
 
     let host = cli.host.unwrap_or(server_cfg.host);
     let port = cli.port.unwrap_or(server_cfg.port);
+    let auth_token = cli
+        .auth_token
+        .or(server_cfg.auth_token)
+        .or_else(|| std::env::var("DAQIAO_AUTH_TOKEN").ok())
+        .filter(|t| !t.trim().is_empty());
+
+    if host == "0.0.0.0" && auth_token.is_none() {
+        eprintln!("[WARN] Binding daemon to 0.0.0.0 without auth_token exposes IPC to the entire local network!");
+    }
+
     let threshold = cli.threshold.unwrap_or(audio_cfg.energy_threshold);
     let silence_frames = cli.silence_frames.unwrap_or(audio_cfg.silence_frames);
     let pulse_interval = cli.pulse_interval.unwrap_or(audio_cfg.pulse_interval);
@@ -91,7 +110,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
     };
 
     let addr: SocketAddr = format!("{}:{}", host, port).parse()?;
-    let server = IpcServer::new(addr);
+    let server = IpcServer::new(addr, auth_token);
     let event_tx = server.event_sender();
     let is_playing = server.playback_state();
 
@@ -108,14 +127,12 @@ async fn main() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
         noise_adapt_rate: 0.05,
     };
 
-    let use_virtual = cli.pulse_interval.is_some()
-        || capture_device == "virtual"
-        || capture_device == "none";
+    let use_virtual =
+        cli.pulse_interval.is_some() || capture_device == "virtual" || capture_device == "none";
 
     tokio::spawn(async move {
         let mut alsa = if !use_virtual {
-            let active_device =
-                audio::detect_best_capture_device(&capture_device, &device_hints);
+            let active_device = audio::detect_best_capture_device(&capture_device, &device_hints);
             let mut driver = AlsaAudioDriver::new(&active_device, sample_rate, 1, 512);
             if driver.is_alive() {
                 println!("[INFO] Capturing from ALSA device: {}", active_device);
@@ -142,8 +159,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
         let mut trigger = SoundTrigger::with_config(trigger_config);
         let mut interval = tokio::time::interval(Duration::from_millis(32));
         let mut utterance_samples: Vec<i16> = Vec::new();
-        let mut preroll_buffer: VecDeque<Vec<i16>> =
-            VecDeque::with_capacity(preamble_frames + 1);
+        let mut preroll_buffer: VecDeque<Vec<i16>> = VecDeque::with_capacity(preamble_frames + 1);
 
         loop {
             interval.tick().await;
@@ -201,7 +217,8 @@ async fn main() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
                     if let Some(ref q) = test_query {
                         let _ = event_tx_clone.send(DaemonEvent::TextQuery { text: q.clone() });
                     } else if !utterance_samples.is_empty() {
-                        let wav_bytes = audio::encode_pcm_to_wav(&utterance_samples, sample_rate, 1);
+                        let wav_bytes =
+                            audio::encode_pcm_to_wav(&utterance_samples, sample_rate, 1);
                         let b64 = BASE64_STANDARD.encode(&wav_bytes);
                         let _ = event_tx_clone.send(DaemonEvent::UtteranceAudio {
                             format: "wav".to_string(),

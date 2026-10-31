@@ -104,6 +104,4 @@ def create_stt_engine(
     language: str = "vi",
 ) -> BaseSTTEngine:
     model_target = model_path or "tiny"
-    return FasterWhisperSTTEngine(
-        model_size_or_path=model_target, language=language
-    )
+    return FasterWhisperSTTEngine(model_size_or_path=model_target, language=language)

@@ -13,6 +13,8 @@ pub struct DaemonServerConfig {
     pub host: String,
     #[serde(default = "default_port")]
     pub port: u16,
+    #[serde(default)]
+    pub auth_token: Option<String>,
 }
 
 impl Default for DaemonServerConfig {
@@ -20,6 +22,7 @@ impl Default for DaemonServerConfig {
         Self {
             host: default_host(),
             port: default_port(),
+            auth_token: None,
         }
     }
 }
@@ -78,7 +81,6 @@ impl Default for DaemonAudioConfig {
         }
     }
 }
-
 
 #[derive(Debug, Clone, Deserialize, Default)]
 pub struct DaemonConfig {
@@ -159,7 +161,6 @@ fn default_device_hints() -> Vec<String> {
         "luna".to_string(),
     ]
 }
-
 
 impl DaemonConfig {
     pub fn find_and_load(explicit_path: Option<&Path>) -> Self {

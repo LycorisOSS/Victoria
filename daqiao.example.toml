@@ -14,6 +14,7 @@
 [daemon]
 host = "127.0.0.1"
 port = 48123
+auth_token = ""                # Optional shared secret token for IPC client authentication
 
 [audio]
 # ALSA capture and playback devices (use `arecord -l` and `aplay -l` to inspect)

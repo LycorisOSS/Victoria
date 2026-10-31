@@ -23,6 +23,7 @@ mkdir -p "$(dirname "$OUTPUT_PATH")" 2>/dev/null || true
 exec > >(tee "$OUTPUT_PATH") 2>&1
 
 echo "[INFO] Daqiao appliance diagnostic dump generated at $(date -u '+%Y-%m-%dT%H:%M:%SZ')"
+echo "[WARN] Notice: Diagnostic dump is stored on unencrypted FAT32 boot media. Secrets have been redacted."
 echo ""
 
 echo "=== System information ==="
@@ -84,7 +85,7 @@ echo ""
 
 echo "=== Sanitized appliance configuration ==="
 if [[ -f "/etc/daqiao/daqiao.toml" ]]; then
-    sed -E 's/(api_key|client_secret|refresh_token|ha_token|password) = ".*"/\1 = "***"/g' /etc/daqiao/daqiao.toml
+    sed -E 's/(auth_token|api_key|client_secret|refresh_token|ha_token|password) = ".*"/\1 = "***REDACTED***"/g' /etc/daqiao/daqiao.toml
 else
     echo "No /etc/daqiao/daqiao.toml found"
 fi
@@ -97,10 +98,12 @@ for svc in daqiao-daemon daqiao-brain daqiao-gui daqiao-firstboot; do
     echo ""
 done
 
-echo "=== Service logs (last 50 lines) ==="
+echo "=== Service logs (last 50 lines, sanitized) ==="
 for svc in daqiao-daemon daqiao-brain daqiao-gui daqiao-firstboot; do
     echo "--- Logs: $svc ---"
-    journalctl -u "$svc" -n 50 --no-pager 2>&1 || true
+    journalctl -u "$svc" -n 50 --no-pager 2>&1 | sed -E \
+        -e 's/(Bearer\s+)[A-Za-z0-9_\-\.]{8,}/\1***REDACTED***/g' \
+        -e 's/("?(api_key|client_secret|refresh_token|ha_token|auth_token)"?\s*[:=]\s*"?[^",\s]+"?)/\2="***REDACTED***"/gI' || true
     echo ""
 done
 

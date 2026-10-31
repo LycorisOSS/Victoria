@@ -440,6 +440,9 @@ else
 fi
 mkdir -p "${ROOT_MNT}/home/daqiao/.config/daqiao"
 chown -R 1000:1000 "${ROOT_MNT}/home/daqiao" "${ROOT_MNT}/opt/daqiao" "${ROOT_MNT}/etc/daqiao"
+chmod 700 "${ROOT_MNT}/etc/daqiao"
+chmod 600 "$CONFIG_DEST"
+chmod 700 "${ROOT_MNT}/home/daqiao/.config/daqiao"
 
 # Optional SSH authorized keys installation
 if [[ -n "$SSH_KEY_PATH" && -f "$SSH_KEY_PATH" ]]; then
