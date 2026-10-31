@@ -413,6 +413,10 @@ if [[ -n "$GEMINI_API_KEY" ]]; then
     sed -i "s/api_key = \"\"/api_key = \"${GEMINI_API_KEY}\"/g" "$CONFIG_DEST"
 fi
 
+# Auto-generate cryptographically secure random token for daemon IPC authentication
+IPC_AUTH_TOKEN=$(openssl rand -hex 16 2>/dev/null || tr -dc 'a-f0-9' < /dev/urandom | head -c 32)
+sed -i "s/auth_token = \"\"/auth_token = \"${IPC_AUTH_TOKEN}\"/g" "$CONFIG_DEST"
+
 # Secure config file permissions
 chmod 700 "${ROOT_MNT}/etc/daqiao"
 chmod 600 "$CONFIG_DEST"
@@ -487,6 +491,10 @@ if [ ! -d "/opt/daqiao/venv" ]; then
             /opt/daqiao/venv/bin/pip install -e /opt/daqiao/brain/ 2>/dev/null || true
         fi
     fi
+fi
+if grep -q 'auth_token = ""' /etc/daqiao/daqiao.toml 2>/dev/null; then
+    NEW_IPC_TOKEN=$(openssl rand -hex 16 2>/dev/null || tr -dc 'a-f0-9' < /dev/urandom | head -c 32)
+    sed -i "s/auth_token = \"\"/auth_token = \"${NEW_IPC_TOKEN}\"/g" /etc/daqiao/daqiao.toml
 fi
 if [ -x "/usr/local/bin/daqiao-dump" ]; then
     /usr/local/bin/daqiao-dump 2>/dev/null || true

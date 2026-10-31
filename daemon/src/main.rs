@@ -60,6 +60,12 @@ struct Cli {
     #[arg(long, help = "Secret token required for IPC client authentication")]
     auth_token: Option<String>,
 
+    #[arg(
+        long,
+        help = "Allow unauthenticated IPC listening on 0.0.0.0 (insecure)"
+    )]
+    allow_insecure: bool,
+
     #[arg(long, help = "Allow running as root (not recommended)")]
     allow_root: bool,
 }
@@ -91,8 +97,16 @@ async fn main() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
         .or_else(|| std::env::var("DAQIAO_AUTH_TOKEN").ok())
         .filter(|t| !t.trim().is_empty());
 
-    if host == "0.0.0.0" && auth_token.is_none() {
-        eprintln!("[WARN] Binding daemon to 0.0.0.0 without auth_token exposes IPC to the entire local network!");
+    if (host == "0.0.0.0" || host == "::") && auth_token.is_none() {
+        if !cli.allow_insecure {
+            eprintln!("[ERROR] Refusing to bind IPC server to {} without authentication. Set auth_token in daqiao.toml, pass --auth-token, or pass --allow-insecure.", host);
+            std::process::exit(1);
+        } else {
+            eprintln!(
+                "[WARN] Binding daemon IPC to {} without authentication (--allow-insecure passed).",
+                host
+            );
+        }
     }
 
     let threshold = cli.threshold.unwrap_or(audio_cfg.energy_threshold);

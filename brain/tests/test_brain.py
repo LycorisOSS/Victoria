@@ -340,6 +340,23 @@ class TestDaqiaoBrain(unittest.TestCase):
         t1 = time.monotonic()
         self.assertGreaterEqual(t1 - t0, 0.09)
 
+    def test_daemon_client_max_line_length(self):
+        import io
+
+        from daqiao_brain.client import DaemonClient
+
+        engine = AssistantEngine(db=self.db)
+        client = DaemonClient(engine=engine)
+        client.MAX_LINE_LENGTH = 10
+
+        class MockSocket:
+            def makefile(self, mode, encoding):
+                return io.StringIO("a" * 50 + "\n")
+
+        client._running = True
+        client._read_stream(MockSocket())
+        # Stream read should terminate safely without unhandled exception
+
 
 if __name__ == "__main__":
     unittest.main()

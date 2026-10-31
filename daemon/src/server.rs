@@ -13,6 +13,8 @@ use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
 use tokio::net::{TcpListener, TcpStream};
 use tokio::sync::broadcast;
 
+pub const MAX_IPC_MESSAGE_BYTES: usize = 5 * 1024 * 1024;
+
 pub struct IpcServer {
     addr: SocketAddr,
     auth_token: Option<String>,
@@ -37,6 +39,49 @@ impl IpcServer {
 
     pub fn playback_state(&self) -> Arc<AtomicBool> {
         self.is_playing.clone()
+    }
+
+    pub async fn read_line_bounded<R: AsyncBufReadExt + Unpin>(
+        reader: &mut R,
+        buf: &mut String,
+        max_bytes: usize,
+    ) -> Result<usize, std::io::Error> {
+        buf.clear();
+        let mut total_read = 0;
+        loop {
+            let available = reader.fill_buf().await?;
+            if available.is_empty() {
+                return Ok(total_read);
+            }
+            if let Some(pos) = available.iter().position(|&b| b == b'\n') {
+                let take_len = pos + 1;
+                if total_read + take_len > max_bytes {
+                    return Err(std::io::Error::new(
+                        std::io::ErrorKind::InvalidData,
+                        "IPC message line exceeded maximum length limit",
+                    ));
+                }
+                let s = std::str::from_utf8(&available[..take_len])
+                    .map_err(|e| std::io::Error::new(std::io::ErrorKind::InvalidData, e))?;
+                buf.push_str(s);
+                reader.consume(take_len);
+                total_read += take_len;
+                return Ok(total_read);
+            } else {
+                let take_len = available.len();
+                if total_read + take_len > max_bytes {
+                    return Err(std::io::Error::new(
+                        std::io::ErrorKind::InvalidData,
+                        "IPC message line exceeded maximum length limit",
+                    ));
+                }
+                let s = std::str::from_utf8(available)
+                    .map_err(|e| std::io::Error::new(std::io::ErrorKind::InvalidData, e))?;
+                buf.push_str(s);
+                reader.consume(take_len);
+                total_read += take_len;
+            }
+        }
     }
 
     pub async fn run(self) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
@@ -88,9 +133,15 @@ impl IpcServer {
 
         loop {
             tokio::select! {
-                // Incoming commands from brain or gui client
-                read_res = reader.read_line(&mut line_buf) => {
-                    let bytes_read = read_res?;
+                // Incoming commands from brain or gui client (bounded to 5MB to prevent memory exhaustion)
+                read_res = Self::read_line_bounded(&mut reader, &mut line_buf, MAX_IPC_MESSAGE_BYTES) => {
+                    let bytes_read = match read_res {
+                        Ok(n) => n,
+                        Err(e) => {
+                            eprintln!("[WARN] Closing client connection due to IPC read error: {}", e);
+                            break;
+                        }
+                    };
                     if bytes_read == 0 {
                         break;
                     }
@@ -298,5 +349,33 @@ impl IpcServer {
         }
 
         Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::io::Cursor;
+
+    #[tokio::test]
+    async fn test_read_line_bounded_success() {
+        let data = b"hello world\nsecond line\n";
+        let mut cursor = BufReader::new(Cursor::new(data));
+        let mut line = String::new();
+        let n = IpcServer::read_line_bounded(&mut cursor, &mut line, 1024)
+            .await
+            .unwrap();
+        assert_eq!(n, 12);
+        assert_eq!(line, "hello world\n");
+    }
+
+    #[tokio::test]
+    async fn test_read_line_bounded_exceeds_limit() {
+        let data = b"this is a very long line without newline";
+        let mut cursor = BufReader::new(Cursor::new(data));
+        let mut line = String::new();
+        let res = IpcServer::read_line_bounded(&mut cursor, &mut line, 10).await;
+        assert!(res.is_err());
+        assert_eq!(res.unwrap_err().kind(), std::io::ErrorKind::InvalidData);
     }
 }

@@ -90,10 +90,19 @@ class DaemonClient:
             except OSError:
                 pass
 
+    MAX_LINE_LENGTH = 5 * 1024 * 1024
+
     def _read_stream(self, sock: socket.socket) -> None:
         f = sock.makefile("r", encoding="utf-8")
-        for line in f:
-            if not self._running:
+        while self._running:
+            line = f.readline(self.MAX_LINE_LENGTH + 1)
+            if not line:
+                break
+            if len(line) > self.MAX_LINE_LENGTH:
+                logger.error(
+                    "IPC message exceeded max allowed length (%d bytes)",
+                    self.MAX_LINE_LENGTH,
+                )
                 break
             msg = IPCMessage.from_line(line)
             if not msg:
