@@ -426,7 +426,8 @@ echo "[INFO] Provisioning dedicated 'daqiao' system user..."
 if [[ -n "$APPLIANCE_PASS" ]]; then
     USER_HASH=$(openssl passwd -6 "$APPLIANCE_PASS")
 else
-    USER_HASH="*"
+    # Default appliance password is 'daqiao'
+    USER_HASH='$6$daqiao$QMZUEEgg4A3J33TfB7gJuC4KxKfbEo2UhLFyHq7/EIeSWqrs/4XVohfjK8iIbDbXxknniTfnx94ImtvAJwF3D.'
 fi
 
 if ! grep -q "^daqiao:" "${ROOT_MNT}/etc/passwd"; then
@@ -538,13 +539,7 @@ if [[ "$ENABLE_SSH" == true ]]; then
 fi
 
 # Pre-seed user credentials in boot partition to bypass first-run setup wizard
-if [[ -n "$APPLIANCE_PASS" ]]; then
-    SEED_HASH="$USER_HASH"
-else
-    SEED_TOKEN=$(openssl rand -hex 16)
-    SEED_HASH=$(openssl passwd -6 "$SEED_TOKEN")
-fi
-echo "daqiao:${SEED_HASH}" > "${BOOT_MNT}/userconf.txt"
+echo "daqiao:${USER_HASH}" > "${BOOT_MNT}/userconf.txt"
 cp "${BOOT_MNT}/userconf.txt" "${BOOT_MNT}/userconf" 2>/dev/null || true
 
 # Set hostname
