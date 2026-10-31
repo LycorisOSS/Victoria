@@ -216,9 +216,11 @@ def build_engine(
     )
 
 
-def main() -> None:
+def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(description="Daqiao Brain Assistant Service")
-    parser.add_argument("--config", help="Path to daqiao.toml configuration file")
+    parser.add_argument(
+        "--config", default=None, help="Path to daqiao.toml configuration file"
+    )
     parser.add_argument(
         "--lang",
         "--language",
@@ -226,34 +228,61 @@ def main() -> None:
         default=None,
         help="System language override (e.g. vi, en, ja)",
     )
+    parser.add_argument(
+        "--allow-root",
+        action="store_true",
+        default=False,
+        help="Allow running as root (not recommended)",
+    )
+
+    sub_common = argparse.ArgumentParser(add_help=False)
+    sub_common.add_argument(
+        "--config",
+        default=argparse.SUPPRESS,
+        help="Path to daqiao.toml configuration file",
+    )
+    sub_common.add_argument(
+        "--lang",
+        "--language",
+        dest="language",
+        default=argparse.SUPPRESS,
+        help="System language override (e.g. vi, en, ja)",
+    )
+    sub_common.add_argument(
+        "--allow-root",
+        action="store_true",
+        default=argparse.SUPPRESS,
+        help="Allow running as root (not recommended)",
+    )
+
     subparsers = parser.add_subparsers(dest="command")
 
     # Interactive REPL
-    subparsers.add_parser("repl", help="Start interactive CLI conversation")
+    subparsers.add_parser(
+        "repl", parents=[sub_common], help="Start interactive CLI conversation"
+    )
 
     # Connect to Rust Daemon
     daemon_parser = subparsers.add_parser(
-        "connect", help="Connect to running audio daemon"
+        "connect", parents=[sub_common], help="Connect to running audio daemon"
     )
     daemon_parser.add_argument("--host", default=None, help="Daemon host address")
     daemon_parser.add_argument("--port", type=int, default=None, help="Daemon port")
 
     # Speech / Voice testing
     voice_parser = subparsers.add_parser(
-        "voice", help="Test offline STT and TTS pipeline"
+        "voice", parents=[sub_common], help="Test offline STT and TTS pipeline"
     )
     voice_parser.add_argument("--wav", help="Path to input WAV file to transcribe")
     voice_parser.add_argument("--say", help="Synthesize and speak provided text")
     voice_parser.add_argument(
         "--query", help="Process text query with TTS audio output"
     )
+    return parser
 
-    parser.add_argument(
-        "--allow-root",
-        action="store_true",
-        help="Allow running as root (not recommended)",
-    )
 
+def main() -> None:
+    parser = build_parser()
     args = parser.parse_args()
 
     if hasattr(os, "geteuid") and os.geteuid() == 0 and not args.allow_root:

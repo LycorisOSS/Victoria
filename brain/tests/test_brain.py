@@ -357,6 +357,20 @@ class TestDaqiaoBrain(unittest.TestCase):
         client._read_stream(MockSocket())
         # Stream read should terminate safely without unhandled exception
 
+    def test_cli_subcommand_config_argument(self):
+        from daqiao_brain.cli import build_parser
+
+        parser = build_parser()
+        # Test --config before subcommand
+        args1 = parser.parse_args(["--config", "/etc/daqiao/daqiao.toml", "connect"])
+        self.assertEqual(args1.config, "/etc/daqiao/daqiao.toml")
+        self.assertEqual(args1.command, "connect")
+
+        # Test --config after subcommand (as passed by systemd unit)
+        args2 = parser.parse_args(["connect", "--config", "/etc/daqiao/daqiao.toml"])
+        self.assertEqual(args2.config, "/etc/daqiao/daqiao.toml")
+        self.assertEqual(args2.command, "connect")
+
 
 if __name__ == "__main__":
     unittest.main()

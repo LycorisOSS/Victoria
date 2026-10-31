@@ -75,7 +75,9 @@ jobs:
             dosfstools \
             e2fsprogs \
             curl \
-            openssl
+            openssl \
+            qemu-user-static \
+            binfmt-support
 
       - name: Set up Rust toolchain
         uses: dtolnay/rust-toolchain@stable

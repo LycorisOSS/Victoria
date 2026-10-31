@@ -26,6 +26,7 @@ APPLIANCE_PASS=""
 SSH_KEY_PATH=""
 ENABLE_SSH=true
 EXPAND_MB=1500
+EXTRA_DEBS_DIR=""
 CACHE_DIR="${HOME}/.cache/daqiao-build"
 WORK_DIR=""
 LOOP_DEV=""
@@ -55,6 +56,7 @@ Options:
   --password <password>   Set custom password for daqiao user (optional)
   --ssh-key <path>        Path to SSH public key for daqiao user (optional)
   --enable-ssh            Enable SSH service (Default: disabled)
+  --extra-debs <dir>      Directory with pre-downloaded .deb packages to bundle
   --expand <MB>           Megabytes to expand root partition (Default: $EXPAND_MB)
   -h, --help              Show this help message
 EOF
@@ -115,6 +117,10 @@ while [[ $# -gt 0 ]]; do
         --enable-ssh)
             ENABLE_SSH=true
             shift 1
+            ;;
+        --extra-debs)
+            EXTRA_DEBS_DIR="$2"
+            shift 2
             ;;
         --expand)
             EXPAND_MB="$2"
@@ -257,11 +263,28 @@ if [[ -n "$FLUTTER_PI_BIN" && -f "$FLUTTER_PI_BIN" ]]; then
     echo "[INFO] Using flutter-pi binary: $FLUTTER_PI_BIN"
 fi
 
+# Fallback discovery for bundled deb packages
+if [[ -z "$EXTRA_DEBS_DIR" ]]; then
+    if [[ -d "${REPO_ROOT}/debs" ]]; then
+        EXTRA_DEBS_DIR="${REPO_ROOT}/debs"
+    elif [[ -d "${CACHE_DIR}/debs" ]]; then
+        EXTRA_DEBS_DIR="${CACHE_DIR}/debs"
+    fi
+fi
+if [[ -n "$EXTRA_DEBS_DIR" && -d "$EXTRA_DEBS_DIR" ]]; then
+    echo "[INFO] Using offline deb packages directory: $EXTRA_DEBS_DIR"
+fi
+
 # Setup cleanup trap
 cleanup() {
     echo "[INFO] Cleaning up temporary mounts and loop devices..."
     set +e
     if [[ -n "$WORK_DIR" && -d "$WORK_DIR" ]]; then
+        for m in sys proc dev/pts dev; do
+            if mountpoint -q "${WORK_DIR}/rootfs/${m}" 2>/dev/null; then
+                umount -l "${WORK_DIR}/rootfs/${m}" 2>/dev/null || true
+            fi
+        done
         if mountpoint -q "${WORK_DIR}/rootfs/boot/firmware" 2>/dev/null; then
             umount -l "${WORK_DIR}/rootfs/boot/firmware"
         elif mountpoint -q "${WORK_DIR}/rootfs/boot" 2>/dev/null; then
@@ -403,6 +426,10 @@ if [ ! -e "/dev/dri/card0" ] && [ ! -e "/dev/dri/card1" ]; then
     echo "[INFO] No DRM graphics card found. Running headless."
     exit 0
 fi
+if ! ldconfig -p 2>/dev/null | grep -q "libgbm"; then
+    echo "[WARN] Required graphics library libgbm.so.1 not found. Waiting for first-boot installation or running headless." >&2
+    exit 0
+fi
 OBSERVATORY_OPTS=()
 if [[ "${DAQIAO_OBSERVATORY:-1}" == "1" ]]; then
     OBSERVATORY_OPTS=(--observatory-host=0.0.0.0 --observatory-port=50300)
@@ -514,6 +541,56 @@ KERNEL=="tty[0-9]*", MODE="0660", GROUP="tty"
 SUBSYSTEM=="sound", MODE="0660", GROUP="audio"
 EOF
 
+# 4b. Inject and unpack bundled offline deb packages if available
+if [[ -n "$EXTRA_DEBS_DIR" && -d "$EXTRA_DEBS_DIR" ]]; then
+    echo "[INFO] Injecting offline deb packages from: $EXTRA_DEBS_DIR"
+    mkdir -p "${ROOT_MNT}/opt/daqiao/packages"
+    for deb in "$EXTRA_DEBS_DIR"/*.deb; do
+        if [[ -f "$deb" ]]; then
+            dpkg -x "$deb" "${ROOT_MNT}" 2>/dev/null || true
+            cp "$deb" "${ROOT_MNT}/opt/daqiao/packages/"
+        fi
+    done
+fi
+
+# 4c. Pre-install graphics, audio, and hardware libraries directly into rootfs via chroot
+if [[ -x /usr/bin/qemu-aarch64-static || "$(uname -m)" == "aarch64" ]]; then
+    echo "[INFO] ARM64 execution available. Pre-installing GUI and system runtime packages..."
+    if [[ -x /usr/bin/qemu-aarch64-static ]]; then
+        cp /usr/bin/qemu-aarch64-static "${ROOT_MNT}/usr/bin/qemu-aarch64-static"
+    fi
+    mkdir -p "${ROOT_MNT}/dev" "${ROOT_MNT}/dev/pts" "${ROOT_MNT}/proc" "${ROOT_MNT}/sys"
+    mount --bind /dev "${ROOT_MNT}/dev"
+    mount --bind /dev/pts "${ROOT_MNT}/dev/pts"
+    mount --bind /proc "${ROOT_MNT}/proc"
+    mount --bind /sys "${ROOT_MNT}/sys"
+    if [[ -f /etc/resolv.conf ]]; then
+        cp -L /etc/resolv.conf "${ROOT_MNT}/etc/resolv.conf" 2>/dev/null || true
+    fi
+
+    DEBIAN_FRONTEND=noninteractive chroot "${ROOT_MNT}" apt-get update -qq 2>/dev/null || true
+    DEBIAN_FRONTEND=noninteractive chroot "${ROOT_MNT}" apt-get install -y --no-install-recommends \
+        libgbm1 \
+        libdrm2 \
+        libgl1-mesa-dri \
+        libegl-mesa0 \
+        libgles2 \
+        libinput10 \
+        libxkbcommon0 \
+        libgudev-1.0-0 \
+        fontconfig \
+        alsa-utils \
+        python3-requests 2>/dev/null || true
+
+    umount -l "${ROOT_MNT}/sys" 2>/dev/null || true
+    umount -l "${ROOT_MNT}/proc" 2>/dev/null || true
+    umount -l "${ROOT_MNT}/dev/pts" 2>/dev/null || true
+    umount -l "${ROOT_MNT}/dev" 2>/dev/null || true
+    rm -f "${ROOT_MNT}/usr/bin/qemu-aarch64-static"
+else
+    echo "[WARN] No ARM64 emulator (qemu-aarch64-static) found. GUI dependencies will be installed on first boot or from bundled debs."
+fi
+
 # 5. Systemd services
 echo "[INFO] Installing and enabling systemd services..."
 mkdir -p "${ROOT_MNT}/etc/systemd/system/multi-user.target.wants"
@@ -537,6 +614,17 @@ if [ ! -d "/opt/daqiao/venv" ]; then
             /opt/daqiao/venv/bin/pip install -e /opt/daqiao/brain/ 2>/dev/null || true
         fi
     fi
+fi
+if ls /opt/daqiao/packages/*.deb 1> /dev/null 2>&1; then
+    echo "[INFO] Installing bundled offline deb packages..."
+    dpkg -i --force-depends /opt/daqiao/packages/*.deb 2>/dev/null || true
+fi
+if ! ldconfig -p 2>/dev/null | grep -q "libgbm"; then
+    echo "[INFO] libgbm missing. Attempting to install GUI dependencies via apt..."
+    DEBIAN_FRONTEND=noninteractive apt-get update -qq 2>/dev/null || true
+    DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
+        libgbm1 libdrm2 libgl1-mesa-dri libegl-mesa0 libgles2 libinput10 libxkbcommon0 libgudev-1.0-0 fontconfig alsa-utils 2>/dev/null || true
+    systemctl restart daqiao-gui.service 2>/dev/null || true
 fi
 if grep -q 'auth_token = ""' /etc/daqiao/daqiao.toml 2>/dev/null; then
     NEW_IPC_TOKEN=$(openssl rand -hex 16 2>/dev/null || tr -dc 'a-f0-9' < /dev/urandom | head -c 32)
