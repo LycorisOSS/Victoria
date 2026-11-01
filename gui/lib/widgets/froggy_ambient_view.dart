@@ -23,17 +23,39 @@ class FroggyAmbientView extends StatefulWidget {
   State<FroggyAmbientView> createState() => _FroggyAmbientViewState();
 }
 
-class _FroggyAmbientViewState extends State<FroggyAmbientView> {
+class _FroggyAmbientViewState extends State<FroggyAmbientView>
+    with SingleTickerProviderStateMixin {
   int _sceneIndex = 0;
+  int _animationIndex = 0;
   WeatherData? _weather;
   Timer? _weatherPollTimer;
   late final WeatherService _weatherService;
+
+  late final AnimationController _bounceController;
+  late final Animation<double> _bounceAnimation;
 
   @override
   void initState() {
     super.initState();
     _weatherService = widget.weatherService ?? WeatherService();
     _loadInitialWeather();
+
+    _bounceController = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 320),
+    );
+    _bounceAnimation = TweenSequence<double>([
+      TweenSequenceItem(
+        tween: Tween<double>(begin: 1.0, end: 1.09)
+            .chain(CurveTween(curve: Curves.easeOutCubic)),
+        weight: 35,
+      ),
+      TweenSequenceItem(
+        tween: Tween<double>(begin: 1.09, end: 1.0)
+            .chain(CurveTween(curve: Curves.elasticOut)),
+        weight: 65,
+      ),
+    ]).animate(_bounceController);
 
     _weatherPollTimer = Timer.periodic(const Duration(minutes: 30), (_) {
       _refreshWeather();
@@ -54,11 +76,27 @@ class _FroggyAmbientViewState extends State<FroggyAmbientView> {
     }
   }
 
+  void _onFrogTapped(List<String> availableAnims) {
+    if (_bounceController.isAnimating) {
+      _bounceController.reset();
+    }
+    _bounceController.forward();
+
+    setState(() {
+      if (availableAnims.length > 1) {
+        _animationIndex = (_animationIndex + 1) % availableAnims.length;
+      } else {
+        _animationIndex = 0;
+      }
+    });
+    widget.onTap?.call();
+  }
+
   void _cycleScene() {
     setState(() {
       _sceneIndex = (_sceneIndex + 1) % FroggyCatalog.scenes.length;
+      _animationIndex = 0;
     });
-    widget.onTap?.call();
   }
 
   double _calculateNightDimFactor(DateTime time, DayPart dayPart) {
@@ -76,6 +114,7 @@ class _FroggyAmbientViewState extends State<FroggyAmbientView> {
 
   @override
   void dispose() {
+    _bounceController.dispose();
     _weatherPollTimer?.cancel();
     if (widget.weatherService == null) {
       _weatherService.dispose();
@@ -86,7 +125,7 @@ class _FroggyAmbientViewState extends State<FroggyAmbientView> {
   @override
   Widget build(BuildContext context) {
     final scene = FroggyCatalog.scenes[_sceneIndex];
-    final now = _weather?.localTime ?? DateTime.now();
+    final now = DateTime.now();
     final dayPart = _weather?.dayPart ?? dayPartFor(now, null, null);
     final condition = _weather?.condition ?? WeatherCondition.sunny;
 
@@ -96,24 +135,48 @@ class _FroggyAmbientViewState extends State<FroggyAmbientView> {
       condition: condition,
     );
 
+    final animName = assets.availableAnimations.isNotEmpty
+        ? assets.availableAnimations[_animationIndex % assets.availableAnimations.length]
+        : 'Hero-Action';
+
     final dimFactor = _calculateNightDimFactor(now, dayPart);
 
     return GestureDetector(
+      onTap: () => _onFrogTapped(assets.availableAnimations),
       onDoubleTap: _cycleScene,
       behavior: HitTestBehavior.opaque,
       child: Stack(
         fit: StackFit.expand,
         children: [
-          Image.asset(
-            assets.background,
-            fit: BoxFit.cover,
-            filterQuality: FilterQuality.medium,
-            errorBuilder: (_, __, ___) => const ColoredBox(color: Colors.black),
+          // Smooth crossfade between weather / scenes
+          AnimatedSwitcher(
+            duration: const Duration(milliseconds: 700),
+            switchInCurve: Curves.easeInOut,
+            switchOutCurve: Curves.easeInOut,
+            child: Image.asset(
+              assets.background,
+              key: ValueKey(assets.background),
+              fit: BoxFit.cover,
+              filterQuality: FilterQuality.medium,
+              errorBuilder: (_, __, ___) => const ColoredBox(color: Colors.black),
+            ),
           ),
-          _LoopingFrog(
-            key: ValueKey(assets.frog),
-            asset: assets.frog,
-            animationName: 'idle',
+          // Interactive Froggy with bounce reaction and smooth transition
+          AnimatedSwitcher(
+            duration: const Duration(milliseconds: 400),
+            child: ScaleTransition(
+              key: ValueKey('${assets.frog}_$animName'),
+              scale: _bounceAnimation,
+              child: _LoopingFrog(
+                asset: assets.frog,
+                animationName: animName,
+                onCompleted: () {
+                  if (_animationIndex != 0 && mounted) {
+                    setState(() => _animationIndex = 0);
+                  }
+                },
+              ),
+            ),
           ),
           Positioned(
             top: 0,
@@ -200,11 +263,13 @@ class _FroggyAmbientViewState extends State<FroggyAmbientView> {
 class _LoopingFrog extends StatefulWidget {
   final String asset;
   final String animationName;
+  final VoidCallback? onCompleted;
 
   const _LoopingFrog({
     super.key,
     required this.asset,
     required this.animationName,
+    this.onCompleted,
   });
 
   @override
@@ -222,9 +287,19 @@ class _LoopingFrogState extends State<_LoopingFrog> {
     _currentAnim = widget.animationName;
   }
 
+  @override
+  void didUpdateWidget(covariant _LoopingFrog oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.asset != widget.asset ||
+        oldWidget.animationName != widget.animationName) {
+      _pauseTimer?.cancel();
+      setState(() => _currentAnim = widget.animationName);
+    }
+  }
+
   void _scheduleNextLoop() {
     _pauseTimer?.cancel();
-    final delayMs = 2500 + _rng.nextInt(6500);
+    final delayMs = 3000 + _rng.nextInt(5000);
     _pauseTimer = Timer(Duration(milliseconds: delayMs), () {
       if (!mounted) return;
       setState(() => _currentAnim = widget.animationName);
@@ -233,6 +308,7 @@ class _LoopingFrogState extends State<_LoopingFrog> {
 
   void _onAnimationCompleted(String name) {
     if (!mounted) return;
+    widget.onCompleted?.call();
     setState(() => _currentAnim = null);
     _scheduleNextLoop();
   }

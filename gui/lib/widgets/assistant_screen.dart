@@ -98,7 +98,7 @@ class _AssistantScreenState extends State<AssistantScreen>
     _waveController = AnimationController(
       vsync: this,
       duration: const Duration(milliseconds: 1000),
-    )..repeat();
+    );
 
     _eventsSubscription = widget.daemonService.events.listen((event) {
       if (mounted) {
@@ -107,6 +107,16 @@ class _AssistantScreenState extends State<AssistantScreen>
           _query = event.query;
           _response = event.response;
         });
+
+        if (event.state == AssistantState.listening) {
+          if (!_waveController.isAnimating) {
+            _waveController.repeat();
+          }
+        } else {
+          if (_waveController.isAnimating) {
+            _waveController.stop();
+          }
+        }
 
         if (event.state == AssistantState.listening ||
             event.state == AssistantState.speaking) {

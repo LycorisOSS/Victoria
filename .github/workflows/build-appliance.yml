@@ -103,7 +103,26 @@ jobs:
         run: |
           cd gui
           flutter pub get
-          flutter build bundle
+          if dart pub global activate flutterpi_tool 2>/dev/null; then
+            export PATH="$PATH:$HOME/.pub-cache/bin"
+            if flutterpi_tool build --arch=arm64 --cpu=pi4 --release; then
+              echo "[INFO] Built Flutter GUI AOT release snapshot with flutterpi_tool"
+              AOT_BUNDLE=$(find build/flutter-pi -name flutter_assets -type d 2>/dev/null | head -n 1)
+              if [ -n "$AOT_BUNDLE" ]; then
+                mkdir -p build/flutter_assets
+                cp -r "$AOT_BUNDLE"/* build/flutter_assets/
+              fi
+              AOT_SO=$(find build/flutter-pi -name app.so -type f 2>/dev/null | head -n 1)
+              if [ -n "$AOT_SO" ]; then
+                mkdir -p build/flutter_assets
+                cp "$AOT_SO" build/flutter_assets/app.so
+              fi
+            fi
+          fi
+          if [ ! -f "build/flutter_assets/kernel_blob.bin" ] && [ ! -f "build/flutter_assets/app.so" ]; then
+            echo "[INFO] Falling back to standard flutter build bundle"
+            flutter build bundle
+          fi
 
       - name: Download flutter-pi and engine binaries for aarch64
         run: |

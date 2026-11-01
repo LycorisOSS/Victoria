@@ -7,7 +7,6 @@
 Description=Daqiao OLED Assistant GUI (flutter-pi DRM/KMS)
 After=daqiao-daemon.service daqiao-brain.service
 Wants=daqiao-daemon.service
-Conflicts=getty@tty1.service
 
 [Service]
 Type=simple
@@ -15,11 +14,13 @@ User=daqiao
 Group=daqiao
 WorkingDirectory=/opt/daqiao/gui
 Environment=HOME=/home/daqiao
+TTYPath=/dev/tty1
+TTYReset=yes
 NoNewPrivileges=true
 RestrictSUIDSGID=true
 ExecStart=/usr/local/bin/daqiao-gui
-Restart=on-failure
-RestartSec=5
+Restart=always
+RestartSec=2
 StandardOutput=journal
 StandardError=journal
 

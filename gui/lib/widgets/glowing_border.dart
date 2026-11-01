@@ -42,7 +42,10 @@ class _GlowingAssistantBorderState extends State<GlowingAssistantBorder>
     _controller = AnimationController(
       vsync: this,
       duration: const Duration(milliseconds: 3000),
-    )..repeat();
+    );
+    if (widget.state != AssistantState.idle) {
+      _controller.repeat();
+    }
   }
 
   @override
@@ -51,8 +54,9 @@ class _GlowingAssistantBorderState extends State<GlowingAssistantBorder>
     if (oldWidget.state != widget.state) {
       switch (widget.state) {
         case AssistantState.idle:
-          _controller.duration = const Duration(milliseconds: 4000);
-          break;
+          _controller.stop();
+          _controller.reset();
+          return;
         case AssistantState.listening:
           _controller.duration = const Duration(milliseconds: 2400);
           break;
@@ -75,6 +79,9 @@ class _GlowingAssistantBorderState extends State<GlowingAssistantBorder>
 
   @override
   Widget build(BuildContext context) {
+    if (widget.state == AssistantState.idle) {
+      return widget.child;
+    }
     return AnimatedBuilder(
       animation: _controller,
       builder: (context, child) {
@@ -108,7 +115,7 @@ class _WearOSGlowPainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
-    if (size.width == 0 || size.height == 0) return;
+    if (size.width == 0 || size.height == 0 || state == AssistantState.idle) return;
 
     final rect = Offset.zero & size;
     final rrect = RRect.fromRectAndRadius(
@@ -120,28 +127,21 @@ class _WearOSGlowPainter extends CustomPainter {
     final double pulse = math.sin(animationValue * 2 * math.pi);
     double baseOpacity;
     double strokeWidth;
-    double blurSigma;
 
     switch (state) {
       case AssistantState.idle:
-        baseOpacity = 0.25 + 0.15 * pulse.abs();
-        strokeWidth = 3.0;
-        blurSigma = 6.0;
-        break;
+        return;
       case AssistantState.listening:
         baseOpacity = 0.85 + 0.15 * pulse.abs();
-        strokeWidth = 4.5 + 1.0 * pulse.abs();
-        blurSigma = 12.0;
+        strokeWidth = 4.0 + 1.0 * pulse.abs();
         break;
       case AssistantState.thinking:
         baseOpacity = 1.0;
-        strokeWidth = 5.0;
-        blurSigma = 14.0;
+        strokeWidth = 4.5;
         break;
       case AssistantState.speaking:
         baseOpacity = 0.80 + 0.20 * pulse.abs();
-        strokeWidth = 4.0 + 1.5 * pulse.abs();
-        blurSigma = 10.0;
+        strokeWidth = 3.5 + 1.5 * pulse.abs();
         break;
     }
 
@@ -156,23 +156,29 @@ class _WearOSGlowPainter extends CustomPainter {
 
     final shader = gradient.createShader(rect);
 
-    // 1. Diffuse Bloom Glow Layer
-    final glowPaint = Paint()
+    // Multi-pass hardware-accelerated beam glow (Zero GPU MaskFilter blur overhead)
+    // Layer 1: Wide outer soft halo
+    final haloPaint = Paint()
       ..shader = shader
       ..style = PaintingStyle.stroke
-      ..strokeWidth = strokeWidth * 2.5
-      ..color = Colors.white.withOpacity(baseOpacity * 0.5)
-      ..maskFilter = MaskFilter.blur(BlurStyle.normal, blurSigma);
+      ..strokeWidth = strokeWidth * 2.4
+      ..color = Colors.white.withOpacity(baseOpacity * 0.25);
+    canvas.drawRRect(rrect, haloPaint);
 
-    canvas.drawRRect(rrect, glowPaint);
+    // Layer 2: Mid bloom beam
+    final midPaint = Paint()
+      ..shader = shader
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = strokeWidth * 1.5
+      ..color = Colors.white.withOpacity(baseOpacity * 0.45);
+    canvas.drawRRect(rrect, midPaint);
 
-    // 2. Sharp Core Beam Layer
+    // Layer 3: Sharp core beam
     final corePaint = Paint()
       ..shader = shader
       ..style = PaintingStyle.stroke
       ..strokeWidth = strokeWidth
       ..color = Colors.white.withOpacity(baseOpacity);
-
     canvas.drawRRect(rrect, corePaint);
   }
 

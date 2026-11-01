@@ -556,6 +556,11 @@ fi
 if [[ -n "$FLUTTER_ASSETS" && -d "$FLUTTER_ASSETS" ]]; then
     mkdir -p "${ROOT_MNT}/opt/daqiao/gui/build/flutter_assets"
     cp -r "$FLUTTER_ASSETS"/* "${ROOT_MNT}/opt/daqiao/gui/build/flutter_assets/"
+    if [[ -f "$(dirname "$FLUTTER_ASSETS")/app.so" ]]; then
+        cp "$(dirname "$FLUTTER_ASSETS")/app.so" "${ROOT_MNT}/opt/daqiao/gui/build/flutter_assets/app.so"
+    elif [[ -f "${REPO_ROOT}/gui/build/flutter_assets/app.so" ]]; then
+        cp "${REPO_ROOT}/gui/build/flutter_assets/app.so" "${ROOT_MNT}/opt/daqiao/gui/build/flutter_assets/app.so"
+    fi
     if [[ -f "${ROOT_MNT}/usr/lib/icudtl.dat" ]]; then
         cp "${ROOT_MNT}/usr/lib/icudtl.dat" "${ROOT_MNT}/opt/daqiao/gui/build/flutter_assets/icudtl.dat"
     fi
@@ -617,14 +622,17 @@ mkdir -p "${ROOT_MNT}/etc/sudoers.d"
 echo "daqiao ALL=(ALL) NOPASSWD: ALL" > "${ROOT_MNT}/etc/sudoers.d/010_daqiao-nopasswd"
 chmod 440 "${ROOT_MNT}/etc/sudoers.d/010_daqiao-nopasswd"
 
-# Configure automatic console login for daqiao user
-mkdir -p "${ROOT_MNT}/etc/systemd/system/getty@tty1.service.d"
-cat << 'EOF' > "${ROOT_MNT}/etc/systemd/system/getty@tty1.service.d/autologin.conf"
+# Mask getty on tty1 so systemd never claims tty1 or terminates the GUI kiosk service
+ln -sf /dev/null "${ROOT_MNT}/etc/systemd/system/getty@tty1.service"
+
+# Configure automatic console login for daqiao user on tty2 (virtual console)
+mkdir -p "${ROOT_MNT}/etc/systemd/system/getty@tty2.service.d"
+cat << 'EOF' > "${ROOT_MNT}/etc/systemd/system/getty@tty2.service.d/autologin.conf"
 [Service]
 ExecStart=
 ExecStart=-/sbin/agetty --autologin daqiao --noclear %I $TERM
 EOF
-chmod 644 "${ROOT_MNT}/etc/systemd/system/getty@tty1.service.d/autologin.conf"
+chmod 644 "${ROOT_MNT}/etc/systemd/system/getty@tty2.service.d/autologin.conf"
 
 # Optional SSH authorized keys installation
 if [[ -n "$SSH_KEY_PATH" && -f "$SSH_KEY_PATH" ]]; then
@@ -768,6 +776,8 @@ if grep -q 'auth_token = ""' /etc/daqiao/daqiao.toml 2>/dev/null; then
     NEW_IPC_TOKEN=$(openssl rand -hex 16 2>/dev/null || tr -dc 'a-f0-9' < /dev/urandom | head -c 32)
     sed -i "s/auth_token = \"\"/auth_token = \"${NEW_IPC_TOKEN}\"/g" /etc/daqiao/daqiao.toml
 fi
+timedatectl set-timezone Asia/Ho_Chi_Minh 2>/dev/null || true
+systemctl restart systemd-timesyncd 2>/dev/null || true
 if [ -x "/usr/local/bin/daqiao-dump" ]; then
     /usr/local/bin/daqiao-dump 2>/dev/null || true
 fi
@@ -812,6 +822,10 @@ echo "$APPLIANCE_HOSTNAME" > "${ROOT_MNT}/etc/hostname"
 if [[ -f "${ROOT_MNT}/etc/hosts" ]]; then
     sed -i "s/127\.0\.1\.1.*/127.0.1.1\t${APPLIANCE_HOSTNAME}/g" "${ROOT_MNT}/etc/hosts" || true
 fi
+
+# Set timezone (default Asia/Ho_Chi_Minh)
+echo "Asia/Ho_Chi_Minh" > "${ROOT_MNT}/etc/timezone"
+ln -sf /usr/share/zoneinfo/Asia/Ho_Chi_Minh "${ROOT_MNT}/etc/localtime"
 
 # NetworkManager & wpa_supplicant Wi-Fi configuration (Bookworm / Trixie)
 if [[ -n "$WIFI_SSID" ]]; then
