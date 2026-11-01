@@ -31,6 +31,10 @@ on:
       wifi_pass:
         description: 'Pre-configured Wi-Fi password'
         required: false
+      wifi_country:
+        description: 'Wi-Fi regulatory country code (e.g. VN, US, GB)'
+        required: false
+        default: 'VN'
       gemini_key:
         description: 'Gemini API key'
         required: false
@@ -127,6 +131,9 @@ jobs:
           fi
           if [ -n "${{ inputs.wifi_pass }}" ]; then
             BUILD_ARGS+=(--wifi-pass "${{ inputs.wifi_pass }}")
+          fi
+          if [ -n "${{ inputs.wifi_country }}" ]; then
+            BUILD_ARGS+=(--wifi-country "${{ inputs.wifi_country }}")
           fi
           if [ -n "${{ inputs.gemini_key }}" ]; then
             BUILD_ARGS+=(--gemini-key "${{ inputs.gemini_key }}")

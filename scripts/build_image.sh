@@ -21,6 +21,7 @@ APPLIANCE_HOSTNAME="daqiao"
 DEFAULT_LANG="vi"
 WIFI_SSID=""
 WIFI_PASS=""
+WIFI_COUNTRY="VN"
 GEMINI_API_KEY=""
 APPLIANCE_PASS=""
 SSH_KEY_PATH=""
@@ -52,6 +53,7 @@ Options:
   --lang <vi|en|ja>       Default assistant language (Default: $DEFAULT_LANG)
   --wifi-ssid <ssid>      Pre-configure Wi-Fi network SSID (optional)
   --wifi-pass <password>  Pre-configure Wi-Fi network password (optional)
+  --wifi-country <code>   Wi-Fi regulatory country code (Default: $WIFI_COUNTRY)
   --gemini-key <key>      Gemini API key for daqiao.toml (optional)
   --password <password>   Set custom password for daqiao user (optional)
   --ssh-key <path>        Path to SSH public key for daqiao user (optional)
@@ -99,6 +101,10 @@ while [[ $# -gt 0 ]]; do
             ;;
         --wifi-pass)
             WIFI_PASS="$2"
+            shift 2
+            ;;
+        --wifi-country)
+            WIFI_COUNTRY="$2"
             shift 2
             ;;
         --gemini-key)
@@ -426,10 +432,12 @@ if [ ! -e "/dev/dri/card0" ] && [ ! -e "/dev/dri/card1" ]; then
     echo "[INFO] No DRM graphics card found. Running headless."
     exit 0
 fi
-if ! ldconfig -p 2>/dev/null | grep -q "libgbm"; then
-    echo "[WARN] Required graphics library libgbm.so.1 not found. Waiting for first-boot installation or running headless." >&2
-    exit 0
-fi
+for req_lib in "libgbm.so.1" "libEGL.so.1" "libGLESv2.so.2"; do
+    if ! ldconfig -p 2>/dev/null | grep -q "$req_lib"; then
+        echo "[WARN] Required graphics library $req_lib not found. Waiting for first-boot installation or running headless." >&2
+        exit 0
+    fi
+done
 OBSERVATORY_OPTS=()
 if [[ "${DAQIAO_OBSERVATORY:-1}" == "1" ]]; then
     OBSERVATORY_OPTS=(--observatory-host=0.0.0.0 --observatory-port=50300)
@@ -572,14 +580,21 @@ if [[ -x /usr/bin/qemu-aarch64-static || "$(uname -m)" == "aarch64" ]]; then
     DEBIAN_FRONTEND=noninteractive chroot "${ROOT_MNT}" apt-get install -y --no-install-recommends \
         libgbm1 \
         libdrm2 \
-        libgl1-mesa-dri \
+        libegl1 \
         libegl-mesa0 \
         libgles2 \
+        libgl1 \
+        libgl1-mesa-dri \
+        libvulkan1 \
+        libgstreamer1.0-0 \
+        libgstreamer-plugins-base1.0-0 \
         libinput10 \
         libxkbcommon0 \
         libgudev-1.0-0 \
         fontconfig \
         alsa-utils \
+        rfkill \
+        network-manager \
         python3-requests 2>/dev/null || true
 
     # Preserve downloaded deb packages in rootfs and host build cache
@@ -624,11 +639,22 @@ if ls /opt/daqiao/packages/*.deb 1> /dev/null 2>&1; then
     echo "[INFO] Installing bundled offline deb packages..."
     dpkg -i --force-depends /opt/daqiao/packages/*.deb 2>/dev/null || true
 fi
-if ! ldconfig -p 2>/dev/null | grep -q "libgbm"; then
-    echo "[INFO] libgbm missing. Attempting to install GUI dependencies via apt..."
+# Unblock Wi-Fi radio and activate network connection
+rfkill unblock wifi 2>/dev/null || true
+rfkill unblock all 2>/dev/null || true
+if command -v nmcli 1>/dev/null 2>&1; then
+    nmcli radio wifi on 2>/dev/null || true
+    nmcli connection reload 2>/dev/null || true
+    nmcli connection up preconfigured 2>/dev/null || true
+fi
+
+if ! ldconfig -p 2>/dev/null | grep -q "libEGL.so.1"; then
+    echo "[INFO] Required graphics libraries missing. Attempting to install via apt..."
     DEBIAN_FRONTEND=noninteractive apt-get update -qq 2>/dev/null || true
     DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
-        libgbm1 libdrm2 libgl1-mesa-dri libegl-mesa0 libgles2 libinput10 libxkbcommon0 libgudev-1.0-0 fontconfig alsa-utils 2>/dev/null || true
+        libgbm1 libdrm2 libegl1 libegl-mesa0 libgles2 libgl1 libgl1-mesa-dri libvulkan1 \
+        libgstreamer1.0-0 libgstreamer-plugins-base1.0-0 libinput10 libxkbcommon0 \
+        libgudev-1.0-0 fontconfig alsa-utils 2>/dev/null || true
     systemctl restart daqiao-gui.service 2>/dev/null || true
 fi
 if grep -q 'auth_token = ""' /etc/daqiao/daqiao.toml 2>/dev/null; then
@@ -679,9 +705,9 @@ if [[ -f "${ROOT_MNT}/etc/hosts" ]]; then
     sed -i "s/127\.0\.1\.1.*/127.0.1.1\t${APPLIANCE_HOSTNAME}/g" "${ROOT_MNT}/etc/hosts" || true
 fi
 
-# NetworkManager Wi-Fi configuration (Bookworm / Trixie)
+# NetworkManager & wpa_supplicant Wi-Fi configuration (Bookworm / Trixie)
 if [[ -n "$WIFI_SSID" ]]; then
-    echo "[INFO] Pre-configuring NetworkManager Wi-Fi profile for SSID: $WIFI_SSID"
+    echo "[INFO] Pre-configuring NetworkManager Wi-Fi profile for SSID: $WIFI_SSID (country: $WIFI_COUNTRY)"
     NM_DIR="${ROOT_MNT}/etc/NetworkManager/system-connections"
     mkdir -p "$NM_DIR"
     NM_CONF="${NM_DIR}/preconfigured.nmconnection"
@@ -690,7 +716,8 @@ if [[ -n "$WIFI_SSID" ]]; then
 id=preconfigured
 uuid=$(cat /proc/sys/kernel/random/uuid 2>/dev/null || echo "a1b2c3d4-e5f6-7890-abcd-ef1234567890")
 type=wifi
-interface-name=wlan0
+autoconnect=true
+autoconnect-priority=100
 
 [wifi]
 mode=infrastructure
@@ -709,6 +736,23 @@ addr-gen-mode=default
 method=auto
 EOF
     chmod 600 "$NM_CONF"
+
+    # Pre-seed wpa_supplicant.conf in boot partition and /etc/wpa_supplicant for regulatory domain & firstboot migration
+    WPA_CONF="${ROOT_MNT}/etc/wpa_supplicant/wpa_supplicant.conf"
+    mkdir -p "${ROOT_MNT}/etc/wpa_supplicant"
+    cat << EOF > "$WPA_CONF"
+ctrl_interface=DIR=/var/run/wpa_supplicant GROUP=netdev
+update_config=1
+country=${WIFI_COUNTRY:-VN}
+
+network={
+    ssid="${WIFI_SSID}"
+    psk="${WIFI_PASS}"
+    key_mgmt=WPA-PSK
+}
+EOF
+    chmod 600 "$WPA_CONF"
+    cp "$WPA_CONF" "${BOOT_MNT}/wpa_supplicant.conf" 2>/dev/null || true
 fi
 
 # Sync files to disk

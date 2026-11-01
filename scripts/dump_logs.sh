@@ -73,6 +73,17 @@ dump_main() {
         ifconfig
     fi
     echo ""
+    if command -v rfkill &>/dev/null; then
+        echo "RFKill status:"
+        rfkill list 2>/dev/null || true
+        echo ""
+    fi
+    if command -v nmcli &>/dev/null; then
+        echo "NetworkManager status:"
+        nmcli dev status 2>/dev/null || true
+        nmcli con show 2>/dev/null || true
+        echo ""
+    fi
 
     echo "=== Daqiao IPC socket check ==="
     if command -v ss &>/dev/null; then
