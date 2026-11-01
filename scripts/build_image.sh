@@ -639,13 +639,20 @@ if ls /opt/daqiao/packages/*.deb 1> /dev/null 2>&1; then
     echo "[INFO] Installing bundled offline deb packages..."
     dpkg -i --force-depends /opt/daqiao/packages/*.deb 2>/dev/null || true
 fi
-# Unblock Wi-Fi radio and activate network connection
+# Unblock Wi-Fi radio and activate network connection with retry loop
 rfkill unblock wifi 2>/dev/null || true
 rfkill unblock all 2>/dev/null || true
 if command -v nmcli 1>/dev/null 2>&1; then
     nmcli radio wifi on 2>/dev/null || true
     nmcli connection reload 2>/dev/null || true
-    nmcli connection up preconfigured 2>/dev/null || true
+    for _ in {1..8}; do
+        if nmcli -t -f STATE g 2>/dev/null | grep -q "^connected"; then
+            echo "[INFO] Network connection established."
+            break
+        fi
+        nmcli connection up preconfigured 2>/dev/null || true
+        sleep 2
+    done
 fi
 
 if ! ldconfig -p 2>/dev/null | grep -q "libEGL.so.1"; then
@@ -673,7 +680,8 @@ FIRSTBOOT_UNIT="${ROOT_MNT}/etc/systemd/system/daqiao-firstboot.service"
 cat << 'EOF' > "$FIRSTBOOT_UNIT"
 [Unit]
 Description=Daqiao Assistant First Boot Initializer
-After=network.target
+After=network.target NetworkManager.service
+Wants=NetworkManager.service
 
 [Service]
 Type=oneshot
