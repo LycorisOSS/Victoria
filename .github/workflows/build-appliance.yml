@@ -105,12 +105,16 @@ jobs:
           flutter pub get
           flutter build bundle
 
-      - name: Download flutter-pi for aarch64
+      - name: Download flutter-pi and engine binaries for aarch64
         run: |
-          mkdir -p bin-aarch64
+          mkdir -p bin-aarch64/engine
           curl -f -sSL https://github.com/ardera/flutter-pi/releases/download/release/1.1.1/flutterpi-aarch64-linux-gnu-release.tar.xz -o /tmp/flutter-pi.tar.xz
           tar -xJf /tmp/flutter-pi.tar.xz -C bin-aarch64/
           chmod +x bin-aarch64/flutter-pi
+          git clone --depth 1 https://github.com/ardera/flutter-engine-binaries-for-arm.git /tmp/engine-binaries
+          cp /tmp/engine-binaries/arm64/libflutter_engine.so.* bin-aarch64/engine/
+          cp /tmp/engine-binaries/arm64/icudtl.dat bin-aarch64/engine/
+          rm -rf /tmp/engine-binaries
 
       - name: Build appliance disk image
         run: |
@@ -120,6 +124,7 @@ jobs:
             --daemon-bin target/aarch64-unknown-linux-gnu/release/daqiao-daemon
             --flutter-assets gui/build/flutter_assets
             --flutter-pi-bin bin-aarch64/flutter-pi
+            --flutter-engine-dir bin-aarch64/engine
             --lang "${{ inputs.default_language || 'vi' }}"
             --hostname "${{ inputs.hostname || 'daqiao' }}"
             --expand "${{ inputs.expand_mb || '1500' }}"

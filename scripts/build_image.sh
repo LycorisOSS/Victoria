@@ -17,6 +17,7 @@ OUTPUT_FILE="daqiao-pi4b-arm64.img.xz"
 DAEMON_BIN=""
 FLUTTER_ASSETS=""
 FLUTTER_PI_BIN=""
+FLUTTER_ENGINE_DIR=""
 APPLIANCE_HOSTNAME="daqiao"
 DEFAULT_LANG="vi"
 WIFI_SSID=""
@@ -49,6 +50,8 @@ Options:
   --flutter-assets <dir>  Path to precompiled Flutter assets bundle
                           (Default: checks gui/build/flutter_assets)
   --flutter-pi-bin <path> Path to precompiled aarch64 flutter-pi binary
+  --flutter-engine-dir <dir> Path to directory with precompiled aarch64 Flutter engine
+                          (libflutter_engine.so.* and icudtl.dat)
   --hostname <name>       Appliance hostname (Default: $APPLIANCE_HOSTNAME)
   --lang <vi|en|ja>       Default assistant language (Default: $DEFAULT_LANG)
   --wifi-ssid <ssid>      Pre-configure Wi-Fi network SSID (optional)
@@ -85,6 +88,10 @@ while [[ $# -gt 0 ]]; do
             ;;
         --flutter-pi-bin)
             FLUTTER_PI_BIN="$2"
+            shift 2
+            ;;
+        --flutter-engine-dir)
+            FLUTTER_ENGINE_DIR="$2"
             shift 2
             ;;
         --hostname)
@@ -269,6 +276,43 @@ if [[ -n "$FLUTTER_PI_BIN" && -f "$FLUTTER_PI_BIN" ]]; then
     echo "[INFO] Using flutter-pi binary: $FLUTTER_PI_BIN"
 fi
 
+# Fallback discovery for flutter engine binaries (libflutter_engine.so and icudtl.dat)
+if [[ -z "$FLUTTER_ENGINE_DIR" ]]; then
+    CANDIDATES=(
+        "${REPO_ROOT}/bin-aarch64/engine"
+        "${REPO_ROOT}/bin/engine"
+        "${CACHE_DIR}/flutter-engine-aarch64"
+    )
+    for c in "${CANDIDATES[@]}"; do
+        if [[ -d "$c" && -f "$c/icudtl.dat" ]]; then
+            FLUTTER_ENGINE_DIR="$c"
+            break
+        fi
+    done
+fi
+
+if [[ -z "$FLUTTER_ENGINE_DIR" || ! -d "$FLUTTER_ENGINE_DIR" ]]; then
+    echo "[INFO] Attempting to fetch precompiled aarch64 Flutter engine binaries..."
+    mkdir -p "${CACHE_DIR}/flutter-engine-aarch64"
+    ENGINE_REPO_URL="https://github.com/ardera/flutter-engine-binaries-for-arm.git"
+    TEMP_ENGINE_CLONE="${CACHE_DIR}/engine-clone"
+    if git clone --depth 1 "$ENGINE_REPO_URL" "$TEMP_ENGINE_CLONE" 2>/dev/null; then
+        cp "$TEMP_ENGINE_CLONE/arm64"/libflutter_engine.so.* "${CACHE_DIR}/flutter-engine-aarch64/" 2>/dev/null || true
+        cp "$TEMP_ENGINE_CLONE/arm64"/icudtl.dat "${CACHE_DIR}/flutter-engine-aarch64/" 2>/dev/null || true
+        rm -rf "$TEMP_ENGINE_CLONE"
+        if [[ -f "${CACHE_DIR}/flutter-engine-aarch64/icudtl.dat" ]]; then
+            FLUTTER_ENGINE_DIR="${CACHE_DIR}/flutter-engine-aarch64"
+        fi
+    else
+        echo "[WARN] Failed to clone Flutter engine binaries from $ENGINE_REPO_URL" >&2
+        rm -rf "$TEMP_ENGINE_CLONE"
+    fi
+fi
+
+if [[ -n "$FLUTTER_ENGINE_DIR" && -d "$FLUTTER_ENGINE_DIR" ]]; then
+    echo "[INFO] Using Flutter engine binaries directory: $FLUTTER_ENGINE_DIR"
+fi
+
 # Fallback discovery for bundled deb packages
 if [[ -z "$EXTRA_DEBS_DIR" ]]; then
     if [[ -d "${REPO_ROOT}/debs" ]]; then
@@ -411,10 +455,27 @@ fi
 EOF
 chmod 755 "${ROOT_MNT}/usr/local/bin/daqiao-brain"
 
-# 1c. flutter-pi binary
+# 1c. flutter-pi binary and Flutter engine runtime libraries
 if [[ -n "$FLUTTER_PI_BIN" && -f "$FLUTTER_PI_BIN" ]]; then
     cp "$FLUTTER_PI_BIN" "${ROOT_MNT}/usr/local/bin/flutter-pi"
     chmod 755 "${ROOT_MNT}/usr/local/bin/flutter-pi"
+fi
+
+if [[ -n "$FLUTTER_ENGINE_DIR" && -d "$FLUTTER_ENGINE_DIR" ]]; then
+    echo "[INFO] Installing Flutter engine runtime libraries into appliance rootfs..."
+    mkdir -p "${ROOT_MNT}/usr/lib" "${ROOT_MNT}/usr/share/flutter"
+    cp -a "$FLUTTER_ENGINE_DIR"/libflutter_engine.so* "${ROOT_MNT}/usr/lib/" 2>/dev/null || true
+    if [[ -f "$FLUTTER_ENGINE_DIR/icudtl.dat" ]]; then
+        cp "$FLUTTER_ENGINE_DIR/icudtl.dat" "${ROOT_MNT}/usr/lib/icudtl.dat"
+        cp "$FLUTTER_ENGINE_DIR/icudtl.dat" "${ROOT_MNT}/usr/share/flutter/icudtl.dat"
+    fi
+    if [[ ! -e "${ROOT_MNT}/usr/lib/libflutter_engine.so" ]]; then
+        if [[ -f "${ROOT_MNT}/usr/lib/libflutter_engine.so.debug" ]]; then
+            ln -sf libflutter_engine.so.debug "${ROOT_MNT}/usr/lib/libflutter_engine.so"
+        elif [[ -f "${ROOT_MNT}/usr/lib/libflutter_engine.so.release" ]]; then
+            ln -sf libflutter_engine.so.release "${ROOT_MNT}/usr/lib/libflutter_engine.so"
+        fi
+    fi
 fi
 
 # 1d. GUI service launcher (graceful DRM/KMS check + remote wireless observatory debugging)
@@ -424,8 +485,9 @@ if [ ! -x "/usr/local/bin/flutter-pi" ]; then
     echo "[WARN] flutter-pi not found at /usr/local/bin/flutter-pi. Running headless." >&2
     exit 0
 fi
-if [ ! -d "/opt/daqiao/gui/build/flutter_assets" ]; then
-    echo "[WARN] Flutter assets not found at /opt/daqiao/gui/build/flutter_assets. Running headless." >&2
+BUNDLE_DIR="/opt/daqiao/gui/build/flutter_assets"
+if [ ! -d "$BUNDLE_DIR" ]; then
+    echo "[WARN] Flutter assets not found at $BUNDLE_DIR. Running headless." >&2
     exit 0
 fi
 if [ ! -e "/dev/dri/card0" ] && [ ! -e "/dev/dri/card1" ]; then
@@ -438,11 +500,43 @@ for req_lib in "libgbm.so.1" "libEGL.so.1" "libGLESv2.so.2"; do
         exit 0
     fi
 done
-OBSERVATORY_OPTS=()
-if [[ "${DAQIAO_OBSERVATORY:-1}" == "1" ]]; then
-    OBSERVATORY_OPTS=(--observatory-host=0.0.0.0 --observatory-port=50300)
+
+if [ ! -f "/usr/lib/libflutter_engine.so" ] && [ ! -f "/usr/lib/libflutter_engine.so.debug" ] && [ ! -f "/usr/lib/libflutter_engine.so.release" ] && [ ! -f "${BUNDLE_DIR}/libflutter_engine.so" ]; then
+    echo "[WARN] libflutter_engine.so not found. Running headless." >&2
+    exit 0
 fi
-exec /usr/local/bin/flutter-pi --release --dimensions 480,480 "${OBSERVATORY_OPTS[@]}" /opt/daqiao/gui/build/flutter_assets "$@"
+if [ ! -f "/usr/lib/icudtl.dat" ] && [ ! -f "/usr/share/flutter/icudtl.dat" ] && [ ! -f "${BUNDLE_DIR}/icudtl.dat" ]; then
+    echo "[WARN] icudtl.dat not found. Running headless." >&2
+    exit 0
+fi
+
+# Source optional GUI display configuration overrides (e.g. rotation, videomode)
+if [ -f "/etc/default/daqiao-gui" ]; then
+    # shellcheck disable=SC1091
+    source "/etc/default/daqiao-gui"
+fi
+
+# In flutter-pi CLI syntax: flutter-pi [flutter-pi options] <bundle path> [flutter engine options]
+PI_OPTS=()
+if [ -f "${BUNDLE_DIR}/app.so" ]; then
+    PI_OPTS+=(--release)
+fi
+if [ -n "${DAQIAO_GUI_ROTATION:-}" ]; then
+    PI_OPTS+=(-r "$DAQIAO_GUI_ROTATION")
+fi
+if [ -n "${DAQIAO_GUI_VIDEOMODE:-}" ]; then
+    PI_OPTS+=(--videomode "$DAQIAO_GUI_VIDEOMODE")
+fi
+if [ -n "${DAQIAO_GUI_DIMENSIONS:-}" ]; then
+    PI_OPTS+=(-d "$DAQIAO_GUI_DIMENSIONS")
+fi
+
+ENGINE_OPTS=()
+if [[ "${DAQIAO_OBSERVATORY:-1}" == "1" ]] && [ ! -f "${BUNDLE_DIR}/app.so" ]; then
+    ENGINE_OPTS=(--observatory-host=0.0.0.0 --observatory-port=50300)
+fi
+
+exec /usr/local/bin/flutter-pi "${PI_OPTS[@]}" "$BUNDLE_DIR" "${ENGINE_OPTS[@]}" "$@"
 EOF
 chmod 755 "${ROOT_MNT}/usr/local/bin/daqiao-gui"
 
@@ -462,6 +556,9 @@ fi
 if [[ -n "$FLUTTER_ASSETS" && -d "$FLUTTER_ASSETS" ]]; then
     mkdir -p "${ROOT_MNT}/opt/daqiao/gui/build/flutter_assets"
     cp -r "$FLUTTER_ASSETS"/* "${ROOT_MNT}/opt/daqiao/gui/build/flutter_assets/"
+    if [[ -f "${ROOT_MNT}/usr/lib/icudtl.dat" ]]; then
+        cp "${ROOT_MNT}/usr/lib/icudtl.dat" "${ROOT_MNT}/opt/daqiao/gui/build/flutter_assets/icudtl.dat"
+    fi
 fi
 mkdir -p "${ROOT_MNT}/opt/daqiao/models"
 
@@ -602,6 +699,8 @@ if [[ -x /usr/bin/qemu-aarch64-static || "$(uname -m)" == "aarch64" ]]; then
     cp "${ROOT_MNT}/var/cache/apt/archives/"*.deb "${ROOT_MNT}/opt/daqiao/packages/" 2>/dev/null || true
     cp "${ROOT_MNT}/var/cache/apt/archives/"*.deb "${CACHE_DIR}/debs/" 2>/dev/null || true
 
+    DEBIAN_FRONTEND=noninteractive chroot "${ROOT_MNT}" ldconfig 2>/dev/null || true
+
     umount -l "${ROOT_MNT}/sys" 2>/dev/null || true
     umount -l "${ROOT_MNT}/proc" 2>/dev/null || true
     umount -l "${ROOT_MNT}/dev/pts" 2>/dev/null || true
@@ -638,6 +737,7 @@ fi
 if ls /opt/daqiao/packages/*.deb 1> /dev/null 2>&1; then
     echo "[INFO] Installing bundled offline deb packages..."
     dpkg -i --force-depends /opt/daqiao/packages/*.deb 2>/dev/null || true
+    ldconfig 2>/dev/null || true
 fi
 # Unblock Wi-Fi radio and activate network connection with retry loop
 rfkill unblock wifi 2>/dev/null || true

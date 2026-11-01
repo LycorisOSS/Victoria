@@ -62,6 +62,14 @@ dump_main() {
     echo "DRM devices:"
     ls -la /dev/dri 2>/dev/null || echo "No /dev/dri devices present"
     echo ""
+    if command -v modetest &>/dev/null; then
+        echo "DRM connectors (modetest -c):"
+        modetest -c 2>/dev/null | grep -E "id\s+encoder\s+status|connected|disconnected" || true
+        echo ""
+    fi
+    echo "Flutter runtime files:"
+    ls -la /usr/local/bin/flutter-pi /usr/lib/libflutter_engine* /usr/lib/icudtl.dat /opt/daqiao/gui/build/flutter_assets 2>/dev/null || true
+    echo ""
     echo "Input devices:"
     ls -la /dev/input/event* 2>/dev/null || echo "No /dev/input event nodes present"
     echo ""
