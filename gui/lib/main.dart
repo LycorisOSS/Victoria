@@ -6,6 +6,7 @@
 import 'package:flutter/material.dart';
 
 import 'services/daemon_client.dart';
+import 'services/daemon_config.dart';
 import 'theme.dart';
 import 'widgets/assistant_screen.dart';
 
@@ -16,18 +17,30 @@ void main(List<String> args) {
   PaintingBinding.instance.imageCache.maximumSizeBytes = 40 * 1024 * 1024;
   PaintingBinding.instance.imageCache.maximumSize = 20;
 
-  String host = '127.0.0.1';
-  int port = 48123;
+  String? hostOverride;
+  int? portOverride;
+  String? authTokenOverride;
+  String? configPath;
 
   for (int i = 0; i < args.length; i++) {
     if (args[i] == '--host' && i + 1 < args.length) {
-      host = args[i + 1];
+      hostOverride = args[++i];
     } else if (args[i] == '--port' && i + 1 < args.length) {
-      port = int.tryParse(args[i + 1]) ?? 48123;
+      portOverride = int.tryParse(args[++i]);
+    } else if (args[i] == '--auth-token' && i + 1 < args.length) {
+      authTokenOverride = args[++i];
+    } else if (args[i] == '--config' && i + 1 < args.length) {
+      configPath = args[++i];
     }
   }
 
-  final daemonService = DaemonService(host: host, port: port);
+  final settings = loadDaemonConnectionSettings(configPath: configPath);
+
+  final daemonService = DaemonService(
+    host: hostOverride ?? settings.host,
+    port: portOverride ?? settings.port,
+    authToken: authTokenOverride ?? settings.authToken,
+  );
   daemonService.start();
 
   runApp(DaqiaoApp(daemonService: daemonService));

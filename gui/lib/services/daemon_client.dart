@@ -59,47 +59,7 @@ class DaemonService {
   String _language = 'vi-VN';
   String get language => _language;
 
-  List<SmartHomeDeviceState> devices = [
-    const SmartHomeDeviceState(
-      id: 'light.living_room',
-      name: 'Living Room Light',
-      deviceType: 'light',
-      state: 'off',
-      room: 'Living Room',
-      attributes: {'brightness': 100},
-    ),
-    const SmartHomeDeviceState(
-      id: 'light.bedroom',
-      name: 'Bedroom Light',
-      deviceType: 'light',
-      state: 'off',
-      room: 'Bedroom',
-      attributes: {'brightness': 80},
-    ),
-    const SmartHomeDeviceState(
-      id: 'climate.ac',
-      name: 'Air Conditioner',
-      deviceType: 'climate',
-      state: 'off',
-      room: 'Living Room',
-      attributes: {'target_temperature': 24},
-    ),
-    const SmartHomeDeviceState(
-      id: 'lock.front_door',
-      name: 'Front Door Lock',
-      deviceType: 'lock',
-      state: 'locked',
-      room: 'Entrance',
-    ),
-    const SmartHomeDeviceState(
-      id: 'sensor.temperature',
-      name: 'Temperature',
-      deviceType: 'sensor',
-      state: '26.5',
-      room: 'Living Room',
-      attributes: {'unit': '°C', 'humidity': 60},
-    ),
-  ];
+  List<SmartHomeDeviceState> devices = [];
 
   Timer? _reconnectTimer;
   Timer? _speechTimeoutTimer;
@@ -120,7 +80,7 @@ class DaemonService {
       _languageController.add(_language);
       if (_socket != null && _isConnected) {
         final cmd = jsonEncode({
-          'type': 'set_language',
+          'type': 'config_update',
           'language': lang,
         });
         _socket!.writeln(cmd);
@@ -222,6 +182,7 @@ class DaemonService {
         if (authToken != null && authToken!.isNotEmpty) 'auth_token': authToken,
       });
       socket.writeln(hello);
+      socket.writeln(jsonEncode({'type': 'get_devices'}));
 
       socket
           .cast<List<int>>()
@@ -319,6 +280,24 @@ class DaemonService {
           }
           break;
 
+        case 'device_list':
+          final rawDevices = json['devices'];
+          if (rawDevices is List) {
+            final parsed = <SmartHomeDeviceState>[];
+            for (final item in rawDevices) {
+              if (item is Map) {
+                parsed.add(
+                  SmartHomeDeviceState.fromJson(
+                    Map<String, dynamic>.from(item),
+                  ),
+                );
+              }
+            }
+            devices = parsed;
+            _deviceController.add(List.from(devices));
+          }
+          break;
+
         case 'config_response':
           _configResponseController.add(json);
           break;
@@ -395,10 +374,12 @@ class DaemonService {
       artist: currentMedia.artist,
       album: currentMedia.album,
       albumArtUrl: currentMedia.albumArtUrl,
-      progressMs: currentMedia.progressMs,
+      progressMs: currentMedia.progressAt(DateTime.now()),
       durationMs: currentMedia.durationMs,
       volumePercent: currentMedia.volumePercent,
       deviceName: currentMedia.deviceName,
+      accessToken: currentMedia.accessToken,
+      receivedAt: DateTime.now(),
     );
     _mediaController.add(currentMedia);
     sendMediaCommand(nextPlaying ? 'play' : 'pause');

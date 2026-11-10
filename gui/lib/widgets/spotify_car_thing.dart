@@ -82,6 +82,7 @@ class _SpotifyCarThingActivityState extends State<SpotifyCarThingActivity> {
 
   late MediaState _media;
   StreamSubscription<MediaState>? _mediaSubscription;
+  Timer? _progressTimer;
   bool _isLiked = false;
   final Set<String> _followedPlaylistIds = {'top-tracks'};
 
@@ -243,23 +244,37 @@ class _SpotifyCarThingActivityState extends State<SpotifyCarThingActivity> {
     }
 
     _mediaSubscription = widget.daemonService.mediaEvents.listen((media) {
-      if (mounted) {
-        final tokenChanged =
-            media.accessToken != null && media.accessToken != _media.accessToken;
-        setState(() {
-          _media = media;
-        });
-        if (tokenChanged && media.accessToken!.isNotEmpty) {
-          _loadSpotifyPlaylists(media.accessToken!);
-        }
+      if (!mounted) return;
+      final tokenChanged =
+          media.accessToken != null && media.accessToken != _media.accessToken;
+      setState(() {
+        _media = media;
+      });
+      _syncProgressTimer();
+      if (tokenChanged && media.accessToken!.isNotEmpty) {
+        _loadSpotifyPlaylists(media.accessToken!);
+      }
+    });
+    _syncProgressTimer();
+  }
+
+  void _syncProgressTimer() {
+    _progressTimer?.cancel();
+    _progressTimer = null;
+    if (!_media.isPlaying) return;
+    _progressTimer = Timer.periodic(const Duration(seconds: 1), (_) {
+      if (mounted && _currentModal == _CarThingModal.player) {
+        setState(() {});
       }
     });
   }
 
   @override
   void dispose() {
+    _progressTimer?.cancel();
     _mediaSubscription?.cancel();
     _searchController.dispose();
+    _api.dispose();
     super.dispose();
   }
 
@@ -447,11 +462,13 @@ class _SpotifyCarThingActivityState extends State<SpotifyCarThingActivity> {
       progressMs: 0,
       durationMs: track.durationMs,
       accessToken: token,
+      receivedAt: DateTime.now(),
     );
     setState(() {
       _media = widget.daemonService.currentMedia;
       _currentModal = _CarThingModal.player;
     });
+    _syncProgressTimer();
   }
 
   void _playPlaylist(_CarThingPlaylist playlist) {
@@ -1061,8 +1078,9 @@ class _SpotifyCarThingActivityState extends State<SpotifyCarThingActivity> {
   }
 
   Widget _buildPlayerScreen() {
+    final progressMs = _media.progressAt(DateTime.now());
     final progress = (_media.durationMs > 0)
-        ? (_media.progressMs / _media.durationMs).clamp(0.0, 1.0)
+        ? (progressMs / _media.durationMs).clamp(0.0, 1.0)
         : 0.0;
 
     return Container(

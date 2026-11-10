@@ -27,6 +27,7 @@ class _FroggyAmbientViewState extends State<FroggyAmbientView>
     with SingleTickerProviderStateMixin {
   int _sceneIndex = 0;
   int _animationIndex = 0;
+  int _playToken = 0;
   WeatherData? _weather;
   Timer? _weatherPollTimer;
   late final WeatherService _weatherService;
@@ -83,6 +84,7 @@ class _FroggyAmbientViewState extends State<FroggyAmbientView>
     _bounceController.forward();
 
     setState(() {
+      _playToken++;
       if (availableAnims.length > 1) {
         _animationIndex = (_animationIndex + 1) % availableAnims.length;
       } else {
@@ -193,11 +195,12 @@ class _FroggyAmbientViewState extends State<FroggyAmbientView>
             child: AnimatedSwitcher(
               duration: const Duration(milliseconds: 300),
               child: ScaleTransition(
-                key: ValueKey('${assets.frog}_$animName'),
+                key: ValueKey(assets.frog),
                 scale: _bounceAnimation,
                 child: _LoopingFrog(
                   asset: assets.frog,
                   animationName: animName,
+                  playToken: _playToken,
                   onCompleted: () {
                     if (_animationIndex != 0 && mounted) {
                       setState(() => _animationIndex = 0);
@@ -293,12 +296,14 @@ class _FroggyAmbientViewState extends State<FroggyAmbientView>
 class _LoopingFrog extends StatefulWidget {
   final String asset;
   final String animationName;
+  final int playToken;
   final VoidCallback? onCompleted;
 
   const _LoopingFrog({
     super.key,
     required this.asset,
     required this.animationName,
+    this.playToken = 0,
     this.onCompleted,
   });
 
@@ -320,9 +325,15 @@ class _LoopingFrogState extends State<_LoopingFrog> {
   @override
   void didUpdateWidget(covariant _LoopingFrog oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.asset != widget.asset ||
-        oldWidget.animationName != widget.animationName) {
+    final assetChanged = oldWidget.asset != widget.asset;
+    final tokenChanged = oldWidget.playToken != widget.playToken;
+    final animationChanged = oldWidget.animationName != widget.animationName;
+
+    if (assetChanged || tokenChanged) {
       _pauseTimer?.cancel();
+      _pauseTimer = null;
+      setState(() => _currentAnim = widget.animationName);
+    } else if (animationChanged && !(_pauseTimer?.isActive ?? false)) {
       setState(() => _currentAnim = widget.animationName);
     }
   }
@@ -331,6 +342,7 @@ class _LoopingFrogState extends State<_LoopingFrog> {
     _pauseTimer?.cancel();
     final delayMs = 3000 + _rng.nextInt(5000);
     _pauseTimer = Timer(Duration(milliseconds: delayMs), () {
+      _pauseTimer = null;
       if (!mounted) return;
       setState(() => _currentAnim = widget.animationName);
     });

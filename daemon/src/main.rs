@@ -186,7 +186,8 @@ async fn main() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
             }
 
             let frame = if let Some(ref mut driver) = alsa {
-                let f = driver.next_frame();
+                // arecord reads block until the next audio frame is available.
+                let f = tokio::task::block_in_place(|| driver.next_frame());
                 if f.is_none() {
                     println!("[WARN] ALSA capture stream ended, switching to virtual driver");
                     alsa = None;

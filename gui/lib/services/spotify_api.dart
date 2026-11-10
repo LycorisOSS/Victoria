@@ -8,7 +8,17 @@ import 'dart:io';
 
 class SpotifyApiClient {
   static const String baseUrl = 'https://api.spotify.com/v1';
+  static const Duration _requestTimeout = Duration(seconds: 10);
+
   final HttpClient _httpClient = HttpClient();
+
+  SpotifyApiClient() {
+    _httpClient.connectionTimeout = _requestTimeout;
+  }
+
+  void dispose() {
+    _httpClient.close(force: true);
+  }
 
   Future<dynamic> _request(
     String method,
@@ -21,7 +31,8 @@ class SpotifyApiClient {
       final uri = Uri.parse(
         endpoint.startsWith('http') ? endpoint : '$baseUrl$endpoint',
       );
-      final request = await _httpClient.openUrl(method, uri);
+      final request =
+          await _httpClient.openUrl(method, uri).timeout(_requestTimeout);
       request.headers.set(HttpHeaders.authorizationHeader, 'Bearer $token');
       request.headers.set(HttpHeaders.contentTypeHeader, 'application/json');
 
@@ -29,12 +40,15 @@ class SpotifyApiClient {
         request.write(jsonEncode(body));
       }
 
-      final response = await request.close();
+      final response = await request.close().timeout(_requestTimeout);
       if (response.statusCode == 204) {
         return <String, dynamic>{};
       }
 
-      final bodyString = await response.transform(utf8.decoder).join();
+      final bodyString = await response
+          .transform(utf8.decoder)
+          .join()
+          .timeout(_requestTimeout);
       if (response.statusCode >= 200 && response.statusCode < 300) {
         if (bodyString.isEmpty) return <String, dynamic>{};
         return jsonDecode(bodyString);

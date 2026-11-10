@@ -5,6 +5,40 @@
 
 use serde::{Deserialize, Serialize};
 
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Default)]
+pub struct DeviceInfo {
+    #[serde(default)]
+    pub id: String,
+    #[serde(default)]
+    pub name: String,
+    #[serde(default)]
+    pub device_type: String,
+    #[serde(default)]
+    pub state: String,
+    #[serde(default)]
+    pub room: String,
+    #[serde(default)]
+    pub attributes: serde_json::Value,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Default)]
+pub struct MediaTrackInfo {
+    #[serde(default)]
+    pub id: String,
+    #[serde(default)]
+    pub title: String,
+    #[serde(default)]
+    pub artist: String,
+    #[serde(default)]
+    pub album: String,
+    #[serde(default)]
+    pub album_art_url: String,
+    #[serde(default)]
+    pub duration_ms: u64,
+    #[serde(default)]
+    pub uri: String,
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 #[serde(tag = "type")]
 pub enum DaemonEvent {
@@ -41,17 +75,9 @@ pub enum DaemonEvent {
         #[serde(default)]
         is_playing: bool,
         #[serde(default)]
-        title: String,
-        #[serde(default)]
-        artist: String,
-        #[serde(default)]
-        album: String,
-        #[serde(default)]
-        album_art_url: String,
+        current_track: Option<MediaTrackInfo>,
         #[serde(default)]
         progress_ms: u64,
-        #[serde(default)]
-        duration_ms: u64,
         #[serde(default)]
         volume_percent: u8,
         #[serde(default)]
@@ -61,6 +87,13 @@ pub enum DaemonEvent {
     },
     #[serde(rename = "device_state_changed")]
     DeviceStateChanged { id: String, state: String },
+    #[serde(rename = "device_list")]
+    DeviceList {
+        #[serde(default)]
+        devices: Vec<DeviceInfo>,
+    },
+    #[serde(rename = "get_devices")]
+    GetDevices,
     #[serde(rename = "config_update")]
     ConfigUpdate {
         #[serde(default)]
@@ -142,17 +175,9 @@ pub enum BrainCommand {
         #[serde(default)]
         is_playing: bool,
         #[serde(default)]
-        title: String,
-        #[serde(default)]
-        artist: String,
-        #[serde(default)]
-        album: String,
-        #[serde(default)]
-        album_art_url: String,
+        current_track: Option<MediaTrackInfo>,
         #[serde(default)]
         progress_ms: u64,
-        #[serde(default)]
-        duration_ms: u64,
         #[serde(default)]
         volume_percent: u8,
         #[serde(default)]
@@ -166,6 +191,13 @@ pub enum BrainCommand {
     DeviceCommand { device_id: String, state: String },
     #[serde(rename = "device_state_changed")]
     DeviceStateChanged { id: String, state: String },
+    #[serde(rename = "device_list")]
+    DeviceList {
+        #[serde(default)]
+        devices: Vec<DeviceInfo>,
+    },
+    #[serde(rename = "get_devices")]
+    GetDevices,
     #[serde(rename = "config_update")]
     ConfigUpdate {
         #[serde(default)]
@@ -266,6 +298,60 @@ mod tests {
         let line = event.to_line().unwrap();
         assert!(line.contains("\"type\":\"auth_error\""));
         assert!(line.contains("\"message\":\"Unauthorized\""));
+    }
+
+    #[test]
+    fn test_device_list_protocol() {
+        let line = "{\"type\":\"device_list\",\"devices\":[{\"id\":\"light.kitchen\",\"name\":\"Kitchen Light\",\"device_type\":\"light\",\"state\":\"on\",\"room\":\"Kitchen\",\"attributes\":{\"brightness\":80}}]}\n";
+        let cmd = BrainCommand::from_line(line).unwrap();
+        match cmd {
+            BrainCommand::DeviceList { devices } => {
+                assert_eq!(devices.len(), 1);
+                assert_eq!(devices[0].id, "light.kitchen");
+                assert_eq!(devices[0].attributes["brightness"], 80);
+
+                let event = DaemonEvent::DeviceList { devices };
+                let serialized = event.to_line().unwrap();
+                assert!(serialized.contains("\"type\":\"device_list\""));
+                assert!(serialized.contains("\"light.kitchen\""));
+            }
+            _ => panic!("Unexpected command variant"),
+        }
+
+        let get_devices = BrainCommand::from_line("{\"type\":\"get_devices\"}\n").unwrap();
+        assert!(matches!(get_devices, BrainCommand::GetDevices));
+    }
+
+    #[test]
+    fn test_media_status_preserves_nested_track() {
+        let line = "{\"type\":\"media_status\",\"is_configured\":true,\"is_playing\":true,\"current_track\":{\"title\":\"Song\",\"artist\":\"Artist\",\"album\":\"Album\",\"album_art_url\":\"https://example/art.jpg\",\"duration_ms\":123000},\"progress_ms\":1000,\"volume_percent\":70,\"device_name\":\"Speaker\",\"access_token\":\"token\"}\n";
+        let cmd = BrainCommand::from_line(line).unwrap();
+        match cmd {
+            BrainCommand::MediaStatus {
+                is_playing,
+                current_track,
+                ..
+            } => {
+                assert!(is_playing);
+                let track = current_track.expect("expected current track");
+                assert_eq!(track.title, "Song");
+                assert_eq!(track.duration_ms, 123000);
+
+                let event = DaemonEvent::MediaStatus {
+                    is_configured: true,
+                    is_playing,
+                    current_track: Some(track),
+                    progress_ms: 1000,
+                    volume_percent: 70,
+                    device_name: "Speaker".to_string(),
+                    access_token: "token".to_string(),
+                };
+                let serialized = event.to_line().unwrap();
+                assert!(serialized.contains("\"current_track\":{"));
+                assert!(serialized.contains("\"title\":\"Song\""));
+            }
+            _ => panic!("Unexpected command variant"),
+        }
     }
 
     #[test]

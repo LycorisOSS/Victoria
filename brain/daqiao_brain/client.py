@@ -42,6 +42,7 @@ class DaemonClient:
         self.stt_engine = stt_engine
         self.config = config
         self._sock: Optional[socket.socket] = None
+        self._send_lock = threading.Lock()
 
         self._running = False
         self._thread: Optional[threading.Thread] = None
@@ -70,6 +71,7 @@ class DaemonClient:
                 if self.auth_token:
                     payload["auth_token"] = self.auth_token
                 self._send_message(IPCMessage("client_hello", payload))
+                self._send_device_list()
                 self._read_stream(self._sock)
             except (ConnectionRefusedError, OSError):
                 if not auto_reconnect or not self._running:
@@ -84,11 +86,26 @@ class DaemonClient:
                     self._sock = None
 
     def _send_message(self, msg: IPCMessage) -> None:
-        if self._sock:
+        sock = self._sock
+        if sock:
             try:
-                self._sock.sendall(msg.to_line())
+                with self._send_lock:
+                    sock.sendall(msg.to_line())
             except OSError:
                 pass
+
+    def _send_device_list(self) -> None:
+        manager = getattr(self.engine, "smarthome_manager", None)
+        if manager is None:
+            return
+        try:
+            devices = [device.to_dict() for device in manager.list_devices()]
+        except Exception:
+            logger.warning(
+                "Failed to list smart home devices for GUI sync", exc_info=True
+            )
+            return
+        self._send_message(IPCMessage("device_list", {"devices": devices}))
 
     MAX_LINE_LENGTH = 5 * 1024 * 1024
 
@@ -121,6 +138,8 @@ class DaemonClient:
             query = msg.payload.get("text", "")
             if query:
                 self._process_and_reply(query)
+        elif msg.msg_type == "get_devices":
+            self._send_device_list()
         elif msg.msg_type == "utterance_audio":
             b64_data = msg.payload.get("data_base64", "")
             if b64_data and self.stt_engine:
@@ -151,6 +170,7 @@ class DaemonClient:
                         },
                     )
                 )
+                self._send_device_list()
         elif msg.msg_type == "start_oauth":
             provider = msg.payload.get("provider", "google")
             if provider == "google":
@@ -234,6 +254,7 @@ class DaemonClient:
         if hasattr(self.engine, "spotify_client") and self.engine.spotify_client:
             state = self.engine.spotify_client.get_playback_state()
             self._send_message(IPCMessage("media_status", state.to_dict()))
+        self._send_device_list()
         if self.tts_engine:
             threading.Thread(
                 target=self._synthesize_and_play,

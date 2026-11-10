@@ -59,7 +59,10 @@ class _SmartHomeGridWidgetState extends State<SmartHomeGridWidget> {
 
   String _statusFor(SmartHomeDeviceState device) {
     if (device.deviceType == 'sensor') {
-      final unit = device.attributes['unit'] as String? ?? '°C';
+      final unit = (device.attributes['unit_of_measurement'] ??
+              device.attributes['unit'] ??
+              '°C')
+          .toString();
       return '${device.state}$unit';
     }
     if (device.deviceType == 'lock') {

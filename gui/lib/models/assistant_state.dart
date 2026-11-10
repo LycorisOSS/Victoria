@@ -34,6 +34,7 @@ class MediaState {
   final int volumePercent;
   final String? deviceName;
   final String? accessToken;
+  final DateTime? receivedAt;
 
   const MediaState({
     this.isConfigured = true,
@@ -47,7 +48,18 @@ class MediaState {
     this.volumePercent = 50,
     this.deviceName,
     this.accessToken,
+    this.receivedAt,
   });
+
+  int progressAt(DateTime now) {
+    if (!isPlaying || receivedAt == null) {
+      return progressMs;
+    }
+    final current = progressMs + now.difference(receivedAt!).inMilliseconds;
+    if (current <= 0) return 0;
+    if (durationMs > 0 && current > durationMs) return durationMs;
+    return current;
+  }
 
   factory MediaState.fromJson(Map<String, dynamic> json) {
     final track = json['current_track'] as Map<String, dynamic>?;
@@ -63,6 +75,7 @@ class MediaState {
       volumePercent: json['volume_percent'] as int? ?? 50,
       deviceName: json['device_name'] as String?,
       accessToken: json['access_token'] as String?,
+      receivedAt: DateTime.now(),
     );
   }
 }
@@ -87,13 +100,16 @@ class SmartHomeDeviceState {
   bool get isOn => state == 'on' || state == 'open' || state == 'unlocked';
 
   factory SmartHomeDeviceState.fromJson(Map<String, dynamic> json) {
+    final rawAttributes = json['attributes'];
     return SmartHomeDeviceState(
       id: json['id'] as String? ?? '',
       name: json['name'] as String? ?? '',
       deviceType: json['device_type'] as String? ?? 'switch',
       state: json['state'] as String? ?? 'off',
       room: json['room'] as String? ?? 'general',
-      attributes: json['attributes'] as Map<String, dynamic>? ?? const {},
+      attributes: rawAttributes is Map
+          ? Map<String, dynamic>.from(rawAttributes)
+          : const {},
     );
   }
 }

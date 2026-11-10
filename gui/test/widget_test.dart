@@ -9,6 +9,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:daqiao_gui/models/assistant_state.dart';
 import 'package:daqiao_gui/models/weather_data.dart';
 import 'package:daqiao_gui/services/daemon_client.dart';
+import 'package:daqiao_gui/services/daemon_config.dart';
 import 'package:daqiao_gui/services/froggy_catalog.dart';
 import 'package:daqiao_gui/widgets/glowing_border.dart';
 import 'package:daqiao_gui/widgets/setup_wizard.dart';
@@ -132,12 +133,44 @@ void main() {
     expect(find.text('Liked Songs'), findsOneWidget);
 
     await tester.tap(find.byTooltip('Now Playing'));
-    await tester.pumpAndSettle();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 250));
 
     expect(find.text('Starboy'), findsWidgets);
     expect(find.text('The Weeknd'), findsOneWidget);
 
     daemonService.dispose();
+  });
+
+  test('Daemon config resolves host, port, and auth token', () {
+    final settings = parseDaemonConfigLines([
+      '# daemon IPC settings',
+      '[daemon]',
+      'host = "192.168.1.20"',
+      'port = 5001',
+      'auth_token = "shared-secret"',
+      '',
+      '[audio]',
+      'auth_token = "ignored"',
+      'port = 1',
+    ]);
+
+    expect(settings.host, '192.168.1.20');
+    expect(settings.port, 5001);
+    expect(settings.authToken, 'shared-secret');
+  });
+
+  test('Daemon config keeps defaults for empty or invalid values', () {
+    final settings = parseDaemonConfigLines([
+      '[daemon]',
+      'auth_token = ""',
+      'port = invalid',
+      'host = ""',
+    ]);
+
+    expect(settings.host, '127.0.0.1');
+    expect(settings.port, 48123);
+    expect(settings.authToken, isNull);
   });
 
   test('FroggyCatalog resolves valid landscape and animation assets', () {

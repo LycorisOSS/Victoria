@@ -222,12 +222,8 @@ impl IpcServer {
                             BrainCommand::MediaStatus {
                                 is_configured,
                                 is_playing: media_playing,
-                                title,
-                                artist,
-                                album,
-                                album_art_url,
+                                current_track,
                                 progress_ms,
-                                duration_ms,
                                 volume_percent,
                                 device_name,
                                 access_token,
@@ -235,12 +231,8 @@ impl IpcServer {
                                 let _ = tx_events.send(DaemonEvent::MediaStatus {
                                     is_configured,
                                     is_playing: media_playing,
-                                    title,
-                                    artist,
-                                    album,
-                                    album_art_url,
+                                    current_track,
                                     progress_ms,
-                                    duration_ms,
                                     volume_percent,
                                     device_name,
                                     access_token,
@@ -271,6 +263,12 @@ impl IpcServer {
                             }
                             BrainCommand::DeviceStateChanged { id, state } => {
                                 let _ = tx_events.send(DaemonEvent::DeviceStateChanged { id, state });
+                            }
+                            BrainCommand::DeviceList { devices } => {
+                                let _ = tx_events.send(DaemonEvent::DeviceList { devices });
+                            }
+                            BrainCommand::GetDevices => {
+                                let _ = tx_events.send(DaemonEvent::GetDevices);
                             }
                             BrainCommand::ConfigUpdate {
                                 user_name,

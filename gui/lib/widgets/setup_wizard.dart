@@ -666,6 +666,12 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget>
             ),
             const SizedBox(height: 8),
             _buildInputField(
+              controller: _spotifyClientSecretController,
+              label: 'Spotify Client Secret',
+              obscureText: true,
+            ),
+            const SizedBox(height: 8),
+            _buildInputField(
               controller: _spotifyRefreshTokenController,
               label: 'Refresh Token',
               hint: 'OAuth refresh token',

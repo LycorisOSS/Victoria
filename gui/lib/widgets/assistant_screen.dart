@@ -465,18 +465,29 @@ class _AssistantScreenState extends State<AssistantScreen> {
       builder: (context, snapshot) {
         final devices = snapshot.data ?? widget.daemonService.devices;
         SmartHomeDeviceState? sensor;
+        SmartHomeDeviceState? fallbackSensor;
         for (final device in devices) {
-          if (device.id == 'sensor.temperature') {
+          if (device.deviceType != 'sensor') continue;
+          fallbackSensor ??= device;
+          final deviceClass = device.attributes['device_class'];
+          final unit = device.attributes['unit_of_measurement'] ??
+              device.attributes['unit'];
+          if (deviceClass == 'temperature' || unit == '°C') {
             sensor = device;
             break;
           }
         }
+        sensor ??= fallbackSensor;
         if (sensor == null) return const SizedBox.shrink();
+        final unit = (sensor.attributes['unit_of_measurement'] ??
+                sensor.attributes['unit'] ??
+                '°C')
+            .toString();
         return _GlassPill(
           icon: Icons.thermostat_rounded,
           iconColor: DaqiaoTheme.googleGreen,
           child: Text(
-            '${sensor.state}°C · ${sensor.room}',
+            '${sensor.state}$unit · ${sensor.room}',
             style: TextStyle(
               color: Colors.white.withOpacity(0.85),
               fontSize: 12,
