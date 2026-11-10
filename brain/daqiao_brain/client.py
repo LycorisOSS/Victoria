@@ -13,8 +13,10 @@ from typing import Any, Dict, Optional
 
 from .config import AppConfig
 from .engine import AssistantEngine
+from .i18n import t
 from .protocol import IPCMessage
 from .speech import BaseSTTEngine, BaseTTSEngine
+from .timers import AlarmScheduler
 
 logger = logging.getLogger(__name__)
 
@@ -47,6 +49,11 @@ class DaemonClient:
         self._running = False
         self._thread: Optional[threading.Thread] = None
 
+        db = getattr(self.engine, "db", None)
+        self._alarm_scheduler: Optional[AlarmScheduler] = (
+            AlarmScheduler(db=db, on_due=self._on_alarm_due) if db else None
+        )
+
     def start(self, auto_reconnect: bool = True) -> None:
         self._running = True
         self._thread = threading.Thread(
@@ -56,6 +63,8 @@ class DaemonClient:
 
     def stop(self) -> None:
         self._running = False
+        if self._alarm_scheduler:
+            self._alarm_scheduler.stop()
         if self._sock:
             try:
                 self._sock.close()
@@ -72,6 +81,8 @@ class DaemonClient:
                     payload["auth_token"] = self.auth_token
                 self._send_message(IPCMessage("client_hello", payload))
                 self._send_device_list()
+                if self._alarm_scheduler:
+                    self._alarm_scheduler.start()
                 self._read_stream(self._sock)
             except (ConnectionRefusedError, OSError):
                 if not auto_reconnect or not self._running:
@@ -271,6 +282,29 @@ class DaemonClient:
             threading.Thread(
                 target=self._synthesize_and_play,
                 args=(result.response,),
+                daemon=True,
+            ).start()
+
+    def _on_alarm_due(self, alarm: Dict[str, Any]) -> None:
+        lang = "en"
+        if self.config and getattr(self.config, "i18n", None):
+            lang = self.config.i18n.default_language or "en"
+        response = t("timers.fired", lang=lang)
+        self._send_message(
+            IPCMessage(
+                "assistant_response",
+                {
+                    "query": alarm.get("label", "Timer"),
+                    "response": response,
+                    "source": "timer",
+                    "latency_ms": 0.0,
+                },
+            )
+        )
+        if self.tts_engine:
+            threading.Thread(
+                target=self._synthesize_and_play,
+                args=(response,),
                 daemon=True,
             ).start()
 

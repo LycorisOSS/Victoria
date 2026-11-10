@@ -1,0 +1,170 @@
+#
+# SPDX-FileCopyrightText: LycorisOSS
+# SPDX-License-Identifier: Apache-2.0
+#
+
+import logging
+import re
+import threading
+import time
+from typing import Any, Callable, Optional
+
+from .db import AssistantDB, strip_accents
+
+logger = logging.getLogger(__name__)
+
+_UNIT_SECONDS = {
+    "h": 3600,
+    "hr": 3600,
+    "hrs": 3600,
+    "hour": 3600,
+    "hours": 3600,
+    "m": 60,
+    "min": 60,
+    "mins": 60,
+    "minute": 60,
+    "minutes": 60,
+    "s": 1,
+    "sec": 1,
+    "secs": 1,
+    "second": 1,
+    "seconds": 1,
+    "gio": 3600,
+    "tieng": 3600,
+    "phut": 60,
+    "giay": 1,
+    "時間": 3600,
+    "分": 60,
+    "秒": 1,
+}
+
+_DURATION_RE = re.compile(
+    r"(\d+(?:[.,]\d+)?)\s*"
+    r"(hours?|hrs?|h|minutes?|mins?|m|seconds?|secs?|s|gio|tieng|phut|giay|時間|分|秒)"
+    r"(?![a-z])",
+    re.IGNORECASE,
+)
+
+_REPLACEMENTS = (
+    ("half an hour", "30 minutes"),
+    ("half hour", "30 minutes"),
+    ("nua gio", "30 phut"),
+    ("nua tieng", "30 phut"),
+    ("an hour", "1 hour"),
+    ("one hour", "1 hour"),
+    ("a minute", "1 minute"),
+    ("one minute", "1 minute"),
+    ("a second", "1 second"),
+    ("one second", "1 second"),
+    ("mot gio", "1 gio"),
+    ("mot tieng", "1 tieng"),
+    ("mot phut", "1 phut"),
+    ("mot giay", "1 giay"),
+)
+
+
+def _fold(query: str) -> str:
+    return " ".join(strip_accents(query.lower()).split())
+
+
+def parse_duration(query: str) -> Optional[int]:
+    folded = _fold(query)
+    for source, target in _REPLACEMENTS:
+        folded = folded.replace(source, target)
+
+    total_seconds = 0.0
+    for value, unit in _DURATION_RE.findall(folded):
+        multiplier = _UNIT_SECONDS.get(unit.lower())
+        if multiplier is None:
+            continue
+        total_seconds += float(value.replace(",", ".")) * multiplier
+
+    if total_seconds <= 0:
+        return None
+    return int(round(total_seconds))
+
+
+def format_duration(seconds: int, lang: str = "en") -> str:
+    seconds = max(0, int(seconds))
+    hours, remainder = divmod(seconds, 3600)
+    minutes, secs = divmod(remainder, 60)
+
+    if lang.startswith("vi"):
+        parts = []
+        if hours:
+            parts.append(f"{hours} giờ")
+        if minutes:
+            parts.append(f"{minutes} phút")
+        if secs or not parts:
+            parts.append(f"{secs} giây")
+        return " ".join(parts)
+
+    if lang.startswith("ja"):
+        parts = []
+        if hours:
+            parts.append(f"{hours}時間")
+        if minutes:
+            parts.append(f"{minutes}分")
+        if secs or not parts:
+            parts.append(f"{secs}秒")
+        return "".join(parts)
+
+    parts = []
+    if hours:
+        parts.append(f"{hours} hour" + ("s" if hours != 1 else ""))
+    if minutes:
+        parts.append(f"{minutes} minute" + ("s" if minutes != 1 else ""))
+    if secs or not parts:
+        parts.append(f"{secs} second" + ("s" if secs != 1 else ""))
+    return " ".join(parts)
+
+
+class AlarmScheduler:
+    """Polls stored alarms and fires them through a callback exactly once."""
+
+    def __init__(
+        self,
+        db: AssistantDB,
+        on_due: Callable[[dict[str, Any]], None],
+        poll_interval: float = 0.25,
+    ) -> None:
+        self.db = db
+        self.on_due = on_due
+        self.poll_interval = poll_interval
+        self._stop_event = threading.Event()
+        self._thread: Optional[threading.Thread] = None
+
+    def start(self) -> None:
+        if self._thread is not None and self._thread.is_alive():
+            return
+        self._stop_event.clear()
+        self._thread = threading.Thread(
+            target=self._run, name="daqiao-alarms", daemon=True
+        )
+        self._thread.start()
+
+    def stop(self) -> None:
+        self._stop_event.set()
+        if self._thread is not None:
+            self._thread.join(timeout=1.0)
+            self._thread = None
+
+    def _run(self) -> None:
+        while not self._stop_event.is_set():
+            try:
+                due = self.db.get_pending_alarms(due_before=time.time())
+            except Exception:
+                logger.warning("Failed to read pending alarms", exc_info=True)
+                due = []
+
+            for alarm in due:
+                if not self.db.update_alarm_status(alarm["id"], "fired"):
+                    continue
+                try:
+                    self.on_due(alarm)
+                except Exception:
+                    logger.warning(
+                        "Failed to fire alarm %s", alarm.get("id"), exc_info=True
+                    )
+
+            self._stop_event.wait(self.poll_interval)

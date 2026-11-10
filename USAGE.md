@@ -140,7 +140,19 @@ Playback control requires a user refresh token with the `user-read-playback-stat
 `user-modify-playback-state`, `user-library-read`, `user-library-modify`, and
 `playlist-read-private` scopes. Client credentials alone cannot access user playback.
 
-## 9. Modular Speaker & Audio Hardware Configuration
+## 9. Timers and alarms
+
+Timers are handled locally without the LLM:
+
+- `"Đặt hẹn giờ 10 phút"` / `"Set a timer for 10 minutes"`
+- `"Còn bao lâu"` / `"How much time is left"`
+- `"Danh sách hẹn giờ"` / `"List timers"`
+- `"Hủy hẹn giờ"` / `"Cancel the timer"`
+
+Timers are persisted in SQLite, survive brain restarts, and announce through TTS
+when they fire.
+
+## 10. Modular Speaker & Audio Hardware Configuration
 
 Daqiao supports generic USB audio devices, conference speakerphones (eMeet Luna, Jabra Speak, Anker PowerConf), and Raspberry Pi microphone HATs (Seeed ReSpeaker):
 1. Connect your audio device via USB or GPIO header.
@@ -150,14 +162,14 @@ Daqiao supports generic USB audio devices, conference speakerphones (eMeet Luna,
    ```
 3. Set `capture_device = "auto"` in `daqiao.toml`. The daemon automatically inspects `/proc/asound/cards` against priority hints (`device_hints = ["usb-audio", "usb", "respeaker", "seeed", "jabra", "emeet", "luna"]`) to dynamically bind the optimal soundcard index.
 
-## 10. Performance Benchmarking
+## 11. Performance Benchmarking
 
 Run the end-to-end pipeline latency benchmark:
 ```bash
 python3 scripts/benchmark_pipeline.py
 ```
 
-## 11. Production systemd Deployment
+## 12. Production systemd Deployment
 
 To run Daqiao automatically on Raspberry Pi boot:
 ```bash

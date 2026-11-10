@@ -11,6 +11,7 @@ from typing import Any
 
 from ..db import normalize_query
 from ..i18n import detect_language, t
+from ..timers import format_duration, parse_duration
 from .base import BaseHook, HookResult
 
 TIME_PATTERNS = [
@@ -235,60 +236,141 @@ class AlarmHook(BaseHook):
     def name(self) -> str:
         return "alarm"
 
+    @staticmethod
+    def _language(query: str, context: dict[str, Any]) -> str:
+        folded = normalize_query(query, strip_diacritics=True)
+        if any(
+            keyword in folded
+            for keyword in [
+                "hen gio",
+                "huy hen gio",
+                "tat hen gio",
+                "con bao lau",
+                "danh sach hen gio",
+            ]
+        ):
+            return "vi"
+        if "タイマー" in query or "アラーム" in query or "残り" in query:
+            return "ja"
+        return (context.get("language") if context else None) or detect_language(query)
+
     def can_handle(self, query: str) -> bool:
-        q = query.lower()
-        triggers = [
-            "set a timer",
-            "set timer",
-            "set an alarm",
-            "set alarm",
-            "list alarms",
-            "list timers",
-        ]
-        return any(t in q for t in triggers)
+        folded = normalize_query(query, strip_diacritics=True)
+        if "timer" in folded or "alarm" in folded:
+            return True
+        if any(
+            keyword in folded
+            for keyword in [
+                "hen gio",
+                "con bao lau",
+                "danh sach hen gio",
+                "time remaining",
+                "how much time is left",
+                "how long is left",
+            ]
+        ):
+            return True
+        return "タイマー" in query or "アラーム" in query or "残り" in query
 
     def execute(self, query: str, context: dict[str, Any]) -> HookResult:
         db = self.db or context.get("db")
         if not db:
             return HookResult(handled=False)
 
-        q = query.lower()
-        if "list" in q:
-            pending = db.get_pending_alarms()
+        lang = self._language(query, context)
+        folded = normalize_query(query, strip_diacritics=True)
+        now = time.time()
+        pending = db.get_pending_alarms()
+
+        cancel_words = ("cancel", "stop", "delete", "huy", "tat", "キャンセル")
+        if any(word in folded for word in cancel_words) or "キャンセル" in query:
             if not pending:
-                return HookResult(handled=True, response="No active timers or alarms.")
-            items = ", ".join(
-                f"{a['label']} (due in {max(0, int(a['trigger_at'] - time.time()))}s)"
-                for a in pending
-            )
-            return HookResult(handled=True, response=f"Active timers: {items}")
-
-        match = re.search(r"(\d+)\s*(second|sec|minute|min|hour|hr)s?", q)
-        if match:
-            val = int(match.group(1))
-            unit = match.group(2)
-            if "sec" in unit:
-                duration_sec = val
-            elif "min" in unit:
-                duration_sec = val * 60
-            elif "hour" in unit or "hr" in unit:
-                duration_sec = val * 3600
-            else:
-                duration_sec = val * 60
-
-            trigger_at = time.time() + duration_sec
-            label = f"Timer for {val} {match.group(2)}"
-            alarm_id = db.add_alarm(label=label, trigger_at=trigger_at)
-            suffix = "s" if val != 1 else ""
+                return HookResult(
+                    handled=True,
+                    response=t("timers.cancel_none", lang=lang),
+                )
+            cancel_all = "all" in folded or "tat ca" in folded or "すべて" in query
+            targets = pending if cancel_all else pending[:1]
+            for alarm in targets:
+                db.update_alarm_status(alarm["id"], "cancelled")
             return HookResult(
                 handled=True,
-                response=f"Timer set for {val} {match.group(2)}{suffix}.",
-                data={"alarm_id": alarm_id, "trigger_at": trigger_at},
+                response=t("timers.cancelled", lang=lang, count=len(targets)),
             )
 
+        if "list" in folded or "danh sach" in folded or "一覧" in query:
+            if not pending:
+                return HookResult(
+                    handled=True,
+                    response=t("timers.none", lang=lang),
+                )
+            items = []
+            for alarm in pending:
+                remaining = format_duration(
+                    max(0, int(alarm["trigger_at"] - now)), lang
+                )
+                items.append(
+                    t(
+                        "timers.list_item",
+                        lang=lang,
+                        label=alarm["label"],
+                        remaining=remaining,
+                    )
+                )
+            return HookResult(
+                handled=True,
+                response=t("timers.list", lang=lang, items="; ".join(items)),
+            )
+
+        if (
+            any(
+                keyword in folded
+                for keyword in [
+                    "remaining",
+                    "left",
+                    "con bao lau",
+                    "how much time",
+                    "how long",
+                ]
+            )
+            or "残り" in query
+        ):
+            if not pending:
+                return HookResult(
+                    handled=True,
+                    response=t("timers.none", lang=lang),
+                )
+            nearest = pending[0]
+            remaining = format_duration(max(0, int(nearest["trigger_at"] - now)), lang)
+            if len(pending) == 1:
+                response = t("timers.remaining_one", lang=lang, duration=remaining)
+            else:
+                response = t(
+                    "timers.remaining_many",
+                    lang=lang,
+                    count=len(pending),
+                    duration=remaining,
+                )
+            return HookResult(handled=True, response=response)
+
+        seconds = parse_duration(query)
+        if seconds is None:
+            return HookResult(
+                handled=True,
+                response=t("timers.ask_duration", lang=lang),
+            )
+
+        duration_text = format_duration(seconds, lang)
+        trigger_at = now + seconds
+        alarm_id = db.add_alarm(label=duration_text, trigger_at=trigger_at)
         return HookResult(
             handled=True,
-            response="Please specify a duration, for example: set a timer for 5 minutes.",
+            response=t("timers.set", lang=lang, duration=duration_text),
+            data={
+                "alarm_id": alarm_id,
+                "trigger_at": trigger_at,
+                "duration_s": seconds,
+            },
         )
 
 

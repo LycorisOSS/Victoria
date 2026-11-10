@@ -71,6 +71,12 @@ class TestI18n(unittest.TestCase):
             self.i18n.t("smarthome.not_configured"),
         )
 
+    def test_regional_language_codes_use_base_locale(self):
+        self.i18n.default_language = "vi-VN"
+        self.assertEqual(self.i18n.default_language, "vi")
+        self.assertIn("chưa được cấu hình", self.i18n.t("smarthome.not_configured"))
+        self.assertEqual(self.i18n.t("timers.fired", lang="vi-VN"), "Đã hết giờ!")
+
     def test_config_i18n_parsing(self):
         from daqiao_brain.config import AppConfig
 

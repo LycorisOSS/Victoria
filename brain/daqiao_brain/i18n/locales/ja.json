@@ -23,6 +23,18 @@
     "query_playing": "現在再生中の曲は{artist}の{title}です。",
     "query_no_playback": "現在再生中の曲はありません。"
   },
+  "timers": {
+    "set": "{duration}のタイマーを設定しました。",
+    "none": "実行中のタイマーはありません。",
+    "list": "実行中のタイマー: {items}。",
+    "list_item": "{label}: 残り{remaining}",
+    "remaining_one": "タイマーは残り{duration}です。",
+    "remaining_many": "{count}件のタイマーがあります。次は残り{duration}です。",
+    "cancelled": "{count}件のタイマーをキャンセルしました。",
+    "cancel_none": "キャンセルするタイマーはありません。",
+    "ask_duration": "時間を指定してください。例: 5分のタイマー。",
+    "fired": "時間です！"
+  },
   "time": {
     "current_time": "現在の時刻は{time}です。",
     "current_date": "今日は{year}年{month}月{day}日（{day_name}）です。"

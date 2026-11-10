@@ -23,6 +23,18 @@
     "query_playing": "Currently playing {title} by {artist}.",
     "query_no_playback": "No track currently playing on Spotify."
   },
+  "timers": {
+    "set": "Timer set for {duration}.",
+    "none": "There are no active timers.",
+    "list": "Active timers: {items}.",
+    "list_item": "{label}: {remaining} left",
+    "remaining_one": "Your timer has {duration} left.",
+    "remaining_many": "You have {count} timers; the next one has {duration} left.",
+    "cancelled": "Cancelled {count} timer(s).",
+    "cancel_none": "There is no timer to cancel.",
+    "ask_duration": "Please specify a duration, for example: set a timer for 5 minutes.",
+    "fired": "Time's up!"
+  },
   "time": {
     "current_time": "The current time is {time}.",
     "current_date": "Today is {day_name}, {month_name} {day}, {year}."

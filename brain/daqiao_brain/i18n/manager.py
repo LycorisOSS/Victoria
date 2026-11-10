@@ -62,7 +62,9 @@ class I18nManager:
         default_lang: str = "en",
     ):
         self._locales: Dict[str, Dict[str, Any]] = {}
-        self._default_lang = default_lang.lower() if default_lang else "en"
+        self._default_lang = (
+            default_lang.lower().split("-")[0] if default_lang else "en"
+        )
 
         # 1. Load built-in locales from package
         builtin_dir = Path(__file__).parent / "locales"
@@ -79,7 +81,7 @@ class I18nManager:
     @default_language.setter
     def default_language(self, lang: str) -> None:
         if lang:
-            self._default_lang = lang.lower()
+            self._default_lang = lang.lower().split("-")[0]
 
     def set_default_language(self, lang: str) -> None:
         self.default_language = lang
@@ -114,7 +116,7 @@ class I18nManager:
 
     def t(self, key: str, lang: Optional[str] = None, **kwargs: Any) -> str:
         """Translate a dotted key with optional formatting arguments."""
-        lang_code = lang.lower() if lang else self._default_lang
+        lang_code = lang.lower().split("-")[0] if lang else self._default_lang
 
         # 1. Primary lookup in requested language
         template = self._lookup(self._locales.get(lang_code, {}), key)

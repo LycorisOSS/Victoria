@@ -23,6 +23,18 @@
     "query_playing": "Đang phát bài {title} của {artist}.",
     "query_no_playback": "Hiện không có bài hát nào đang phát."
   },
+  "timers": {
+    "set": "Đã đặt hẹn giờ {duration}.",
+    "none": "Không có hẹn giờ nào đang chạy.",
+    "list": "Các hẹn giờ đang chạy: {items}.",
+    "list_item": "{label}: còn {remaining}",
+    "remaining_one": "Hẹn giờ của bạn còn {duration}.",
+    "remaining_many": "Bạn có {count} hẹn giờ; hẹn gần nhất còn {duration}.",
+    "cancelled": "Đã hủy {count} hẹn giờ.",
+    "cancel_none": "Không có hẹn giờ nào để hủy.",
+    "ask_duration": "Vui lòng cho biết thời lượng, ví dụ: hẹn giờ 5 phút.",
+    "fired": "Đã hết giờ!"
+  },
   "time": {
     "current_time": "Bây giờ là {time}.",
     "current_date": "Hôm nay là {day_name}, ngày {day} tháng {month} năm {year}."
