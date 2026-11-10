@@ -145,6 +145,7 @@ class TestSpotifyIntegration(unittest.TestCase):
             mock_req.return_value = {
                 "is_playing": True,
                 "progress_ms": 32000,
+                "device": {"name": "Kitchen Speaker", "volume_percent": 55},
                 "item": {
                     "id": "trk_123",
                     "name": "Lofi Chill Beats",
@@ -161,6 +162,8 @@ class TestSpotifyIntegration(unittest.TestCase):
             self.assertTrue(state.is_playing)
             self.assertEqual(state.current_track.title, "Lofi Chill Beats")
             self.assertEqual(state.current_track.artist, "Daqiao Artist")
+            self.assertEqual(state.volume_percent, 55)
+            self.assertEqual(state.device_name, "Kitchen Speaker")
 
     def test_spotify_web_client_refresh_token(self):
         client = SpotifyWebClient(

@@ -87,6 +87,7 @@ class _SpotifyCarThingActivityState extends State<SpotifyCarThingActivity> {
   Timer? _progressTimer;
   Timer? _tokenRefreshTimer;
   bool _isLiked = false;
+  int? _volumeDraft;
   final Set<String> _followedPlaylistIds = {};
 
   List<_CarThingPlaylist> _activePlaylists = [];
@@ -123,6 +124,7 @@ class _SpotifyCarThingActivityState extends State<SpotifyCarThingActivity> {
       final trackChanged = media.trackId != _media.trackId;
       setState(() {
         _media = media;
+        _volumeDraft = null;
       });
       _syncProgressTimer();
       if (tokenChanged && media.accessToken!.isNotEmpty) {
@@ -1201,6 +1203,59 @@ class _SpotifyCarThingActivityState extends State<SpotifyCarThingActivity> {
                             fontSize: 20,
                             fontWeight: FontWeight.w500,
                           ),
+                        ),
+                        const SizedBox(height: 12),
+                        Row(
+                          children: [
+                            Icon(
+                              Icons.volume_up_rounded,
+                              size: 18,
+                              color: Colors.white.withOpacity(0.7),
+                            ),
+                            Expanded(
+                              child: SliderTheme(
+                                data: SliderTheme.of(context).copyWith(
+                                  trackHeight: 3,
+                                  thumbShape: const RoundSliderThumbShape(
+                                    enabledThumbRadius: 7,
+                                  ),
+                                  overlayShape:
+                                      SliderComponentShape.noOverlay,
+                                ),
+                                child: Slider(
+                                  value: (_volumeDraft ??
+                                          _media.volumePercent)
+                                      .toDouble()
+                                      .clamp(0, 100)
+                                      .toDouble(),
+                                  max: 100,
+                                  divisions: 100,
+                                  label:
+                                      '${_volumeDraft ?? _media.volumePercent}%',
+                                  onChanged: token.isEmpty
+                                      ? null
+                                      : (value) => setState(
+                                            () => _volumeDraft =
+                                                value.round(),
+                                          ),
+                                  onChangeEnd: token.isEmpty
+                                      ? null
+                                      : (value) async {
+                                          final percent = value.round();
+                                          setState(
+                                            () => _volumeDraft = percent,
+                                          );
+                                          await _api.setVolume(
+                                            token,
+                                            percent,
+                                          );
+                                          widget.daemonService
+                                              .requestMediaStatus();
+                                        },
+                                ),
+                              ),
+                            ),
+                          ],
                         ),
                       ],
                     ),

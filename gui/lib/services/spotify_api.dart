@@ -139,6 +139,16 @@ class SpotifyApiClient {
     return res != null;
   }
 
+  Future<bool> setVolume(String token, int percent) async {
+    final vol = percent.clamp(0, 100);
+    final res = await _request(
+      'PUT',
+      '/me/player/volume?volume_percent=$vol',
+      token,
+    );
+    return res != null;
+  }
+
   Future<bool> next(String token) async {
     final res = await _request('POST', '/me/player/next', token);
     return res != null;
