@@ -896,7 +896,7 @@ class _ListeningWaveformState extends State<_ListeningWaveform>
   Widget build(BuildContext context) {
     return RepaintBoundary(
       child: CustomPaint(
-        size: const Size(64, 40),
+        size: const Size(72, 40),
         painter: _WaveformPainter(_controller),
       ),
     );
@@ -908,30 +908,65 @@ class _WaveformPainter extends CustomPainter {
 
   _WaveformPainter(this.animation) : super(repaint: animation);
 
+  static const _barCount = 7;
+  static const _barWidth = 4.5;
+  static const _gap = 5.0;
+
   @override
   void paint(Canvas canvas, Size size) {
-    const barWidth = 7.0;
-    const gap = 7.0;
-    final totalWidth = 4 * barWidth + 3 * gap;
+    final totalWidth = _barCount * _barWidth + (_barCount - 1) * _gap;
     final startX = (size.width - totalWidth) / 2;
     final progress = animation.value;
-    final paint = Paint()..style = PaintingStyle.fill;
+    final rect = Offset.zero & size;
 
-    for (var i = 0; i < 4; i++) {
-      final phase = progress * 2 * math.pi + i * 0.9;
-      final energy = 0.35 + 0.45 * (0.5 + 0.5 * math.sin(phase));
+    final colors = DaqiaoTheme.googleColors;
+    final glowShader = LinearGradient(
+      colors: [for (final color in colors) color.withOpacity(0.14)],
+      stops: const [0.0, 0.34, 0.66, 1.0],
+    ).createShader(rect);
+    final coreShader = LinearGradient(
+      colors: colors,
+      stops: const [0.0, 0.34, 0.66, 1.0],
+    ).createShader(rect);
+
+    final glowPaint = Paint()
+      ..style = PaintingStyle.fill
+      ..shader = glowShader;
+    final corePaint = Paint()
+      ..style = PaintingStyle.fill
+      ..shader = coreShader;
+
+    for (var i = 0; i < _barCount; i++) {
+      final phase = progress * 2 * math.pi + i * 0.62;
+      final energy = 0.24 + 0.64 * (0.5 + 0.5 * math.sin(phase));
       final height = size.height * energy;
-      final rect = RRect.fromRectAndRadius(
-        Rect.fromLTWH(
-          startX + i * (barWidth + gap),
-          (size.height - height) / 2,
-          barWidth,
-          height,
+      final x = startX + i * (_barWidth + _gap);
+      final radius = Radius.circular(_barWidth / 2);
+
+      canvas.drawRRect(
+        RRect.fromRectAndRadius(
+          Rect.fromLTWH(
+            x - 2.0,
+            (size.height - height) / 2 - 2.0,
+            _barWidth + 4.0,
+            height + 4.0,
+          ),
+          Radius.circular((_barWidth + 4.0) / 2),
         ),
-        const Radius.circular(barWidth / 2),
+        glowPaint,
       );
-      paint.color = DaqiaoTheme.googleColors[i];
-      canvas.drawRRect(rect, paint);
+      canvas.drawRRect(
+        RRect.fromRectAndRadius(
+          Rect.fromLTWH(
+            x,
+            (size.height - height) / 2,
+            _barWidth,
+            height,
+          ),
+          radius,
+        ),
+        corePaint,
+      );
     }
   }
 
