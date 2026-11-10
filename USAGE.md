@@ -132,6 +132,9 @@ Daqiao supports multi-language (Vietnamese & English) smart home voice commands:
 
 Configure in `daqiao.toml` under `[smarthome]` with provider `"homeassistant"`. The MQTT provider is not implemented yet. Home Assistant device state changes are pushed live over the WebSocket API when the provider is configured.
 
+The touch UI toggles the exact Home Assistant entity behind each tile. Lights
+also have a brightness slider, available from the tune button or a long press.
+
 ## 8. Spotify Integration
 
 Control music playback through voice:

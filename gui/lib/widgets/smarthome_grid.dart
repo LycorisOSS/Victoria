@@ -68,7 +68,89 @@ class _SmartHomeGridWidgetState extends State<SmartHomeGridWidget> {
     if (device.deviceType == 'lock') {
       return device.state == 'locked' ? 'Locked' : 'Unlocked';
     }
+    if (device.deviceType == 'light' && device.isOn) {
+      final pct = device.attributes['brightness_pct'];
+      if (pct is num) return '${pct.round()}%';
+      final raw = device.attributes['brightness'];
+      if (raw is num) return '${(raw / 255 * 100).round()}%';
+    }
     return device.isOn ? 'On' : 'Off';
+  }
+
+  int _brightnessPercent(SmartHomeDeviceState device) {
+    final pct = device.attributes['brightness_pct'];
+    if (pct is num) return pct.round().clamp(1, 100).toInt();
+    final raw = device.attributes['brightness'];
+    if (raw is num) {
+      return (raw / 255 * 100).round().clamp(1, 100).toInt();
+    }
+    return 100;
+  }
+
+  Future<void> _openLightControls(SmartHomeDeviceState device) async {
+    var brightness = _brightnessPercent(device);
+    final scheme = Theme.of(context).colorScheme;
+
+    await showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: scheme.surfaceContainerHigh,
+      showDragHandle: true,
+      builder: (sheetContext) {
+        return StatefulBuilder(
+          builder: (sheetContext, setSheetState) {
+            return SafeArea(
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      device.name,
+                      style:
+                          Theme.of(sheetContext).textTheme.titleMedium?.copyWith(
+                                fontWeight: FontWeight.w600,
+                              ),
+                    ),
+                    const SizedBox(height: 8),
+                    Row(
+                      children: [
+                        const Icon(Icons.tune_rounded, size: 18),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Slider(
+                            value: brightness.toDouble(),
+                            min: 1,
+                            max: 100,
+                            divisions: 99,
+                            label: '$brightness%',
+                            onChanged: (value) => setSheetState(
+                              () => brightness = value.round(),
+                            ),
+                            onChangeEnd: (value) =>
+                                widget.daemonService.setDeviceBrightness(
+                              device.id,
+                              value.round(),
+                            ),
+                          ),
+                        ),
+                        SizedBox(
+                          width: 40,
+                          child: Text(
+                            '$brightness%',
+                            textAlign: TextAlign.end,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+            );
+          },
+        );
+      },
+    );
   }
 
   @override
@@ -125,14 +207,18 @@ class _SmartHomeGridWidgetState extends State<SmartHomeGridWidget> {
                     ),
                     itemCount: _devices.length,
                     itemBuilder: (context, index) {
+                      final device = _devices[index];
                       return _DeviceTile(
-                        device: _devices[index],
-                        icon: _iconForType(_devices[index].deviceType),
-                        status: _statusFor(_devices[index]),
-                        onTap: _devices[index].deviceType == 'sensor'
+                        device: device,
+                        icon: _iconForType(device.deviceType),
+                        status: _statusFor(device),
+                        onTap: device.deviceType == 'sensor'
                             ? null
-                            : () => widget.daemonService
-                                .toggleDevice(_devices[index].id),
+                            : () =>
+                                widget.daemonService.toggleDevice(device.id),
+                        onOpenControls: device.deviceType == 'light'
+                            ? () => _openLightControls(device)
+                            : null,
                       );
                     },
                   ),
@@ -177,12 +263,14 @@ class _DeviceTile extends StatelessWidget {
   final IconData icon;
   final String status;
   final VoidCallback? onTap;
+  final VoidCallback? onOpenControls;
 
   const _DeviceTile({
     required this.device,
     required this.icon,
     required this.status,
     this.onTap,
+    this.onOpenControls,
   });
 
   @override
@@ -220,6 +308,7 @@ class _DeviceTile extends StatelessWidget {
           type: MaterialType.transparency,
           child: InkWell(
             onTap: onTap,
+            onLongPress: onOpenControls,
             borderRadius: BorderRadius.circular(24),
             child: Padding(
               padding: const EdgeInsets.all(16),
@@ -239,6 +328,19 @@ class _DeviceTile extends StatelessWidget {
                         child: Icon(icon, size: 22, color: foreground),
                       ),
                       const Spacer(),
+                      if (onOpenControls != null)
+                        IconButton(
+                          onPressed: onOpenControls,
+                          icon: const Icon(Icons.tune_rounded, size: 17),
+                          color: secondary,
+                          tooltip: 'Brightness',
+                          visualDensity: VisualDensity.compact,
+                          padding: EdgeInsets.zero,
+                          constraints: const BoxConstraints(
+                            minWidth: 30,
+                            minHeight: 30,
+                          ),
+                        ),
                       Container(
                         width: 10,
                         height: 10,

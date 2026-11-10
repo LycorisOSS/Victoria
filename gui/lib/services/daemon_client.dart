@@ -294,13 +294,17 @@ class DaemonService {
           if (devId != null && devState != null) {
             final idx = devices.indexWhere((d) => d.id == devId);
             if (idx != -1) {
+              final rawAttributes = json['attributes'];
+              final attributes = rawAttributes is Map
+                  ? Map<String, dynamic>.from(rawAttributes)
+                  : devices[idx].attributes;
               devices[idx] = SmartHomeDeviceState(
                 id: devices[idx].id,
                 name: devices[idx].name,
                 deviceType: devices[idx].deviceType,
                 state: devState,
                 room: devices[idx].room,
-                attributes: devices[idx].attributes,
+                attributes: attributes,
               );
               _deviceController.add(List.from(devices));
             }
@@ -410,6 +414,35 @@ class DaemonService {
         });
         _socket!.writeln(cmd);
       }
+    }
+  }
+
+  void setDeviceBrightness(String deviceId, int percent) {
+    final idx = devices.indexWhere((d) => d.id == deviceId);
+    if (idx == -1) return;
+    final current = devices[idx];
+    final value = percent.clamp(1, 100).toInt();
+    devices[idx] = SmartHomeDeviceState(
+      id: current.id,
+      name: current.name,
+      deviceType: current.deviceType,
+      state: 'on',
+      room: current.room,
+      attributes: {
+        ...current.attributes,
+        'brightness': (value * 255 / 100).round(),
+      },
+    );
+    _deviceController.add(List.from(devices));
+
+    if (_socket != null && _isConnected) {
+      final cmd = jsonEncode({
+        'type': 'device_command',
+        'device_id': deviceId,
+        'state': 'on',
+        'brightness': value,
+      });
+      _socket!.writeln(cmd);
     }
   }
 
