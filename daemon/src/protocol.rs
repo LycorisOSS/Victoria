@@ -151,6 +151,10 @@ pub enum DaemonEvent {
         #[serde(default)]
         openai_model: Option<String>,
         #[serde(default)]
+        groq_api_key: Option<String>,
+        #[serde(default)]
+        groq_model: Option<String>,
+        #[serde(default)]
         ollama_endpoint: Option<String>,
         #[serde(default)]
         ollama_model: Option<String>,
@@ -287,6 +291,10 @@ pub enum BrainCommand {
         openai_base_url: Option<String>,
         #[serde(default)]
         openai_model: Option<String>,
+        #[serde(default)]
+        groq_api_key: Option<String>,
+        #[serde(default)]
+        groq_model: Option<String>,
         #[serde(default)]
         ollama_endpoint: Option<String>,
         #[serde(default)]
@@ -572,16 +580,20 @@ mod tests {
 
     #[test]
     fn test_config_update_serde() {
-        let line = "{\"type\":\"config_update\",\"llm_provider\":\"gemini\",\"gemini_api_key\":\"testkey\"}\n";
+        let line = "{\"type\":\"config_update\",\"llm_provider\":\"groq\",\"gemini_api_key\":\"testkey\",\"groq_api_key\":\"gsk_test\",\"groq_model\":\"llama-test\"}\n";
         let cmd = BrainCommand::from_line(line).unwrap();
         match cmd {
             BrainCommand::ConfigUpdate {
                 llm_provider,
                 gemini_api_key,
+                groq_api_key,
+                groq_model,
                 ..
             } => {
-                assert_eq!(llm_provider.as_deref(), Some("gemini"));
+                assert_eq!(llm_provider.as_deref(), Some("groq"));
                 assert_eq!(gemini_api_key.as_deref(), Some("testkey"));
+                assert_eq!(groq_api_key.as_deref(), Some("gsk_test"));
+                assert_eq!(groq_model.as_deref(), Some("llama-test"));
             }
             _ => panic!("Unexpected command variant"),
         }

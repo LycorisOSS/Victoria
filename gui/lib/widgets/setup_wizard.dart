@@ -54,6 +54,9 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
   final _ollamaModelController = TextEditingController(text: 'llama3.2');
   final _openaiKeyController = TextEditingController();
   final _openaiModelController = TextEditingController(text: 'gpt-4o-mini');
+  final _groqKeyController = TextEditingController();
+  final _groqModelController =
+      TextEditingController(text: 'llama-3.3-70b-versatile');
   final _haUrlController =
       TextEditingController(text: 'http://localhost:8123');
   final _haTokenController = TextEditingController();
@@ -90,6 +93,7 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
     _nameController.text =
         runtimeName.isNotEmpty ? runtimeName : _savedSettings.userName;
     _openaiModelController.text = _savedSettings.openaiModel;
+    _groqModelController.text = _savedSettings.groqModel;
     _ollamaHostController.text = _savedSettings.ollamaEndpoint;
     _ollamaModelController.text = _savedSettings.ollamaModel;
     _haUrlController.text = _savedSettings.haUrl;
@@ -176,6 +180,8 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
     _ollamaModelController.dispose();
     _openaiKeyController.dispose();
     _openaiModelController.dispose();
+    _groqKeyController.dispose();
+    _groqModelController.dispose();
     _haUrlController.dispose();
     _haTokenController.dispose();
     _spotifyClientIdController.dispose();
@@ -225,6 +231,12 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
           : null,
       openaiModel: _openaiModelController.text.trim().isNotEmpty
           ? _openaiModelController.text.trim()
+          : null,
+      groqApiKey: _groqKeyController.text.trim().isNotEmpty
+          ? _groqKeyController.text.trim()
+          : null,
+      groqModel: _groqModelController.text.trim().isNotEmpty
+          ? _groqModelController.text.trim()
           : null,
       ollamaEndpoint: _ollamaHostController.text.trim().isNotEmpty
           ? _ollamaHostController.text.trim()
@@ -671,6 +683,7 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
               ),
               _engineChip('local', 'Ollama', Icons.memory),
               _engineChip('openai', 'OpenAI', Icons.hub_outlined),
+              _engineChip('groq', 'Groq', Icons.bolt_outlined),
             ],
           ),
           const SizedBox(height: 14),
@@ -715,6 +728,21 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
               controller: _openaiModelController,
               label: 'Model',
               hint: 'gpt-4o-mini',
+            ),
+          ] else if (_selectedEngine == 'groq') ...[
+            _buildInputField(
+              controller: _groqKeyController,
+              label: 'Groq API Key',
+              hint: _savedSettings.hasGroqApiKey
+                  ? 'Configured; leave blank to keep'
+                  : 'gsk_...',
+              obscureText: true,
+            ),
+            const SizedBox(height: 8),
+            _buildInputField(
+              controller: _groqModelController,
+              label: 'Model',
+              hint: 'llama-3.3-70b-versatile',
             ),
           ] else ...[
             Text(

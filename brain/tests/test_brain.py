@@ -336,11 +336,15 @@ class TestDaqiaoBrain(unittest.TestCase):
             "config_update",
             {
                 "gemini_api_key": "new_gemini_key",
+                "groq_api_key": "gsk_new",
+                "groq_model": "llama-new",
                 "smarthome_provider": "mqtt",
             },
         )
         client._handle_message(msg)
         self.assertEqual(cfg.providers.gemini.api_key, "new_gemini_key")
+        self.assertEqual(cfg.providers.groq.api_key, "gsk_new")
+        self.assertEqual(cfg.providers.groq.model, "llama-new")
         self.assertEqual(cfg.smarthome.provider, "mqtt")
 
     def test_optimize_runtime_gc(self):

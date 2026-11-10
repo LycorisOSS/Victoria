@@ -229,6 +229,9 @@ void main() {
       '[providers.openai]',
       'api_key = "sk-test"',
       'model = "gpt-4o"',
+      '[providers.groq]',
+      'api_key = "gsk_test"',
+      'model = "llama-test"',
       '[providers.ollama]',
       'base_url = "http://box:11434/v1"',
       'model = "qwen2.5"',
@@ -249,6 +252,8 @@ void main() {
     expect(settings.llmProvider, 'openai');
     expect(settings.openaiApiKey, 'sk-test');
     expect(settings.openaiModel, 'gpt-4o');
+    expect(settings.hasGroqApiKey, isTrue);
+    expect(settings.groqModel, 'llama-test');
     expect(settings.ollamaEndpoint, 'http://box:11434/v1');
     expect(settings.ollamaModel, 'qwen2.5');
     expect(settings.haUrl, 'http://ha:8123');
