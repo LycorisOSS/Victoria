@@ -35,6 +35,7 @@ void main(List<String> args) {
   }
 
   final settings = loadDaemonConnectionSettings(configPath: configPath);
+  final displaySettings = loadDisplaySettings(configPath: configPath);
 
   final daemonService = DaemonService(
     host: hostOverride ?? settings.host,
@@ -43,15 +44,22 @@ void main(List<String> args) {
   );
   daemonService.start();
 
-  runApp(DaqiaoApp(daemonService: daemonService));
+  runApp(
+    DaqiaoApp(
+      daemonService: daemonService,
+      displaySettings: displaySettings,
+    ),
+  );
 }
 
 class DaqiaoApp extends StatelessWidget {
   final DaemonService daemonService;
+  final DisplaySettings displaySettings;
 
   const DaqiaoApp({
     super.key,
     required this.daemonService,
+    this.displaySettings = const DisplaySettings(),
   });
 
   @override
@@ -60,7 +68,10 @@ class DaqiaoApp extends StatelessWidget {
       title: 'Daqiao Assistant',
       debugShowCheckedModeBanner: false,
       theme: DaqiaoTheme.dark(),
-      home: AssistantScreen(daemonService: daemonService),
+      home: AssistantScreen(
+        daemonService: daemonService,
+        displaySettings: displaySettings,
+      ),
     );
   }
 }

@@ -292,6 +292,39 @@ class TestDaqiaoBrain(unittest.TestCase):
         self.assertEqual(cfg.weather.units, "imperial")
         self.assertIn("[weather]", cfg.to_toml())
 
+    def test_display_config_round_trip(self):
+        from daqiao_brain.config import AppConfig
+
+        cfg = AppConfig.from_dict(
+            {
+                "display": {
+                    "dim_after_seconds": 30,
+                    "blank_after_seconds": 0,
+                    "wake_on_voice": False,
+                }
+            }
+        )
+        self.assertEqual(cfg.display.dim_after_seconds, 30)
+        self.assertEqual(cfg.display.blank_after_seconds, 0)
+        self.assertFalse(cfg.display.wake_on_voice)
+        toml = cfg.to_toml()
+        self.assertIn("[display]", toml)
+        self.assertIn("dim_after_seconds = 30", toml)
+        self.assertIn("wake_on_voice = false", toml)
+
+        invalid = AppConfig.from_dict(
+            {
+                "display": {
+                    "dim_after_seconds": -1,
+                    "blank_after_seconds": "never",
+                    "wake_on_voice": "no",
+                }
+            }
+        )
+        self.assertEqual(invalid.display.dim_after_seconds, 60)
+        self.assertEqual(invalid.display.blank_after_seconds, 180)
+        self.assertTrue(invalid.display.wake_on_voice)
+
     def test_daemon_client_config_update_message(self):
         from daqiao_brain.client import DaemonClient
 

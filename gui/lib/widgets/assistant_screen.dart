@@ -13,6 +13,7 @@ import 'package:flutter/services.dart';
 
 import '../models/assistant_state.dart';
 import '../services/daemon_client.dart';
+import '../services/daemon_config.dart';
 import '../theme.dart';
 import 'froggy_ambient_view.dart';
 import 'glowing_border.dart';
@@ -22,10 +23,12 @@ import 'spotify_car_thing.dart';
 
 class AssistantScreen extends StatefulWidget {
   final DaemonService daemonService;
+  final DisplaySettings displaySettings;
 
   const AssistantScreen({
     super.key,
     required this.daemonService,
+    this.displaySettings = const DisplaySettings(),
   });
 
   @override
@@ -39,6 +42,11 @@ class _AssistantScreenState extends State<AssistantScreen> {
   bool _showDebugPanel = false;
   bool _showSetupWizard = false;
   bool _enableFroggy = true;
+  bool _dimmed = false;
+  bool _blanked = false;
+
+  Timer? _dimTimer;
+  Timer? _blankTimer;
 
   late final FocusNode _shortcutFocus;
   late PageController _pageController;
@@ -86,8 +94,15 @@ class _AssistantScreenState extends State<AssistantScreen> {
       }
     });
 
+    HardwareKeyboard.instance.addHandler(_handleGlobalKey);
+    _scheduleIdleTimers();
+
     _eventsSubscription = widget.daemonService.events.listen((event) {
       if (!mounted) return;
+      _registerActivity(
+        wake: widget.displaySettings.wakeOnVoice &&
+            event.state != AssistantState.idle,
+      );
       setState(() {
         _state = event.state;
         _query = event.query;
@@ -117,11 +132,53 @@ class _AssistantScreenState extends State<AssistantScreen> {
 
   @override
   void dispose() {
+    HardwareKeyboard.instance.removeHandler(_handleGlobalKey);
+    _dimTimer?.cancel();
+    _blankTimer?.cancel();
     _shortcutFocus.dispose();
     _pageController.dispose();
     _eventsSubscription?.cancel();
     _languageSubscription?.cancel();
     super.dispose();
+  }
+
+  bool _handleGlobalKey(KeyEvent event) {
+    if (event is KeyDownEvent) {
+      _registerActivity(wake: true);
+    }
+    return false;
+  }
+
+  void _registerActivity({bool wake = false}) {
+    if (wake && (_dimmed || _blanked)) {
+      setState(() {
+        _dimmed = false;
+        _blanked = false;
+      });
+    }
+    _scheduleIdleTimers();
+  }
+
+  void _scheduleIdleTimers() {
+    _dimTimer?.cancel();
+    _blankTimer?.cancel();
+
+    final display = widget.displaySettings;
+    if (display.dimAfterSeconds > 0) {
+      _dimTimer = Timer(Duration(seconds: display.dimAfterSeconds), () {
+        if (!mounted || _blanked) return;
+        setState(() => _dimmed = true);
+      });
+    }
+    if (display.blankAfterSeconds > 0) {
+      _blankTimer = Timer(Duration(seconds: display.blankAfterSeconds), () {
+        if (!mounted) return;
+        setState(() {
+          _blanked = true;
+          _dimmed = false;
+        });
+      });
+    }
   }
 
   void _goToPage(int page) {
@@ -212,60 +269,98 @@ class _AssistantScreenState extends State<AssistantScreen> {
     return KeyboardListener(
       focusNode: _shortcutFocus,
       onKeyEvent: _handleShortcut,
-      child: Scaffold(
-        backgroundColor: Colors.black,
-        body: Stack(
-          children: [
-            Positioned.fill(
-              child: Padding(
-                padding: const EdgeInsets.all(12),
-                child: GlowingAssistantBorder(
-                  state: _state,
-                  cornerRadius: 32,
-                  child: ClipRRect(
-                    borderRadius: BorderRadius.circular(32),
-                    child: _showSetupWizard
-                        ? _buildSetupWizard()
-                        : PageView(
-                            controller: _pageController,
-                            onPageChanged: (page) =>
-                                setState(() => _currentPage = page),
-                            children: [
-                              _buildAssistantPage(),
-                              DecoratedBox(
-                                decoration: BoxDecoration(
-                                  gradient: LinearGradient(
-                                    begin: Alignment.topLeft,
-                                    end: Alignment.bottomRight,
-                                    colors: [
-                                      scheme.surfaceContainerLow,
-                                      scheme.surfaceContainerLowest,
-                                    ],
-                                  ),
-                                ),
-                                child: Padding(
-                                  padding:
-                                      const EdgeInsets.fromLTRB(0, 52, 0, 12),
-                                  child: SmartHomeGridWidget(
-                                    daemonService: widget.daemonService,
-                                  ),
-                                ),
-                              ),
-                            ],
+      child: Listener(
+        behavior: HitTestBehavior.opaque,
+        onPointerDown: (_) => _registerActivity(wake: true),
+        child: Scaffold(
+          backgroundColor: Colors.black,
+          body: Stack(
+            children: [
+              Positioned.fill(
+                child: Visibility(
+                  visible: !_blanked,
+                  maintainState: true,
+                  child: Stack(
+                    children: [
+                      Positioned.fill(
+                        child: Padding(
+                          padding: const EdgeInsets.all(12),
+                          child: GlowingAssistantBorder(
+                            state: _state,
+                            cornerRadius: 32,
+                            child: ClipRRect(
+                              borderRadius: BorderRadius.circular(32),
+                              child: _showSetupWizard
+                                  ? _buildSetupWizard()
+                                  : PageView(
+                                      controller: _pageController,
+                                      onPageChanged: (page) => setState(
+                                        () => _currentPage = page,
+                                      ),
+                                      children: [
+                                        _buildAssistantPage(),
+                                        DecoratedBox(
+                                          decoration: BoxDecoration(
+                                            gradient: LinearGradient(
+                                              begin: Alignment.topLeft,
+                                              end: Alignment.bottomRight,
+                                              colors: [
+                                                scheme.surfaceContainerLow,
+                                                scheme.surfaceContainerLowest,
+                                              ],
+                                            ),
+                                          ),
+                                          child: Padding(
+                                            padding: const EdgeInsets.fromLTRB(
+                                              0,
+                                              52,
+                                              0,
+                                              12,
+                                            ),
+                                            child: SmartHomeGridWidget(
+                                              daemonService:
+                                                  widget.daemonService,
+                                            ),
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                            ),
                           ),
+                        ),
+                      ),
+                      _buildTopBar(scheme),
+                      if (_showDebugPanel)
+                        Positioned(
+                          bottom: 24,
+                          left: 24,
+                          right: 24,
+                          child: _buildDebugPanel(scheme),
+                        ),
+                    ],
                   ),
                 ),
               ),
-            ),
-            _buildTopBar(scheme),
-            if (_showDebugPanel)
-              Positioned(
-                bottom: 24,
-                left: 24,
-                right: 24,
-                child: _buildDebugPanel(scheme),
-              ),
-          ],
+              if (_dimmed)
+                Positioned.fill(
+                  child: GestureDetector(
+                    behavior: HitTestBehavior.opaque,
+                    onTap: () => _registerActivity(wake: true),
+                    child: ColoredBox(
+                      color: Colors.black.withOpacity(0.55),
+                    ),
+                  ),
+                ),
+              if (_blanked)
+                Positioned.fill(
+                  child: GestureDetector(
+                    behavior: HitTestBehavior.opaque,
+                    onTap: () => _registerActivity(wake: true),
+                    child: const ColoredBox(color: Colors.black),
+                  ),
+                ),
+            ],
+          ),
         ),
       ),
     );

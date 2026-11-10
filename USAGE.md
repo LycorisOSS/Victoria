@@ -84,6 +84,10 @@ The GUI provides an OLED dark interface with an animated 4-color glowing border.
 The weather chip uses `[weather]` in `daqiao.toml`: `latitude`, `longitude`, and
 `units = "metric"` or `"imperial"`. Without real data the chip is hidden.
 
+The idle screen uses `[display]`: `dim_after_seconds`, `blank_after_seconds`,
+and `wake_on_voice`. Touch, key presses, and assistant activity wake the screen.
+Set either timeout to 0 to disable that stage.
+
 ### Desktop debugging (Linux)
 
 Run locally on your desktop machine:

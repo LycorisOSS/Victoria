@@ -37,6 +37,14 @@ def _safe_float(value: Any, default: float) -> float:
         return default
 
 
+def _safe_seconds(value: Any, default: int) -> int:
+    try:
+        parsed = int(value)
+    except (TypeError, ValueError):
+        return default
+    return parsed if parsed >= 0 else default
+
+
 @dataclass
 class DaemonConfig:
     host: str = "127.0.0.1"
@@ -111,6 +119,13 @@ class WeatherConfig:
 
 
 @dataclass
+class DisplayConfig:
+    dim_after_seconds: int = 60
+    blank_after_seconds: int = 180
+    wake_on_voice: bool = True
+
+
+@dataclass
 class SpeechConfig:
     stt_engine: str = "faster_whisper"
     stt_model_path: str = ""
@@ -149,6 +164,7 @@ class AppConfig:
     brain: BrainConfig = field(default_factory=BrainConfig)
     providers: ProvidersConfig = field(default_factory=ProvidersConfig)
     gui: GuiConfig = field(default_factory=GuiConfig)
+    display: DisplayConfig = field(default_factory=DisplayConfig)
     weather: WeatherConfig = field(default_factory=WeatherConfig)
     speech: SpeechConfig = field(default_factory=SpeechConfig)
     smarthome: SmartHomeConfig = field(default_factory=SmartHomeConfig)
@@ -199,6 +215,7 @@ class AppConfig:
         brain_data = data.get("brain", {})
         providers_data = data.get("providers", {})
         gui_data = data.get("gui", {})
+        display_data = data.get("display", {})
         weather_data = data.get("weather", {})
         speech_data = data.get("speech", {})
         smarthome_data = data.get("smarthome", {})
@@ -220,6 +237,10 @@ class AppConfig:
         weather_units = str(weather_data.get("units", "metric")).lower()
         if weather_units not in ("metric", "imperial"):
             weather_units = "metric"
+
+        wake_on_voice = display_data.get("wake_on_voice", True)
+        if not isinstance(wake_on_voice, bool):
+            wake_on_voice = True
 
         return cls(
             daemon=DaemonConfig(
@@ -271,6 +292,15 @@ class AppConfig:
             gui=GuiConfig(
                 dimensions=gui_data.get("dimensions", "480,480"),
                 orientation=gui_data.get("orientation", 0),
+            ),
+            display=DisplayConfig(
+                dim_after_seconds=_safe_seconds(
+                    display_data.get("dim_after_seconds"), 60
+                ),
+                blank_after_seconds=_safe_seconds(
+                    display_data.get("blank_after_seconds"), 180
+                ),
+                wake_on_voice=wake_on_voice,
             ),
             weather=WeatherConfig(
                 latitude=_safe_float(weather_data.get("latitude"), 21.0285),
@@ -394,6 +424,11 @@ class AppConfig:
             "[gui]",
             f'dimensions = "{self.gui.dimensions}"',
             f"orientation = {self.gui.orientation}",
+            "",
+            "[display]",
+            f"dim_after_seconds = {self.display.dim_after_seconds}",
+            f"blank_after_seconds = {self.display.blank_after_seconds}",
+            f"wake_on_voice = {str(self.display.wake_on_voice).lower()}",
             "",
             "[weather]",
             f"latitude = {self.weather.latitude}",

@@ -31,6 +31,18 @@ class WeatherSettings {
   String get temperatureUnit => units == 'imperial' ? '°F' : '°C';
 }
 
+class DisplaySettings {
+  final int dimAfterSeconds;
+  final int blankAfterSeconds;
+  final bool wakeOnVoice;
+
+  const DisplaySettings({
+    this.dimAfterSeconds = 60,
+    this.blankAfterSeconds = 180,
+    this.wakeOnVoice = true,
+  });
+}
+
 List<String>? _readConfigLines({String? configPath}) {
   final home = Platform.environment['HOME'] ?? '';
   final candidates = <String>[
@@ -62,6 +74,57 @@ WeatherSettings loadWeatherSettings({String? configPath}) {
   final lines = _readConfigLines(configPath: configPath);
   if (lines == null) return const WeatherSettings();
   return parseWeatherConfigLines(lines);
+}
+
+DisplaySettings loadDisplaySettings({String? configPath}) {
+  final lines = _readConfigLines(configPath: configPath);
+  if (lines == null) return const DisplaySettings();
+  return parseDisplayConfigLines(lines);
+}
+
+DisplaySettings parseDisplayConfigLines(List<String> lines) {
+  var dimAfterSeconds = 60;
+  var blankAfterSeconds = 180;
+  var wakeOnVoice = true;
+  var inDisplaySection = false;
+
+  for (final rawLine in lines) {
+    final line = rawLine.trim();
+    if (line.isEmpty || line.startsWith('#')) continue;
+    if (line.startsWith('[')) {
+      final end = line.indexOf(']');
+      final section = end > 0 ? line.substring(0, end + 1) : line;
+      inDisplaySection = section == '[display]';
+      continue;
+    }
+    if (!inDisplaySection) continue;
+
+    final entry = _parseTomlEntry(line);
+    if (entry == null) continue;
+
+    switch (entry.key) {
+      case 'dim_after_seconds':
+        final value = int.tryParse(entry.value);
+        if (value != null && value >= 0) dimAfterSeconds = value;
+        break;
+      case 'blank_after_seconds':
+        final value = int.tryParse(entry.value);
+        if (value != null && value >= 0) blankAfterSeconds = value;
+        break;
+      case 'wake_on_voice':
+        final value = entry.value.toLowerCase();
+        if (value == 'true' || value == 'false') {
+          wakeOnVoice = value == 'true';
+        }
+        break;
+    }
+  }
+
+  return DisplaySettings(
+    dimAfterSeconds: dimAfterSeconds,
+    blankAfterSeconds: blankAfterSeconds,
+    wakeOnVoice: wakeOnVoice,
+  );
 }
 
 WeatherSettings parseWeatherConfigLines(List<String> lines) {

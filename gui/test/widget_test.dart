@@ -220,6 +220,32 @@ void main() {
     expect(settings.temperatureUnit, '°C');
   });
 
+  test('Display config resolves idle timeouts and voice wake', () {
+    final settings = parseDisplayConfigLines([
+      '[display]',
+      'dim_after_seconds = 30',
+      'blank_after_seconds = 0',
+      'wake_on_voice = false',
+    ]);
+
+    expect(settings.dimAfterSeconds, 30);
+    expect(settings.blankAfterSeconds, 0);
+    expect(settings.wakeOnVoice, isFalse);
+  });
+
+  test('Display config keeps defaults for invalid values', () {
+    final settings = parseDisplayConfigLines([
+      '[display]',
+      'dim_after_seconds = -5',
+      'blank_after_seconds = never',
+      'wake_on_voice = maybe',
+    ]);
+
+    expect(settings.dimAfterSeconds, 60);
+    expect(settings.blankAfterSeconds, 180);
+    expect(settings.wakeOnVoice, isTrue);
+  });
+
   test('Daemon config keeps defaults for empty or invalid values', () {
     final settings = parseDaemonConfigLines([
       '[daemon]',
