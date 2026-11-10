@@ -109,7 +109,7 @@ Desktop simulation shortcuts:
 - `6`: Navigate to Smart Home Dashboard
 - `7`: Navigate to Spotify Now Playing card
 - `F`: Toggle Froggy ambient screen
-- `M`: Toggle simulated Spotify music playback
+- `M`: Toggle Spotify playback
 - `D`: Toggle debug overlay panel
 - `8` / `W`: Toggle Setup Wizard screen
 

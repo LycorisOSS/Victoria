@@ -274,7 +274,7 @@ class DaemonService {
             response: lastResponse,
           );
 
-          // Return to idle after simulated speech display duration
+          // Return to idle after the response display duration
           _speechTimeoutTimer?.cancel();
           final durationMs =
               ((lastResponse?.length ?? 20) * 80).clamp(3000, 10000);
