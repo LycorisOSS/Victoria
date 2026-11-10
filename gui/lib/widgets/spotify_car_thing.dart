@@ -60,11 +60,13 @@ class _CarThingPlaylist {
 class SpotifyCarThingActivity extends StatefulWidget {
   final DaemonService daemonService;
   final bool startInPlayer;
+  final VoidCallback? onConfigure;
 
   const SpotifyCarThingActivity({
     super.key,
     required this.daemonService,
     this.startInPlayer = false,
+    this.onConfigure,
   });
 
   @override
@@ -84,155 +86,18 @@ class _SpotifyCarThingActivityState extends State<SpotifyCarThingActivity> {
   StreamSubscription<MediaState>? _mediaSubscription;
   Timer? _progressTimer;
   bool _isLiked = false;
-  final Set<String> _followedPlaylistIds = {'top-tracks'};
+  final Set<String> _followedPlaylistIds = {};
 
   List<_CarThingPlaylist> _activePlaylists = [];
   List<_CarThingPlaylist> _searchResults = [];
   bool _isLoadingPlaylists = false;
   bool _isLoadingTracks = false;
 
-  static final List<_CarThingPlaylist> _mockPlaylists = [
-    _CarThingPlaylist(
-      id: 'top-tracks',
-      name: 'Liked Songs',
-      owner: 'You',
-      isLikedSongs: true,
-      tracks: const [
-        _CarThingTrack(
-          id: '1',
-          uri: 'spotify:track:1',
-          name: 'Starboy',
-          artist: 'The Weeknd, Daft Punk',
-          album: 'Starboy',
-          albumArtUrl:
-              'https://i.scdn.co/image/ab67616d0000b2734718e2b124f79258be7bc452',
-          durationMs: 230000,
-        ),
-        _CarThingTrack(
-          id: '2',
-          uri: 'spotify:track:2',
-          name: 'Blinding Lights',
-          artist: 'The Weeknd',
-          album: 'After Hours',
-          albumArtUrl:
-              'https://i.scdn.co/image/ab67616d0000b2738863bc11d2aa12b54f5aeb36',
-          durationMs: 200000,
-        ),
-        _CarThingTrack(
-          id: '3',
-          uri: 'spotify:track:3',
-          name: 'Midnight City',
-          artist: 'M83',
-          album: 'Hurry Up, We\'re Dreaming',
-          albumArtUrl:
-              'https://i.scdn.co/image/ab67616d0000b27302f7d49b2f6b3b55a6d36e2f',
-          durationMs: 243000,
-        ),
-        _CarThingTrack(
-          id: '4',
-          uri: 'spotify:track:4',
-          name: 'Get Lucky',
-          artist: 'Daft Punk, Pharrell Williams',
-          album: 'Random Access Memories',
-          albumArtUrl:
-              'https://i.scdn.co/image/ab67616d0000b2739b9b36b0e22894101e5e4125',
-          durationMs: 248000,
-        ),
-      ],
-    ),
-    _CarThingPlaylist(
-      id: 'daily-drive',
-      name: 'Daily Drive',
-      owner: 'Spotify',
-      imageUrl:
-          'https://i.scdn.co/image/ab67706f00000002b8d0039f97d3910c85c07b46',
-      tracks: const [
-        _CarThingTrack(
-          id: '5',
-          uri: 'spotify:track:5',
-          name: 'Levitating',
-          artist: 'Dua Lipa',
-          album: 'Future Nostalgia',
-          albumArtUrl:
-              'https://i.scdn.co/image/ab67616d0000b273bd26ede1ae69327010d49946',
-          durationMs: 203000,
-        ),
-        _CarThingTrack(
-          id: '6',
-          uri: 'spotify:track:6',
-          name: 'Save Your Tears',
-          artist: 'The Weeknd',
-          album: 'After Hours',
-          albumArtUrl:
-              'https://i.scdn.co/image/ab67616d0000b2738863bc11d2aa12b54f5aeb36',
-          durationMs: 215000,
-        ),
-      ],
-    ),
-    _CarThingPlaylist(
-      id: 'discover-weekly',
-      name: 'Discover Weekly',
-      owner: 'Spotify',
-      imageUrl:
-          'https://i.scdn.co/image/ab67706f000000029b9cf2a52467d025b3941457',
-      tracks: const [
-        _CarThingTrack(
-          id: '7',
-          uri: 'spotify:track:7',
-          name: 'Resonance',
-          artist: 'HOME',
-          album: 'Odyssey',
-          albumArtUrl:
-              'https://i.scdn.co/image/ab67616d0000b273c6bdfc2e5b9f9116c52a0a20',
-          durationMs: 212000,
-        ),
-      ],
-    ),
-    _CarThingPlaylist(
-      id: 'release-radar',
-      name: 'Release Radar',
-      owner: 'Spotify',
-      imageUrl:
-          'https://i.scdn.co/image/ab67706f000000027f91a54ea746ef7174db4aa8',
-      tracks: const [
-        _CarThingTrack(
-          id: '8',
-          uri: 'spotify:track:8',
-          name: 'Nightcall',
-          artist: 'Kavinsky',
-          album: 'OutRun',
-          albumArtUrl:
-              'https://i.scdn.co/image/ab67616d0000b27303e30349257e937d9fa3ce86',
-          durationMs: 259000,
-        ),
-      ],
-    ),
-    _CarThingPlaylist(
-      id: 'chill-tracks',
-      name: 'Chill Tracks',
-      owner: 'Spotify',
-      imageUrl:
-          'https://i.scdn.co/image/ab67706f00000002c91838841a0e5b306443cfa1',
-      tracks: const [
-        _CarThingTrack(
-          id: '9',
-          uri: 'spotify:track:9',
-          name: 'Sunset Lover',
-          artist: 'Petit Biscuit',
-          album: 'Presence',
-          albumArtUrl:
-              'https://i.scdn.co/image/ab67616d0000b273ea7b33ea2c99a4c0eb62e1e0',
-          durationMs: 237000,
-        ),
-      ],
-    ),
-  ];
-
   @override
   void initState() {
     super.initState();
     _media = widget.daemonService.currentMedia;
-    _activePlaylists = List.from(_mockPlaylists);
+    _activePlaylists = [];
 
     if (widget.startInPlayer) {
       _currentModal = _CarThingModal.player;
@@ -247,12 +112,25 @@ class _SpotifyCarThingActivityState extends State<SpotifyCarThingActivity> {
       if (!mounted) return;
       final tokenChanged =
           media.accessToken != null && media.accessToken != _media.accessToken;
+      final trackChanged = media.trackId != _media.trackId;
       setState(() {
         _media = media;
       });
       _syncProgressTimer();
       if (tokenChanged && media.accessToken!.isNotEmpty) {
         _loadSpotifyPlaylists(media.accessToken!);
+      }
+      if (trackChanged) {
+        final trackId = media.trackId;
+        final token = media.accessToken;
+        if (trackId != null &&
+            trackId.isNotEmpty &&
+            token != null &&
+            token.isNotEmpty) {
+          _refreshLikedState(trackId, token);
+        } else if (_isLiked) {
+          setState(() => _isLiked = false);
+        }
       }
     });
     _syncProgressTimer();
@@ -267,6 +145,13 @@ class _SpotifyCarThingActivityState extends State<SpotifyCarThingActivity> {
         setState(() {});
       }
     });
+  }
+
+  Future<void> _refreshLikedState(String trackId, String token) async {
+    final liked = await _api.checkIsTrackLiked(trackId, token);
+    if (mounted && _media.trackId == trackId) {
+      setState(() => _isLiked = liked);
+    }
   }
 
   @override
@@ -459,6 +344,7 @@ class _SpotifyCarThingActivityState extends State<SpotifyCarThingActivity> {
       artist: track.artist,
       album: track.album,
       albumArtUrl: track.albumArtUrl,
+      trackId: track.id,
       progressMs: 0,
       durationMs: track.durationMs,
       accessToken: token,
@@ -486,6 +372,12 @@ class _SpotifyCarThingActivityState extends State<SpotifyCarThingActivity> {
 
   @override
   Widget build(BuildContext context) {
+    if (!_media.isConfigured) {
+      return Scaffold(
+        backgroundColor: Colors.black,
+        body: SafeArea(child: _buildUnconfiguredView()),
+      );
+    }
     return Scaffold(
       backgroundColor: Colors.black,
       body: SafeArea(
@@ -494,6 +386,75 @@ class _SpotifyCarThingActivityState extends State<SpotifyCarThingActivity> {
           child: _buildCurrentView(),
         ),
       ),
+    );
+  }
+
+  Widget _buildUnconfiguredView() {
+    return ValueListenableBuilder<bool>(
+      valueListenable: widget.daemonService.connection,
+      builder: (context, connected, _) {
+        final theme = Theme.of(context);
+        final scheme = theme.colorScheme;
+
+        return Stack(
+          children: [
+            Center(
+              child: Padding(
+                padding: const EdgeInsets.all(32),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(
+                      Icons.music_off,
+                      size: 48,
+                      color: scheme.onSurfaceVariant,
+                    ),
+                    const SizedBox(height: 16),
+                    Text(
+                      connected
+                          ? 'Spotify not configured'
+                          : 'Daemon not connected',
+                      style: theme.textTheme.titleLarge?.copyWith(
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    const SizedBox(height: 6),
+                    Text(
+                      connected
+                          ? 'Add Spotify credentials in Setup.'
+                          : 'Start the daemon to load Spotify.',
+                      textAlign: TextAlign.center,
+                      style: theme.textTheme.bodyMedium?.copyWith(
+                        color: scheme.onSurfaceVariant,
+                      ),
+                    ),
+                    const SizedBox(height: 20),
+                    FilledButton.icon(
+                      onPressed: widget.onConfigure ??
+                          () => Navigator.of(context).pop(),
+                      style: FilledButton.styleFrom(
+                        backgroundColor: const Color(0xFF1DB954),
+                        foregroundColor: Colors.black,
+                      ),
+                      icon: const Icon(Icons.settings_outlined, size: 18),
+                      label: const Text('Configure'),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+            Positioned(
+              top: 8,
+              right: 8,
+              child: IconButton(
+                onPressed: () => Navigator.of(context).pop(),
+                icon: const Icon(Icons.close, color: Colors.white),
+                tooltip: 'Close',
+              ),
+            ),
+          ],
+        );
+      },
     );
   }
 
@@ -645,20 +606,81 @@ class _SpotifyCarThingActivityState extends State<SpotifyCarThingActivity> {
   Widget _buildTabContent() {
     switch (_currentTab) {
       case 0:
-        return _isLoadingPlaylists
-            ? const Center(
-                child: CircularProgressIndicator(
-                  valueColor: AlwaysStoppedAnimation<Color>(Color(0xFF15803D)),
-                ),
-              )
-            : _buildHomePlaylistsCarousel(_activePlaylists);
+        if (_isLoadingPlaylists) {
+          return const Center(
+            child: CircularProgressIndicator(
+              valueColor: AlwaysStoppedAnimation<Color>(Color(0xFF15803D)),
+            ),
+          );
+        }
+        if (_activePlaylists.isEmpty) {
+          return _buildEmptyLibrary();
+        }
+        return _buildHomePlaylistsCarousel(_activePlaylists);
       case 1:
         return _buildSearchResults();
       case 2:
+        if (_activePlaylists.isEmpty) {
+          return _buildEmptyLibrary();
+        }
         return _buildLibraryScreen();
       default:
         return const SizedBox.shrink();
     }
+  }
+
+  Widget _buildEmptyLibrary() {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final token = _media.accessToken ?? '';
+
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(32),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(
+              Icons.library_music_outlined,
+              size: 44,
+              color: scheme.onSurfaceVariant,
+            ),
+            const SizedBox(height: 12),
+            Text(
+              token.isEmpty ? 'Spotify session unavailable' : 'No playlists',
+              style: theme.textTheme.titleMedium?.copyWith(
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+            const SizedBox(height: 4),
+            Text(
+              token.isEmpty
+                  ? 'Reconfigure Spotify in Setup.'
+                  : 'Check your Spotify account and try again.',
+              textAlign: TextAlign.center,
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: scheme.onSurfaceVariant,
+              ),
+            ),
+            const SizedBox(height: 16),
+            if (token.isNotEmpty)
+              OutlinedButton(
+                onPressed: () => _loadSpotifyPlaylists(token),
+                child: const Text('Retry'),
+              )
+            else if (widget.onConfigure != null)
+              FilledButton(
+                onPressed: widget.onConfigure,
+                style: FilledButton.styleFrom(
+                  backgroundColor: const Color(0xFF1DB954),
+                  foregroundColor: Colors.black,
+                ),
+                child: const Text('Configure'),
+              ),
+          ],
+        ),
+      ),
+    );
   }
 
   Widget _buildHomePlaylistsCarousel(List<_CarThingPlaylist> playlists) {
@@ -945,32 +967,34 @@ class _SpotifyCarThingActivityState extends State<SpotifyCarThingActivity> {
                 Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    IconButton(
-                      icon: Icon(
-                        isFollowing ? Icons.favorite : Icons.favorite_border,
-                        color: const Color(0xFF16A34A),
-                        size: 38,
+                    if (!playlist.isLikedSongs) ...[
+                      IconButton(
+                        icon: Icon(
+                          isFollowing ? Icons.favorite : Icons.favorite_border,
+                          color: const Color(0xFF16A34A),
+                          size: 38,
+                        ),
+                        onPressed: () {
+                          final token = _media.accessToken ?? '';
+                          final nextFollowing = !isFollowing;
+                          setState(() {
+                            if (nextFollowing) {
+                              _followedPlaylistIds.add(playlist.id);
+                            } else {
+                              _followedPlaylistIds.remove(playlist.id);
+                            }
+                          });
+                          if (token.isNotEmpty) {
+                            if (nextFollowing) {
+                              _api.followPlaylist(playlist.id, token);
+                            } else {
+                              _api.unfollowPlaylist(playlist.id, token);
+                            }
+                          }
+                        },
                       ),
-                      onPressed: () {
-                        final token = _media.accessToken ?? '';
-                        final nextFollowing = !isFollowing;
-                        setState(() {
-                          if (nextFollowing) {
-                            _followedPlaylistIds.add(playlist.id);
-                          } else {
-                            _followedPlaylistIds.remove(playlist.id);
-                          }
-                        });
-                        if (token.isNotEmpty) {
-                          if (nextFollowing) {
-                            _api.followPlaylist(playlist.id, token);
-                          } else {
-                            _api.unfollowPlaylist(playlist.id, token);
-                          }
-                        }
-                      },
-                    ),
-                    const SizedBox(width: 8),
+                      const SizedBox(width: 8),
+                    ],
                     IconButton(
                       icon: const Icon(
                         Icons.play_circle_fill,
@@ -1082,6 +1106,9 @@ class _SpotifyCarThingActivityState extends State<SpotifyCarThingActivity> {
     final progress = (_media.durationMs > 0)
         ? (progressMs / _media.durationMs).clamp(0.0, 1.0)
         : 0.0;
+    final token = _media.accessToken ?? '';
+    final trackId = _media.trackId ?? '';
+    final canLike = token.isNotEmpty && trackId.isNotEmpty;
 
     return Container(
       color: const Color(0xFF111827), // Tailwind bg-gray-900
@@ -1243,21 +1270,21 @@ class _SpotifyCarThingActivityState extends State<SpotifyCarThingActivity> {
                   icon: Icon(
                     _isLiked ? Icons.favorite : Icons.favorite_border,
                     size: 34,
-                    color:
-                        _isLiked ? const Color(0xFF1DB954) : Colors.white,
+                    color: canLike
+                        ? (_isLiked ? const Color(0xFF1DB954) : Colors.white)
+                        : Colors.white38,
                   ),
-                  onPressed: () async {
-                    final token = _media.accessToken ?? '';
-                    final nextLiked = !_isLiked;
-                    setState(() => _isLiked = nextLiked);
-                    if (token.isNotEmpty && _media.title.isNotEmpty) {
-                      if (nextLiked) {
-                        await _api.likeTrack(_media.title, token);
-                      } else {
-                        await _api.unlikeTrack(_media.title, token);
-                      }
-                    }
-                  },
+                  onPressed: canLike
+                      ? () async {
+                          final nextLiked = !_isLiked;
+                          setState(() => _isLiked = nextLiked);
+                          if (nextLiked) {
+                            await _api.likeTrack(trackId, token);
+                          } else {
+                            await _api.unlikeTrack(trackId, token);
+                          }
+                        }
+                      : null,
                 ),
               ],
             ),
@@ -1320,8 +1347,16 @@ class _SpotifyHomeWidgetState extends State<SpotifyHomeWidget> {
 
   @override
   Widget build(BuildContext context) {
-    final hasActiveTrack =
-        _media.title != 'No Media Playing' && _media.title.isNotEmpty;
+    final configured = _media.isConfigured;
+    final hasActiveTrack = configured &&
+        _media.title != 'No Media Playing' &&
+        _media.title.isNotEmpty;
+    final title = !configured
+        ? 'Spotify'
+        : (hasActiveTrack ? _media.title : 'Spotify Car Thing');
+    final subtitle = !configured
+        ? 'Tap to configure'
+        : (hasActiveTrack ? _media.artist : 'Tap to open player');
 
     return GestureDetector(
       onTap: widget.onTap,
@@ -1381,7 +1416,7 @@ class _SpotifyHomeWidgetState extends State<SpotifyHomeWidget> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    hasActiveTrack ? _media.title : 'Spotify Car Thing',
+                    title,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: const TextStyle(
@@ -1392,7 +1427,7 @@ class _SpotifyHomeWidgetState extends State<SpotifyHomeWidget> {
                   ),
                   const SizedBox(height: 1),
                   Text(
-                    hasActiveTrack ? _media.artist : 'Tap to open player',
+                    subtitle,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(
@@ -1405,9 +1440,9 @@ class _SpotifyHomeWidgetState extends State<SpotifyHomeWidget> {
             ),
             const SizedBox(width: 8),
             GestureDetector(
-              onTap: () {
-                widget.daemonService.togglePlayback();
-              },
+              onTap: configured
+                  ? () => widget.daemonService.togglePlayback()
+                  : null,
               child: Container(
                 padding: const EdgeInsets.all(4),
                 decoration: BoxDecoration(
@@ -1415,7 +1450,9 @@ class _SpotifyHomeWidgetState extends State<SpotifyHomeWidget> {
                   color: Colors.white.withOpacity(0.1),
                 ),
                 child: Icon(
-                  _media.isPlaying ? Icons.pause : Icons.play_arrow,
+                  configured
+                      ? (_media.isPlaying ? Icons.pause : Icons.play_arrow)
+                      : Icons.settings_outlined,
                   size: 18,
                   color: const Color(0xFF1DB954),
                 ),

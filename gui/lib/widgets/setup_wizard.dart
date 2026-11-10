@@ -4,9 +4,11 @@
 //
 
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
+import '../models/assistant_state.dart';
 import '../services/daemon_client.dart';
 import '../theme.dart';
 
@@ -26,8 +28,7 @@ class SetupWizardWidget extends StatefulWidget {
   State<SetupWizardWidget> createState() => _SetupWizardWidgetState();
 }
 
-class _SetupWizardWidgetState extends State<SetupWizardWidget>
-    with SingleTickerProviderStateMixin {
+class _SetupWizardWidgetState extends State<SetupWizardWidget> {
   int _currentStep = 0;
   static const int _totalSteps = 4;
 
@@ -38,7 +39,11 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget>
 
   bool _isTestingSpeaker = false;
   Timer? _speakerTestTimer;
-  late final AnimationController _vuController;
+  double _micLevel = 0.0;
+  bool _audioIsVirtual = false;
+
+  StreamSubscription<AudioLevel>? _audioLevelSub;
+  StreamSubscription<bool>? _testToneSub;
 
   final _nameController = TextEditingController();
   final _geminiKeyController = TextEditingController();
@@ -66,10 +71,28 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget>
     super.initState();
     _selectedLanguage = widget.daemonService.language;
     _nameController.text = widget.daemonService.userName ?? '';
-    _vuController = AnimationController(
-      vsync: this,
-      duration: const Duration(milliseconds: 900),
-    );
+
+    _audioLevelSub = widget.daemonService.audioLevels.listen((level) {
+      if (!mounted) return;
+      final target = _rmsToLevel(level.rms);
+      setState(() {
+        _micLevel = _micLevel * 0.55 + target * 0.45;
+        _audioIsVirtual = level.virtualSource;
+      });
+    });
+    _testToneSub = widget.daemonService.testToneResults.listen((success) {
+      if (!mounted) return;
+      _speakerTestTimer?.cancel();
+      setState(() => _isTestingSpeaker = false);
+      if (!success) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Test tone failed; check the playback device.'),
+          ),
+        );
+      }
+    });
+    widget.daemonService.connection.addListener(_handleConnectionChanged);
 
     _oauthPromptSub = widget.daemonService.oauthPrompts.listen((prompt) {
       if (mounted) {
@@ -97,11 +120,14 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget>
 
   @override
   void dispose() {
+    widget.daemonService.connection.removeListener(_handleConnectionChanged);
+    widget.daemonService.setAudioMonitor(false);
+    _audioLevelSub?.cancel();
+    _testToneSub?.cancel();
     _speakerTestTimer?.cancel();
     _oauthSuccessTimer?.cancel();
     _oauthPromptSub?.cancel();
     _oauthSuccessSub?.cancel();
-    _vuController.dispose();
 
     _nameController.dispose();
     _geminiKeyController.dispose();
@@ -121,14 +147,20 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget>
   void _setStep(int step) {
     if (step == _currentStep) return;
     setState(() => _currentStep = step);
-    if (step == 1) {
-      if (!_vuController.isAnimating) {
-        _vuController.repeat(reverse: true);
-      }
-    } else {
-      _vuController.stop();
-      _vuController.value = 0;
+    widget.daemonService.setAudioMonitor(step == 1);
+  }
+
+  void _handleConnectionChanged() {
+    if (!mounted) return;
+    if (_currentStep == 1 && widget.daemonService.isConnected) {
+      widget.daemonService.setAudioMonitor(true);
     }
+  }
+
+  double _rmsToLevel(double rms) {
+    if (rms <= 1.0) return 0.0;
+    final db = 20 * (math.log(rms / 32768.0) / math.ln10);
+    return ((db + 60) / 60).clamp(0.0, 1.0).toDouble();
   }
 
   void _nextStep() {
@@ -189,6 +221,13 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget>
   }
 
   void _testSpeaker() {
+    if (!widget.daemonService.isConnected) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Daemon not connected')),
+      );
+      return;
+    }
+    widget.daemonService.playTestTone();
     setState(() => _isTestingSpeaker = true);
     _speakerTestTimer?.cancel();
     _speakerTestTimer = Timer(const Duration(milliseconds: 1500), () {
@@ -425,22 +464,37 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget>
                       ],
                     ),
                     const SizedBox(height: 10),
-                    RepaintBoundary(
-                      child: AnimatedBuilder(
-                        animation: _vuController,
-                        builder: (context, _) {
-                          final value = (_vuController.value * 0.7) + 0.15;
-                          return ClipRRect(
-                            borderRadius: BorderRadius.circular(4),
-                            child: LinearProgressIndicator(
-                              value: value,
-                              minHeight: 8,
-                              backgroundColor: scheme.surfaceContainerHighest,
-                              color: DaqiaoTheme.googleGreen,
+                    ClipRRect(
+                      borderRadius: BorderRadius.circular(4),
+                      child: LinearProgressIndicator(
+                        value: _micLevel,
+                        minHeight: 8,
+                        backgroundColor: scheme.surfaceContainerHighest,
+                        color: DaqiaoTheme.googleGreen,
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    ValueListenableBuilder<bool>(
+                      valueListenable: widget.daemonService.connection,
+                      builder: (context, connected, _) {
+                        if (!connected) {
+                          return Text(
+                            'Daemon not connected; calibration is unavailable.',
+                            style: theme.textTheme.labelSmall?.copyWith(
+                              color: scheme.error,
                             ),
                           );
-                        },
-                      ),
+                        }
+                        if (_audioIsVirtual) {
+                          return Text(
+                            'No microphone detected; level is simulated.',
+                            style: theme.textTheme.labelSmall?.copyWith(
+                              color: scheme.error,
+                            ),
+                          );
+                        }
+                        return const SizedBox.shrink();
+                      },
                     ),
                   ],
                 ),
@@ -619,7 +673,11 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget>
                 value: 'homeassistant',
                 child: Text('Home Assistant'),
               ),
-              DropdownMenuItem(value: 'mqtt', child: Text('MQTT')),
+              DropdownMenuItem(
+                value: 'mqtt',
+                enabled: false,
+                child: Text('MQTT (not implemented)'),
+              ),
             ],
             onChanged: (value) {
               if (value != null) {

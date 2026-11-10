@@ -31,7 +31,6 @@ impl Default for DaemonServerConfig {
 pub struct DaemonAudioConfig {
     #[serde(default = "default_capture_device")]
     pub capture_device: String,
-    #[allow(dead_code)]
     #[serde(default = "default_playback_device")]
     pub playback_device: String,
     #[serde(default = "default_sample_rate")]

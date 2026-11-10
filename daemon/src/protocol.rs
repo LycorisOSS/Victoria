@@ -68,6 +68,15 @@ pub enum DaemonEvent {
     AuthError { message: String },
     #[serde(rename = "pong")]
     Pong,
+    #[serde(rename = "audio_level")]
+    AudioLevel {
+        rms: f32,
+        noise_floor: f32,
+        #[serde(default)]
+        virtual_source: bool,
+    },
+    #[serde(rename = "test_tone_result")]
+    TestToneResult { success: bool },
     #[serde(rename = "media_status")]
     MediaStatus {
         #[serde(default)]
@@ -94,6 +103,8 @@ pub enum DaemonEvent {
     },
     #[serde(rename = "get_devices")]
     GetDevices,
+    #[serde(rename = "get_media_status")]
+    GetMediaStatus,
     #[serde(rename = "config_update")]
     ConfigUpdate {
         #[serde(default)]
@@ -198,6 +209,15 @@ pub enum BrainCommand {
     },
     #[serde(rename = "get_devices")]
     GetDevices,
+    #[serde(rename = "get_media_status")]
+    GetMediaStatus,
+    #[serde(rename = "audio_monitor")]
+    SetAudioMonitor {
+        #[serde(default)]
+        enabled: bool,
+    },
+    #[serde(rename = "play_test_tone")]
+    PlayTestTone,
     #[serde(rename = "config_update")]
     ConfigUpdate {
         #[serde(default)]
@@ -298,6 +318,43 @@ mod tests {
         let line = event.to_line().unwrap();
         assert!(line.contains("\"type\":\"auth_error\""));
         assert!(line.contains("\"message\":\"Unauthorized\""));
+    }
+
+    #[test]
+    fn test_audio_level_events() {
+        let level = DaemonEvent::AudioLevel {
+            rms: 123.4,
+            noise_floor: 10.0,
+            virtual_source: false,
+        };
+        let line = level.to_line().unwrap();
+        assert!(line.contains("\"type\":\"audio_level\""));
+        assert!(line.contains("\"virtual_source\":false"));
+
+        let result = DaemonEvent::TestToneResult { success: false };
+        assert!(result
+            .to_line()
+            .unwrap()
+            .contains("\"type\":\"test_tone_result\""));
+    }
+
+    #[test]
+    fn test_audio_and_media_commands() {
+        let cmd =
+            BrainCommand::from_line("{\"type\":\"audio_monitor\",\"enabled\":true}\n").unwrap();
+        assert!(matches!(
+            cmd,
+            BrainCommand::SetAudioMonitor { enabled: true }
+        ));
+
+        assert!(matches!(
+            BrainCommand::from_line("{\"type\":\"play_test_tone\"}\n").unwrap(),
+            BrainCommand::PlayTestTone
+        ));
+        assert!(matches!(
+            BrainCommand::from_line("{\"type\":\"get_media_status\"}\n").unwrap(),
+            BrainCommand::GetMediaStatus
+        ));
     }
 
     #[test]

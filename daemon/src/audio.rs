@@ -172,6 +172,54 @@ impl AudioDriver for AlsaAudioDriver {
     }
 }
 
+pub fn synthesize_test_tone(sample_rate: u32) -> Vec<i16> {
+    let note_length = 0.45f32;
+    let total = (sample_rate as f32 * note_length * 2.0) as usize;
+    let mut samples = Vec::with_capacity(total);
+    for index in 0..total {
+        let t = index as f32 / sample_rate as f32;
+        let (local_t, frequency) = if t < note_length {
+            (t, 880.0f32)
+        } else {
+            (t - note_length, 1174.66f32)
+        };
+        let envelope = if local_t < 0.02 {
+            local_t / 0.02
+        } else if local_t > note_length - 0.08 {
+            ((note_length - local_t) / 0.08).max(0.0)
+        } else {
+            1.0
+        };
+        let sample = (frequency * 2.0 * std::f32::consts::PI * local_t).sin() * envelope * 0.25;
+        samples.push((sample * i16::MAX as f32) as i16);
+    }
+    samples
+}
+
+pub fn play_test_tone(device: &str) -> bool {
+    let wav = encode_pcm_to_wav(&synthesize_test_tone(16000), 16000, 1);
+    match Command::new("aplay")
+        .args(["-q", "-D", device])
+        .stdin(Stdio::piped())
+        .stderr(Stdio::null())
+        .spawn()
+    {
+        Ok(mut child) => {
+            let mut wrote = true;
+            if let Some(mut stdin) = child.stdin.take() {
+                use std::io::Write;
+                wrote = stdin.write_all(&wav).is_ok();
+            }
+            let success = child.wait().map(|status| status.success()).unwrap_or(false);
+            wrote && success
+        }
+        Err(e) => {
+            println!("[WARN] Failed to play test tone on {}: {}", device, e);
+            false
+        }
+    }
+}
+
 pub fn encode_pcm_to_wav(samples: &[i16], sample_rate: u32, channels: u16) -> Vec<u8> {
     let byte_rate = sample_rate * channels as u32 * 2;
     let block_align = channels * 2;
@@ -250,6 +298,16 @@ pub fn detect_best_capture_device(preferred: &str, hints: &[String]) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn test_synthesize_test_tone() {
+        let samples = synthesize_test_tone(16000);
+        assert_eq!(samples.len(), 14400);
+        assert!(samples.iter().any(|sample| *sample != 0));
+        assert!(samples
+            .iter()
+            .all(|sample| (*sample as i32).abs() <= i16::MAX as i32));
+    }
 
     #[test]
     fn test_parse_asound_cards_with_hints() {

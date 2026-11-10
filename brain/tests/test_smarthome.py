@@ -13,7 +13,6 @@ from daqiao_brain.engine import AssistantEngine
 from daqiao_brain.llm import MultiProviderRouter, OllamaProvider
 from daqiao_brain.smarthome import (
     HomeAssistantClient,
-    MQTTClient,
     SmartHomeIntentParser,
     SmartHomeManager,
     UnconfiguredSmartHomeClient,
@@ -163,11 +162,6 @@ class TestSmartHome(unittest.TestCase):
 
             ok = self.client.set_state("light.bedroom", "on")
             self.assertTrue(ok)
-
-    def test_mqtt_client(self):
-        mqtt = MQTTClient(host="localhost", port=1883, topic_prefix="daqiao/home")
-        self.assertTrue(mqtt.is_configured)
-        self.assertEqual(mqtt.host, "localhost")
 
     def test_manager_execution_and_db_sync(self):
         intent = self.parser.parse("bật đèn phòng khách")

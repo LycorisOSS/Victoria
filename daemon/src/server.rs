@@ -3,6 +3,7 @@
 // SPDX-License-Identifier: Apache-2.0
 //
 
+use crate::audio;
 use crate::protocol::{BrainCommand, DaemonEvent};
 use base64::engine::general_purpose::STANDARD as BASE64_STANDARD;
 use base64::Engine;
@@ -20,16 +21,20 @@ pub struct IpcServer {
     auth_token: Option<String>,
     tx_events: broadcast::Sender<DaemonEvent>,
     is_playing: Arc<AtomicBool>,
+    audio_monitor: Arc<AtomicBool>,
+    playback_device: String,
 }
 
 impl IpcServer {
-    pub fn new(addr: SocketAddr, auth_token: Option<String>) -> Self {
+    pub fn new(addr: SocketAddr, auth_token: Option<String>, playback_device: String) -> Self {
         let (tx_events, _) = broadcast::channel(128);
         Self {
             addr,
             auth_token,
             tx_events,
             is_playing: Arc::new(AtomicBool::new(false)),
+            audio_monitor: Arc::new(AtomicBool::new(false)),
+            playback_device,
         }
     }
 
@@ -39,6 +44,10 @@ impl IpcServer {
 
     pub fn playback_state(&self) -> Arc<AtomicBool> {
         self.is_playing.clone()
+    }
+
+    pub fn audio_monitor(&self) -> Arc<AtomicBool> {
+        self.audio_monitor.clone()
     }
 
     pub async fn read_line_bounded<R: AsyncBufReadExt + Unpin>(
@@ -98,11 +107,20 @@ impl IpcServer {
             let tx_events = self.tx_events.clone();
             let is_playing = self.is_playing.clone();
             let auth_token = self.auth_token.clone();
+            let audio_monitor = self.audio_monitor.clone();
+            let playback_device = self.playback_device.clone();
 
             tokio::spawn(async move {
-                if let Err(e) =
-                    Self::handle_client(stream, &mut rx_events, tx_events, is_playing, auth_token)
-                        .await
+                if let Err(e) = Self::handle_client(
+                    stream,
+                    &mut rx_events,
+                    tx_events,
+                    is_playing,
+                    auth_token,
+                    audio_monitor,
+                    playback_device,
+                )
+                .await
                 {
                     eprintln!("[ERROR] Error handling client {}: {}", peer, e);
                 }
@@ -117,11 +135,14 @@ impl IpcServer {
         tx_events: broadcast::Sender<DaemonEvent>,
         is_playing: Arc<AtomicBool>,
         auth_token: Option<String>,
+        audio_monitor: Arc<AtomicBool>,
+        playback_device: String,
     ) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
         let (read_half, mut write_half) = stream.into_split();
         let mut reader = BufReader::new(read_half);
         let mut line_buf = String::new();
         let mut authenticated = auth_token.is_none();
+        let mut monitoring = false;
 
         // Handshake: Announce daemon ready
         let ready_msg = DaemonEvent::Ready {
@@ -270,6 +291,25 @@ impl IpcServer {
                             BrainCommand::GetDevices => {
                                 let _ = tx_events.send(DaemonEvent::GetDevices);
                             }
+                            BrainCommand::GetMediaStatus => {
+                                let _ = tx_events.send(DaemonEvent::GetMediaStatus);
+                            }
+                            BrainCommand::SetAudioMonitor { enabled } => {
+                                monitoring = enabled;
+                                audio_monitor.store(enabled, Ordering::Relaxed);
+                            }
+                            BrainCommand::PlayTestTone => {
+                                let device = playback_device.clone();
+                                let is_playing = is_playing.clone();
+                                let tx_events = tx_events.clone();
+                                let _ = tokio::task::spawn_blocking(move || {
+                                    is_playing.store(true, Ordering::SeqCst);
+                                    let success = audio::play_test_tone(&device);
+                                    is_playing.store(false, Ordering::SeqCst);
+                                    let _ = tx_events
+                                        .send(DaemonEvent::TestToneResult { success });
+                                });
+                            }
                             BrainCommand::ConfigUpdate {
                                 user_name,
                                 language,
@@ -344,6 +384,10 @@ impl IpcServer {
                     }
                 }
             }
+        }
+
+        if monitoring {
+            audio_monitor.store(false, Ordering::Relaxed);
         }
 
         Ok(())

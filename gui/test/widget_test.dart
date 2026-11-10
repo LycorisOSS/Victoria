@@ -80,6 +80,7 @@ void main() {
       (WidgetTester tester) async {
     final daemonService = DaemonService();
     daemonService.currentMedia = const MediaState(
+      isConfigured: true,
       isPlaying: true,
       title: 'Blinding Lights',
       artist: 'The Weeknd',
@@ -111,6 +112,7 @@ void main() {
       (WidgetTester tester) async {
     final daemonService = DaemonService();
     daemonService.currentMedia = const MediaState(
+      isConfigured: true,
       isPlaying: true,
       title: 'Starboy',
       artist: 'The Weeknd',
@@ -130,7 +132,7 @@ void main() {
     expect(find.text('Home'), findsOneWidget);
     expect(find.text('Search'), findsOneWidget);
     expect(find.text('Your Library'), findsOneWidget);
-    expect(find.text('Liked Songs'), findsOneWidget);
+    expect(find.text('Spotify session unavailable'), findsOneWidget);
 
     await tester.tap(find.byTooltip('Now Playing'));
     await tester.pump();
@@ -140,6 +142,46 @@ void main() {
     expect(find.text('The Weeknd'), findsOneWidget);
 
     daemonService.dispose();
+  });
+
+  testWidgets('Spotify shows a configure prompt when unconfigured',
+      (WidgetTester tester) async {
+    final daemonService = DaemonService();
+    daemonService.connection.value = true;
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: SpotifyCarThingActivity(
+          daemonService: daemonService,
+          onConfigure: () {},
+        ),
+      ),
+    );
+
+    expect(find.text('Spotify not configured'), findsOneWidget);
+    expect(find.text('Configure'), findsOneWidget);
+
+    daemonService.dispose();
+  });
+
+  test('Media progress advances while playing', () {
+    final receivedAt = DateTime(2026, 1, 1, 12, 0, 0);
+    final media = MediaState(
+      isConfigured: true,
+      isPlaying: true,
+      progressMs: 1000,
+      durationMs: 10000,
+      receivedAt: receivedAt,
+    );
+
+    expect(
+      media.progressAt(receivedAt.add(const Duration(seconds: 3))),
+      4000,
+    );
+    expect(
+      media.progressAt(receivedAt.add(const Duration(seconds: 30))),
+      10000,
+    );
   });
 
   test('Daemon config resolves host, port, and auth token', () {

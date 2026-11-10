@@ -72,13 +72,10 @@ dimensions = "480,480"
 orientation = 0
 
 [smarthome]
-# Smart home integration mode: "homeassistant" or "mqtt"
+# Smart home integration mode ("mqtt" is not implemented)
 provider = "homeassistant"
 ha_url = "http://localhost:8123"
 ha_token = ""                      # Home Assistant Long-Lived Access Token
-mqtt_host = "localhost"
-mqtt_port = 1883
-mqtt_topic_prefix = "daqiao/home"
 
 [spotify]
 # Spotify Connect & Web API integration

@@ -6,7 +6,6 @@
 from .client import (
     BaseSmartHomeClient,
     HomeAssistantClient,
-    MQTTClient,
     UnconfiguredSmartHomeClient,
 )
 from .device import Device, DeviceType
@@ -18,7 +17,6 @@ __all__ = [
     "DeviceType",
     "BaseSmartHomeClient",
     "HomeAssistantClient",
-    "MQTTClient",
     "UnconfiguredSmartHomeClient",
     "SmartHomeIntent",
     "SmartHomeIntentParser",

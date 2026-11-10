@@ -36,6 +36,12 @@ class DaemonService {
   final _languageController = StreamController<String>.broadcast();
   Stream<String> get languageEvents => _languageController.stream;
 
+  final _audioLevelController = StreamController<AudioLevel>.broadcast();
+  Stream<AudioLevel> get audioLevels => _audioLevelController.stream;
+
+  final _testToneController = StreamController<bool>.broadcast();
+  Stream<bool> get testToneResults => _testToneController.stream;
+
   final _configResponseController =
       StreamController<Map<String, dynamic>>.broadcast();
   Stream<Map<String, dynamic>> get configResponses =>
@@ -153,6 +159,8 @@ class DaemonService {
     _mediaController.close();
     _deviceController.close();
     _languageController.close();
+    _audioLevelController.close();
+    _testToneController.close();
     _configResponseController.close();
     _oauthPromptController.close();
     _oauthSuccessController.close();
@@ -183,6 +191,7 @@ class DaemonService {
       });
       socket.writeln(hello);
       socket.writeln(jsonEncode({'type': 'get_devices'}));
+      socket.writeln(jsonEncode({'type': 'get_media_status'}));
 
       socket
           .cast<List<int>>()
@@ -280,6 +289,19 @@ class DaemonService {
           }
           break;
 
+        case 'audio_level':
+          _audioLevelController.add(
+            AudioLevel(
+              rms: (json['rms'] as num?)?.toDouble() ?? 0.0,
+              virtualSource: json['virtual_source'] as bool? ?? false,
+            ),
+          );
+          break;
+
+        case 'test_tone_result':
+          _testToneController.add(json['success'] as bool? ?? false);
+          break;
+
         case 'device_list':
           final rawDevices = json['devices'];
           if (rawDevices is List) {
@@ -365,7 +387,24 @@ class DaemonService {
     }
   }
 
+  void setAudioMonitor(bool enabled) {
+    if (_socket != null && _isConnected) {
+      final cmd = jsonEncode({
+        'type': 'audio_monitor',
+        'enabled': enabled,
+      });
+      _socket!.writeln(cmd);
+    }
+  }
+
+  void playTestTone() {
+    if (_socket != null && _isConnected) {
+      _socket!.writeln(jsonEncode({'type': 'play_test_tone'}));
+    }
+  }
+
   void togglePlayback() {
+    if (!currentMedia.isConfigured) return;
     final nextPlaying = !currentMedia.isPlaying;
     currentMedia = MediaState(
       isConfigured: currentMedia.isConfigured,
@@ -374,6 +413,7 @@ class DaemonService {
       artist: currentMedia.artist,
       album: currentMedia.album,
       albumArtUrl: currentMedia.albumArtUrl,
+      trackId: currentMedia.trackId,
       progressMs: currentMedia.progressAt(DateTime.now()),
       durationMs: currentMedia.durationMs,
       volumePercent: currentMedia.volumePercent,

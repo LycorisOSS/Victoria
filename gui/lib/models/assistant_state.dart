@@ -22,6 +22,13 @@ class AssistantEvent {
   });
 }
 
+class AudioLevel {
+  final double rms;
+  final bool virtualSource;
+
+  const AudioLevel({required this.rms, this.virtualSource = false});
+}
+
 class MediaState {
   final bool isConfigured;
   final bool isPlaying;
@@ -29,6 +36,7 @@ class MediaState {
   final String artist;
   final String album;
   final String? albumArtUrl;
+  final String? trackId;
   final int progressMs;
   final int durationMs;
   final int volumePercent;
@@ -37,12 +45,13 @@ class MediaState {
   final DateTime? receivedAt;
 
   const MediaState({
-    this.isConfigured = true,
+    this.isConfigured = false,
     this.isPlaying = false,
     this.title = 'No Media Playing',
     this.artist = 'Daqiao Assistant',
     this.album = '',
     this.albumArtUrl,
+    this.trackId,
     this.progressMs = 0,
     this.durationMs = 180000,
     this.volumePercent = 50,
@@ -70,6 +79,7 @@ class MediaState {
       artist: track?['artist'] as String? ?? 'Spotify',
       album: track?['album'] as String? ?? '',
       albumArtUrl: track?['album_art_url'] as String?,
+      trackId: track?['id'] as String?,
       progressMs: json['progress_ms'] as int? ?? 0,
       durationMs: track?['duration_ms'] as int? ?? 180000,
       volumePercent: json['volume_percent'] as int? ?? 50,

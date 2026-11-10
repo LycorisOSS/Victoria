@@ -116,6 +116,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
     let capture_device = audio_cfg.capture_device;
     let sample_rate = audio_cfg.sample_rate;
     let device_hints = audio_cfg.device_hints.clone();
+    let playback_device = audio_cfg.playback_device.clone();
 
     let preamble_frames = if audio_cfg.preamble_ms > 0 {
         ((audio_cfg.preamble_ms as u32 * sample_rate) / (512 * 1000)).max(1) as usize
@@ -124,9 +125,10 @@ async fn main() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
     };
 
     let addr: SocketAddr = format!("{}:{}", host, port).parse()?;
-    let server = IpcServer::new(addr, auth_token);
+    let server = IpcServer::new(addr, auth_token, playback_device);
     let event_tx = server.event_sender();
     let is_playing = server.playback_state();
+    let audio_monitor = server.audio_monitor();
 
     let test_query = cli.test_query;
     let event_tx_clone = event_tx.clone();
@@ -174,6 +176,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
         let mut interval = tokio::time::interval(Duration::from_millis(32));
         let mut utterance_samples: Vec<i16> = Vec::new();
         let mut preroll_buffer: VecDeque<Vec<i16>> = VecDeque::with_capacity(preamble_frames + 1);
+        let mut level_counter: usize = 0;
 
         loop {
             interval.tick().await;
@@ -201,6 +204,17 @@ async fn main() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
 
             if let Some(samples) = frame {
                 let res = trigger.process_frame(&samples);
+
+                if audio_monitor.load(Ordering::Relaxed) {
+                    level_counter = level_counter.wrapping_add(1);
+                    if level_counter % 4 == 0 {
+                        let _ = event_tx_clone.send(DaemonEvent::AudioLevel {
+                            rms: res.rms,
+                            noise_floor: res.noise_floor,
+                            virtual_source: alsa.is_none(),
+                        });
+                    }
+                }
 
                 if res.started {
                     println!(

@@ -14,7 +14,7 @@ class WeatherService {
 
   WeatherData? get cachedWeather => _cachedWeather;
 
-  Future<WeatherData> fetchWeather({
+  Future<WeatherData?> fetchWeather({
     double latitude = 21.0285,
     double longitude = 105.8542,
   }) async {
@@ -34,23 +34,28 @@ class WeatherService {
       final response = await request.close().timeout(const Duration(seconds: 10));
 
       if (response.statusCode != 200) {
-        return _fallbackWeather();
+        return _cachedWeather;
       }
 
       final body = await response.transform(utf8.decoder).join();
       final json = jsonDecode(body) as Map<String, dynamic>;
       final current = json['current'] as Map<String, dynamic>?;
       if (current == null) {
-        return _fallbackWeather();
+        return _cachedWeather;
+      }
+
+      final code = (current['weather_code'] as num?)?.toInt();
+      final temperature = (current['temperature_2m'] as num?)?.toDouble();
+      if (code == null || temperature == null) {
+        return _cachedWeather;
       }
 
       final daily = json['daily'] as Map<String, dynamic>?;
-      final code = (current['weather_code'] as num?)?.toInt() ?? 0;
 
       final data = WeatherData(
         condition: conditionFromWmo(code),
         weatherCode: code,
-        temperatureC: (current['temperature_2m'] as num?)?.toDouble() ?? 25.0,
+        temperatureC: temperature,
         tempMaxC: _firstDouble(daily?['temperature_2m_max']),
         tempMinC: _firstDouble(daily?['temperature_2m_min']),
         sunrise: _firstDateTime(daily?['sunrise']),
@@ -62,26 +67,8 @@ class WeatherService {
       _cachedWeather = data;
       return data;
     } catch (_) {
-      return _fallbackWeather();
+      return _cachedWeather;
     }
-  }
-
-  WeatherData _fallbackWeather() {
-    if (_cachedWeather != null) {
-      return _cachedWeather!;
-    }
-    final now = DateTime.now();
-    return WeatherData(
-      condition: WeatherCondition.sunny,
-      weatherCode: 0,
-      temperatureC: 26.0,
-      tempMaxC: 30.0,
-      tempMinC: 22.0,
-      sunrise: DateTime(now.year, now.month, now.day, 6, 0),
-      sunset: DateTime(now.year, now.month, now.day, 18, 0),
-      utcOffsetSeconds: null,
-      fetchedAt: now,
-    );
   }
 
   static double? _firstDouble(dynamic list) {

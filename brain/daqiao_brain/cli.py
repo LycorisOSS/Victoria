@@ -5,6 +5,7 @@
 
 import argparse
 import gc
+import logging
 import os
 import sys
 import time
@@ -23,7 +24,6 @@ from .llm import (
 )
 from .smarthome import (
     HomeAssistantClient,
-    MQTTClient,
     SmartHomeManager,
     UnconfiguredSmartHomeClient,
 )
@@ -124,21 +124,13 @@ def build_providers_for_engine(
     ha_url = (config.smarthome.ha_url if config else "") or os.environ.get(
         "HASS_URL", "http://localhost:8123"
     )
-    mqtt_host = (config.smarthome.mqtt_host if config else "") or os.environ.get(
-        "MQTT_HOST", ""
-    )
-
     if config and config.smarthome.provider == "homeassistant" and ha_token:
         sh_client = HomeAssistantClient(base_url=ha_url, token=ha_token)
-    elif config and config.smarthome.provider == "mqtt" and mqtt_host:
-        sh_client = MQTTClient(
-            host=mqtt_host,
-            port=config.smarthome.mqtt_port if config else 1883,
-            topic_prefix=config.smarthome.mqtt_topic_prefix
-            if config
-            else "daqiao/home",
-        )
     else:
+        if config and config.smarthome.provider == "mqtt":
+            logging.getLogger(__name__).warning(
+                "MQTT smart home provider is not implemented; configure Home Assistant instead"
+            )
         sh_client = UnconfiguredSmartHomeClient()
     sh_manager = SmartHomeManager(client=sh_client, db=db)
 

@@ -95,17 +95,28 @@ class DaemonClient:
                 pass
 
     def _send_device_list(self) -> None:
-        manager = getattr(self.engine, "smarthome_manager", None)
-        if manager is None:
+        db = getattr(self.engine, "db", None)
+        if db is None:
             return
         try:
-            devices = [device.to_dict() for device in manager.list_devices()]
+            devices = db.list_devices()
         except Exception:
             logger.warning(
                 "Failed to list smart home devices for GUI sync", exc_info=True
             )
             return
         self._send_message(IPCMessage("device_list", {"devices": devices}))
+
+    def _send_media_status(self) -> None:
+        client = getattr(self.engine, "spotify_client", None)
+        if client is None:
+            return
+        try:
+            state = client.get_playback_state()
+        except Exception:
+            logger.warning("Failed to read Spotify playback state", exc_info=True)
+            return
+        self._send_message(IPCMessage("media_status", state.to_dict()))
 
     MAX_LINE_LENGTH = 5 * 1024 * 1024
 
@@ -140,6 +151,8 @@ class DaemonClient:
                 self._process_and_reply(query)
         elif msg.msg_type == "get_devices":
             self._send_device_list()
+        elif msg.msg_type == "get_media_status":
+            threading.Thread(target=self._send_media_status, daemon=True).start()
         elif msg.msg_type == "utterance_audio":
             b64_data = msg.payload.get("data_base64", "")
             if b64_data and self.stt_engine:
@@ -171,6 +184,7 @@ class DaemonClient:
                     )
                 )
                 self._send_device_list()
+                self._send_media_status()
         elif msg.msg_type == "start_oauth":
             provider = msg.payload.get("provider", "google")
             if provider == "google":
@@ -251,9 +265,7 @@ class DaemonClient:
                 },
             )
         )
-        if hasattr(self.engine, "spotify_client") and self.engine.spotify_client:
-            state = self.engine.spotify_client.get_playback_state()
-            self._send_message(IPCMessage("media_status", state.to_dict()))
+        self._send_media_status()
         self._send_device_list()
         if self.tts_engine:
             threading.Thread(

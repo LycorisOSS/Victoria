@@ -140,6 +140,12 @@ class _AssistantScreenState extends State<AssistantScreen> {
             SpotifyCarThingActivity(
           daemonService: widget.daemonService,
           startInPlayer: startInPlayer,
+          onConfigure: () {
+            Navigator.of(context).pop();
+            if (mounted) {
+              setState(() => _showSetupWizard = true);
+            }
+          },
         ),
         transitionsBuilder: (context, animation, secondaryAnimation, child) {
           const begin = Offset(0.0, 1.0);
