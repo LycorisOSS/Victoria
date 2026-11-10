@@ -136,6 +136,10 @@ For headless Spotify Connect streaming outputting to your connected speaker:
 librespot --name "Daqiao Speaker" --backend alsa --device default
 ```
 
+Playback control requires a user refresh token with the `user-read-playback-state`,
+`user-modify-playback-state`, `user-library-read`, `user-library-modify`, and
+`playlist-read-private` scopes. Client credentials alone cannot access user playback.
+
 ## 9. Modular Speaker & Audio Hardware Configuration
 
 Daqiao supports generic USB audio devices, conference speakerphones (eMeet Luna, Jabra Speak, Anker PowerConf), and Raspberry Pi microphone HATs (Seeed ReSpeaker):

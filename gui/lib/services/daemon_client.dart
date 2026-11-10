@@ -387,6 +387,12 @@ class DaemonService {
     }
   }
 
+  void requestMediaStatus() {
+    if (_socket != null && _isConnected) {
+      _socket!.writeln(jsonEncode({'type': 'get_media_status'}));
+    }
+  }
+
   void setAudioMonitor(bool enabled) {
     if (_socket != null && _isConnected) {
       final cmd = jsonEncode({

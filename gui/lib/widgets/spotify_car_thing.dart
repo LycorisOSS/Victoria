@@ -85,6 +85,7 @@ class _SpotifyCarThingActivityState extends State<SpotifyCarThingActivity> {
   late MediaState _media;
   StreamSubscription<MediaState>? _mediaSubscription;
   Timer? _progressTimer;
+  Timer? _tokenRefreshTimer;
   bool _isLiked = false;
   final Set<String> _followedPlaylistIds = {};
 
@@ -98,6 +99,13 @@ class _SpotifyCarThingActivityState extends State<SpotifyCarThingActivity> {
     super.initState();
     _media = widget.daemonService.currentMedia;
     _activePlaylists = [];
+
+    widget.daemonService.requestMediaStatus();
+    _tokenRefreshTimer = Timer.periodic(const Duration(minutes: 25), (_) {
+      if (mounted) {
+        widget.daemonService.requestMediaStatus();
+      }
+    });
 
     if (widget.startInPlayer) {
       _currentModal = _CarThingModal.player;
@@ -157,6 +165,7 @@ class _SpotifyCarThingActivityState extends State<SpotifyCarThingActivity> {
   @override
   void dispose() {
     _progressTimer?.cancel();
+    _tokenRefreshTimer?.cancel();
     _mediaSubscription?.cancel();
     _searchController.dispose();
     _api.dispose();
@@ -665,7 +674,10 @@ class _SpotifyCarThingActivityState extends State<SpotifyCarThingActivity> {
             const SizedBox(height: 16),
             if (token.isNotEmpty)
               OutlinedButton(
-                onPressed: () => _loadSpotifyPlaylists(token),
+                onPressed: () {
+                  widget.daemonService.requestMediaStatus();
+                  _loadSpotifyPlaylists(token);
+                },
                 child: const Text('Retry'),
               )
             else if (widget.onConfigure != null)

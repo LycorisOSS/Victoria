@@ -150,7 +150,6 @@ def build_providers_for_engine(
     has_spotify_creds = bool(
         spotify_token
         or (spotify_refresh_token and spotify_client_id and spotify_client_secret)
-        or (spotify_client_id and spotify_client_secret)
     )
 
     if has_spotify_creds:
