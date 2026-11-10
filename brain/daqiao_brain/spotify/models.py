@@ -35,8 +35,8 @@ class PlaybackState:
     is_playing: bool = False
     current_track: Optional[Track] = None
     progress_ms: int = 0
-    volume_percent: int = 70
-    device_name: str = "Daqiao Speaker"
+    volume_percent: int = 0
+    device_name: str = ""
     access_token: str = ""
 
     def to_dict(self) -> Dict[str, Any]:

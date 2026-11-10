@@ -326,11 +326,14 @@ class SpotifyWebClient(BaseSpotifyClient):
             duration_ms=item.get("duration_ms", 0),
             uri=item.get("uri", ""),
         )
+        device = data.get("device") or {}
         return PlaybackState(
             is_configured=True,
             is_playing=data.get("is_playing", False),
             current_track=track,
             progress_ms=data.get("progress_ms", 0),
+            volume_percent=int(device.get("volume_percent") or 0),
+            device_name=str(device.get("name") or ""),
             access_token=self.access_token,
         )
 
