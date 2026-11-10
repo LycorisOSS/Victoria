@@ -17,7 +17,21 @@ class DaemonConnectionSettings {
   });
 }
 
-DaemonConnectionSettings loadDaemonConnectionSettings({String? configPath}) {
+class WeatherSettings {
+  final double latitude;
+  final double longitude;
+  final String units;
+
+  const WeatherSettings({
+    this.latitude = 21.0285,
+    this.longitude = 105.8542,
+    this.units = 'metric',
+  });
+
+  String get temperatureUnit => units == 'imperial' ? '°F' : '°C';
+}
+
+List<String>? _readConfigLines({String? configPath}) {
   final home = Platform.environment['HOME'] ?? '';
   final candidates = <String>[
     if (configPath != null && configPath.isNotEmpty) configPath,
@@ -30,12 +44,68 @@ DaemonConnectionSettings loadDaemonConnectionSettings({String? configPath}) {
     final file = File(path);
     if (!file.existsSync()) continue;
     try {
-      return parseDaemonConfigLines(file.readAsLinesSync());
+      return file.readAsLinesSync();
     } catch (_) {
-      return const DaemonConnectionSettings();
+      return null;
     }
   }
-  return const DaemonConnectionSettings();
+  return null;
+}
+
+DaemonConnectionSettings loadDaemonConnectionSettings({String? configPath}) {
+  final lines = _readConfigLines(configPath: configPath);
+  if (lines == null) return const DaemonConnectionSettings();
+  return parseDaemonConfigLines(lines);
+}
+
+WeatherSettings loadWeatherSettings({String? configPath}) {
+  final lines = _readConfigLines(configPath: configPath);
+  if (lines == null) return const WeatherSettings();
+  return parseWeatherConfigLines(lines);
+}
+
+WeatherSettings parseWeatherConfigLines(List<String> lines) {
+  var latitude = 21.0285;
+  var longitude = 105.8542;
+  var units = 'metric';
+  var inWeatherSection = false;
+
+  for (final rawLine in lines) {
+    final line = rawLine.trim();
+    if (line.isEmpty || line.startsWith('#')) continue;
+    if (line.startsWith('[')) {
+      final end = line.indexOf(']');
+      final section = end > 0 ? line.substring(0, end + 1) : line;
+      inWeatherSection = section == '[weather]';
+      continue;
+    }
+    if (!inWeatherSection) continue;
+
+    final entry = _parseTomlEntry(line);
+    if (entry == null) continue;
+
+    switch (entry.key) {
+      case 'latitude':
+        final value = double.tryParse(entry.value);
+        if (value != null) latitude = value;
+        break;
+      case 'longitude':
+        final value = double.tryParse(entry.value);
+        if (value != null) longitude = value;
+        break;
+      case 'units':
+      case 'unit':
+        final value = entry.value.toLowerCase();
+        if (value == 'metric' || value == 'imperial') units = value;
+        break;
+    }
+  }
+
+  return WeatherSettings(
+    latitude: latitude,
+    longitude: longitude,
+    units: units,
+  );
 }
 
 DaemonConnectionSettings parseDaemonConfigLines(List<String> lines) {

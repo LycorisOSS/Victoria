@@ -7,6 +7,17 @@ from dataclasses import dataclass, field
 from enum import Enum
 from typing import Any, Dict
 
+SUPPORTED_DEVICE_DOMAINS = {
+    "light",
+    "switch",
+    "climate",
+    "fan",
+    "lock",
+    "sensor",
+    "cover",
+    "media_player",
+}
+
 
 class DeviceType(str, Enum):
     LIGHT = "light"

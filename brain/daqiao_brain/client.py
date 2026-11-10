@@ -15,6 +15,7 @@ from .config import AppConfig
 from .engine import AssistantEngine
 from .i18n import t
 from .protocol import IPCMessage
+from .smarthome.live import HomeAssistantLiveClient, device_payload
 from .speech import BaseSTTEngine, BaseTTSEngine
 from .timers import AlarmScheduler
 
@@ -54,6 +55,29 @@ class DaemonClient:
             AlarmScheduler(db=db, on_due=self._on_alarm_due) if db else None
         )
 
+        self._ha_live: Optional[HomeAssistantLiveClient] = self._build_ha_live()
+
+    def _build_ha_live(self) -> Optional[HomeAssistantLiveClient]:
+        if (
+            self.config
+            and self.config.smarthome.provider == "homeassistant"
+            and self.config.smarthome.ha_token
+        ):
+            return HomeAssistantLiveClient(
+                base_url=self.config.smarthome.ha_url,
+                token=self.config.smarthome.ha_token,
+                on_state=self._on_ha_state,
+                on_connected=self._on_ha_connected,
+            )
+        return None
+
+    def _restart_ha_live(self) -> None:
+        if self._ha_live:
+            self._ha_live.stop()
+        self._ha_live = self._build_ha_live()
+        if self._ha_live and self._sock is not None:
+            self._ha_live.start()
+
     def start(self, auto_reconnect: bool = True) -> None:
         self._running = True
         self._thread = threading.Thread(
@@ -65,6 +89,8 @@ class DaemonClient:
         self._running = False
         if self._alarm_scheduler:
             self._alarm_scheduler.stop()
+        if self._ha_live:
+            self._ha_live.stop()
         if self._sock:
             try:
                 self._sock.close()
@@ -84,6 +110,8 @@ class DaemonClient:
                 self._send_timers()
                 if self._alarm_scheduler:
                     self._alarm_scheduler.start()
+                if self._ha_live:
+                    self._ha_live.start()
                 self._read_stream(self._sock)
             except (ConnectionRefusedError, OSError):
                 if not auto_reconnect or not self._running:
@@ -118,6 +146,76 @@ class DaemonClient:
             )
             return
         self._send_message(IPCMessage("device_list", {"devices": devices}))
+
+    def _on_ha_state(
+        self, entity_id: str, state: str, attributes: Dict[str, Any]
+    ) -> None:
+        db = getattr(self.engine, "db", None)
+        if db is None:
+            return
+        payload = device_payload(entity_id, state, attributes)
+        if payload is None:
+            return
+
+        existed = db.get_device(entity_id) is not None
+        try:
+            db.upsert_device(
+                device_id=payload["id"],
+                name=payload["name"],
+                device_type=payload["device_type"],
+                state=payload["state"],
+                room=payload["room"],
+                attributes=payload["attributes"],
+            )
+        except Exception:
+            logger.warning(
+                "Failed to persist Home Assistant state for %s",
+                entity_id,
+                exc_info=True,
+            )
+            return
+
+        if existed:
+            self._send_message(
+                IPCMessage(
+                    "device_state_changed",
+                    {"id": entity_id, "state": payload["state"]},
+                )
+            )
+        else:
+            self._send_device_list()
+
+    def _on_ha_connected(self) -> None:
+        threading.Thread(target=self._sync_ha_devices, daemon=True).start()
+
+    def _sync_ha_devices(self) -> None:
+        manager = getattr(self.engine, "smarthome_manager", None)
+        db = getattr(self.engine, "db", None)
+        if manager is None or db is None:
+            return
+        try:
+            devices = manager.list_devices()
+        except Exception:
+            logger.warning("Failed to sync Home Assistant devices", exc_info=True)
+            return
+
+        for device in devices:
+            try:
+                db.upsert_device(
+                    device_id=device.id,
+                    name=device.name,
+                    device_type=str(device.device_type),
+                    state=device.state,
+                    room=device.room,
+                    attributes=device.attributes,
+                )
+            except Exception:
+                logger.warning(
+                    "Failed to persist Home Assistant device %s",
+                    device.id,
+                    exc_info=True,
+                )
+        self._send_device_list()
 
     def _send_timers(self) -> None:
         db = getattr(self.engine, "db", None)
@@ -207,6 +305,7 @@ class DaemonClient:
                 from .cli import reload_engine_providers
 
                 reload_engine_providers(self.engine, self.config)
+                self._restart_ha_live()
                 self._send_message(
                     IPCMessage(
                         "config_response",

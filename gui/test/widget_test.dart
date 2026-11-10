@@ -202,6 +202,24 @@ void main() {
     expect(settings.authToken, 'shared-secret');
   });
 
+  test('Weather config resolves location and units', () {
+    final settings = parseWeatherConfigLines([
+      '[weather]',
+      'latitude = 10.75',
+      'longitude = 106.25',
+      'units = "imperial"',
+    ]);
+
+    expect(settings.latitude, 10.75);
+    expect(settings.longitude, 106.25);
+    expect(settings.temperatureUnit, '°F');
+  });
+
+  test('Weather config keeps metric defaults', () {
+    final settings = parseWeatherConfigLines(['[daemon]', 'port = 48123']);
+    expect(settings.temperatureUnit, '°C');
+  });
+
   test('Daemon config keeps defaults for empty or invalid values', () {
     final settings = parseDaemonConfigLines([
       '[daemon]',

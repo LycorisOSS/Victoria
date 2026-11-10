@@ -275,6 +275,23 @@ class TestDaqiaoBrain(unittest.TestCase):
         self.assertFalse(res["success"])
         self.assertIn("No Google Client ID", res["error"])
 
+    def test_weather_config_round_trip(self):
+        from daqiao_brain.config import AppConfig
+
+        cfg = AppConfig.from_dict(
+            {
+                "weather": {
+                    "latitude": 10.5,
+                    "longitude": 106.25,
+                    "units": "imperial",
+                }
+            }
+        )
+        self.assertAlmostEqual(cfg.weather.latitude, 10.5)
+        self.assertAlmostEqual(cfg.weather.longitude, 106.25)
+        self.assertEqual(cfg.weather.units, "imperial")
+        self.assertIn("[weather]", cfg.to_toml())
+
     def test_daemon_client_config_update_message(self):
         from daqiao_brain.client import DaemonClient
 

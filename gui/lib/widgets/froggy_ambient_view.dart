@@ -38,7 +38,7 @@ class _FroggyAmbientViewState extends State<FroggyAmbientView>
   @override
   void initState() {
     super.initState();
-    _weatherService = widget.weatherService ?? WeatherService();
+    _weatherService = widget.weatherService ?? WeatherService.fromConfig();
     _loadInitialWeather();
 
     _bounceController = AnimationController(
@@ -118,6 +118,19 @@ class _FroggyAmbientViewState extends State<FroggyAmbientView>
     final media = MediaQuery.of(context);
     final longest = (media.size.longestSide * media.devicePixelRatio).round();
     return min(max(longest, 640), 1280);
+  }
+
+  String _weatherText() {
+    final weather = _weather;
+    if (weather == null) return '';
+
+    final unit = _weatherService.temperatureUnit;
+    final current = weather.temperatureC.round();
+    final high = weather.tempMaxC?.round();
+    final low = weather.tempMinC?.round();
+    final range =
+        high != null && low != null ? ' · $high°/$low°' : '';
+    return '$current$unit • ${weather.description}$range';
   }
 
   IconData _weatherIcon(WeatherCondition condition) {
@@ -272,7 +285,7 @@ class _FroggyAmbientViewState extends State<FroggyAmbientView>
                     ),
                     const SizedBox(width: 6),
                     Text(
-                      '${_weather!.temperatureC.round()}°C • ${_weather!.description}',
+                      _weatherText(),
                       style: const TextStyle(
                         color: Colors.white,
                         fontSize: 13,

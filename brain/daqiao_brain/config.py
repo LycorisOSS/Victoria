@@ -30,6 +30,13 @@ DEFAULT_DEVICE_HINTS = [
 ]
 
 
+def _safe_float(value: Any, default: float) -> float:
+    try:
+        return float(value)
+    except (TypeError, ValueError):
+        return default
+
+
 @dataclass
 class DaemonConfig:
     host: str = "127.0.0.1"
@@ -97,6 +104,13 @@ class GuiConfig:
 
 
 @dataclass
+class WeatherConfig:
+    latitude: float = 21.0285
+    longitude: float = 105.8542
+    units: str = "metric"
+
+
+@dataclass
 class SpeechConfig:
     stt_engine: str = "faster_whisper"
     stt_model_path: str = ""
@@ -107,12 +121,9 @@ class SpeechConfig:
 
 @dataclass
 class SmartHomeConfig:
-    provider: str = "homeassistant"  # "homeassistant", "mqtt"
+    provider: str = "homeassistant"  # MQTT is not implemented
     ha_url: str = "http://localhost:8123"
     ha_token: str = ""
-    mqtt_host: str = "localhost"
-    mqtt_port: int = 1883
-    mqtt_topic_prefix: str = "daqiao/home"
 
 
 @dataclass
@@ -138,6 +149,7 @@ class AppConfig:
     brain: BrainConfig = field(default_factory=BrainConfig)
     providers: ProvidersConfig = field(default_factory=ProvidersConfig)
     gui: GuiConfig = field(default_factory=GuiConfig)
+    weather: WeatherConfig = field(default_factory=WeatherConfig)
     speech: SpeechConfig = field(default_factory=SpeechConfig)
     smarthome: SmartHomeConfig = field(default_factory=SmartHomeConfig)
     spotify: SpotifyConfig = field(default_factory=SpotifyConfig)
@@ -187,6 +199,7 @@ class AppConfig:
         brain_data = data.get("brain", {})
         providers_data = data.get("providers", {})
         gui_data = data.get("gui", {})
+        weather_data = data.get("weather", {})
         speech_data = data.get("speech", {})
         smarthome_data = data.get("smarthome", {})
         spotify_data = data.get("spotify", {})
@@ -203,6 +216,10 @@ class AppConfig:
             or os.environ.get("DAQIAO_LANGUAGE")
             or "vi"
         )
+
+        weather_units = str(weather_data.get("units", "metric")).lower()
+        if weather_units not in ("metric", "imperial"):
+            weather_units = "metric"
 
         return cls(
             daemon=DaemonConfig(
@@ -255,6 +272,11 @@ class AppConfig:
                 dimensions=gui_data.get("dimensions", "480,480"),
                 orientation=gui_data.get("orientation", 0),
             ),
+            weather=WeatherConfig(
+                latitude=_safe_float(weather_data.get("latitude"), 21.0285),
+                longitude=_safe_float(weather_data.get("longitude"), 105.8542),
+                units=weather_units,
+            ),
             speech=SpeechConfig(
                 stt_engine=speech_data.get("stt_engine", "faster_whisper"),
                 stt_model_path=speech_data.get("stt_model_path", ""),
@@ -266,11 +288,6 @@ class AppConfig:
                 provider=smarthome_data.get("provider", "homeassistant"),
                 ha_url=smarthome_data.get("ha_url", "http://localhost:8123"),
                 ha_token=smarthome_data.get("ha_token", ""),
-                mqtt_host=smarthome_data.get("mqtt_host", "localhost"),
-                mqtt_port=int(smarthome_data.get("mqtt_port", 1883)),
-                mqtt_topic_prefix=smarthome_data.get(
-                    "mqtt_topic_prefix", "daqiao/home"
-                ),
             ),
             spotify=SpotifyConfig(
                 client_id=spotify_data.get("client_id", ""),
@@ -378,6 +395,11 @@ class AppConfig:
             f'dimensions = "{self.gui.dimensions}"',
             f"orientation = {self.gui.orientation}",
             "",
+            "[weather]",
+            f"latitude = {self.weather.latitude}",
+            f"longitude = {self.weather.longitude}",
+            f'units = "{self.weather.units}"',
+            "",
             "[speech]",
             f'stt_engine = "{self.speech.stt_engine}"',
             f'stt_model_path = "{self.speech.stt_model_path}"',
@@ -389,9 +411,6 @@ class AppConfig:
             f'provider = "{self.smarthome.provider}"',
             f'ha_url = "{self.smarthome.ha_url}"',
             f'ha_token = "{self.smarthome.ha_token}"',
-            f'mqtt_host = "{self.smarthome.mqtt_host}"',
-            f"mqtt_port = {self.smarthome.mqtt_port}",
-            f'mqtt_topic_prefix = "{self.smarthome.mqtt_topic_prefix}"',
             "",
             "[spotify]",
             f'client_id = "{self.spotify.client_id}"',

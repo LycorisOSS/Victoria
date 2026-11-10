@@ -10,7 +10,7 @@ import urllib.request
 from abc import ABC, abstractmethod
 from typing import Any, Dict, List, Optional
 
-from .device import Device
+from .device import SUPPORTED_DEVICE_DOMAINS, Device
 
 logger = logging.getLogger(__name__)
 
@@ -101,6 +101,8 @@ class HomeAssistantClient(BaseSmartHomeClient):
         for item in data:
             entity_id = item.get("entity_id", "")
             domain = entity_id.split(".")[0] if "." in entity_id else "switch"
+            if domain not in SUPPORTED_DEVICE_DOMAINS:
+                continue
             attrs = item.get("attributes", {})
             friendly_name = attrs.get("friendly_name", entity_id)
             devices.append(

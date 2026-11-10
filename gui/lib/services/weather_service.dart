@@ -3,21 +3,38 @@ import 'dart:convert';
 import 'dart:io';
 
 import '../models/weather_data.dart';
+import 'daemon_config.dart';
 
 class WeatherService {
   final HttpClient _httpClient;
+  final double latitude;
+  final double longitude;
+  final String units;
   WeatherData? _cachedWeather;
 
-  WeatherService({HttpClient? client}) : _httpClient = client ?? HttpClient() {
+  WeatherService({
+    HttpClient? client,
+    this.latitude = 21.0285,
+    this.longitude = 105.8542,
+    this.units = 'metric',
+  }) : _httpClient = client ?? HttpClient() {
     _httpClient.connectionTimeout = const Duration(seconds: 10);
   }
 
+  factory WeatherService.fromConfig() {
+    final settings = loadWeatherSettings();
+    return WeatherService(
+      latitude: settings.latitude,
+      longitude: settings.longitude,
+      units: settings.units,
+    );
+  }
+
+  String get temperatureUnit => units == 'imperial' ? '°F' : '°C';
+
   WeatherData? get cachedWeather => _cachedWeather;
 
-  Future<WeatherData?> fetchWeather({
-    double latitude = 21.0285,
-    double longitude = 105.8542,
-  }) async {
+  Future<WeatherData?> fetchWeather() async {
     try {
       final uri = Uri.parse('https://api.open-meteo.com/v1/forecast').replace(
         queryParameters: {
@@ -27,6 +44,7 @@ class WeatherService {
           'daily': 'weather_code,temperature_2m_max,temperature_2m_min,sunrise,sunset',
           'timezone': 'auto',
           'forecast_days': '1',
+          'temperature_unit': units == 'imperial' ? 'fahrenheit' : 'celsius',
         },
       );
 

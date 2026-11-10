@@ -81,6 +81,9 @@ PYTHONPATH=brain python3 -m daqiao_brain.cli repl
 
 The GUI provides an OLED dark interface with an animated 4-color glowing border.
 
+The weather chip uses `[weather]` in `daqiao.toml`: `latitude`, `longitude`, and
+`units = "metric"` or `"imperial"`. Without real data the chip is hidden.
+
 ### Desktop debugging (Linux)
 
 Run locally on your desktop machine:
@@ -119,7 +122,7 @@ Daqiao supports multi-language (Vietnamese & English) smart home voice commands:
 - **Security**: `"Khóa cửa chính"`, `"Unlock front door"`
 - **Sensors**: `"Nhiệt độ hiện tại là bao nhiêu"`, `"What is the temperature?"`
 
-Configure in `daqiao.toml` under `[smarthome]` with provider `"homeassistant"`. The MQTT provider is not implemented yet.
+Configure in `daqiao.toml` under `[smarthome]` with provider `"homeassistant"`. The MQTT provider is not implemented yet. Home Assistant device state changes are pushed live over the WebSocket API when the provider is configured.
 
 ## 8. Spotify Integration
 
