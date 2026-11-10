@@ -179,7 +179,39 @@ when they fire. The Timer pill on the ambient screen opens a sheet with preset
 durations and per-timer cancellation. Select **Stop** on the response screen to
 end an announcement early.
 
-## 10. Modular Speaker & Audio Hardware Configuration
+## 10. Wake word
+
+Wake word gating requires "Hey Daqiao" before a spoken command is processed.
+Configure it in `daqiao.toml`:
+
+```toml
+[wake]
+enabled = true
+engine = "openwakeword"
+model_path = "/var/lib/daqiao/models/hey_daqiao.onnx"
+threshold = 0.5
+phrase = "hey daqiao"
+```
+
+Install the optional engine and its shared models:
+```bash
+pip install -e 'brain[wake]'
+python -m openwakeword.utils.download_models
+```
+
+openWakeWord does not ship a "Hey Daqiao" model. Train a custom model with the
+official custom model notebook (https://github.com/dscripka/openWakeWord), then
+point `model_path` at the resulting ONNX file. The wake engine only runs with
+16 kHz audio.
+
+Without a model, or with `engine = "phrase"`, the brain falls back to a
+transcript phrase gate. It still requires the wake phrase and strips it before
+processing the command, but it transcribes all detected speech instead of
+running a low-power keyword spotter. Say the wake phrase and command in one
+utterance in this mode. Non-matching utterances are discarded with
+`utterance_rejected` and the UI returns to idle.
+
+## 11. Modular Speaker & Audio Hardware Configuration
 
 Daqiao supports generic USB audio devices, conference speakerphones (eMeet Luna, Jabra Speak, Anker PowerConf), and Raspberry Pi microphone HATs (Seeed ReSpeaker):
 1. Connect your audio device via USB or GPIO header.
@@ -189,14 +221,14 @@ Daqiao supports generic USB audio devices, conference speakerphones (eMeet Luna,
    ```
 3. Set `capture_device = "auto"` in `daqiao.toml`. The daemon automatically inspects `/proc/asound/cards` against priority hints (`device_hints = ["usb-audio", "usb", "respeaker", "seeed", "jabra", "emeet", "luna"]`) to dynamically bind the optimal soundcard index.
 
-## 11. Performance Benchmarking
+## 12. Performance Benchmarking
 
 Run the end-to-end pipeline latency benchmark:
 ```bash
 python3 scripts/benchmark_pipeline.py
 ```
 
-## 12. Production systemd Deployment
+## 13. Production systemd Deployment
 
 To run Daqiao automatically on Raspberry Pi boot:
 ```bash

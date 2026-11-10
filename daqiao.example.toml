@@ -77,6 +77,14 @@ dim_after_seconds = 60             # Dim the UI after this much inactivity
 blank_after_seconds = 180          # Draw a black screen after this much inactivity
 wake_on_voice = true               # Wake on assistant activity as well as touch/keys
 
+[wake]
+# Wake word gating; "openwakeword" needs a custom model, "phrase" uses STT
+enabled = true
+engine = "phrase"                  # "phrase" works now; "openwakeword" needs model_path
+model_path = ""                    # e.g. /var/lib/daqiao/models/hey_daqiao.onnx
+threshold = 0.5
+phrase = "hey daqiao"              # Phrase gate and wake phrase stripping
+
 [weather]
 # Optional weather location and units for the ambient display
 latitude = 21.0285

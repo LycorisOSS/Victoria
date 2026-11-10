@@ -87,6 +87,14 @@ pub enum DaemonEvent {
     },
     #[serde(rename = "test_tone_result")]
     TestToneResult { success: bool },
+    #[serde(rename = "audio_frame")]
+    AudioFrame {
+        data_base64: String,
+        #[serde(default)]
+        timestamp: f64,
+    },
+    #[serde(rename = "utterance_rejected")]
+    UtteranceRejected,
     #[serde(rename = "media_status")]
     MediaStatus {
         #[serde(default)]
@@ -289,6 +297,18 @@ pub enum BrainCommand {
         #[serde(default)]
         enabled: bool,
     },
+    #[serde(rename = "wake_monitor")]
+    SetWakeMonitor {
+        #[serde(default)]
+        enabled: bool,
+    },
+    #[serde(rename = "wake_detected")]
+    WakeDetected {
+        #[serde(default)]
+        confidence: f32,
+    },
+    #[serde(rename = "utterance_rejected")]
+    UtteranceRejected,
     #[serde(rename = "play_test_tone")]
     PlayTestTone,
     #[serde(rename = "stop_audio")]
@@ -580,6 +600,29 @@ mod tests {
             BrainCommand::from_line("{\"type\":\"stop_audio\"}\n").unwrap(),
             BrainCommand::StopAudio
         ));
+        assert!(matches!(
+            BrainCommand::from_line("{\"type\":\"wake_monitor\",\"enabled\":true}\n").unwrap(),
+            BrainCommand::SetWakeMonitor { enabled: true }
+        ));
+        assert!(matches!(
+            BrainCommand::from_line("{\"type\":\"wake_detected\",\"confidence\":0.82}\n").unwrap(),
+            BrainCommand::WakeDetected { confidence } if (confidence - 0.82).abs() < 1e-6
+        ));
+        assert!(matches!(
+            BrainCommand::from_line("{\"type\":\"utterance_rejected\"}\n").unwrap(),
+            BrainCommand::UtteranceRejected
+        ));
+        assert!(DaemonEvent::UtteranceRejected
+            .to_line()
+            .unwrap()
+            .contains("\"utterance_rejected\""));
+        assert!(DaemonEvent::AudioFrame {
+            data_base64: "AAAA".to_string(),
+            timestamp: 1.5,
+        }
+        .to_line()
+        .unwrap()
+        .contains("\"audio_frame\""));
         assert!(matches!(
             BrainCommand::from_line("{\"type\":\"get_media_status\"}\n").unwrap(),
             BrainCommand::GetMediaStatus

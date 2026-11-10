@@ -126,6 +126,15 @@ class DisplayConfig:
 
 
 @dataclass
+class WakeConfig:
+    enabled: bool = False
+    engine: str = "openwakeword"
+    model_path: str = ""
+    threshold: float = 0.5
+    phrase: str = "hey daqiao"
+
+
+@dataclass
 class SpeechConfig:
     stt_engine: str = "faster_whisper"
     stt_model_path: str = ""
@@ -165,6 +174,7 @@ class AppConfig:
     providers: ProvidersConfig = field(default_factory=ProvidersConfig)
     gui: GuiConfig = field(default_factory=GuiConfig)
     display: DisplayConfig = field(default_factory=DisplayConfig)
+    wake: WakeConfig = field(default_factory=WakeConfig)
     weather: WeatherConfig = field(default_factory=WeatherConfig)
     speech: SpeechConfig = field(default_factory=SpeechConfig)
     smarthome: SmartHomeConfig = field(default_factory=SmartHomeConfig)
@@ -216,6 +226,7 @@ class AppConfig:
         providers_data = data.get("providers", {})
         gui_data = data.get("gui", {})
         display_data = data.get("display", {})
+        wake_data = data.get("wake", {})
         weather_data = data.get("weather", {})
         speech_data = data.get("speech", {})
         smarthome_data = data.get("smarthome", {})
@@ -241,6 +252,17 @@ class AppConfig:
         wake_on_voice = display_data.get("wake_on_voice", True)
         if not isinstance(wake_on_voice, bool):
             wake_on_voice = True
+
+        wake_enabled = wake_data.get("enabled", False)
+        if not isinstance(wake_enabled, bool):
+            wake_enabled = False
+        wake_engine = str(wake_data.get("engine", "openwakeword")).strip().lower()
+        if wake_engine not in ("openwakeword", "phrase"):
+            wake_engine = "openwakeword"
+        wake_threshold = _safe_float(wake_data.get("threshold"), 0.5)
+        if not 0.0 < wake_threshold <= 1.0:
+            wake_threshold = 0.5
+        wake_phrase = str(wake_data.get("phrase", "hey daqiao")).strip()
 
         return cls(
             daemon=DaemonConfig(
@@ -301,6 +323,13 @@ class AppConfig:
                     display_data.get("blank_after_seconds"), 180
                 ),
                 wake_on_voice=wake_on_voice,
+            ),
+            wake=WakeConfig(
+                enabled=wake_enabled,
+                engine=wake_engine,
+                model_path=str(wake_data.get("model_path", "")).strip(),
+                threshold=wake_threshold,
+                phrase=wake_phrase,
             ),
             weather=WeatherConfig(
                 latitude=_safe_float(weather_data.get("latitude"), 21.0285),
@@ -433,6 +462,13 @@ class AppConfig:
             f"dim_after_seconds = {self.display.dim_after_seconds}",
             f"blank_after_seconds = {self.display.blank_after_seconds}",
             f"wake_on_voice = {str(self.display.wake_on_voice).lower()}",
+            "",
+            "[wake]",
+            f"enabled = {str(self.wake.enabled).lower()}",
+            f'engine = "{self.wake.engine}"',
+            f'model_path = "{self.wake.model_path}"',
+            f"threshold = {self.wake.threshold}",
+            f'phrase = "{self.wake.phrase}"',
             "",
             "[weather]",
             f"latitude = {self.weather.latitude}",

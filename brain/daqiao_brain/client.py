@@ -28,6 +28,7 @@ from .spotify.auth import (
     parse_callback_url,
 )
 from .timers import AlarmScheduler, format_duration
+from .wake import WakePhraseMatcher, WakeWordListener, WakeWordUnavailable
 
 logger = logging.getLogger(__name__)
 
@@ -57,6 +58,11 @@ class DaemonClient:
         self._sock: Optional[socket.socket] = None
         self._send_lock = threading.Lock()
         self._spotify_oauth: Optional[Dict[str, Any]] = None
+        self._wake_listener: Optional[WakeWordListener] = None
+        self._phrase_matcher: Optional[WakePhraseMatcher] = None
+        self._phrase_gate = False
+        self._wake_pending = False
+        self._wake_pending_at = 0.0
 
         self._running = False
         self._thread: Optional[threading.Thread] = None
@@ -98,6 +104,7 @@ class DaemonClient:
 
     def stop(self) -> None:
         self._running = False
+        self._stop_wake_word()
         if self._alarm_scheduler:
             self._alarm_scheduler.stop()
         if self._ha_live:
@@ -119,6 +126,7 @@ class DaemonClient:
                 self._send_message(IPCMessage("client_hello", payload))
                 self._send_device_list()
                 self._send_timers()
+                self._start_wake_word()
                 if self._alarm_scheduler:
                     self._alarm_scheduler.start()
                 if self._ha_live:
@@ -129,6 +137,7 @@ class DaemonClient:
                     break
                 time.sleep(1.0)
             finally:
+                self._stop_wake_word()
                 if self._sock:
                     try:
                         self._sock.close()
@@ -314,6 +323,89 @@ class DaemonClient:
             return
         self._send_message(IPCMessage("media_status", state.to_dict()))
 
+    def _start_wake_word(self) -> None:
+        self._stop_wake_word(send_disable=False)
+        if not self.config or not self.config.wake.enabled:
+            return
+
+        wake = self.config.wake
+        phrase = (wake.phrase or "").strip()
+        if phrase:
+            self._phrase_matcher = WakePhraseMatcher(phrase)
+
+        if wake.engine == "openwakeword":
+            if self.config.audio.sample_rate != 16000:
+                logger.warning(
+                    "Wake word requires 16000 Hz audio (configured: %d); "
+                    "using transcript phrase gate",
+                    self.config.audio.sample_rate,
+                )
+            elif not wake.model_path:
+                logger.warning(
+                    "No wake word model configured; using transcript phrase gate for '%s'",
+                    phrase,
+                )
+            else:
+                try:
+                    self._wake_listener = WakeWordListener(
+                        model_path=wake.model_path,
+                        threshold=wake.threshold,
+                        on_detect=self._on_wake_word,
+                    )
+                except WakeWordUnavailable as exc:
+                    logger.warning(
+                        "Wake word model unavailable (%s); using transcript "
+                        "phrase gate for '%s'",
+                        exc,
+                        phrase,
+                    )
+                else:
+                    self._send_message(IPCMessage("wake_monitor", {"enabled": True}))
+                    return
+
+        if self._phrase_matcher is None:
+            logger.warning(
+                "Wake word is enabled but no model or phrase is configured; "
+                "wake gating is disabled"
+            )
+            return
+        self._phrase_gate = True
+        logger.info("Wake phrase gate enabled for '%s'", phrase)
+
+    def _stop_wake_word(self, send_disable: bool = True) -> None:
+        if self._wake_listener is not None:
+            self._wake_listener.stop()
+            self._wake_listener = None
+        self._phrase_matcher = None
+        self._phrase_gate = False
+        self._wake_pending = False
+        self._wake_pending_at = 0.0
+        if send_disable and self._sock is not None:
+            self._send_message(IPCMessage("wake_monitor", {"enabled": False}))
+
+    def _on_wake_word(self, confidence: float) -> None:
+        self._wake_pending = True
+        self._wake_pending_at = time.monotonic()
+        self._send_message(
+            IPCMessage("wake_detected", {"confidence": float(confidence)})
+        )
+
+    def _handle_voice_query(self, text: str, wake_triggered: bool = False) -> None:
+        if self._phrase_matcher is not None:
+            remainder = self._phrase_matcher.extract(text)
+            if remainder is not None:
+                text = remainder
+            elif self._phrase_gate and not wake_triggered:
+                logger.info("Ignoring utterance without wake phrase: %s", text)
+                self._send_message(IPCMessage("utterance_rejected", {}))
+                return
+
+        text = text.strip()
+        if not text:
+            self._send_message(IPCMessage("utterance_rejected", {}))
+            return
+        self._process_and_reply(text)
+
     MAX_LINE_LENGTH = 5 * 1024 * 1024
 
     def _read_stream(self, sock: socket.socket) -> None:
@@ -341,7 +433,11 @@ class DaemonClient:
             self.stop()
         elif msg.msg_type == "ping":
             self._send_message(IPCMessage("pong", {}))
-        elif msg.msg_type in ("utterance_transcribed", "text_query"):
+        elif msg.msg_type == "utterance_transcribed":
+            query = msg.payload.get("text", "")
+            if query:
+                self._handle_voice_query(query)
+        elif msg.msg_type == "text_query":
             query = msg.payload.get("text", "")
             if query:
                 self._process_and_reply(query)
@@ -355,16 +451,35 @@ class DaemonClient:
             self._handle_timer_command(msg.payload)
         elif msg.msg_type == "device_command":
             self._apply_device_command(msg.payload)
+        elif msg.msg_type == "audio_frame":
+            if self._wake_pending and time.monotonic() - self._wake_pending_at > 15.0:
+                logger.warning("Wake capture timed out; resuming wake listening")
+                self._wake_pending = False
+            if self._wake_listener is not None and not self._wake_pending:
+                timestamp = msg.payload.get("timestamp", 0.0)
+                if timestamp and time.time() - float(timestamp) > 1.0:
+                    return
+                data = msg.payload.get("data_base64", "")
+                if data:
+                    try:
+                        self._wake_listener.feed(base64.b64decode(data))
+                    except Exception:
+                        logger.warning("Malformed audio frame", exc_info=True)
         elif msg.msg_type == "utterance_audio":
             b64_data = msg.payload.get("data_base64", "")
+            wake_triggered = self._wake_pending
+            self._wake_pending = False
+            transcribed = ""
             if b64_data and self.stt_engine:
                 try:
                     audio_bytes = base64.b64decode(b64_data)
                     transcribed = self.stt_engine.transcribe_bytes(audio_bytes)
-                    if transcribed:
-                        self._process_and_reply(transcribed)
                 except Exception:
-                    pass
+                    logger.warning("Failed to transcribe utterance", exc_info=True)
+            if transcribed:
+                self._handle_voice_query(transcribed, wake_triggered=wake_triggered)
+            else:
+                self._send_message(IPCMessage("utterance_rejected", {}))
         elif msg.msg_type == "config_update":
             if self.config:
                 self.config.apply_update(msg.payload)
