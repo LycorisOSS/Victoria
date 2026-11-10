@@ -228,6 +228,21 @@ class DaemonClient:
                 )
         self._send_device_list()
 
+    def _apply_device_command(self, payload: Dict[str, Any]) -> None:
+        manager = getattr(self.engine, "smarthome_manager", None)
+        if manager is None or not manager.is_configured:
+            return
+        device_id = str(payload.get("device_id", "")).strip()
+        state = str(payload.get("state", "")).strip().lower()
+        if not device_id or not state:
+            return
+        if not manager.set_device_state(device_id, state):
+            logger.warning(
+                "Direct smart home command failed for %s -> %s", device_id, state
+            )
+            return
+        self._send_device_list()
+
     def _send_timers(self) -> None:
         db = getattr(self.engine, "db", None)
         if db is None:
@@ -295,6 +310,8 @@ class DaemonClient:
             threading.Thread(target=self._send_media_status, daemon=True).start()
         elif msg.msg_type == "get_timers":
             self._send_timers()
+        elif msg.msg_type == "device_command":
+            self._apply_device_command(msg.payload)
         elif msg.msg_type == "utterance_audio":
             b64_data = msg.payload.get("data_base64", "")
             if b64_data and self.stt_engine:

@@ -104,6 +104,8 @@ pub enum DaemonEvent {
         #[serde(default)]
         access_token: String,
     },
+    #[serde(rename = "device_command")]
+    DeviceCommand { device_id: String, state: String },
     #[serde(rename = "device_state_changed")]
     DeviceStateChanged { id: String, state: String },
     #[serde(rename = "device_list")]
@@ -356,6 +358,25 @@ mod tests {
         let line = event.to_line().unwrap();
         assert!(line.contains("\"type\":\"auth_error\""));
         assert!(line.contains("\"message\":\"Unauthorized\""));
+    }
+
+    #[test]
+    fn test_device_command_forwarding() {
+        let line =
+            "{\"type\":\"device_command\",\"device_id\":\"switch.office_plug\",\"state\":\"on\"}\n";
+        let cmd = BrainCommand::from_line(line).unwrap();
+        match cmd {
+            BrainCommand::DeviceCommand { device_id, state } => {
+                assert_eq!(device_id, "switch.office_plug");
+                assert_eq!(state, "on");
+
+                let event = DaemonEvent::DeviceCommand { device_id, state };
+                let serialized = event.to_line().unwrap();
+                assert!(serialized.contains("\"type\":\"device_command\""));
+                assert!(serialized.contains("\"device_id\":\"switch.office_plug\""));
+            }
+            _ => panic!("Unexpected command variant"),
+        }
     }
 
     #[test]

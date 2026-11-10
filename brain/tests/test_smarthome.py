@@ -94,6 +94,8 @@ class TestSmartHome(unittest.TestCase):
             return {"success": True}
         elif endpoint.startswith("/api/states/"):
             entity_id = endpoint.replace("/api/states/", "")
+            if entity_id not in self.ha_state_map:
+                return None
             names = {
                 "light.living_room": "Living Room Light",
                 "light.bedroom": "Bedroom Light",
@@ -103,7 +105,7 @@ class TestSmartHome(unittest.TestCase):
             }
             return {
                 "entity_id": entity_id,
-                "state": self.ha_state_map.get(entity_id, "off"),
+                "state": self.ha_state_map[entity_id],
                 "attributes": {"friendly_name": names.get(entity_id, entity_id)},
             }
         return {"success": True}
@@ -180,6 +182,28 @@ class TestSmartHome(unittest.TestCase):
         self.assertGreaterEqual(len(events), 1)
         self.assertEqual(events[0]["device_id"], "light.living_room")
         self.assertEqual(events[0]["action"], "turn_on")
+
+    def test_direct_device_command_targets_exact_entity(self):
+        from daqiao_brain.client import DaemonClient
+        from daqiao_brain.protocol import IPCMessage
+
+        self.ha_state_map["switch.office_plug"] = "off"
+        engine = AssistantEngine(db=self.db, smarthome_manager=self.manager)
+        client = DaemonClient(engine=engine)
+
+        with patch.object(self.client, "_request", side_effect=self._mock_ha_api):
+            client._handle_message(
+                IPCMessage(
+                    "device_command",
+                    {"device_id": "switch.office_plug", "state": "on"},
+                )
+            )
+            self.assertEqual(self.manager.get_device("switch.office_plug").state, "on")
+            self.assertEqual(self.db.get_device("switch.office_plug")["state"], "on")
+
+            self.assertFalse(self.manager.set_device_state("sensor.temperature", "on"))
+            self.assertFalse(self.manager.set_device_state("light.missing", "on"))
+        client.stop()
 
     def test_engine_smarthome_voice_flow(self):
         router = MultiProviderRouter([OllamaProvider()])

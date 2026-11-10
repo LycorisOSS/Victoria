@@ -44,6 +44,42 @@ class SmartHomeManager:
                 attributes=d.attributes,
             )
 
+    def set_device_state(self, device_id: str, state: str) -> bool:
+        """Apply a direct command to the exact entity, bypassing NL parsing."""
+        if not self.is_configured:
+            return False
+        if state not in ("on", "off", "locked", "unlocked", "open", "closed"):
+            return False
+        device = self.client.get_device(device_id)
+        if not device or str(device.device_type) == "sensor":
+            return False
+        if not self.client.set_state(device_id, state):
+            return False
+
+        if self.db:
+            updated = self.client.get_device(device_id)
+            if updated:
+                self.db.upsert_device(
+                    device_id=updated.id,
+                    name=updated.name,
+                    device_type=str(updated.device_type),
+                    state=updated.state,
+                    room=updated.room,
+                    attributes=updated.attributes,
+                )
+                action = {
+                    "on": "turn_on",
+                    "off": "turn_off",
+                    "open": "turn_on",
+                    "closed": "turn_off",
+                    "locked": "lock",
+                    "unlocked": "unlock",
+                }.get(state, state)
+                self.db.log_smarthome_event(
+                    device_id=device_id, action=action, source="gui"
+                )
+        return True
+
     def list_devices(self) -> list[Device]:
         return self.client.list_devices()
 

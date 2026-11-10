@@ -273,14 +273,10 @@ impl IpcServer {
                             }
                             BrainCommand::DeviceCommand { device_id, state } => {
                                 println!("[INFO] SmartHome device command: {} -> {}", device_id, state);
-                                let action_query = if state == "on" {
-                                    format!("turn on {}", device_id)
-                                } else if state == "off" {
-                                    format!("turn off {}", device_id)
-                                } else {
-                                    format!("set {} to {}", device_id, state)
-                                };
-                                let _ = tx_events.send(DaemonEvent::TextQuery { text: action_query });
+                                let _ = tx_events.send(DaemonEvent::DeviceCommand {
+                                    device_id,
+                                    state,
+                                });
                             }
                             BrainCommand::DeviceStateChanged { id, state } => {
                                 let _ = tx_events.send(DaemonEvent::DeviceStateChanged { id, state });
