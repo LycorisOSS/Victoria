@@ -191,6 +191,16 @@ class _AssistantScreenState extends State<AssistantScreen> {
     }
   }
 
+  Future<void> _openTimerSheet() {
+    return showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: Theme.of(context).colorScheme.surfaceContainerHigh,
+      showDragHandle: true,
+      isScrollControlled: true,
+      builder: (context) => _TimerSheet(daemonService: widget.daemonService),
+    );
+  }
+
   void _openSpotifyActivity({bool startInPlayer = false}) {
     Navigator.of(context).push(
       PageRouteBuilder(
@@ -554,7 +564,23 @@ class _AssistantScreenState extends State<AssistantScreen> {
           runSpacing: 6,
           children: [
             _buildTemperaturePill(),
-            _TimerPill(daemonService: widget.daemonService),
+            _TimerPill(
+              daemonService: widget.daemonService,
+              onTap: _openTimerSheet,
+            ),
+            _GlassPill(
+              icon: Icons.add_alarm,
+              iconColor: DaqiaoTheme.googleYellow,
+              onTap: _openTimerSheet,
+              child: Text(
+                'Timer',
+                style: TextStyle(
+                  color: Colors.white.withOpacity(0.85),
+                  fontSize: 12,
+                  fontWeight: FontWeight.w500,
+                ),
+              ),
+            ),
           ],
         ),
         const SizedBox(height: 16),
@@ -825,16 +851,18 @@ class _GlassPill extends StatelessWidget {
   final Widget child;
   final IconData? icon;
   final Color? iconColor;
+  final VoidCallback? onTap;
 
   const _GlassPill({
     required this.child,
     this.icon,
     this.iconColor,
+    this.onTap,
   });
 
   @override
   Widget build(BuildContext context) {
-    return Container(
+    final pill = Container(
       constraints: const BoxConstraints(maxWidth: 560),
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
       decoration: BoxDecoration(
@@ -853,13 +881,24 @@ class _GlassPill extends StatelessWidget {
         ],
       ),
     );
+
+    if (onTap == null) return pill;
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: onTap,
+      child: pill,
+    );
   }
 }
 
 class _TimerPill extends StatefulWidget {
   final DaemonService daemonService;
+  final VoidCallback onTap;
 
-  const _TimerPill({required this.daemonService});
+  const _TimerPill({
+    required this.daemonService,
+    required this.onTap,
+  });
 
   @override
   State<_TimerPill> createState() => _TimerPillState();
@@ -900,17 +939,7 @@ class _TimerPillState extends State<_TimerPill> {
     super.dispose();
   }
 
-  String _formatRemaining(int seconds) {
-    final hours = seconds ~/ 3600;
-    final minutes = (seconds % 3600) ~/ 60;
-    final secs = seconds % 60;
-    final mm = minutes.toString().padLeft(2, '0');
-    final ss = secs.toString().padLeft(2, '0');
-    if (hours > 0) {
-      return '${hours.toString().padLeft(2, '0')}:$mm:$ss';
-    }
-    return '$mm:$ss';
-  }
+  String _formatRemaining(int seconds) => _formatTimerRemaining(seconds);
 
   @override
   Widget build(BuildContext context) {
@@ -930,6 +959,7 @@ class _TimerPillState extends State<_TimerPill> {
       child: _GlassPill(
         icon: Icons.timer_outlined,
         iconColor: DaqiaoTheme.googleYellow,
+        onTap: widget.onTap,
         child: Text(
           '${_formatRemaining(remaining)}$extra',
           style: TextStyle(
@@ -941,6 +971,129 @@ class _TimerPillState extends State<_TimerPill> {
           ),
         ),
       ),
+    );
+  }
+}
+
+String _formatTimerRemaining(int seconds) {
+  final hours = seconds ~/ 3600;
+  final minutes = (seconds % 3600) ~/ 60;
+  final secs = seconds % 60;
+  final mm = minutes.toString().padLeft(2, '0');
+  final ss = secs.toString().padLeft(2, '0');
+  if (hours > 0) {
+    return '${hours.toString().padLeft(2, '0')}:$mm:$ss';
+  }
+  return '$mm:$ss';
+}
+
+class _TimerSheet extends StatefulWidget {
+  final DaemonService daemonService;
+
+  const _TimerSheet({required this.daemonService});
+
+  @override
+  State<_TimerSheet> createState() => _TimerSheetState();
+}
+
+class _TimerSheetState extends State<_TimerSheet> {
+  Timer? _ticker;
+
+  @override
+  void initState() {
+    super.initState();
+    _ticker = Timer.periodic(const Duration(seconds: 1), (_) {
+      if (mounted) setState(() {});
+    });
+  }
+
+  @override
+  void dispose() {
+    _ticker?.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+
+    return StreamBuilder<List<ActiveTimer>>(
+      stream: widget.daemonService.timerEvents,
+      initialData: widget.daemonService.timers,
+      builder: (context, snapshot) {
+        final timers = snapshot.data ?? const <ActiveTimer>[];
+        return SafeArea(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'Timers',
+                  style: theme.textTheme.titleMedium?.copyWith(
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+                const SizedBox(height: 12),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: [
+                    for (final minutes in const [1, 5, 10, 15, 30])
+                      ActionChip(
+                        avatar: const Icon(Icons.add, size: 16),
+                        label: Text('$minutes min'),
+                        onPressed: () =>
+                            widget.daemonService.setTimer(minutes * 60),
+                      ),
+                  ],
+                ),
+                const SizedBox(height: 16),
+                if (timers.isEmpty)
+                  Text(
+                    'No active timers',
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: scheme.onSurfaceVariant,
+                    ),
+                  )
+                else
+                  for (final timer in timers)
+                    ListTile(
+                      contentPadding: EdgeInsets.zero,
+                      leading: const Icon(
+                        Icons.timer_outlined,
+                        color: DaqiaoTheme.googleYellow,
+                      ),
+                      title: Text(timer.label),
+                      trailing: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text(
+                            _formatTimerRemaining(
+                              timer.remainingSeconds(DateTime.now()),
+                            ),
+                            style: theme.textTheme.labelLarge?.copyWith(
+                              fontFeatures: const [
+                                ui.FontFeature.tabularFigures(),
+                              ],
+                            ),
+                          ),
+                          IconButton(
+                            icon: const Icon(Icons.close, size: 18),
+                            tooltip: 'Cancel',
+                            onPressed: () => widget.daemonService
+                                .cancelTimer(timer.id),
+                          ),
+                        ],
+                      ),
+                    ),
+              ],
+            ),
+          ),
+        );
+      },
     );
   }
 }

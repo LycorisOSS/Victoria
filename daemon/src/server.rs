@@ -306,6 +306,13 @@ impl IpcServer {
                             BrainCommand::TimerUpdate { timers } => {
                                 let _ = tx_events.send(DaemonEvent::TimerUpdate { timers });
                             }
+                            BrainCommand::TimerCommand { action, id, seconds } => {
+                                let _ = tx_events.send(DaemonEvent::TimerCommand {
+                                    action,
+                                    id,
+                                    seconds,
+                                });
+                            }
                             BrainCommand::SetAudioMonitor { enabled } => {
                                 monitoring = enabled;
                                 audio_monitor.store(enabled, Ordering::Relaxed);

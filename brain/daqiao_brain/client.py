@@ -27,7 +27,7 @@ from .spotify.auth import (
     generate_pkce_pair,
     parse_callback_url,
 )
-from .timers import AlarmScheduler
+from .timers import AlarmScheduler, format_duration
 
 logger = logging.getLogger(__name__)
 
@@ -253,6 +253,37 @@ class DaemonClient:
             return
         self._send_device_list()
 
+    def _handle_timer_command(self, payload: Dict[str, Any]) -> None:
+        db = getattr(self.engine, "db", None)
+        if db is None:
+            return
+        action = str(payload.get("action", "")).strip().lower()
+        if action == "set":
+            try:
+                seconds = int(payload.get("seconds") or 0)
+            except (TypeError, ValueError):
+                return
+            if seconds <= 0:
+                return
+            lang = "en"
+            if self.config and getattr(self.config, "i18n", None):
+                lang = self.config.i18n.default_language or "en"
+            db.add_alarm(
+                label=format_duration(seconds, lang),
+                trigger_at=time.time() + seconds,
+            )
+        elif action == "cancel":
+            try:
+                alarm_id = int(payload.get("id") or 0)
+            except (TypeError, ValueError):
+                return
+            if alarm_id <= 0:
+                return
+            db.update_alarm_status(alarm_id, "cancelled")
+        else:
+            return
+        self._send_timers()
+
     def _send_timers(self) -> None:
         db = getattr(self.engine, "db", None)
         if db is None:
@@ -320,6 +351,8 @@ class DaemonClient:
             threading.Thread(target=self._send_media_status, daemon=True).start()
         elif msg.msg_type == "get_timers":
             self._send_timers()
+        elif msg.msg_type == "timer_command":
+            self._handle_timer_command(msg.payload)
         elif msg.msg_type == "device_command":
             self._apply_device_command(msg.payload)
         elif msg.msg_type == "utterance_audio":

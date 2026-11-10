@@ -73,6 +73,36 @@ class TestTimers(unittest.TestCase):
         self.assertEqual(result.source, "hook")
         self.assertIn("Timer set", result.response)
 
+    def test_daemon_timer_commands(self):
+        from daqiao_brain.client import DaemonClient
+        from daqiao_brain.config import AppConfig
+        from daqiao_brain.protocol import IPCMessage
+
+        cfg = AppConfig()
+        cfg.i18n.default_language = "en"
+        client = DaemonClient(engine=self.engine, config=cfg)
+        sent = []
+        client._send_message = sent.append
+
+        client._handle_message(
+            IPCMessage("timer_command", {"action": "set", "seconds": 120})
+        )
+        pending = self.db.get_pending_alarms()
+        self.assertEqual(len(pending), 1)
+        self.assertEqual(pending[0]["label"], "2 minutes")
+        self.assertEqual(sent[-1].msg_type, "timer_update")
+        self.assertEqual(len(sent[-1].payload["timers"]), 1)
+
+        client._handle_message(
+            IPCMessage(
+                "timer_command",
+                {"action": "cancel", "id": pending[0]["id"]},
+            )
+        )
+        self.assertEqual(self.db.get_pending_alarms(), [])
+        self.assertEqual(sent[-1].payload["timers"], [])
+        client.stop()
+
     def test_scheduler_fires_once(self):
         fired = threading.Event()
         received = []

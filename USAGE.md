@@ -175,7 +175,8 @@ Timers are handled locally without the LLM:
 - `"Hủy hẹn giờ"` / `"Cancel the timer"`
 
 Timers are persisted in SQLite, survive brain restarts, and announce through TTS
-when they fire.
+when they fire. The Timer pill on the ambient screen opens a sheet with preset
+durations and per-timer cancellation.
 
 ## 10. Modular Speaker & Audio Hardware Configuration
 
