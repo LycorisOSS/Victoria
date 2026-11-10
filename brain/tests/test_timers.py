@@ -65,6 +65,14 @@ class TestTimers(unittest.TestCase):
         self.assertEqual(remaining.source, "hook")
         self.assertIn("left", remaining.response)
 
+    def test_hooks_override_cached_answers(self):
+        self.db.cache_answer(
+            "set a timer for 2 minutes", "stale cached answer", source="test"
+        )
+        result = self.engine.process_query("set a timer for 2 minutes")
+        self.assertEqual(result.source, "hook")
+        self.assertIn("Timer set", result.response)
+
     def test_scheduler_fires_once(self):
         fired = threading.Event()
         received = []

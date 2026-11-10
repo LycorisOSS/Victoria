@@ -6,6 +6,7 @@
 import 'dart:async';
 import 'dart:io';
 import 'dart:math' as math;
+import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -452,7 +453,15 @@ class _AssistantScreenState extends State<AssistantScreen> {
           child: _AmbientClock(language: widget.daemonService.language),
         ),
         const SizedBox(height: 10),
-        _buildTemperaturePill(),
+        Wrap(
+          alignment: WrapAlignment.center,
+          spacing: 8,
+          runSpacing: 6,
+          children: [
+            _buildTemperaturePill(),
+            _TimerPill(daemonService: widget.daemonService),
+          ],
+        ),
         const SizedBox(height: 16),
         SpotifyHomeWidget(
           daemonService: widget.daemonService,
@@ -747,6 +756,95 @@ class _GlassPill extends StatelessWidget {
           ],
           Flexible(child: child),
         ],
+      ),
+    );
+  }
+}
+
+class _TimerPill extends StatefulWidget {
+  final DaemonService daemonService;
+
+  const _TimerPill({required this.daemonService});
+
+  @override
+  State<_TimerPill> createState() => _TimerPillState();
+}
+
+class _TimerPillState extends State<_TimerPill> {
+  late List<ActiveTimer> _timers;
+  StreamSubscription<List<ActiveTimer>>? _subscription;
+  Timer? _ticker;
+
+  @override
+  void initState() {
+    super.initState();
+    _timers = widget.daemonService.timers;
+    _subscription = widget.daemonService.timerEvents.listen((timers) {
+      if (!mounted) return;
+      setState(() => _timers = timers);
+      _syncTicker();
+    });
+    _syncTicker();
+  }
+
+  void _syncTicker() {
+    if (_timers.isEmpty) {
+      _ticker?.cancel();
+      _ticker = null;
+      return;
+    }
+    _ticker ??= Timer.periodic(const Duration(seconds: 1), (_) {
+      if (mounted) setState(() {});
+    });
+  }
+
+  @override
+  void dispose() {
+    _subscription?.cancel();
+    _ticker?.cancel();
+    super.dispose();
+  }
+
+  String _formatRemaining(int seconds) {
+    final hours = seconds ~/ 3600;
+    final minutes = (seconds % 3600) ~/ 60;
+    final secs = seconds % 60;
+    final mm = minutes.toString().padLeft(2, '0');
+    final ss = secs.toString().padLeft(2, '0');
+    if (hours > 0) {
+      return '${hours.toString().padLeft(2, '0')}:$mm:$ss';
+    }
+    return '$mm:$ss';
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (_timers.isEmpty) return const SizedBox.shrink();
+
+    var nearest = _timers.first;
+    for (final timer in _timers) {
+      if (timer.triggerAtEpoch < nearest.triggerAtEpoch) {
+        nearest = timer;
+      }
+    }
+
+    final remaining = nearest.remainingSeconds(DateTime.now());
+    final extra = _timers.length > 1 ? '  +${_timers.length - 1}' : '';
+
+    return RepaintBoundary(
+      child: _GlassPill(
+        icon: Icons.timer_outlined,
+        iconColor: DaqiaoTheme.googleYellow,
+        child: Text(
+          '${_formatRemaining(remaining)}$extra',
+          style: TextStyle(
+            color: Colors.white.withOpacity(0.9),
+            fontSize: 12,
+            fontWeight: FontWeight.w600,
+            letterSpacing: 0.4,
+            fontFeatures: const [ui.FontFeature.tabularFigures()],
+          ),
+        ),
       ),
     );
   }

@@ -81,6 +81,7 @@ class DaemonClient:
                     payload["auth_token"] = self.auth_token
                 self._send_message(IPCMessage("client_hello", payload))
                 self._send_device_list()
+                self._send_timers()
                 if self._alarm_scheduler:
                     self._alarm_scheduler.start()
                 self._read_stream(self._sock)
@@ -117,6 +118,25 @@ class DaemonClient:
             )
             return
         self._send_message(IPCMessage("device_list", {"devices": devices}))
+
+    def _send_timers(self) -> None:
+        db = getattr(self.engine, "db", None)
+        if db is None:
+            return
+        try:
+            alarms = db.get_pending_alarms()
+        except Exception:
+            logger.warning("Failed to list active timers", exc_info=True)
+            return
+        timers = [
+            {
+                "id": alarm["id"],
+                "label": alarm["label"],
+                "trigger_at": alarm["trigger_at"],
+            }
+            for alarm in alarms
+        ]
+        self._send_message(IPCMessage("timer_update", {"timers": timers}))
 
     def _send_media_status(self) -> None:
         client = getattr(self.engine, "spotify_client", None)
@@ -164,6 +184,8 @@ class DaemonClient:
             self._send_device_list()
         elif msg.msg_type == "get_media_status":
             threading.Thread(target=self._send_media_status, daemon=True).start()
+        elif msg.msg_type == "get_timers":
+            self._send_timers()
         elif msg.msg_type == "utterance_audio":
             b64_data = msg.payload.get("data_base64", "")
             if b64_data and self.stt_engine:
@@ -278,6 +300,7 @@ class DaemonClient:
         )
         self._send_media_status()
         self._send_device_list()
+        self._send_timers()
         if self.tts_engine:
             threading.Thread(
                 target=self._synthesize_and_play,
@@ -301,6 +324,7 @@ class DaemonClient:
                 },
             )
         )
+        self._send_timers()
         if self.tts_engine:
             threading.Thread(
                 target=self._synthesize_and_play,

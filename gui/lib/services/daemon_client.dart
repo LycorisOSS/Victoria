@@ -42,6 +42,9 @@ class DaemonService {
   final _testToneController = StreamController<bool>.broadcast();
   Stream<bool> get testToneResults => _testToneController.stream;
 
+  final _timerController = StreamController<List<ActiveTimer>>.broadcast();
+  Stream<List<ActiveTimer>> get timerEvents => _timerController.stream;
+
   final _configResponseController =
       StreamController<Map<String, dynamic>>.broadcast();
   Stream<Map<String, dynamic>> get configResponses =>
@@ -66,6 +69,7 @@ class DaemonService {
   String get language => _language;
 
   List<SmartHomeDeviceState> devices = [];
+  List<ActiveTimer> timers = [];
 
   Timer? _reconnectTimer;
   Timer? _speechTimeoutTimer;
@@ -161,6 +165,7 @@ class DaemonService {
     _languageController.close();
     _audioLevelController.close();
     _testToneController.close();
+    _timerController.close();
     _configResponseController.close();
     _oauthPromptController.close();
     _oauthSuccessController.close();
@@ -192,6 +197,7 @@ class DaemonService {
       socket.writeln(hello);
       socket.writeln(jsonEncode({'type': 'get_devices'}));
       socket.writeln(jsonEncode({'type': 'get_media_status'}));
+      socket.writeln(jsonEncode({'type': 'get_timers'}));
 
       socket
           .cast<List<int>>()
@@ -300,6 +306,24 @@ class DaemonService {
 
         case 'test_tone_result':
           _testToneController.add(json['success'] as bool? ?? false);
+          break;
+
+        case 'timer_update':
+          final rawTimers = json['timers'];
+          if (rawTimers is List) {
+            final parsed = <ActiveTimer>[];
+            for (final item in rawTimers) {
+              if (item is Map) {
+                parsed.add(
+                  ActiveTimer.fromJson(
+                    Map<String, dynamic>.from(item),
+                  ),
+                );
+              }
+            }
+            timers = parsed;
+            _timerController.add(List.from(timers));
+          }
           break;
 
         case 'device_list':

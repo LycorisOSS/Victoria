@@ -294,6 +294,12 @@ impl IpcServer {
                             BrainCommand::GetMediaStatus => {
                                 let _ = tx_events.send(DaemonEvent::GetMediaStatus);
                             }
+                            BrainCommand::GetTimers => {
+                                let _ = tx_events.send(DaemonEvent::GetTimers);
+                            }
+                            BrainCommand::TimerUpdate { timers } => {
+                                let _ = tx_events.send(DaemonEvent::TimerUpdate { timers });
+                            }
                             BrainCommand::SetAudioMonitor { enabled } => {
                                 monitoring = enabled;
                                 audio_monitor.store(enabled, Ordering::Relaxed);

@@ -29,6 +29,32 @@ class AudioLevel {
   const AudioLevel({required this.rms, this.virtualSource = false});
 }
 
+class ActiveTimer {
+  final int id;
+  final String label;
+  final double triggerAtEpoch;
+
+  const ActiveTimer({
+    required this.id,
+    required this.label,
+    required this.triggerAtEpoch,
+  });
+
+  factory ActiveTimer.fromJson(Map<String, dynamic> json) {
+    return ActiveTimer(
+      id: (json['id'] as num?)?.toInt() ?? 0,
+      label: json['label'] as String? ?? 'Timer',
+      triggerAtEpoch: (json['trigger_at'] as num?)?.toDouble() ?? 0,
+    );
+  }
+
+  int remainingSeconds(DateTime now) {
+    final nowEpoch = now.millisecondsSinceEpoch / 1000.0;
+    final remaining = (triggerAtEpoch - nowEpoch).ceil();
+    return remaining < 0 ? 0 : remaining;
+  }
+}
+
 class MediaState {
   final bool isConfigured;
   final bool isPlaying;

@@ -6,6 +6,16 @@
 use serde::{Deserialize, Serialize};
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Default)]
+pub struct TimerInfo {
+    #[serde(default)]
+    pub id: i64,
+    #[serde(default)]
+    pub label: String,
+    #[serde(default)]
+    pub trigger_at: f64,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Default)]
 pub struct DeviceInfo {
     #[serde(default)]
     pub id: String,
@@ -105,6 +115,13 @@ pub enum DaemonEvent {
     GetDevices,
     #[serde(rename = "get_media_status")]
     GetMediaStatus,
+    #[serde(rename = "get_timers")]
+    GetTimers,
+    #[serde(rename = "timer_update")]
+    TimerUpdate {
+        #[serde(default)]
+        timers: Vec<TimerInfo>,
+    },
     #[serde(rename = "config_update")]
     ConfigUpdate {
         #[serde(default)]
@@ -211,6 +228,13 @@ pub enum BrainCommand {
     GetDevices,
     #[serde(rename = "get_media_status")]
     GetMediaStatus,
+    #[serde(rename = "get_timers")]
+    GetTimers,
+    #[serde(rename = "timer_update")]
+    TimerUpdate {
+        #[serde(default)]
+        timers: Vec<TimerInfo>,
+    },
     #[serde(rename = "audio_monitor")]
     SetAudioMonitor {
         #[serde(default)]
@@ -318,6 +342,31 @@ mod tests {
         let line = event.to_line().unwrap();
         assert!(line.contains("\"type\":\"auth_error\""));
         assert!(line.contains("\"message\":\"Unauthorized\""));
+    }
+
+    #[test]
+    fn test_timer_protocol() {
+        let line = "{\"type\":\"timer_update\",\"timers\":[{\"id\":7,\"label\":\"5 minutes\",\"trigger_at\":1234.5}]}\n";
+        let cmd = BrainCommand::from_line(line).unwrap();
+        match cmd {
+            BrainCommand::TimerUpdate { timers } => {
+                assert_eq!(timers.len(), 1);
+                assert_eq!(timers[0].id, 7);
+                assert_eq!(timers[0].label, "5 minutes");
+                assert!((timers[0].trigger_at - 1234.5).abs() < f64::EPSILON);
+
+                let event = DaemonEvent::TimerUpdate { timers };
+                let serialized = event.to_line().unwrap();
+                assert!(serialized.contains("\"type\":\"timer_update\""));
+                assert!(serialized.contains("\"id\":7"));
+            }
+            _ => panic!("Unexpected command variant"),
+        }
+
+        assert!(matches!(
+            BrainCommand::from_line("{\"type\":\"get_timers\"}\n").unwrap(),
+            BrainCommand::GetTimers
+        ));
     }
 
     #[test]

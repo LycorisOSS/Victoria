@@ -93,6 +93,17 @@ class AssistantEngine:
                 latency_ms=0.0,
             )
 
+        hook_res = self.hooks.dispatch(query_str, context)
+        if hook_res.handled and hook_res.response:
+            self.db.log_message(session_id, "user", query_str)
+            self.db.log_message(session_id, "assistant", hook_res.response)
+            return TurnResult(
+                query=query_str,
+                response=hook_res.response,
+                source="hook",
+                latency_ms=1.0,
+            )
+
         cached = self.db.get_cached_answer(query_str)
         if cached:
             self.db.log_message(session_id, "user", query_str)
@@ -103,17 +114,6 @@ class AssistantEngine:
                 source=f"cache:{cached.source}",
                 latency_ms=0.5,
                 confidence=cached.confidence,
-            )
-
-        hook_res = self.hooks.dispatch(query_str, context)
-        if hook_res.handled and hook_res.response:
-            self.db.log_message(session_id, "user", query_str)
-            self.db.log_message(session_id, "assistant", hook_res.response)
-            return TurnResult(
-                query=query_str,
-                response=hook_res.response,
-                source="hook",
-                latency_ms=1.0,
             )
 
         history = self.db.get_recent_history(session_id, limit=6)
