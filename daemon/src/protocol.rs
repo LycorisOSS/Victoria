@@ -134,6 +134,14 @@ pub enum DaemonEvent {
         #[serde(default)]
         timers: Vec<TimerInfo>,
     },
+    #[serde(rename = "timer_command")]
+    TimerCommand {
+        action: String,
+        #[serde(default)]
+        id: Option<i64>,
+        #[serde(default)]
+        seconds: Option<u64>,
+    },
     #[serde(rename = "config_update")]
     ConfigUpdate {
         #[serde(default)]
@@ -267,6 +275,14 @@ pub enum BrainCommand {
     TimerUpdate {
         #[serde(default)]
         timers: Vec<TimerInfo>,
+    },
+    #[serde(rename = "timer_command")]
+    TimerCommand {
+        action: String,
+        #[serde(default)]
+        id: Option<i64>,
+        #[serde(default)]
+        seconds: Option<u64>,
     },
     #[serde(rename = "audio_monitor")]
     SetAudioMonitor {
@@ -484,6 +500,46 @@ mod tests {
         assert!(matches!(
             BrainCommand::from_line("{\"type\":\"get_timers\"}\n").unwrap(),
             BrainCommand::GetTimers
+        ));
+    }
+
+    #[test]
+    fn test_timer_command_protocol() {
+        let cmd = BrainCommand::from_line(
+            "{\"type\":\"timer_command\",\"action\":\"set\",\"seconds\":600}\n",
+        )
+        .unwrap();
+        match cmd {
+            BrainCommand::TimerCommand {
+                action,
+                id,
+                seconds,
+            } => {
+                assert_eq!(action, "set");
+                assert_eq!(id, None);
+                assert_eq!(seconds, Some(600));
+
+                let event = DaemonEvent::TimerCommand {
+                    action,
+                    id,
+                    seconds,
+                };
+                assert!(event.to_line().unwrap().contains("\"seconds\":600"));
+            }
+            _ => panic!("Unexpected command variant"),
+        }
+
+        let cancel = BrainCommand::from_line(
+            "{\"type\":\"timer_command\",\"action\":\"cancel\",\"id\":7}\n",
+        )
+        .unwrap();
+        assert!(matches!(
+            cancel,
+            BrainCommand::TimerCommand {
+                action,
+                id: Some(7),
+                ..
+            } if action == "cancel"
         ));
     }
 

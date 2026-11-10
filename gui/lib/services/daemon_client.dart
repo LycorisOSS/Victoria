@@ -482,6 +482,28 @@ class DaemonService {
     }
   }
 
+  void setTimer(int seconds) {
+    if (_socket != null && _isConnected && seconds > 0) {
+      final cmd = jsonEncode({
+        'type': 'timer_command',
+        'action': 'set',
+        'seconds': seconds,
+      });
+      _socket!.writeln(cmd);
+    }
+  }
+
+  void cancelTimer(int id) {
+    if (_socket != null && _isConnected) {
+      final cmd = jsonEncode({
+        'type': 'timer_command',
+        'action': 'cancel',
+        'id': id,
+      });
+      _socket!.writeln(cmd);
+    }
+  }
+
   void togglePlayback() {
     if (!currentMedia.isConfigured) return;
     final nextPlaying = !currentMedia.isPlaying;
