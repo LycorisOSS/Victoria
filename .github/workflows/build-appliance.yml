@@ -68,20 +68,55 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Install system utilities and ARM64 cross-compiler
+      - name: Cache appliance downloads
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/daqiao-build
+          key: daqiao-downloads-${{ runner.os }}-${{ hashFiles('scripts/build_image.sh') }}
+          restore-keys: |
+            daqiao-downloads-${{ runner.os }}-
+
+      - name: Cache Rust build
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            target
+          key: daqiao-rust-${{ runner.os }}-${{ hashFiles('Cargo.lock') }}
+          restore-keys: |
+            daqiao-rust-${{ runner.os }}-
+
+      - name: Install build dependencies
         run: |
-          sudo apt-get update
-          sudo apt-get install -y \
+          sudo DEBIAN_FRONTEND=noninteractive apt-get update
+          sudo DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
             gcc-aarch64-linux-gnu \
-            g++-aarch64-linux-gnu \
             xz-utils \
+            unzip \
             parted \
             dosfstools \
             e2fsprogs \
             curl \
-            openssl \
-            qemu-user-static \
-            binfmt-support
+            openssl
+
+          if apt-cache show qemu-user-binfmt >/dev/null 2>&1; then
+            sudo DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
+              qemu-user-binfmt
+          else
+            sudo DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
+              qemu-user-static binfmt-support
+          fi
+
+          if [ ! -e /proc/sys/fs/binfmt_misc/qemu-aarch64 ]; then
+            sudo modprobe binfmt_misc 2>/dev/null || true
+            if ! mountpoint -q /proc/sys/fs/binfmt_misc; then
+              sudo mount -t binfmt_misc binfmt_misc /proc/sys/fs/binfmt_misc 2>/dev/null || true
+            fi
+            sudo systemctl restart systemd-binfmt 2>/dev/null || true
+            sudo update-binfmts --enable qemu-aarch64 2>/dev/null || true
+          fi
+          test -e /proc/sys/fs/binfmt_misc/qemu-aarch64
 
       - name: Set up Rust toolchain
         uses: dtolnay/rust-toolchain@stable
@@ -91,7 +126,7 @@ jobs:
       - name: Compile daqiao-daemon for aarch64
         run: |
           CARGO_TARGET_AARCH64_UNKNOWN_LINUX_GNU_LINKER=aarch64-linux-gnu-gcc \
-          cargo build --release --target aarch64-unknown-linux-gnu --manifest-path daemon/Cargo.toml
+          cargo build --locked --release --target aarch64-unknown-linux-gnu --manifest-path daemon/Cargo.toml
 
       - name: Set up Flutter
         uses: subosito/flutter-action@v2
@@ -124,26 +159,14 @@ jobs:
             flutter build bundle
           fi
 
-      - name: Download flutter-pi and engine binaries for aarch64
-        run: |
-          mkdir -p bin-aarch64/engine
-          curl -f -sSL https://github.com/ardera/flutter-pi/releases/download/release/1.1.1/flutterpi-aarch64-linux-gnu-release.tar.xz -o /tmp/flutter-pi.tar.xz
-          tar -xJf /tmp/flutter-pi.tar.xz -C bin-aarch64/
-          chmod +x bin-aarch64/flutter-pi
-          git clone --depth 1 https://github.com/ardera/flutter-engine-binaries-for-arm.git /tmp/engine-binaries
-          cp /tmp/engine-binaries/arm64/libflutter_engine.so.* bin-aarch64/engine/
-          cp /tmp/engine-binaries/arm64/icudtl.dat bin-aarch64/engine/
-          rm -rf /tmp/engine-binaries
-
       - name: Build appliance disk image
         run: |
           mkdir -p dist
+          export DAQIAO_CACHE_DIR="${HOME}/.cache/daqiao-build"
           BUILD_ARGS=(
             --image "${{ inputs.image_url || 'https://downloads.raspberrypi.com/raspios_lite_arm64_latest' }}"
             --daemon-bin target/aarch64-unknown-linux-gnu/release/daqiao-daemon
             --flutter-assets gui/build/flutter_assets
-            --flutter-pi-bin bin-aarch64/flutter-pi
-            --flutter-engine-dir bin-aarch64/engine
             --lang "${{ inputs.default_language || 'vi' }}"
             --hostname "${{ inputs.hostname || 'daqiao' }}"
             --expand "${{ inputs.expand_mb || '1500' }}"
@@ -173,15 +196,12 @@ jobs:
             BUILD_ARGS+=(--ssh-key /tmp/workflow_ssh_key.pub)
           fi
 
-          sudo ./scripts/build_image.sh "${BUILD_ARGS[@]}"
+          sudo --preserve-env=DAQIAO_CACHE_DIR ./scripts/build_image.sh "${BUILD_ARGS[@]}"
 
-          # Package cached ARM64 deb bundle as a standalone artifact
-          if compgen -G "/root/.cache/daqiao-build/debs/*.deb" > /dev/null; then
+          if compgen -G "${DAQIAO_CACHE_DIR}/debs/*.deb" > /dev/null; then
             echo "[INFO] Packaging ARM64 deb bundle into dist/daqiao-debs-arm64.tar.xz..."
-            sudo tar -cJf dist/daqiao-debs-arm64.tar.xz -C "/root/.cache/daqiao-build/debs" .
-          elif compgen -G "${HOME}/.cache/daqiao-build/debs/*.deb" > /dev/null; then
-            echo "[INFO] Packaging ARM64 deb bundle into dist/daqiao-debs-arm64.tar.xz..."
-            tar -cJf dist/daqiao-debs-arm64.tar.xz -C "${HOME}/.cache/daqiao-build/debs" .
+            sudo tar -cJf dist/daqiao-debs-arm64.tar.xz -C "${DAQIAO_CACHE_DIR}/debs" .
+            sudo chown "$(id -u):$(id -g)" dist/daqiao-debs-arm64.tar.xz
           fi
 
       - name: Upload image artifact

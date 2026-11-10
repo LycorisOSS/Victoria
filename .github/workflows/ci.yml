@@ -19,19 +19,22 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Install ALSA development libraries
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y libasound2-dev pkg-config
+      - name: Cache cargo
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            target
+          key: cargo-test-${{ runner.os }}-${{ hashFiles('Cargo.lock') }}
+          restore-keys: |
+            cargo-test-${{ runner.os }}-
 
       - name: Set up Rust toolchain
         uses: dtolnay/rust-toolchain@stable
 
-      - name: Run cargo check
-        run: cargo check --manifest-path daemon/Cargo.toml
-
       - name: Run cargo test
-        run: cargo test --manifest-path daemon/Cargo.toml
+        run: cargo test --locked --manifest-path daemon/Cargo.toml
 
   test-python:
     name: Test Python brain
@@ -44,11 +47,13 @@ jobs:
         uses: actions/setup-python@v5
         with:
           python-version: '3.11'
+          cache: pip
+          cache-dependency-path: brain/pyproject.toml
 
       - name: Install dependencies
         run: |
           python -m pip install --upgrade pip
-          pip install ruff pytest pytest-cov
+          pip install ruff pytest
           pip install -e brain/
 
       - name: Run ruff check
@@ -78,9 +83,9 @@ jobs:
       - name: Run Flutter tests
         run: |
           cd gui
-          flutter test
+          flutter test --no-pub
 
       - name: Build Flutter bundle
         run: |
           cd gui
-          flutter build bundle
+          flutter build bundle --no-pub
