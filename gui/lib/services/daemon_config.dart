@@ -31,6 +31,60 @@ class WeatherSettings {
   String get temperatureUnit => units == 'imperial' ? '°F' : '°C';
 }
 
+class AssistantSettings {
+  final String userName;
+  final String language;
+  final String llmProvider;
+  final String geminiApiKey;
+  final String openaiApiKey;
+  final String openaiModel;
+  final String ollamaEndpoint;
+  final String ollamaModel;
+  final String smartHomeProvider;
+  final String haUrl;
+  final String haToken;
+  final String spotifyClientId;
+  final String spotifyClientSecret;
+  final String spotifyRefreshToken;
+
+  const AssistantSettings({
+    this.userName = '',
+    this.language = '',
+    this.llmProvider = 'gemini',
+    this.geminiApiKey = '',
+    this.openaiApiKey = '',
+    this.openaiModel = 'gpt-4o-mini',
+    this.ollamaEndpoint = 'http://localhost:11434/v1',
+    this.ollamaModel = 'llama3.2',
+    this.smartHomeProvider = 'homeassistant',
+    this.haUrl = 'http://localhost:8123',
+    this.haToken = '',
+    this.spotifyClientId = '',
+    this.spotifyClientSecret = '',
+    this.spotifyRefreshToken = '',
+  });
+
+  bool get hasGeminiApiKey => geminiApiKey.isNotEmpty;
+  bool get hasOpenAiApiKey => openaiApiKey.isNotEmpty;
+  bool get hasHaToken => haToken.isNotEmpty;
+  bool get hasSpotifyClientSecret => spotifyClientSecret.isNotEmpty;
+  bool get hasSpotifyRefreshToken => spotifyRefreshToken.isNotEmpty;
+
+  String get guiLanguage {
+    final base = language.toLowerCase().split('-').first;
+    switch (base) {
+      case 'vi':
+        return 'vi-VN';
+      case 'en':
+        return 'en-US';
+      case 'ja':
+        return 'ja-JP';
+      default:
+        return 'vi-VN';
+    }
+  }
+}
+
 class DisplaySettings {
   final int dimAfterSeconds;
   final int blankAfterSeconds;
@@ -80,6 +134,113 @@ DisplaySettings loadDisplaySettings({String? configPath}) {
   final lines = _readConfigLines(configPath: configPath);
   if (lines == null) return const DisplaySettings();
   return parseDisplayConfigLines(lines);
+}
+
+AssistantSettings loadAssistantSettings({String? configPath}) {
+  final lines = _readConfigLines(configPath: configPath);
+  if (lines == null) return const AssistantSettings();
+  return parseAssistantConfigLines(lines);
+}
+
+AssistantSettings parseAssistantConfigLines(List<String> lines) {
+  var userName = '';
+  var i18nLanguage = '';
+  var speechLanguage = '';
+  var llmProvider = 'gemini';
+  var geminiApiKey = '';
+  var openaiApiKey = '';
+  var openaiModel = 'gpt-4o-mini';
+  var ollamaEndpoint = 'http://localhost:11434/v1';
+  var ollamaModel = 'llama3.2';
+  var smartHomeProvider = 'homeassistant';
+  var haUrl = 'http://localhost:8123';
+  var haToken = '';
+  var spotifyClientId = '';
+  var spotifyClientSecret = '';
+  var spotifyRefreshToken = '';
+
+  var section = '';
+  for (final rawLine in lines) {
+    final line = rawLine.trim();
+    if (line.isEmpty || line.startsWith('#')) continue;
+    if (line.startsWith('[')) {
+      final end = line.indexOf(']');
+      section = end > 0 ? line.substring(0, end + 1) : line;
+      continue;
+    }
+
+    final entry = _parseTomlEntry(line);
+    if (entry == null) continue;
+
+    switch (section) {
+      case '[user]':
+        if (entry.key == 'name') userName = entry.value;
+        break;
+      case '[brain]':
+        if (entry.key == 'default_provider' && entry.value.isNotEmpty) {
+          llmProvider = entry.value.toLowerCase();
+        }
+        break;
+      case '[i18n]':
+        if (entry.key == 'default_language') i18nLanguage = entry.value;
+        break;
+      case '[speech]':
+        if (entry.key == 'language') speechLanguage = entry.value;
+        break;
+      case '[providers.gemini]':
+        if (entry.key == 'api_key') geminiApiKey = entry.value;
+        break;
+      case '[providers.openai]':
+        if (entry.key == 'api_key') {
+          openaiApiKey = entry.value;
+        } else if (entry.key == 'model' && entry.value.isNotEmpty) {
+          openaiModel = entry.value;
+        }
+        break;
+      case '[providers.ollama]':
+        if (entry.key == 'base_url' && entry.value.isNotEmpty) {
+          ollamaEndpoint = entry.value;
+        } else if (entry.key == 'model' && entry.value.isNotEmpty) {
+          ollamaModel = entry.value;
+        }
+        break;
+      case '[smarthome]':
+        if (entry.key == 'provider' && entry.value.isNotEmpty) {
+          smartHomeProvider = entry.value.toLowerCase();
+        } else if (entry.key == 'ha_url' && entry.value.isNotEmpty) {
+          haUrl = entry.value;
+        } else if (entry.key == 'ha_token') {
+          haToken = entry.value;
+        }
+        break;
+      case '[spotify]':
+        if (entry.key == 'client_id') {
+          spotifyClientId = entry.value;
+        } else if (entry.key == 'client_secret') {
+          spotifyClientSecret = entry.value;
+        } else if (entry.key == 'refresh_token') {
+          spotifyRefreshToken = entry.value;
+        }
+        break;
+    }
+  }
+
+  return AssistantSettings(
+    userName: userName,
+    language: i18nLanguage.isNotEmpty ? i18nLanguage : speechLanguage,
+    llmProvider: llmProvider,
+    geminiApiKey: geminiApiKey,
+    openaiApiKey: openaiApiKey,
+    openaiModel: openaiModel,
+    ollamaEndpoint: ollamaEndpoint,
+    ollamaModel: ollamaModel,
+    smartHomeProvider: smartHomeProvider,
+    haUrl: haUrl,
+    haToken: haToken,
+    spotifyClientId: spotifyClientId,
+    spotifyClientSecret: spotifyClientSecret,
+    spotifyRefreshToken: spotifyRefreshToken,
+  );
 }
 
 DisplaySettings parseDisplayConfigLines(List<String> lines) {

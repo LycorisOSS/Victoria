@@ -36,11 +36,13 @@ void main(List<String> args) {
 
   final settings = loadDaemonConnectionSettings(configPath: configPath);
   final displaySettings = loadDisplaySettings(configPath: configPath);
+  final assistantSettings = loadAssistantSettings(configPath: configPath);
 
   final daemonService = DaemonService(
     host: hostOverride ?? settings.host,
     port: portOverride ?? settings.port,
     authToken: authTokenOverride ?? settings.authToken,
+    initialLanguage: assistantSettings.guiLanguage,
   );
   daemonService.start();
 
