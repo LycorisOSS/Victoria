@@ -29,7 +29,7 @@ SSH_KEY_PATH=""
 ENABLE_SSH=true
 EXPAND_MB=1500
 EXTRA_DEBS_DIR=""
-CACHE_DIR="${HOME}/.cache/daqiao-build"
+CACHE_DIR="${DAQIAO_CACHE_DIR:-${HOME}/.cache/daqiao-build}"
 WORK_DIR=""
 LOOP_DEV=""
 
@@ -192,14 +192,14 @@ if [[ -z "$DAEMON_BIN" ]]; then
         if command -v aarch64-linux-gnu-gcc &>/dev/null; then
             echo "[INFO] Attempting to cross-compile daqiao-daemon for aarch64-unknown-linux-gnu..."
             if CARGO_TARGET_AARCH64_UNKNOWN_LINUX_GNU_LINKER=aarch64-linux-gnu-gcc \
-                cargo build --release --target aarch64-unknown-linux-gnu --manifest-path "${REPO_ROOT}/daemon/Cargo.toml" 2>/dev/null; then
+                cargo build --locked --release --target aarch64-unknown-linux-gnu --manifest-path "${REPO_ROOT}/daemon/Cargo.toml" 2>/dev/null; then
                 DAEMON_BIN="${REPO_ROOT}/target/aarch64-unknown-linux-gnu/release/daqiao-daemon"
             fi
         fi
         if [[ -z "$DAEMON_BIN" ]]; then
             echo "[INFO] Attempting static cross-compilation for aarch64-unknown-linux-musl via rust-lld..."
             if RUSTFLAGS="-C link-self-contained=yes -C linker=rust-lld" \
-                cargo build --release --target aarch64-unknown-linux-musl --manifest-path "${REPO_ROOT}/daemon/Cargo.toml" 2>/dev/null; then
+                cargo build --locked --release --target aarch64-unknown-linux-musl --manifest-path "${REPO_ROOT}/daemon/Cargo.toml" 2>/dev/null; then
                 DAEMON_BIN="${REPO_ROOT}/target/aarch64-unknown-linux-musl/release/daqiao-daemon"
             fi
         fi
@@ -361,14 +361,26 @@ fi
 
 IMAGE_ARCHIVE=""
 if [[ "$BASE_IMAGE" =~ ^https?:// ]]; then
-    ARCHIVE_NAME="base_image_$(echo -n "$BASE_IMAGE" | md5sum | cut -d' ' -f1).img.xz"
+    ARCHIVE_SUFFIX=".img.xz"
+    if [[ "$BASE_IMAGE" =~ \.zip$ ]]; then
+        ARCHIVE_SUFFIX=".img.zip"
+    fi
+    ARCHIVE_NAME="base_image_$(echo -n "$BASE_IMAGE" | md5sum | cut -d' ' -f1)${ARCHIVE_SUFFIX}"
     CACHED_DOWNLOAD="${CACHE_DIR}/${ARCHIVE_NAME}"
     if [[ ! -f "$CACHED_DOWNLOAD" ]]; then
         echo "[INFO] Downloading base image from: $BASE_IMAGE"
         if command -v curl &> /dev/null; then
-            curl -L -o "$CACHED_DOWNLOAD" "$BASE_IMAGE"
+            if ! curl -fL --retry 3 --retry-delay 2 -o "$CACHED_DOWNLOAD" "$BASE_IMAGE"; then
+                rm -f "$CACHED_DOWNLOAD"
+                echo "[ERROR] Failed to download base image: $BASE_IMAGE" >&2
+                exit 1
+            fi
         elif command -v wget &> /dev/null; then
-            wget -O "$CACHED_DOWNLOAD" "$BASE_IMAGE"
+            if ! wget -O "$CACHED_DOWNLOAD" "$BASE_IMAGE"; then
+                rm -f "$CACHED_DOWNLOAD"
+                echo "[ERROR] Failed to download base image: $BASE_IMAGE" >&2
+                exit 1
+            fi
         else
             echo "[ERROR] Neither curl nor wget found to download image." >&2
             exit 1
@@ -667,10 +679,37 @@ if [[ -n "$EXTRA_DEBS_DIR" && -d "$EXTRA_DEBS_DIR" ]]; then
 fi
 
 # 4c. Pre-install graphics, audio, and hardware libraries directly into rootfs via chroot
-if [[ -x /usr/bin/qemu-aarch64-static || "$(uname -m)" == "aarch64" ]]; then
+QEMU_STATIC=""
+if [[ -x /usr/bin/qemu-aarch64-static ]]; then
+    QEMU_STATIC="/usr/bin/qemu-aarch64-static"
+fi
+
+can_run_arm64=false
+if [[ "$(uname -m)" == "aarch64" ]]; then
+    can_run_arm64=true
+elif [[ -e /proc/sys/fs/binfmt_misc/qemu-aarch64 ]]; then
+    can_run_arm64=true
+fi
+
+if [[ "$can_run_arm64" != "true" ]]; then
+    if ! mountpoint -q /proc/sys/fs/binfmt_misc 2>/dev/null; then
+        mount -t binfmt_misc binfmt_misc /proc/sys/fs/binfmt_misc 2>/dev/null || true
+    fi
+    if command -v update-binfmts &> /dev/null; then
+        update-binfmts --enable qemu-aarch64 &> /dev/null || true
+    fi
+    if command -v systemctl &> /dev/null; then
+        systemctl restart systemd-binfmt &> /dev/null || true
+    fi
+    if [[ -e /proc/sys/fs/binfmt_misc/qemu-aarch64 ]]; then
+        can_run_arm64=true
+    fi
+fi
+
+if [[ "$can_run_arm64" == "true" ]]; then
     echo "[INFO] ARM64 execution available. Pre-installing GUI and system runtime packages..."
-    if [[ -x /usr/bin/qemu-aarch64-static ]]; then
-        cp /usr/bin/qemu-aarch64-static "${ROOT_MNT}/usr/bin/qemu-aarch64-static"
+    if [[ -n "$QEMU_STATIC" ]]; then
+        cp "$QEMU_STATIC" "${ROOT_MNT}/usr/bin/qemu-aarch64-static"
     fi
     mkdir -p "${ROOT_MNT}/dev" "${ROOT_MNT}/dev/pts" "${ROOT_MNT}/proc" "${ROOT_MNT}/sys"
     mount --bind /dev "${ROOT_MNT}/dev"
@@ -681,8 +720,10 @@ if [[ -x /usr/bin/qemu-aarch64-static || "$(uname -m)" == "aarch64" ]]; then
         cp -L /etc/resolv.conf "${ROOT_MNT}/etc/resolv.conf" 2>/dev/null || true
     fi
 
-    DEBIAN_FRONTEND=noninteractive chroot "${ROOT_MNT}" apt-get update -qq 2>/dev/null || true
-    DEBIAN_FRONTEND=noninteractive chroot "${ROOT_MNT}" apt-get install -y --no-install-recommends \
+    if ! DEBIAN_FRONTEND=noninteractive chroot "${ROOT_MNT}" apt-get update -qq; then
+        echo "[WARN] apt-get update failed inside the image rootfs; using existing package lists." >&2
+    fi
+    if ! DEBIAN_FRONTEND=noninteractive chroot "${ROOT_MNT}" apt-get install -y --no-install-recommends \
         libgbm1 \
         libdrm2 \
         libegl1 \
@@ -700,7 +741,10 @@ if [[ -x /usr/bin/qemu-aarch64-static || "$(uname -m)" == "aarch64" ]]; then
         alsa-utils \
         rfkill \
         network-manager \
-        python3-requests 2>/dev/null || true
+        python3-requests; then
+        echo "[ERROR] Failed to install runtime packages inside the image rootfs." >&2
+        exit 1
+    fi
 
     # Preserve downloaded deb packages in rootfs and host build cache
     mkdir -p "${ROOT_MNT}/opt/daqiao/packages" "${CACHE_DIR}/debs"
@@ -713,9 +757,12 @@ if [[ -x /usr/bin/qemu-aarch64-static || "$(uname -m)" == "aarch64" ]]; then
     umount -l "${ROOT_MNT}/proc" 2>/dev/null || true
     umount -l "${ROOT_MNT}/dev/pts" 2>/dev/null || true
     umount -l "${ROOT_MNT}/dev" 2>/dev/null || true
-    rm -f "${ROOT_MNT}/usr/bin/qemu-aarch64-static"
+    if [[ -n "$QEMU_STATIC" ]]; then
+        rm -f "${ROOT_MNT}/usr/bin/qemu-aarch64-static"
+    fi
 else
-    echo "[WARN] No ARM64 emulator (qemu-aarch64-static) found. Install with: 'sudo apt install qemu-user-static binfmt-support' to pre-install libraries offline."
+    echo "[WARN] No ARM64 execution support (qemu-aarch64-static or binfmt_misc)." >&2
+    echo "[WARN] Install 'qemu-user-binfmt' on current Ubuntu, or 'qemu-user-static binfmt-support' on older releases." >&2
 fi
 
 # 5. Systemd services
