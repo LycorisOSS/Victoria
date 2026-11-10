@@ -292,6 +292,27 @@ class TestDaqiaoBrain(unittest.TestCase):
         self.assertEqual(cfg.weather.units, "imperial")
         self.assertIn("[weather]", cfg.to_toml())
 
+    def test_provider_order_follows_configured_default(self):
+        from daqiao_brain.cli import build_providers_for_engine
+
+        cfg = AppConfig()
+        cfg.providers.gemini.api_key = "gemini-key"
+        cfg.providers.openai.api_key = "openai-key"
+        cfg.providers.groq.api_key = "groq-key"
+
+        cfg.brain.default_provider = "groq"
+        router, _, _ = build_providers_for_engine(cfg)
+        self.assertEqual(len(router.providers), 4)
+        self.assertEqual(router.providers[0].name, "groq")
+
+        cfg.brain.default_provider = "local"
+        router, _, _ = build_providers_for_engine(cfg)
+        self.assertEqual(router.providers[0].name, "ollama_local")
+
+        cfg.brain.default_provider = "openai"
+        router, _, _ = build_providers_for_engine(cfg)
+        self.assertEqual(router.providers[0].name, "openai")
+
     def test_display_config_round_trip(self):
         from daqiao_brain.config import AppConfig
 
