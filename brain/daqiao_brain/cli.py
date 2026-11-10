@@ -313,7 +313,7 @@ def main() -> None:
         if args.say:
             print(f"Synthesizing: '{args.say}'...")
             success = tts.speak(args.say)
-            print("Finished." if success else "Playback simulated / completed.")
+            print("Playback finished." if success else "Playback failed.")
         elif args.wav:
             print(f"Transcribing '{args.wav}'...")
             text = stt.transcribe_file(args.wav)
