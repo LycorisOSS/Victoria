@@ -86,9 +86,9 @@ ha_token = ""                      # Home Assistant Long-Lived Access Token
 [spotify]
 # Spotify Connect & Web API integration
 client_id = ""                     # Spotify Developer Dashboard Client ID
-client_secret = ""                 # Spotify Developer Dashboard Client Secret
-refresh_token = ""                 # Spotify User OAuth Refresh Token (user-modify-playback-state scope)
-redirect_uri = "http://localhost:8888/callback"
+client_secret = ""                 # Optional with PKCE; required for client credentials
+refresh_token = ""                 # Filled by Setup > Sign in with Spotify
+redirect_uri = "http://localhost:8888/callback"  # Register this in the Spotify dashboard
 device_name = "Daqiao Speaker"     # Target Spotify Connect playback device
 
 [i18n]

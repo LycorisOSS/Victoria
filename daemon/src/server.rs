@@ -363,13 +363,24 @@ impl IpcServer {
                                 provider,
                                 user_code,
                                 verification_url,
+                                redirect_uri,
                                 expires_in,
                             } => {
                                 let _ = tx_events.send(DaemonEvent::OAuthPrompt {
                                     provider,
                                     user_code,
                                     verification_url,
+                                    redirect_uri,
                                     expires_in,
+                                });
+                            }
+                            BrainCommand::OAuthCallback {
+                                provider,
+                                callback_url,
+                            } => {
+                                let _ = tx_events.send(DaemonEvent::OAuthCallback {
+                                    provider,
+                                    callback_url,
                                 });
                             }
                             BrainCommand::OAuthSuccess { provider } => {

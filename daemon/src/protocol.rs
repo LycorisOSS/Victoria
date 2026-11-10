@@ -157,6 +157,11 @@ pub enum DaemonEvent {
     },
     #[serde(rename = "start_oauth")]
     StartOAuth { provider: String },
+    #[serde(rename = "oauth_callback")]
+    OAuthCallback {
+        provider: String,
+        callback_url: String,
+    },
     #[serde(rename = "config_response")]
     ConfigResponse { success: bool, message: String },
     #[serde(rename = "oauth_prompt")]
@@ -164,6 +169,8 @@ pub enum DaemonEvent {
         provider: String,
         user_code: String,
         verification_url: String,
+        #[serde(default)]
+        redirect_uri: String,
         #[serde(default)]
         expires_in: u64,
     },
@@ -277,6 +284,11 @@ pub enum BrainCommand {
     },
     #[serde(rename = "start_oauth")]
     StartOAuth { provider: String },
+    #[serde(rename = "oauth_callback")]
+    OAuthCallback {
+        provider: String,
+        callback_url: String,
+    },
     #[serde(rename = "config_response")]
     ConfigResponse { success: bool, message: String },
     #[serde(rename = "oauth_prompt")]
@@ -284,6 +296,8 @@ pub enum BrainCommand {
         provider: String,
         user_code: String,
         verification_url: String,
+        #[serde(default)]
+        redirect_uri: String,
         #[serde(default)]
         expires_in: u64,
     },
@@ -342,6 +356,28 @@ mod tests {
         let line = event.to_line().unwrap();
         assert!(line.contains("\"type\":\"auth_error\""));
         assert!(line.contains("\"message\":\"Unauthorized\""));
+    }
+
+    #[test]
+    fn test_oauth_callback_protocol() {
+        let line = "{\"type\":\"oauth_callback\",\"provider\":\"spotify\",\"callback_url\":\"http://localhost:8888/callback?code=abc&state=xyz\"}\n";
+        let cmd = BrainCommand::from_line(line).unwrap();
+        match cmd {
+            BrainCommand::OAuthCallback {
+                provider,
+                callback_url,
+            } => {
+                assert_eq!(provider, "spotify");
+                assert!(callback_url.contains("code=abc"));
+
+                let event = DaemonEvent::OAuthCallback {
+                    provider,
+                    callback_url,
+                };
+                assert!(event.to_line().unwrap().contains("\"oauth_callback\""));
+            }
+            _ => panic!("Unexpected command variant"),
+        }
     }
 
     #[test]

@@ -148,8 +148,7 @@ def build_providers_for_engine(
     spotify_device = (config.spotify.device_name if config else "") or "Daqiao Speaker"
 
     has_spotify_creds = bool(
-        spotify_token
-        or (spotify_refresh_token and spotify_client_id and spotify_client_secret)
+        spotify_token or (spotify_refresh_token and spotify_client_id)
     )
 
     if has_spotify_creds:

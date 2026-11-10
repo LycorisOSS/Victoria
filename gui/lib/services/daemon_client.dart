@@ -153,6 +153,17 @@ class DaemonService {
     }
   }
 
+  void submitOAuthCallback(String provider, String callbackUrl) {
+    if (_socket != null && _isConnected) {
+      final cmd = jsonEncode({
+        'type': 'oauth_callback',
+        'provider': provider,
+        'callback_url': callbackUrl,
+      });
+      _socket!.writeln(cmd);
+    }
+  }
+
   void dispose() {
     _disposed = true;
     _reconnectTimer?.cancel();

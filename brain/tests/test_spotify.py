@@ -4,6 +4,7 @@
 #
 
 import unittest
+import urllib.parse
 from unittest.mock import MagicMock, patch
 
 from daqiao_brain.cli import build_engine
@@ -15,6 +16,12 @@ from daqiao_brain.spotify import (
     SpotifyIntentParser,
     SpotifyWebClient,
     UnconfiguredSpotifyClient,
+)
+from daqiao_brain.spotify.auth import (
+    SPOTIFY_SCOPES,
+    build_authorize_url,
+    generate_pkce_pair,
+    parse_callback_url,
 )
 
 
@@ -206,6 +213,68 @@ class TestSpotifyIntegration(unittest.TestCase):
         res_en = engine.process_query("play some jazz music")
         self.assertEqual(res_en.source, "hook")
         self.assertIn("not configured", res_en.response)
+
+    def test_pkce_oauth_helpers(self):
+        verifier, challenge = generate_pkce_pair()
+        self.assertGreaterEqual(len(verifier), 43)
+        self.assertNotIn("=", challenge)
+
+        url = build_authorize_url(
+            "cid", "http://localhost:8888/callback", challenge, "state123"
+        )
+        params = urllib.parse.parse_qs(urllib.parse.urlparse(url).query)
+        self.assertEqual(params["client_id"], ["cid"])
+        self.assertEqual(params["response_type"], ["code"])
+        self.assertEqual(params["code_challenge_method"], ["S256"])
+        self.assertEqual(params["code_challenge"], [challenge])
+        self.assertEqual(params["state"], ["state123"])
+        self.assertEqual(params["scope"], [SPOTIFY_SCOPES])
+
+        callback = parse_callback_url(
+            "http://localhost:8888/callback?code=abc&state=state123"
+        )
+        self.assertEqual(callback, {"code": "abc", "state": "state123"})
+        self.assertEqual(
+            parse_callback_url(
+                "http://localhost:8888/callback?error=access_denied&state=state123"
+            ),
+            {"error": "access_denied", "state": "state123"},
+        )
+        self.assertIsNone(parse_callback_url(""))
+        self.assertIsNone(parse_callback_url("http://localhost:8888/callback"))
+
+    def test_refresh_without_secret_uses_client_id_field(self):
+        client = SpotifyWebClient(client_id="test_id", refresh_token="rt")
+        captured = {}
+
+        def fake_urlopen(req, timeout=5.0):
+            captured["body"] = req.data.decode("utf-8")
+            captured["headers"] = dict(req.headers)
+            mock_resp = MagicMock()
+            mock_resp.status = 200
+            mock_resp.read.return_value = b'{"access_token": "pkce_token"}'
+            mock_resp.__enter__.return_value = mock_resp
+            return mock_resp
+
+        with patch("urllib.request.urlopen", side_effect=fake_urlopen):
+            self.assertTrue(client._ensure_access_token())
+        self.assertEqual(client.access_token, "pkce_token")
+
+        body = urllib.parse.parse_qs(captured["body"])
+        self.assertEqual(body["grant_type"], ["refresh_token"])
+        self.assertEqual(body["client_id"], ["test_id"])
+        self.assertNotIn("Authorization", captured["headers"])
+
+    def test_cli_spotify_pkce_without_secret(self):
+        cfg = AppConfig(
+            spotify=SpotifyConfig(
+                client_id="cid",
+                client_secret="",
+                refresh_token="rtoken",
+            )
+        )
+        eng = build_engine("daqiao.db", cfg)
+        self.assertIsInstance(eng.spotify_client, SpotifyWebClient)
 
     def test_cli_spotify_config_resolution(self):
         # Config with refresh token -> SpotifyWebClient

@@ -4,11 +4,15 @@
 #
 
 import base64
+import json
 import logging
 import os
+import secrets
 import socket
 import threading
 import time
+import urllib.parse
+import urllib.request
 from typing import Any, Dict, Optional
 
 from .config import AppConfig
@@ -17,6 +21,12 @@ from .i18n import t
 from .protocol import IPCMessage
 from .smarthome.live import HomeAssistantLiveClient, device_payload
 from .speech import BaseSTTEngine, BaseTTSEngine
+from .spotify.auth import (
+    TOKEN_URL,
+    build_authorize_url,
+    generate_pkce_pair,
+    parse_callback_url,
+)
 from .timers import AlarmScheduler
 
 logger = logging.getLogger(__name__)
@@ -46,6 +56,7 @@ class DaemonClient:
         self.config = config
         self._sock: Optional[socket.socket] = None
         self._send_lock = threading.Lock()
+        self._spotify_oauth: Optional[Dict[str, Any]] = None
 
         self._running = False
         self._thread: Optional[threading.Thread] = None
@@ -321,6 +332,185 @@ class DaemonClient:
             provider = msg.payload.get("provider", "google")
             if provider == "google":
                 self._start_google_oauth()
+            elif provider == "spotify":
+                self._start_spotify_oauth()
+        elif msg.msg_type == "oauth_callback":
+            if msg.payload.get("provider", "spotify") == "spotify":
+                self._handle_spotify_oauth_callback(msg.payload.get("callback_url", ""))
+
+    def _start_spotify_oauth(self) -> None:
+        if not self.config or not self.config.spotify.client_id:
+            self._send_message(
+                IPCMessage(
+                    "config_response",
+                    {
+                        "success": False,
+                        "message": "Set the Spotify Client ID before signing in.",
+                    },
+                )
+            )
+            return
+
+        verifier, challenge = generate_pkce_pair()
+        state = secrets.token_urlsafe(16)
+        self._spotify_oauth = {
+            "verifier": verifier,
+            "state": state,
+            "created_at": time.time(),
+        }
+
+        redirect_uri = self.config.spotify.redirect_uri
+        url = build_authorize_url(
+            self.config.spotify.client_id,
+            redirect_uri,
+            challenge,
+            state,
+        )
+        self._send_message(
+            IPCMessage(
+                "oauth_prompt",
+                {
+                    "provider": "spotify",
+                    "user_code": "",
+                    "verification_url": url,
+                    "redirect_uri": redirect_uri,
+                    "expires_in": 600,
+                },
+            )
+        )
+
+    def _handle_spotify_oauth_callback(self, callback_url: str) -> None:
+        pending = self._spotify_oauth
+        if not pending:
+            self._send_message(
+                IPCMessage(
+                    "config_response",
+                    {
+                        "success": False,
+                        "message": "No Spotify sign-in is in progress.",
+                    },
+                )
+            )
+            return
+
+        if time.time() - pending["created_at"] > 600:
+            self._spotify_oauth = None
+            self._send_message(
+                IPCMessage(
+                    "config_response",
+                    {
+                        "success": False,
+                        "message": "The Spotify sign-in expired. Start again.",
+                    },
+                )
+            )
+            return
+
+        parsed = parse_callback_url(callback_url)
+        if not parsed:
+            self._send_message(
+                IPCMessage(
+                    "config_response",
+                    {
+                        "success": False,
+                        "message": "Paste the full URL you were redirected to.",
+                    },
+                )
+            )
+            return
+
+        if parsed.get("error"):
+            self._spotify_oauth = None
+            self._send_message(
+                IPCMessage(
+                    "config_response",
+                    {
+                        "success": False,
+                        "message": f"Spotify authorization failed: {parsed['error']}",
+                    },
+                )
+            )
+            return
+
+        code = parsed.get("code", "")
+        state = parsed.get("state", "")
+        if not code or state != pending["state"]:
+            self._spotify_oauth = None
+            self._send_message(
+                IPCMessage(
+                    "config_response",
+                    {
+                        "success": False,
+                        "message": "The Spotify authorization response was invalid.",
+                    },
+                )
+            )
+            return
+
+        try:
+            fields = {
+                "grant_type": "authorization_code",
+                "code": code,
+                "redirect_uri": self.config.spotify.redirect_uri,
+                "client_id": self.config.spotify.client_id,
+                "code_verifier": pending["verifier"],
+            }
+            headers = {"Content-Type": "application/x-www-form-urlencoded"}
+            if self.config.spotify.client_secret:
+                auth_str = (
+                    f"{self.config.spotify.client_id}:"
+                    f"{self.config.spotify.client_secret}"
+                )
+                b64_auth = base64.b64encode(auth_str.encode("utf-8")).decode("utf-8")
+                headers["Authorization"] = f"Basic {b64_auth}"
+
+            request = urllib.request.Request(
+                TOKEN_URL,
+                data=urllib.parse.urlencode(fields).encode("utf-8"),
+                headers=headers,
+                method="POST",
+            )
+            with urllib.request.urlopen(request, timeout=10.0) as response:
+                if response.status != 200:
+                    raise RuntimeError(f"token exchange returned {response.status}")
+                payload = json.loads(response.read().decode("utf-8"))
+        except Exception as exc:
+            self._spotify_oauth = None
+            self._send_message(
+                IPCMessage(
+                    "config_response",
+                    {
+                        "success": False,
+                        "message": f"Spotify authorization failed: {exc}",
+                    },
+                )
+            )
+            return
+
+        refresh_token = payload.get("refresh_token", "")
+        if not refresh_token:
+            self._spotify_oauth = None
+            self._send_message(
+                IPCMessage(
+                    "config_response",
+                    {
+                        "success": False,
+                        "message": "Spotify did not return a refresh token.",
+                    },
+                )
+            )
+            return
+
+        self._spotify_oauth = None
+        if self.config:
+            self.config.spotify.refresh_token = refresh_token
+            self.config.save()
+            from .cli import reload_engine_providers
+
+            reload_engine_providers(self.engine, self.config)
+
+        self._send_message(IPCMessage("oauth_success", {"provider": "spotify"}))
+        self._send_media_status()
 
     def _start_google_oauth(self) -> None:
         from .auth import initiate_google_device_flow, poll_google_device_token

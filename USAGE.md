@@ -143,6 +143,17 @@ Playback control requires a user refresh token with the `user-read-playback-stat
 `user-modify-playback-state`, `user-library-read`, `user-library-modify`, and
 `playlist-read-private` scopes. Client credentials alone cannot access user playback.
 
+To sign in with PKCE:
+1. Create an app in the Spotify Developer Dashboard and add the redirect URI from
+   `[spotify].redirect_uri` (default `http://localhost:8888/callback`).
+2. In Setup, enter the Client ID. The Client Secret is optional for PKCE.
+3. Select **Sign in with Spotify**, open the displayed link on another device, and
+   approve access.
+4. Paste the full URL from the browser address bar into the callback field and
+   select **Finish**. The refresh token is saved to `daqiao.toml` automatically.
+
+A refresh token obtained elsewhere can also be set manually in `[spotify]`.
+
 ## 9. Timers and alarms
 
 Timers are handled locally without the LLM:

@@ -58,13 +58,16 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
   final _spotifyClientIdController = TextEditingController();
   final _spotifyClientSecretController = TextEditingController();
   final _spotifyRefreshTokenController = TextEditingController();
+  final _oauthCallbackController = TextEditingController();
 
   Map<String, dynamic>? _oauthPromptData;
   String? _oauthSuccessMessage;
+  bool _oauthSubmitting = false;
   Timer? _oauthSuccessTimer;
 
   StreamSubscription<Map<String, dynamic>>? _oauthPromptSub;
   StreamSubscription<String>? _oauthSuccessSub;
+  StreamSubscription<Map<String, dynamic>>? _configResponseSub;
 
   @override
   void initState() {
@@ -104,9 +107,12 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
 
     _oauthSuccessSub = widget.daemonService.oauthSuccesses.listen((provider) {
       if (mounted) {
+        final label = provider == 'spotify' ? 'Spotify' : 'Google';
         setState(() {
           _oauthPromptData = null;
-          _oauthSuccessMessage = 'Authorized $provider successfully!';
+          _oauthSubmitting = false;
+          _oauthCallbackController.clear();
+          _oauthSuccessMessage = 'Authorized $label successfully';
         });
         _oauthSuccessTimer?.cancel();
         _oauthSuccessTimer = Timer(const Duration(seconds: 2), () {
@@ -115,6 +121,20 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
           }
         });
       }
+    });
+
+    _configResponseSub = widget.daemonService.configResponses.listen((response) {
+      if (!mounted) return;
+      if (response['success'] as bool? ?? false) return;
+      final message =
+          response['message'] as String? ?? 'Configuration failed.';
+      setState(() {
+        _oauthPromptData = null;
+        _oauthSubmitting = false;
+      });
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(message)),
+      );
     });
   }
 
@@ -128,6 +148,7 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
     _oauthSuccessTimer?.cancel();
     _oauthPromptSub?.cancel();
     _oauthSuccessSub?.cancel();
+    _configResponseSub?.cancel();
 
     _nameController.dispose();
     _geminiKeyController.dispose();
@@ -140,6 +161,7 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
     _spotifyClientIdController.dispose();
     _spotifyClientSecretController.dispose();
     _spotifyRefreshTokenController.dispose();
+    _oauthCallbackController.dispose();
 
     super.dispose();
   }
@@ -235,6 +257,42 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
         setState(() => _isTestingSpeaker = false);
       }
     });
+  }
+
+  void _startSpotifyOAuth() {
+    if (!widget.daemonService.isConnected) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Daemon not connected')),
+      );
+      return;
+    }
+    final clientId = _spotifyClientIdController.text.trim();
+    if (clientId.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Enter the Spotify Client ID first.')),
+      );
+      return;
+    }
+    final secret = _spotifyClientSecretController.text.trim();
+    widget.daemonService.updateConfig(
+      spotifyClientId: clientId,
+      spotifyClientSecret: secret.isNotEmpty ? secret : null,
+    );
+    widget.daemonService.startOAuth('spotify');
+  }
+
+  void _finishSpotifyOAuth() {
+    final callbackUrl = _oauthCallbackController.text.trim();
+    if (callbackUrl.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Paste the URL from the browser address bar.'),
+        ),
+      );
+      return;
+    }
+    setState(() => _oauthSubmitting = true);
+    widget.daemonService.submitOAuthCallback('spotify', callbackUrl);
   }
 
   @override
@@ -726,13 +784,20 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
             _buildInputField(
               controller: _spotifyClientSecretController,
               label: 'Spotify Client Secret',
+              hint: 'Optional for PKCE sign-in',
               obscureText: true,
+            ),
+            const SizedBox(height: 10),
+            OutlinedButton.icon(
+              onPressed: _startSpotifyOAuth,
+              icon: const Icon(Icons.login, size: 18),
+              label: const Text('Sign in with Spotify'),
             ),
             const SizedBox(height: 8),
             _buildInputField(
               controller: _spotifyRefreshTokenController,
               label: 'Refresh Token',
-              hint: 'OAuth refresh token',
+              hint: 'Filled automatically after sign-in',
               obscureText: true,
             ),
           ],
@@ -806,11 +871,14 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
   }
 
   Widget _buildOAuthOverlay(ThemeData theme, ColorScheme scheme) {
-    final verificationUrl =
-        _oauthPromptData!['verification_url'] as String? ??
-            'https://www.google.com/device';
-    final userCode = _oauthPromptData!['user_code'] as String? ?? '----';
+    final provider = _oauthPromptData!['provider'] as String? ?? 'google';
+    if (provider == 'spotify') {
+      return _buildSpotifyOAuthOverlay(theme, scheme);
+    }
+    return _buildGoogleOAuthOverlay(theme, scheme);
+  }
 
+  Widget _buildOAuthSurface(ColorScheme scheme, List<Widget> children) {
     return Positioned.fill(
       child: Container(
         decoration: BoxDecoration(
@@ -819,70 +887,187 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
           border: Border.all(color: scheme.primary.withOpacity(0.6)),
         ),
         padding: const EdgeInsets.all(20),
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Icon(Icons.qr_code_2, size: 44, color: scheme.primary),
-            const SizedBox(height: 8),
-            Text(
-              'Sign in with Google',
-              style: theme.textTheme.titleMedium?.copyWith(
-                fontWeight: FontWeight.w600,
-              ),
+        child: Center(
+          child: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: children,
             ),
-            const SizedBox(height: 6),
-            Text(
-              'Visit $verificationUrl and enter this code:',
-              textAlign: TextAlign.center,
-              style: theme.textTheme.bodySmall?.copyWith(
-                color: scheme.onSurfaceVariant,
-                height: 1.3,
-              ),
-            ),
-            const SizedBox(height: 12),
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-              decoration: BoxDecoration(
-                color: scheme.primaryContainer,
-                borderRadius: BorderRadius.circular(12),
-              ),
-              child: Text(
-                userCode,
-                style: TextStyle(
-                  color: scheme.onPrimaryContainer,
-                  fontSize: 20,
-                  fontWeight: FontWeight.w700,
-                  letterSpacing: 3,
-                ),
-              ),
-            ),
-            const SizedBox(height: 12),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                const SizedBox(
-                  width: 14,
-                  height: 14,
-                  child: CircularProgressIndicator(strokeWidth: 2),
-                ),
-                const SizedBox(width: 8),
-                Text(
-                  'Waiting for authorization...',
-                  style: theme.textTheme.bodySmall?.copyWith(
-                    color: scheme.onSurfaceVariant,
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 10),
-            TextButton(
-              onPressed: () => setState(() => _oauthPromptData = null),
-              child: const Text('Cancel'),
-            ),
-          ],
+          ),
         ),
       ),
     );
+  }
+
+  Widget _buildGoogleOAuthOverlay(ThemeData theme, ColorScheme scheme) {
+    final verificationUrl =
+        _oauthPromptData!['verification_url'] as String? ??
+            'https://www.google.com/device';
+    final userCode = _oauthPromptData!['user_code'] as String? ?? '----';
+
+    return _buildOAuthSurface(scheme, [
+      Icon(Icons.qr_code_2, size: 44, color: scheme.primary),
+      const SizedBox(height: 8),
+      Text(
+        'Sign in with Google',
+        style: theme.textTheme.titleMedium?.copyWith(
+          fontWeight: FontWeight.w600,
+        ),
+      ),
+      const SizedBox(height: 6),
+      Text(
+        'Visit $verificationUrl and enter this code:',
+        textAlign: TextAlign.center,
+        style: theme.textTheme.bodySmall?.copyWith(
+          color: scheme.onSurfaceVariant,
+          height: 1.3,
+        ),
+      ),
+      const SizedBox(height: 12),
+      Container(
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+        decoration: BoxDecoration(
+          color: scheme.primaryContainer,
+          borderRadius: BorderRadius.circular(12),
+        ),
+        child: Text(
+          userCode,
+          style: TextStyle(
+            color: scheme.onPrimaryContainer,
+            fontSize: 20,
+            fontWeight: FontWeight.w700,
+            letterSpacing: 3,
+          ),
+        ),
+      ),
+      const SizedBox(height: 12),
+      Row(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          const SizedBox(
+            width: 14,
+            height: 14,
+            child: CircularProgressIndicator(strokeWidth: 2),
+          ),
+          const SizedBox(width: 8),
+          Text(
+            'Waiting for authorization...',
+            style: theme.textTheme.bodySmall?.copyWith(
+              color: scheme.onSurfaceVariant,
+            ),
+          ),
+        ],
+      ),
+      const SizedBox(height: 10),
+      TextButton(
+        onPressed: () => setState(() => _oauthPromptData = null),
+        child: const Text('Cancel'),
+      ),
+    ]);
+  }
+
+  Widget _buildSpotifyOAuthOverlay(ThemeData theme, ColorScheme scheme) {
+    final authUrl = _oauthPromptData!['verification_url'] as String? ?? '';
+    final redirectUri =
+        _oauthPromptData!['redirect_uri'] as String? ?? '';
+
+    return _buildOAuthSurface(scheme, [
+      Icon(Icons.music_note_rounded, size: 40, color: DaqiaoTheme.googleGreen),
+      const SizedBox(height: 8),
+      Text(
+        'Sign in with Spotify',
+        style: theme.textTheme.titleMedium?.copyWith(
+          fontWeight: FontWeight.w600,
+        ),
+      ),
+      const SizedBox(height: 6),
+      Text(
+        'Register the redirect URI below in your Spotify app, then open the '
+        'authorization link on another device.',
+        textAlign: TextAlign.center,
+        style: theme.textTheme.bodySmall?.copyWith(
+          color: scheme.onSurfaceVariant,
+          height: 1.3,
+        ),
+      ),
+      const SizedBox(height: 10),
+      Container(
+        width: double.infinity,
+        padding: const EdgeInsets.all(10),
+        decoration: BoxDecoration(
+          color: scheme.surfaceContainerHighest,
+          borderRadius: BorderRadius.circular(12),
+        ),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxHeight: 88),
+          child: SingleChildScrollView(
+            child: SelectableText(
+              authUrl,
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: scheme.onSurface,
+                fontFamily: 'monospace',
+              ),
+            ),
+          ),
+        ),
+      ),
+      const SizedBox(height: 8),
+      Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            'Redirect URI: ',
+            style: theme.textTheme.bodySmall?.copyWith(
+              color: scheme.onSurfaceVariant,
+            ),
+          ),
+          Expanded(
+            child: SelectableText(
+              redirectUri,
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: scheme.onSurface,
+                fontFamily: 'monospace',
+              ),
+            ),
+          ),
+        ],
+      ),
+      const SizedBox(height: 10),
+      TextField(
+        controller: _oauthCallbackController,
+        style: TextStyle(color: scheme.onSurface, fontSize: 12),
+        decoration: const InputDecoration(
+          labelText: 'Callback URL',
+          hintText: 'http://localhost:8888/callback?code=...',
+          isDense: true,
+        ),
+      ),
+      const SizedBox(height: 10),
+      Row(
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        children: [
+          TextButton(
+            onPressed: () {
+              setState(() {
+                _oauthPromptData = null;
+                _oauthSubmitting = false;
+              });
+            },
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: _oauthSubmitting ? null : _finishSpotifyOAuth,
+            child: _oauthSubmitting
+                ? const SizedBox(
+                    width: 14,
+                    height: 14,
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  )
+                : const Text('Finish'),
+          ),
+        ],
+      ),
+    ]);
   }
 
   Widget _buildSuccessBanner(ThemeData theme, ColorScheme scheme) {

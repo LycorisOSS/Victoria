@@ -117,23 +117,26 @@ class SpotifyWebClient(BaseSpotifyClient):
         if self.access_token:
             return True
 
-        if self.refresh_token and self.client_id and self.client_secret:
+        if self.refresh_token and self.client_id:
             try:
-                auth_str = f"{self.client_id}:{self.client_secret}"
-                b64_auth = base64.b64encode(auth_str.encode("utf-8")).decode("utf-8")
-                data = urllib.parse.urlencode(
-                    {
-                        "grant_type": "refresh_token",
-                        "refresh_token": self.refresh_token,
-                    }
-                ).encode("utf-8")
+                fields = {
+                    "grant_type": "refresh_token",
+                    "refresh_token": self.refresh_token,
+                }
+                headers = {"Content-Type": "application/x-www-form-urlencoded"}
+                if self.client_secret:
+                    auth_str = f"{self.client_id}:{self.client_secret}"
+                    b64_auth = base64.b64encode(auth_str.encode("utf-8")).decode(
+                        "utf-8"
+                    )
+                    headers["Authorization"] = f"Basic {b64_auth}"
+                else:
+                    fields["client_id"] = self.client_id
+                data = urllib.parse.urlencode(fields).encode("utf-8")
                 req = urllib.request.Request(
                     "https://accounts.spotify.com/api/token",
                     data=data,
-                    headers={
-                        "Authorization": f"Basic {b64_auth}",
-                        "Content-Type": "application/x-www-form-urlencoded",
-                    },
+                    headers=headers,
                     method="POST",
                 )
                 with urllib.request.urlopen(req, timeout=5.0) as resp:
