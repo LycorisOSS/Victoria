@@ -8,7 +8,7 @@ import tempfile
 import time
 import unittest
 from pathlib import Path
-from unittest.mock import patch
+from unittest.mock import MagicMock, patch
 
 from daqiao_brain.config import AppConfig
 from daqiao_brain.db import AssistantDB, normalize_query, strip_accents
@@ -410,6 +410,37 @@ class TestDaqiaoBrain(unittest.TestCase):
         client._running = True
         client._read_stream(MockSocket())
         # Stream read should terminate safely without unhandled exception
+
+    def test_tts_plays_through_daemon_when_connected(self):
+        from daqiao_brain.client import DaemonClient
+
+        tts = MagicMock()
+        tts.synthesize_to_bytes.return_value = b"RIFF0000WAVE"
+        engine = AssistantEngine(db=self.db)
+        client = DaemonClient(engine=engine, tts_engine=tts)
+        sent = []
+        client._send_message = sent.append
+        client._sock = object()
+
+        client._synthesize_and_play("hello")
+
+        tts.speak.assert_not_called()
+        tts.synthesize_to_bytes.assert_called_once_with("hello")
+        self.assertEqual(sent[0].msg_type, "play_audio")
+        self.assertEqual(sent[0].payload["format"], "wav")
+
+    def test_tts_speaks_locally_without_daemon(self):
+        from daqiao_brain.client import DaemonClient
+
+        tts = MagicMock()
+        tts.synthesize_to_bytes.return_value = b"RIFF0000WAVE"
+        engine = AssistantEngine(db=self.db)
+        client = DaemonClient(engine=engine, tts_engine=tts)
+        client._sock = None
+
+        client._synthesize_and_play("hello")
+
+        tts.speak.assert_called_once_with("hello")
 
     def test_cli_subcommand_config_argument(self):
         from daqiao_brain.cli import build_parser
