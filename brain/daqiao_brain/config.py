@@ -350,6 +350,10 @@ class AppConfig:
             self.providers.openai.base_url = update["openai_base_url"]
         if "openai_model" in update and update["openai_model"]:
             self.providers.openai.model = update["openai_model"]
+        if "groq_api_key" in update and update["groq_api_key"] is not None:
+            self.providers.groq.api_key = update["groq_api_key"]
+        if "groq_model" in update and update["groq_model"]:
+            self.providers.groq.model = update["groq_model"]
         if "ollama_endpoint" in update and update["ollama_endpoint"]:
             self.providers.ollama.base_url = update["ollama_endpoint"]
         if "ollama_model" in update and update["ollama_model"]:

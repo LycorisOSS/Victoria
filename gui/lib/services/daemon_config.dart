@@ -38,6 +38,8 @@ class AssistantSettings {
   final String geminiApiKey;
   final String openaiApiKey;
   final String openaiModel;
+  final String groqApiKey;
+  final String groqModel;
   final String ollamaEndpoint;
   final String ollamaModel;
   final String smartHomeProvider;
@@ -54,6 +56,8 @@ class AssistantSettings {
     this.geminiApiKey = '',
     this.openaiApiKey = '',
     this.openaiModel = 'gpt-4o-mini',
+    this.groqApiKey = '',
+    this.groqModel = 'llama-3.3-70b-versatile',
     this.ollamaEndpoint = 'http://localhost:11434/v1',
     this.ollamaModel = 'llama3.2',
     this.smartHomeProvider = 'homeassistant',
@@ -66,6 +70,7 @@ class AssistantSettings {
 
   bool get hasGeminiApiKey => geminiApiKey.isNotEmpty;
   bool get hasOpenAiApiKey => openaiApiKey.isNotEmpty;
+  bool get hasGroqApiKey => groqApiKey.isNotEmpty;
   bool get hasHaToken => haToken.isNotEmpty;
   bool get hasSpotifyClientSecret => spotifyClientSecret.isNotEmpty;
   bool get hasSpotifyRefreshToken => spotifyRefreshToken.isNotEmpty;
@@ -150,6 +155,8 @@ AssistantSettings parseAssistantConfigLines(List<String> lines) {
   var geminiApiKey = '';
   var openaiApiKey = '';
   var openaiModel = 'gpt-4o-mini';
+  var groqApiKey = '';
+  var groqModel = 'llama-3.3-70b-versatile';
   var ollamaEndpoint = 'http://localhost:11434/v1';
   var ollamaModel = 'llama3.2';
   var smartHomeProvider = 'homeassistant';
@@ -197,6 +204,13 @@ AssistantSettings parseAssistantConfigLines(List<String> lines) {
           openaiModel = entry.value;
         }
         break;
+      case '[providers.groq]':
+        if (entry.key == 'api_key') {
+          groqApiKey = entry.value;
+        } else if (entry.key == 'model' && entry.value.isNotEmpty) {
+          groqModel = entry.value;
+        }
+        break;
       case '[providers.ollama]':
         if (entry.key == 'base_url' && entry.value.isNotEmpty) {
           ollamaEndpoint = entry.value;
@@ -232,6 +246,8 @@ AssistantSettings parseAssistantConfigLines(List<String> lines) {
     geminiApiKey: geminiApiKey,
     openaiApiKey: openaiApiKey,
     openaiModel: openaiModel,
+    groqApiKey: groqApiKey,
+    groqModel: groqModel,
     ollamaEndpoint: ollamaEndpoint,
     ollamaModel: ollamaModel,
     smartHomeProvider: smartHomeProvider,
