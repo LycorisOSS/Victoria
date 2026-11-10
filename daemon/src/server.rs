@@ -12,7 +12,8 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
 use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
 use tokio::net::{TcpListener, TcpStream};
-use tokio::sync::broadcast;
+use tokio::sync::{broadcast, Mutex};
+use tokio::task::JoinHandle;
 
 pub const MAX_IPC_MESSAGE_BYTES: usize = 5 * 1024 * 1024;
 
@@ -22,6 +23,7 @@ pub struct IpcServer {
     tx_events: broadcast::Sender<DaemonEvent>,
     is_playing: Arc<AtomicBool>,
     audio_monitor: Arc<AtomicBool>,
+    playback_task: Arc<Mutex<Option<JoinHandle<()>>>>,
     playback_device: String,
 }
 
@@ -34,6 +36,7 @@ impl IpcServer {
             tx_events,
             is_playing: Arc::new(AtomicBool::new(false)),
             audio_monitor: Arc::new(AtomicBool::new(false)),
+            playback_task: Arc::new(Mutex::new(None)),
             playback_device,
         }
     }
@@ -108,6 +111,7 @@ impl IpcServer {
             let is_playing = self.is_playing.clone();
             let auth_token = self.auth_token.clone();
             let audio_monitor = self.audio_monitor.clone();
+            let playback_task = self.playback_task.clone();
             let playback_device = self.playback_device.clone();
 
             tokio::spawn(async move {
@@ -118,6 +122,7 @@ impl IpcServer {
                     is_playing,
                     auth_token,
                     audio_monitor,
+                    playback_task,
                     playback_device,
                 )
                 .await
@@ -136,6 +141,7 @@ impl IpcServer {
         is_playing: Arc<AtomicBool>,
         auth_token: Option<String>,
         audio_monitor: Arc<AtomicBool>,
+        playback_task: Arc<Mutex<Option<JoinHandle<()>>>>,
         playback_device: String,
     ) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
         let (read_half, mut write_half) = stream.into_split();
@@ -223,10 +229,10 @@ impl IpcServer {
                                         let is_playing_done = is_playing.clone();
                                         let output_device = playback_device.clone();
 
-                                        tokio::spawn(async move {
+                                        let handle = tokio::spawn(async move {
                                             if let Ok(bytes) = BASE64_STANDARD.decode(&data_base64) {
                                                 let mut cmd = tokio::process::Command::new("aplay");
-                                                cmd.arg("-q");
+                                                cmd.arg("-q").kill_on_drop(true);
                                                 if !output_device.is_empty() {
                                                     cmd.arg("-D").arg(&output_device);
                                                 }
@@ -243,6 +249,7 @@ impl IpcServer {
                                             is_playing_done.store(false, Ordering::SeqCst);
                                             let _ = tx_done.send(DaemonEvent::PlaybackDone);
                                         });
+                                        *playback_task.lock().await = Some(handle);
                                     }
                                 }
                             BrainCommand::MediaStatus {
@@ -316,6 +323,13 @@ impl IpcServer {
                             BrainCommand::SetAudioMonitor { enabled } => {
                                 monitoring = enabled;
                                 audio_monitor.store(enabled, Ordering::Relaxed);
+                            }
+                            BrainCommand::StopAudio => {
+                                if let Some(handle) = playback_task.lock().await.take() {
+                                    handle.abort();
+                                }
+                                is_playing.store(false, Ordering::SeqCst);
+                                let _ = tx_events.send(DaemonEvent::PlaybackDone);
                             }
                             BrainCommand::PlayTestTone => {
                                 let device = playback_device.clone();

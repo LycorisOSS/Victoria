@@ -291,6 +291,8 @@ pub enum BrainCommand {
     },
     #[serde(rename = "play_test_tone")]
     PlayTestTone,
+    #[serde(rename = "stop_audio")]
+    StopAudio,
     #[serde(rename = "config_update")]
     ConfigUpdate {
         #[serde(default)]
@@ -573,6 +575,10 @@ mod tests {
         assert!(matches!(
             BrainCommand::from_line("{\"type\":\"play_test_tone\"}\n").unwrap(),
             BrainCommand::PlayTestTone
+        ));
+        assert!(matches!(
+            BrainCommand::from_line("{\"type\":\"stop_audio\"}\n").unwrap(),
+            BrainCommand::StopAudio
         ));
         assert!(matches!(
             BrainCommand::from_line("{\"type\":\"get_media_status\"}\n").unwrap(),
