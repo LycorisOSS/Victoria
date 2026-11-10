@@ -10,6 +10,7 @@ import 'package:flutter/material.dart';
 
 import '../models/assistant_state.dart';
 import '../services/daemon_client.dart';
+import '../services/daemon_config.dart';
 import '../theme.dart';
 
 class SetupWizardWidget extends StatefulWidget {
@@ -36,6 +37,7 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
   String _selectedEngine = 'gemini';
   String _selectedSmartHome = 'homeassistant';
   bool _enableSpotify = true;
+  late final AssistantSettings _savedSettings;
 
   bool _isTestingSpeaker = false;
   Timer? _speakerTestTimer;
@@ -72,8 +74,26 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
   @override
   void initState() {
     super.initState();
+    _savedSettings = loadAssistantSettings();
     _selectedLanguage = widget.daemonService.language;
-    _nameController.text = widget.daemonService.userName ?? '';
+    if (_savedSettings.language.isNotEmpty) {
+      _selectedLanguage = _savedSettings.guiLanguage;
+    }
+    if (_savedSettings.llmProvider.isNotEmpty) {
+      _selectedEngine = _savedSettings.llmProvider;
+    }
+    if (_savedSettings.smartHomeProvider.isNotEmpty) {
+      _selectedSmartHome = _savedSettings.smartHomeProvider;
+    }
+
+    final runtimeName = widget.daemonService.userName ?? '';
+    _nameController.text =
+        runtimeName.isNotEmpty ? runtimeName : _savedSettings.userName;
+    _openaiModelController.text = _savedSettings.openaiModel;
+    _ollamaHostController.text = _savedSettings.ollamaEndpoint;
+    _ollamaModelController.text = _savedSettings.ollamaModel;
+    _haUrlController.text = _savedSettings.haUrl;
+    _spotifyClientIdController.text = _savedSettings.spotifyClientId;
 
     _audioLevelSub = widget.daemonService.audioLevels.listen((level) {
       if (!mounted) return;
@@ -453,8 +473,19 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
                   subtitle: 'Natural US voice',
                   icon: Icons.public,
                   accent: DaqiaoTheme.googleBlue,
-                  selected: !isVi,
+                  selected: _selectedLanguage.startsWith('en'),
                   onTap: () => setState(() => _selectedLanguage = 'en-US'),
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: _LanguageCard(
+                  title: '日本語',
+                  subtitle: '自然な音声',
+                  icon: Icons.translate,
+                  accent: DaqiaoTheme.googleYellow,
+                  selected: _selectedLanguage.startsWith('ja'),
+                  onTap: () => setState(() => _selectedLanguage = 'ja-JP'),
                 ),
               ),
             ],
@@ -653,7 +684,9 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
             _buildInputField(
               controller: _geminiKeyController,
               label: 'Gemini API Key',
-              hint: 'Optional with Google sign-in',
+              hint: _savedSettings.hasGeminiApiKey
+                  ? 'Configured; leave blank to keep'
+                  : 'Optional with Google sign-in',
               obscureText: true,
             ),
           ] else if (_selectedEngine == 'local') ...[
@@ -672,7 +705,9 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
             _buildInputField(
               controller: _openaiKeyController,
               label: 'OpenAI API Key',
-              hint: 'sk-...',
+              hint: _savedSettings.hasOpenAiApiKey
+                  ? 'Configured; leave blank to keep'
+                  : 'sk-...',
               obscureText: true,
             ),
             const SizedBox(height: 8),
@@ -680,6 +715,14 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
               controller: _openaiModelController,
               label: 'Model',
               hint: 'gpt-4o-mini',
+            ),
+          ] else ...[
+            Text(
+              '${_selectedEngine.toUpperCase()} is configured in daqiao.toml. '
+              'Edit the file to change its key or model.',
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: scheme.onSurfaceVariant,
+              ),
             ),
           ],
         ],
@@ -754,6 +797,9 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
             _buildInputField(
               controller: _haTokenController,
               label: 'Access Token',
+              hint: _savedSettings.hasHaToken
+                  ? 'Configured; leave blank to keep'
+                  : null,
               obscureText: true,
             ),
           ],
@@ -784,7 +830,9 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
             _buildInputField(
               controller: _spotifyClientSecretController,
               label: 'Spotify Client Secret',
-              hint: 'Optional for PKCE sign-in',
+              hint: _savedSettings.hasSpotifyClientSecret
+                  ? 'Configured; leave blank to keep'
+                  : 'Optional for PKCE sign-in',
               obscureText: true,
             ),
             const SizedBox(height: 10),
@@ -797,7 +845,9 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
             _buildInputField(
               controller: _spotifyRefreshTokenController,
               label: 'Refresh Token',
-              hint: 'Filled automatically after sign-in',
+              hint: _savedSettings.hasSpotifyRefreshToken
+                  ? 'Configured; leave blank to keep'
+                  : 'Filled automatically after sign-in',
               obscureText: true,
             ),
           ],

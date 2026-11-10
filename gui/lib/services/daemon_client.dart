@@ -65,7 +65,7 @@ class DaemonService {
   AssistantState currentState = AssistantState.idle;
   MediaState currentMedia = const MediaState();
   String? userName;
-  String _language = 'vi-VN';
+  String _language;
   String get language => _language;
 
   List<SmartHomeDeviceState> devices = [];
@@ -78,7 +78,8 @@ class DaemonService {
     this.host = '127.0.0.1',
     this.port = 48123,
     this.authToken,
-  });
+    String initialLanguage = 'vi-VN',
+  }) : _language = initialLanguage;
 
   void start() {
     _connect();

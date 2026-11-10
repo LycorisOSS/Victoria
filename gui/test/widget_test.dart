@@ -220,6 +220,61 @@ void main() {
     expect(settings.temperatureUnit, '°C');
   });
 
+  test('Assistant config resolves saved service settings', () {
+    final settings = parseAssistantConfigLines([
+      '[user]',
+      'name = "Alexa"',
+      '[brain]',
+      'default_provider = "openai"',
+      '[providers.openai]',
+      'api_key = "sk-test"',
+      'model = "gpt-4o"',
+      '[providers.ollama]',
+      'base_url = "http://box:11434/v1"',
+      'model = "qwen2.5"',
+      '[smarthome]',
+      'provider = "homeassistant"',
+      'ha_url = "http://ha:8123"',
+      'ha_token = "token"',
+      '[spotify]',
+      'client_id = "cid"',
+      'client_secret = "secret"',
+      'refresh_token = "refresh"',
+      '[i18n]',
+      'default_language = "ja"',
+    ]);
+
+    expect(settings.userName, 'Alexa');
+    expect(settings.guiLanguage, 'ja-JP');
+    expect(settings.llmProvider, 'openai');
+    expect(settings.openaiApiKey, 'sk-test');
+    expect(settings.openaiModel, 'gpt-4o');
+    expect(settings.ollamaEndpoint, 'http://box:11434/v1');
+    expect(settings.ollamaModel, 'qwen2.5');
+    expect(settings.haUrl, 'http://ha:8123');
+    expect(settings.hasHaToken, isTrue);
+    expect(settings.spotifyClientId, 'cid');
+    expect(settings.hasSpotifyClientSecret, isTrue);
+    expect(settings.hasSpotifyRefreshToken, isTrue);
+  });
+
+  test('Assistant config falls back to speech language', () {
+    final settings = parseAssistantConfigLines([
+      '[speech]',
+      'language = "vi"',
+    ]);
+
+    expect(settings.guiLanguage, 'vi-VN');
+    expect(settings.llmProvider, 'gemini');
+    expect(settings.haUrl, 'http://localhost:8123');
+  });
+
+  test('Daemon service accepts an initial language', () {
+    final service = DaemonService(initialLanguage: 'en-US');
+    expect(service.language, 'en-US');
+    service.dispose();
+  });
+
   test('Display config resolves idle timeouts and voice wake', () {
     final settings = parseDisplayConfigLines([
       '[display]',

@@ -25,6 +25,10 @@ Both the daemon and the brain look for `daqiao.toml` in:
 4. `/etc/daqiao/daqiao.toml`
 5. Built-in defaults (zero-config)
 
+The GUI Setup screen (`8` or `W`) reads the current values from this file and
+saves changes through the brain. Secret fields left blank keep their saved
+values.
+
 ## 3. Build and run the audio daemon (Rust)
 
 Works natively on Linux and macOS:
