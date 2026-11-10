@@ -221,11 +221,16 @@ impl IpcServer {
                                         println!("[INFO] Received audio stream {} ({})", stream_id, format);
                                         let tx_done = tx_events.clone();
                                         let is_playing_done = is_playing.clone();
+                                        let output_device = playback_device.clone();
 
                                         tokio::spawn(async move {
                                             if let Ok(bytes) = BASE64_STANDARD.decode(&data_base64) {
-                                                if let Ok(mut child) = tokio::process::Command::new("aplay")
-                                                    .arg("-q")
+                                                let mut cmd = tokio::process::Command::new("aplay");
+                                                cmd.arg("-q");
+                                                if !output_device.is_empty() {
+                                                    cmd.arg("-D").arg(&output_device);
+                                                }
+                                                if let Ok(mut child) = cmd
                                                     .stdin(std::process::Stdio::piped())
                                                     .spawn()
                                                 {

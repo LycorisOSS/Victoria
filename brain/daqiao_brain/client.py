@@ -651,9 +651,6 @@ class DaemonClient:
     def _synthesize_and_play(self, text: str) -> None:
         if not self.tts_engine:
             return
-        # Direct audio output if available
-        self.tts_engine.speak(text)
-        # Also broadcast audio frame to daemon over IPC
         audio_bytes = self.tts_engine.synthesize_to_bytes(text)
         if audio_bytes and self._sock:
             b64 = base64.b64encode(audio_bytes).decode("ascii")
@@ -667,3 +664,5 @@ class DaemonClient:
                     },
                 )
             )
+            return
+        self.tts_engine.speak(text)
