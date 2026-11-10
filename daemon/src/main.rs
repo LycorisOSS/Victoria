@@ -8,6 +8,7 @@ mod config;
 mod protocol;
 mod server;
 mod trigger;
+mod wake;
 
 use audio::{AlsaAudioDriver, AudioDriver, VirtualAudioDriver};
 use base64::engine::general_purpose::STANDARD as BASE64_STANDARD;
@@ -22,6 +23,7 @@ use std::path::PathBuf;
 use std::sync::atomic::Ordering;
 use std::time::Duration;
 use trigger::{SoundTrigger, SoundTriggerConfig};
+use wake::{WakeGate, WakeGateConfig, WakeGateEvent};
 
 #[derive(Parser, Debug)]
 #[command(name = "daqiao-daemon")]
@@ -129,6 +131,8 @@ async fn main() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
     let event_tx = server.event_sender();
     let is_playing = server.playback_state();
     let audio_monitor = server.audio_monitor();
+    let wake_monitor = server.wake_monitor();
+    let wake_detected = server.wake_detected();
 
     let test_query = cli.test_query;
     let event_tx_clone = event_tx.clone();
@@ -141,6 +145,14 @@ async fn main() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
         hysteresis_ratio: audio_cfg.hysteresis_ratio,
         adaptive_noise: audio_cfg.adaptive_noise,
         noise_adapt_rate: 0.05,
+    };
+
+    let wake_gate_config = WakeGateConfig {
+        silence_timeout_frames: silence_frames,
+        min_capture_frames: 8,
+        max_utterance_frames: audio_cfg.max_utterance_frames,
+        stop_threshold: threshold * audio_cfg.hysteresis_ratio,
+        preroll_frames: preamble_frames,
     };
 
     let use_virtual =
@@ -173,6 +185,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
 
         let mut virtual_driver = VirtualAudioDriver::new(sample_rate, 512, pulse_interval);
         let mut trigger = SoundTrigger::with_config(trigger_config);
+        let mut wake_gate = WakeGate::new(wake_gate_config);
         let mut interval = tokio::time::interval(Duration::from_millis(32));
         let mut utterance_samples: Vec<i16> = Vec::new();
         let mut preroll_buffer: VecDeque<Vec<i16>> = VecDeque::with_capacity(preamble_frames + 1);
@@ -183,6 +196,8 @@ async fn main() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
 
             if is_playing.load(Ordering::Relaxed) {
                 trigger.reset();
+                wake_gate.reset();
+                wake_detected.store(false, Ordering::Relaxed);
                 preroll_buffer.clear();
                 utterance_samples.clear();
                 continue;
@@ -203,6 +218,68 @@ async fn main() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
             };
 
             if let Some(samples) = frame {
+                if wake_monitor.load(Ordering::Relaxed) {
+                    let detected = wake_detected.swap(false, Ordering::SeqCst);
+                    let wake_out = wake_gate.process_frame(&samples, detected);
+
+                    if audio_monitor.load(Ordering::Relaxed) {
+                        level_counter = level_counter.wrapping_add(1);
+                        if level_counter % 4 == 0 {
+                            let _ = event_tx_clone.send(DaemonEvent::AudioLevel {
+                                rms: wake_out.rms,
+                                noise_floor: 0.0,
+                                virtual_source: alsa.is_none(),
+                            });
+                        }
+                    }
+
+                    match wake_out.event {
+                        Some(WakeGateEvent::WakeStarted) => {
+                            println!("[INFO] Wake word capture started");
+                            let _ = event_tx_clone.send(DaemonEvent::TriggerDetected {
+                                trigger_type: "wake_word".to_string(),
+                                confidence: 1.0,
+                            });
+                        }
+                        Some(WakeGateEvent::Utterance(utterance)) => {
+                            println!(
+                                "[INFO] Wake word utterance finished ({} samples)",
+                                utterance.len()
+                            );
+                            if !utterance.is_empty() {
+                                let wav_bytes =
+                                    audio::encode_pcm_to_wav(&utterance, sample_rate, 1);
+                                let b64 = BASE64_STANDARD.encode(&wav_bytes);
+                                let _ = event_tx_clone.send(DaemonEvent::UtteranceAudio {
+                                    format: "wav".to_string(),
+                                    data_base64: b64,
+                                });
+                            }
+                        }
+                        None => {}
+                    }
+
+                    if wake_out.stream {
+                        let mut bytes = Vec::with_capacity(samples.len() * 2);
+                        for sample in &samples {
+                            bytes.extend_from_slice(&sample.to_le_bytes());
+                        }
+                        let timestamp = std::time::SystemTime::now()
+                            .duration_since(std::time::UNIX_EPOCH)
+                            .map(|duration| duration.as_secs_f64())
+                            .unwrap_or(0.0);
+                        let _ = event_tx_clone.send(DaemonEvent::AudioFrame {
+                            data_base64: BASE64_STANDARD.encode(bytes),
+                            timestamp,
+                        });
+                    }
+                    continue;
+                }
+
+                if wake_gate.is_active() {
+                    wake_gate.reset();
+                }
+
                 let res = trigger.process_frame(&samples);
 
                 if audio_monitor.load(Ordering::Relaxed) {
@@ -254,9 +331,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
                             data_base64: b64,
                         });
                     } else {
-                        let _ = event_tx_clone.send(DaemonEvent::TextQuery {
-                            text: "what time is it".to_string(),
-                        });
+                        println!("[WARN] Trigger ended without captured audio");
                     }
                     utterance_samples.clear();
                 }

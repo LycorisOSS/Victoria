@@ -292,6 +292,79 @@ class TestDaqiaoBrain(unittest.TestCase):
         self.assertEqual(cfg.weather.units, "imperial")
         self.assertIn("[weather]", cfg.to_toml())
 
+    def test_wake_config_round_trip(self):
+        from daqiao_brain.config import AppConfig
+
+        cfg = AppConfig.from_dict(
+            {
+                "wake": {
+                    "enabled": True,
+                    "engine": "phrase",
+                    "model_path": "/models/hey_daqiao.onnx",
+                    "threshold": 0.7,
+                    "phrase": "chào đại kiều",
+                }
+            }
+        )
+        self.assertTrue(cfg.wake.enabled)
+        self.assertEqual(cfg.wake.engine, "phrase")
+        self.assertEqual(cfg.wake.model_path, "/models/hey_daqiao.onnx")
+        self.assertAlmostEqual(cfg.wake.threshold, 0.7)
+        self.assertEqual(cfg.wake.phrase, "chào đại kiều")
+        toml = cfg.to_toml()
+        self.assertIn("[wake]", toml)
+        self.assertIn("enabled = true", toml)
+        self.assertIn('engine = "phrase"', toml)
+
+        invalid = AppConfig.from_dict(
+            {
+                "wake": {
+                    "enabled": "yes",
+                    "engine": "unknown",
+                    "threshold": 4.0,
+                    "phrase": "",
+                }
+            }
+        )
+        self.assertFalse(invalid.wake.enabled)
+        self.assertEqual(invalid.wake.engine, "openwakeword")
+        self.assertAlmostEqual(invalid.wake.threshold, 0.5)
+        self.assertEqual(invalid.wake.phrase, "")
+
+    def test_daemon_client_wake_phrase_gate(self):
+        from daqiao_brain.client import DaemonClient
+
+        cfg = AppConfig()
+        cfg.wake.enabled = True
+        cfg.wake.engine = "phrase"
+        cfg.wake.phrase = "hey daqiao"
+        engine = AssistantEngine(db=self.db)
+        client = DaemonClient(engine=engine, config=cfg)
+        sent = []
+        client._send_message = sent.append
+        client._process_and_reply = MagicMock()
+        client._start_wake_word()
+
+        client._handle_message(
+            IPCMessage("utterance_transcribed", {"text": "ambient chatter"})
+        )
+        client._process_and_reply.assert_not_called()
+        self.assertEqual(sent[-1].msg_type, "utterance_rejected")
+
+        client._handle_message(
+            IPCMessage(
+                "utterance_transcribed",
+                {"text": "hey daqiao what time is it"},
+            )
+        )
+        client._process_and_reply.assert_called_once_with("what time is it")
+
+        client._process_and_reply.reset_mock()
+        client._handle_voice_query("what time is it", wake_triggered=True)
+        client._process_and_reply.assert_called_once_with("what time is it")
+
+        client.stop()
+
     def test_provider_order_follows_configured_default(self):
         from daqiao_brain.cli import build_providers_for_engine
 

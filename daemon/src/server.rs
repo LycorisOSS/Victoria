@@ -23,6 +23,8 @@ pub struct IpcServer {
     tx_events: broadcast::Sender<DaemonEvent>,
     is_playing: Arc<AtomicBool>,
     audio_monitor: Arc<AtomicBool>,
+    wake_monitor: Arc<AtomicBool>,
+    wake_detected: Arc<AtomicBool>,
     playback_task: Arc<Mutex<Option<JoinHandle<()>>>>,
     playback_device: String,
 }
@@ -36,6 +38,8 @@ impl IpcServer {
             tx_events,
             is_playing: Arc::new(AtomicBool::new(false)),
             audio_monitor: Arc::new(AtomicBool::new(false)),
+            wake_monitor: Arc::new(AtomicBool::new(false)),
+            wake_detected: Arc::new(AtomicBool::new(false)),
             playback_task: Arc::new(Mutex::new(None)),
             playback_device,
         }
@@ -51,6 +55,14 @@ impl IpcServer {
 
     pub fn audio_monitor(&self) -> Arc<AtomicBool> {
         self.audio_monitor.clone()
+    }
+
+    pub fn wake_monitor(&self) -> Arc<AtomicBool> {
+        self.wake_monitor.clone()
+    }
+
+    pub fn wake_detected(&self) -> Arc<AtomicBool> {
+        self.wake_detected.clone()
     }
 
     pub async fn read_line_bounded<R: AsyncBufReadExt + Unpin>(
@@ -111,6 +123,8 @@ impl IpcServer {
             let is_playing = self.is_playing.clone();
             let auth_token = self.auth_token.clone();
             let audio_monitor = self.audio_monitor.clone();
+            let wake_monitor = self.wake_monitor.clone();
+            let wake_detected = self.wake_detected.clone();
             let playback_task = self.playback_task.clone();
             let playback_device = self.playback_device.clone();
 
@@ -122,6 +136,8 @@ impl IpcServer {
                     is_playing,
                     auth_token,
                     audio_monitor,
+                    wake_monitor,
+                    wake_detected,
                     playback_task,
                     playback_device,
                 )
@@ -141,6 +157,8 @@ impl IpcServer {
         is_playing: Arc<AtomicBool>,
         auth_token: Option<String>,
         audio_monitor: Arc<AtomicBool>,
+        wake_monitor: Arc<AtomicBool>,
+        wake_detected: Arc<AtomicBool>,
         playback_task: Arc<Mutex<Option<JoinHandle<()>>>>,
         playback_device: String,
     ) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
@@ -149,6 +167,8 @@ impl IpcServer {
         let mut line_buf = String::new();
         let mut authenticated = auth_token.is_none();
         let mut monitoring = false;
+        let mut wake_streaming = false;
+        let mut is_brain = false;
 
         // Handshake: Announce daemon ready
         let ready_msg = DaemonEvent::Ready {
@@ -178,6 +198,7 @@ impl IpcServer {
                                 BrainCommand::ClientHello { client, auth_token: client_token } => {
                                     if client_token.as_deref() == auth_token.as_deref() {
                                         authenticated = true;
+                                        is_brain = client == "daqiao-brain";
                                         println!("[INFO] Authenticated and registered client: {}", client);
                                     } else {
                                         println!("[WARN] Unauthorized client connection attempt: {}", client);
@@ -202,6 +223,7 @@ impl IpcServer {
                         } else {
                             match cmd {
                                 BrainCommand::ClientHello { client, .. } => {
+                                    is_brain = client == "daqiao-brain";
                                     println!("[INFO] Registered client: {}", client);
                                 }
                                 BrainCommand::AssistantResponse { query, response, source, latency_ms } => {
@@ -324,6 +346,23 @@ impl IpcServer {
                                 monitoring = enabled;
                                 audio_monitor.store(enabled, Ordering::Relaxed);
                             }
+                            BrainCommand::SetWakeMonitor { enabled } => {
+                                wake_streaming = enabled;
+                                wake_monitor.store(enabled, Ordering::Relaxed);
+                                if !enabled {
+                                    wake_detected.store(false, Ordering::Relaxed);
+                                }
+                            }
+                            BrainCommand::WakeDetected { confidence } => {
+                                println!(
+                                    "[INFO] Wake word detected (confidence: {:.2})",
+                                    confidence
+                                );
+                                wake_detected.store(true, Ordering::SeqCst);
+                            }
+                            BrainCommand::UtteranceRejected => {
+                                let _ = tx_events.send(DaemonEvent::UtteranceRejected);
+                            }
                             BrainCommand::StopAudio => {
                                 if let Some(handle) = playback_task.lock().await.take() {
                                     handle.abort();
@@ -427,8 +466,10 @@ impl IpcServer {
                 // Outgoing events broadcast from daemon (only after authentication)
                 event_res = rx_events.recv(), if authenticated => {
                     if let Ok(event) = event_res {
-                        let line = event.to_line()?;
-                        write_half.write_all(line.as_bytes()).await?;
+                        if is_brain || !matches!(event, DaemonEvent::AudioFrame { .. }) {
+                            let line = event.to_line()?;
+                            write_half.write_all(line.as_bytes()).await?;
+                        }
                     }
                 }
             }
@@ -436,6 +477,10 @@ impl IpcServer {
 
         if monitoring {
             audio_monitor.store(false, Ordering::Relaxed);
+        }
+        if wake_streaming {
+            wake_monitor.store(false, Ordering::Relaxed);
+            wake_detected.store(false, Ordering::Relaxed);
         }
 
         Ok(())

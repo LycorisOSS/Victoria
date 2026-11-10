@@ -284,6 +284,7 @@ class DaemonService {
           break;
 
         case 'playback_done':
+        case 'utterance_rejected':
           _updateState(AssistantState.idle);
           break;
 
