@@ -47,6 +47,7 @@ def build_providers_for_engine(
     db: Optional[AssistantDB] = None,
 ) -> Tuple[MultiProviderRouter, SmartHomeManager, BaseSpotifyClient]:
     router = MultiProviderRouter()
+    providers = {}
 
     # Gemini
     gemini_key = (config.providers.gemini.api_key if config else "") or os.environ.get(
@@ -58,7 +59,7 @@ def build_providers_for_engine(
             if config and config.providers.gemini.model
             else "gemini-1.5-flash"
         )
-        router.add_provider(GeminiProvider(api_key=gemini_key, model=model))
+        providers["gemini"] = GeminiProvider(api_key=gemini_key, model=model)
 
     # OpenAI
     openai_key = (config.providers.openai.api_key if config else "") or os.environ.get(
@@ -75,10 +76,8 @@ def build_providers_for_engine(
             if config and config.providers.openai.base_url
             else "https://api.openai.com/v1"
         )
-        router.add_provider(
-            OpenAICompatibleProvider(
-                name="openai", api_key=openai_key, base_url=base_url, model=model
-            )
+        providers["openai"] = OpenAICompatibleProvider(
+            name="openai", api_key=openai_key, base_url=base_url, model=model
         )
 
     # Groq
@@ -96,10 +95,8 @@ def build_providers_for_engine(
             if config and config.providers.groq.base_url
             else "https://api.groq.com/openai/v1"
         )
-        router.add_provider(
-            OpenAICompatibleProvider(
-                name="groq", api_key=groq_key, base_url=base_url, model=model
-            )
+        providers["groq"] = OpenAICompatibleProvider(
+            name="groq", api_key=groq_key, base_url=base_url, model=model
         )
 
     # Ollama Local
@@ -113,7 +110,20 @@ def build_providers_for_engine(
         if config and config.providers.ollama.model
         else "llama3.2"
     )
-    router.add_provider(OllamaProvider(base_url=ollama_url, model=ollama_model))
+    providers["local"] = OllamaProvider(base_url=ollama_url, model=ollama_model)
+
+    preferred = "gemini"
+    if config and config.brain.default_provider:
+        preferred = config.brain.default_provider.strip().lower()
+    if preferred == "ollama":
+        preferred = "local"
+    order = [preferred] + [
+        name for name in ("gemini", "openai", "groq", "local") if name != preferred
+    ]
+    for name in order:
+        provider = providers.get(name)
+        if provider is not None:
+            router.add_provider(provider)
 
     # Smart Home Client
     ha_token = (
