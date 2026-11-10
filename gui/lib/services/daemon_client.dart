@@ -482,6 +482,12 @@ class DaemonService {
     }
   }
 
+  void stopAudio() {
+    if (_socket != null && _isConnected) {
+      _socket!.writeln(jsonEncode({'type': 'stop_audio'}));
+    }
+  }
+
   void setTimer(int seconds) {
     if (_socket != null && _isConnected && seconds > 0) {
       final cmd = jsonEncode({

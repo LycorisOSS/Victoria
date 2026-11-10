@@ -176,7 +176,8 @@ Timers are handled locally without the LLM:
 
 Timers are persisted in SQLite, survive brain restarts, and announce through TTS
 when they fire. The Timer pill on the ambient screen opens a sheet with preset
-durations and per-timer cancellation.
+durations and per-timer cancellation. Select **Stop** on the response screen to
+end an announcement early.
 
 ## 10. Modular Speaker & Audio Hardware Configuration
 

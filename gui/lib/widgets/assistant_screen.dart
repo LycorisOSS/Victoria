@@ -723,6 +723,12 @@ class _AssistantScreenState extends State<AssistantScreen> {
             ),
           ),
         ),
+        const SizedBox(height: 18),
+        FilledButton.tonalIcon(
+          onPressed: widget.daemonService.stopAudio,
+          icon: const Icon(Icons.stop_rounded, size: 18),
+          label: const Text('Stop'),
+        ),
       ],
     );
   }
