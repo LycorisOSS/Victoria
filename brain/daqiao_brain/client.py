@@ -190,7 +190,11 @@ class DaemonClient:
             self._send_message(
                 IPCMessage(
                     "device_state_changed",
-                    {"id": entity_id, "state": payload["state"]},
+                    {
+                        "id": entity_id,
+                        "state": payload["state"],
+                        "attributes": payload["attributes"],
+                    },
                 )
             )
         else:
@@ -236,7 +240,13 @@ class DaemonClient:
         state = str(payload.get("state", "")).strip().lower()
         if not device_id or not state:
             return
-        if not manager.set_device_state(device_id, state):
+        brightness = payload.get("brightness")
+        if brightness is not None:
+            try:
+                brightness = int(brightness)
+            except (TypeError, ValueError):
+                brightness = None
+        if not manager.set_device_state(device_id, state, brightness=brightness):
             logger.warning(
                 "Direct smart home command failed for %s -> %s", device_id, state
             )

@@ -105,9 +105,19 @@ pub enum DaemonEvent {
         access_token: String,
     },
     #[serde(rename = "device_command")]
-    DeviceCommand { device_id: String, state: String },
+    DeviceCommand {
+        device_id: String,
+        state: String,
+        #[serde(default)]
+        brightness: Option<u8>,
+    },
     #[serde(rename = "device_state_changed")]
-    DeviceStateChanged { id: String, state: String },
+    DeviceStateChanged {
+        id: String,
+        state: String,
+        #[serde(default)]
+        attributes: serde_json::Value,
+    },
     #[serde(rename = "device_list")]
     DeviceList {
         #[serde(default)]
@@ -225,9 +235,19 @@ pub enum BrainCommand {
     #[serde(rename = "media_command")]
     MediaCommand { action: String },
     #[serde(rename = "device_command")]
-    DeviceCommand { device_id: String, state: String },
+    DeviceCommand {
+        device_id: String,
+        state: String,
+        #[serde(default)]
+        brightness: Option<u8>,
+    },
     #[serde(rename = "device_state_changed")]
-    DeviceStateChanged { id: String, state: String },
+    DeviceStateChanged {
+        id: String,
+        state: String,
+        #[serde(default)]
+        attributes: serde_json::Value,
+    },
     #[serde(rename = "device_list")]
     DeviceList {
         #[serde(default)]
@@ -362,18 +382,51 @@ mod tests {
 
     #[test]
     fn test_device_command_forwarding() {
-        let line =
-            "{\"type\":\"device_command\",\"device_id\":\"switch.office_plug\",\"state\":\"on\"}\n";
+        let line = "{\"type\":\"device_command\",\"device_id\":\"light.kitchen\",\"state\":\"on\",\"brightness\":40}\n";
         let cmd = BrainCommand::from_line(line).unwrap();
         match cmd {
-            BrainCommand::DeviceCommand { device_id, state } => {
-                assert_eq!(device_id, "switch.office_plug");
+            BrainCommand::DeviceCommand {
+                device_id,
+                state,
+                brightness,
+            } => {
+                assert_eq!(device_id, "light.kitchen");
                 assert_eq!(state, "on");
+                assert_eq!(brightness, Some(40));
 
-                let event = DaemonEvent::DeviceCommand { device_id, state };
+                let event = DaemonEvent::DeviceCommand {
+                    device_id,
+                    state,
+                    brightness,
+                };
                 let serialized = event.to_line().unwrap();
                 assert!(serialized.contains("\"type\":\"device_command\""));
-                assert!(serialized.contains("\"device_id\":\"switch.office_plug\""));
+                assert!(serialized.contains("\"brightness\":40"));
+            }
+            _ => panic!("Unexpected command variant"),
+        }
+    }
+
+    #[test]
+    fn test_device_state_changed_attributes() {
+        let line = "{\"type\":\"device_state_changed\",\"id\":\"light.kitchen\",\"state\":\"on\",\"attributes\":{\"brightness\":102}}\n";
+        let cmd = BrainCommand::from_line(line).unwrap();
+        match cmd {
+            BrainCommand::DeviceStateChanged {
+                id,
+                state,
+                attributes,
+            } => {
+                assert_eq!(id, "light.kitchen");
+                assert_eq!(state, "on");
+                assert_eq!(attributes["brightness"], 102);
+
+                let event = DaemonEvent::DeviceStateChanged {
+                    id,
+                    state,
+                    attributes,
+                };
+                assert!(event.to_line().unwrap().contains("\"brightness\":102"));
             }
             _ => panic!("Unexpected command variant"),
         }

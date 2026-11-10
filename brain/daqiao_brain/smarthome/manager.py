@@ -44,7 +44,9 @@ class SmartHomeManager:
                 attributes=d.attributes,
             )
 
-    def set_device_state(self, device_id: str, state: str) -> bool:
+    def set_device_state(
+        self, device_id: str, state: str, brightness: int | None = None
+    ) -> bool:
         """Apply a direct command to the exact entity, bypassing NL parsing."""
         if not self.is_configured:
             return False
@@ -53,7 +55,15 @@ class SmartHomeManager:
         device = self.client.get_device(device_id)
         if not device or str(device.device_type) == "sensor":
             return False
-        if not self.client.set_state(device_id, state):
+
+        attributes = {}
+        if (
+            brightness is not None
+            and state == "on"
+            and str(device.device_type) == "light"
+        ):
+            attributes["brightness_pct"] = max(1, min(100, int(brightness)))
+        if not self.client.set_state(device_id, state, **attributes):
             return False
 
         if self.db:

@@ -28,6 +28,7 @@ class TestSmartHome(unittest.TestCase):
             base_url="http://localhost:8123", token="test_token"
         )
 
+        self.last_service = None
         self.ha_state_map = {
             "light.living_room": "off",
             "light.bedroom": "off",
@@ -79,6 +80,7 @@ class TestSmartHome(unittest.TestCase):
                 },
             ]
         elif endpoint.startswith("/api/services/"):
+            self.last_service = {"endpoint": endpoint, "data": data or {}}
             parts = endpoint.replace("/api/services/", "").split("/")
             if len(parts) == 2 and data and "entity_id" in data:
                 _, service = parts
@@ -203,6 +205,47 @@ class TestSmartHome(unittest.TestCase):
 
             self.assertFalse(self.manager.set_device_state("sensor.temperature", "on"))
             self.assertFalse(self.manager.set_device_state("light.missing", "on"))
+        client.stop()
+
+    def test_direct_brightness_command(self):
+        from daqiao_brain.client import DaemonClient
+        from daqiao_brain.protocol import IPCMessage
+
+        self.ha_state_map["light.kitchen"] = "on"
+        engine = AssistantEngine(db=self.db, smarthome_manager=self.manager)
+        client = DaemonClient(engine=engine)
+
+        with patch.object(self.client, "_request", side_effect=self._mock_ha_api):
+            client._handle_message(
+                IPCMessage(
+                    "device_command",
+                    {
+                        "device_id": "light.kitchen",
+                        "state": "on",
+                        "brightness": 40,
+                    },
+                )
+            )
+            self.assertEqual(self.last_service["data"]["brightness_pct"], 40)
+            self.assertEqual(self.manager.get_device("light.kitchen").state, "on")
+
+            client._apply_device_command(
+                {
+                    "device_id": "light.kitchen",
+                    "state": "on",
+                    "brightness": 140,
+                }
+            )
+            self.assertEqual(self.last_service["data"]["brightness_pct"], 100)
+
+            client._apply_device_command(
+                {
+                    "device_id": "light.kitchen",
+                    "state": "off",
+                    "brightness": 50,
+                }
+            )
+            self.assertNotIn("brightness_pct", self.last_service["data"])
         client.stop()
 
     def test_engine_smarthome_voice_flow(self):

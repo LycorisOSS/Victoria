@@ -271,15 +271,20 @@ impl IpcServer {
                                 };
                                 let _ = tx_events.send(DaemonEvent::TextQuery { text: query_text });
                             }
-                            BrainCommand::DeviceCommand { device_id, state } => {
+                            BrainCommand::DeviceCommand { device_id, state, brightness } => {
                                 println!("[INFO] SmartHome device command: {} -> {}", device_id, state);
                                 let _ = tx_events.send(DaemonEvent::DeviceCommand {
                                     device_id,
                                     state,
+                                    brightness,
                                 });
                             }
-                            BrainCommand::DeviceStateChanged { id, state } => {
-                                let _ = tx_events.send(DaemonEvent::DeviceStateChanged { id, state });
+                            BrainCommand::DeviceStateChanged { id, state, attributes } => {
+                                let _ = tx_events.send(DaemonEvent::DeviceStateChanged {
+                                    id,
+                                    state,
+                                    attributes,
+                                });
                             }
                             BrainCommand::DeviceList { devices } => {
                                 let _ = tx_events.send(DaemonEvent::DeviceList { devices });
