@@ -18,6 +18,9 @@ abstract class FlareRenderBox extends RenderBox {
   Alignment _alignment = Alignment.center;
   int _frameCallbackID = -1;
   double _lastFrameTime = _notPlayingFlag;
+  double _lastPaintTime = _notPlayingFlag;
+  double _pendingElapsedSeconds = 0.0;
+  int? _frameRateLimit;
   final Set<FlareCacheAsset> _assets = {};
   bool _useIntrinsicSize = false;
 
@@ -81,6 +84,12 @@ abstract class FlareRenderBox extends RenderBox {
     }
   }
 
+  int? get frameRateLimit => _frameRateLimit;
+
+  set frameRateLimit(int? value) {
+    _frameRateLimit = value != null && value > 0 ? value : null;
+  }
+
   /// Advance animations, physics, etc by elapsedSeconds.
   void advance(double elapsedSeconds);
 
@@ -111,6 +120,8 @@ abstract class FlareRenderBox extends RenderBox {
 
   void _stopFrameCallback() {
     _lastFrameTime = _notPlayingFlag;
+    _lastPaintTime = _notPlayingFlag;
+    _pendingElapsedSeconds = 0.0;
     if (_frameCallbackID != -1) {
       SchedulerBinding.instance?.cancelFrameCallbackWithId(_frameCallbackID);
       _frameCallbackID = -1;
@@ -289,13 +300,27 @@ abstract class FlareRenderBox extends RenderBox {
   void _beginFrame(Duration timestamp) {
     _frameCallbackID = -1;
     final double t = timestamp.inMicroseconds / Duration.microsecondsPerSecond;
-    double elapsedSeconds =
+    final double elapsedSeconds =
         _lastFrameTime == _notPlayingFlag ? 0.0 : t - _lastFrameTime;
     _lastFrameTime = t;
+    _pendingElapsedSeconds += elapsedSeconds;
 
-    advance(elapsedSeconds);
+    final int? limit = _frameRateLimit;
+    if (limit != null &&
+        _lastPaintTime != _notPlayingFlag &&
+        t - _lastPaintTime < 1.0 / limit) {
+      _frameCallbackID =
+          SchedulerBinding.instance?.scheduleFrameCallback(_beginFrame) ?? -1;
+      return;
+    }
+
+    _lastPaintTime = t;
+    advance(_pendingElapsedSeconds);
+    _pendingElapsedSeconds = 0.0;
+
     if (!isPlaying) {
       _lastFrameTime = _notPlayingFlag;
+      _lastPaintTime = _notPlayingFlag;
     }
     markNeedsPaint();
   }

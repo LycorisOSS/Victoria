@@ -112,6 +112,27 @@ class _FroggyAmbientViewState extends State<FroggyAmbientView>
     return 0.0;
   }
 
+  int _backgroundCacheExtent(BuildContext context) {
+    final media = MediaQuery.of(context);
+    final longest = (media.size.longestSide * media.devicePixelRatio).round();
+    return min(max(longest, 640), 1280);
+  }
+
+  IconData _weatherIcon(WeatherCondition condition) {
+    switch (condition) {
+      case WeatherCondition.sunny:
+        return Icons.wb_sunny_outlined;
+      case WeatherCondition.cloudy:
+        return Icons.cloud_outlined;
+      case WeatherCondition.hazy:
+        return Icons.blur_on;
+      case WeatherCondition.rainy:
+        return Icons.water_drop_outlined;
+      case WeatherCondition.snowy:
+        return Icons.ac_unit;
+    }
+  }
+
   @override
   void dispose() {
     _bounceController.dispose();
@@ -136,10 +157,12 @@ class _FroggyAmbientViewState extends State<FroggyAmbientView>
     );
 
     final animName = assets.availableAnimations.isNotEmpty
-        ? assets.availableAnimations[_animationIndex % assets.availableAnimations.length]
+        ? assets.availableAnimations[
+            _animationIndex % assets.availableAnimations.length]
         : 'Hero-Action';
 
     final dimFactor = _calculateNightDimFactor(now, dayPart);
+    final cacheExtent = _backgroundCacheExtent(context);
 
     return GestureDetector(
       onTap: () => _onFrogTapped(assets.availableAnimations),
@@ -148,33 +171,39 @@ class _FroggyAmbientViewState extends State<FroggyAmbientView>
       child: Stack(
         fit: StackFit.expand,
         children: [
-          // Smooth crossfade between weather / scenes
-          AnimatedSwitcher(
-            duration: const Duration(milliseconds: 700),
-            switchInCurve: Curves.easeInOut,
-            switchOutCurve: Curves.easeInOut,
-            child: Image.asset(
-              assets.background,
-              key: ValueKey(assets.background),
-              fit: BoxFit.cover,
-              filterQuality: FilterQuality.medium,
-              errorBuilder: (_, __, ___) => const ColoredBox(color: Colors.black),
+          RepaintBoundary(
+            child: AnimatedSwitcher(
+              duration: const Duration(milliseconds: 500),
+              switchInCurve: Curves.easeInOut,
+              switchOutCurve: Curves.easeInOut,
+              child: Image.asset(
+                assets.background,
+                key: ValueKey(assets.background),
+                fit: BoxFit.cover,
+                cacheWidth: cacheExtent,
+                cacheHeight: cacheExtent,
+                filterQuality: FilterQuality.low,
+                gaplessPlayback: true,
+                errorBuilder: (_, __, ___) =>
+                    const ColoredBox(color: Colors.black),
+              ),
             ),
           ),
-          // Interactive Froggy with bounce reaction and smooth transition
-          AnimatedSwitcher(
-            duration: const Duration(milliseconds: 400),
-            child: ScaleTransition(
-              key: ValueKey('${assets.frog}_$animName'),
-              scale: _bounceAnimation,
-              child: _LoopingFrog(
-                asset: assets.frog,
-                animationName: animName,
-                onCompleted: () {
-                  if (_animationIndex != 0 && mounted) {
-                    setState(() => _animationIndex = 0);
-                  }
-                },
+          RepaintBoundary(
+            child: AnimatedSwitcher(
+              duration: const Duration(milliseconds: 300),
+              child: ScaleTransition(
+                key: ValueKey('${assets.frog}_$animName'),
+                scale: _bounceAnimation,
+                child: _LoopingFrog(
+                  asset: assets.frog,
+                  animationName: animName,
+                  onCompleted: () {
+                    if (_animationIndex != 0 && mounted) {
+                      setState(() => _animationIndex = 0);
+                    }
+                  },
+                ),
               ),
             ),
           ),
@@ -218,34 +247,6 @@ class _FroggyAmbientViewState extends State<FroggyAmbientView>
               ),
             ),
           ),
-          if (_weather != null)
-            Positioned(
-              top: 28,
-              left: 28,
-              child: Row(
-                children: [
-                  const Icon(
-                    Icons.wb_sunny_outlined,
-                    size: 16,
-                    color: Colors.white70,
-                  ),
-                  const SizedBox(width: 6),
-                  Text(
-                    '${_weather!.temperatureC.round()}\u00b0C \u2022 ${_weather!.description}',
-                    style: const TextStyle(
-                      color: Colors.white,
-                      fontSize: 13,
-                      fontWeight: FontWeight.w500,
-                      shadows: [
-                        Shadow(color: Colors.black87, blurRadius: 4),
-                      ],
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          if (widget.overlayContent != null)
-            widget.overlayContent!,
           if (dimFactor > 0.0)
             Positioned.fill(
               child: IgnorePointer(
@@ -254,6 +255,35 @@ class _FroggyAmbientViewState extends State<FroggyAmbientView>
                 ),
               ),
             ),
+          if (_weather != null)
+            Positioned(
+              top: 56,
+              left: 28,
+              child: RepaintBoundary(
+                child: Row(
+                  children: [
+                    Icon(
+                      _weatherIcon(_weather!.condition),
+                      size: 16,
+                      color: Colors.white70,
+                    ),
+                    const SizedBox(width: 6),
+                    Text(
+                      '${_weather!.temperatureC.round()}°C • ${_weather!.description}',
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontSize: 13,
+                        fontWeight: FontWeight.w500,
+                        shadows: [
+                          Shadow(color: Colors.black87, blurRadius: 4),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          if (widget.overlayContent != null) widget.overlayContent!,
         ],
       ),
     );
@@ -327,6 +357,8 @@ class _LoopingFrogState extends State<_LoopingFrog> {
       fit: BoxFit.cover,
       animation: _currentAnim,
       callback: _onAnimationCompleted,
+      shouldClip: false,
+      frameRateLimit: 30,
     );
   }
 }

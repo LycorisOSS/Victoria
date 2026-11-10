@@ -690,6 +690,8 @@ class _SpotifyCarThingActivityState extends State<SpotifyCarThingActivity> {
                             ? Image.network(
                                 playlist.imageUrl!,
                                 fit: BoxFit.cover,
+                                cacheWidth: 352,
+                                filterQuality: FilterQuality.low,
                                 errorBuilder: (_, __, ___) =>
                                     _buildFallbackArt(),
                               )
@@ -778,7 +780,12 @@ class _SpotifyCarThingActivityState extends State<SpotifyCarThingActivity> {
               child: playlist.isLikedSongs
                   ? const Icon(Icons.favorite, color: Colors.white, size: 28)
                   : (playlist.imageUrl != null
-                      ? Image.network(playlist.imageUrl!, fit: BoxFit.cover)
+                      ? Image.network(
+                          playlist.imageUrl!,
+                          fit: BoxFit.cover,
+                          cacheWidth: 112,
+                          filterQuality: FilterQuality.low,
+                        )
                       : _buildFallbackArt()),
             ),
           ),
@@ -1004,6 +1011,8 @@ class _SpotifyCarThingActivityState extends State<SpotifyCarThingActivity> {
                                       ? Image.network(
                                           track.albumArtUrl!,
                                           fit: BoxFit.cover,
+                                          cacheWidth: 120,
+                                          filterQuality: FilterQuality.low,
                                           errorBuilder: (_, __, ___) =>
                                               _buildFallbackArt(),
                                         )
@@ -1088,6 +1097,8 @@ class _SpotifyCarThingActivityState extends State<SpotifyCarThingActivity> {
                               ? Image.network(
                                   _media.albumArtUrl!,
                                   fit: BoxFit.cover,
+                                  cacheWidth: 640,
+                                  filterQuality: FilterQuality.low,
                                   errorBuilder: (_, __, ___) =>
                                       _buildFallbackArt(),
                                 )
@@ -1329,6 +1340,8 @@ class _SpotifyHomeWidgetState extends State<SpotifyHomeWidget> {
                     ? Image.network(
                         _media.albumArtUrl!,
                         fit: BoxFit.cover,
+                        cacheWidth: 96,
+                        filterQuality: FilterQuality.low,
                         errorBuilder: (_, __, ___) => const Icon(
                           Icons.music_note,
                           size: 18,

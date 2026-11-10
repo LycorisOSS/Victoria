@@ -7,6 +7,8 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:flutter/foundation.dart';
+
 import '../models/assistant_state.dart';
 
 class DaemonService {
@@ -17,6 +19,8 @@ class DaemonService {
   Socket? _socket;
   bool _isConnected = false;
   bool _disposed = false;
+
+  final ValueNotifier<bool> connection = ValueNotifier<bool>(false);
 
   final _eventController = StreamController<AssistantEvent>.broadcast();
   Stream<AssistantEvent> get events => _eventController.stream;
@@ -184,6 +188,7 @@ class DaemonService {
     _reconnectTimer?.cancel();
     _speechTimeoutTimer?.cancel();
     _socket?.destroy();
+    connection.dispose();
     _eventController.close();
     _mediaController.close();
     _deviceController.close();
@@ -202,8 +207,13 @@ class DaemonService {
         port,
         timeout: const Duration(seconds: 2),
       );
+      if (_disposed) {
+        socket.destroy();
+        return;
+      }
       _socket = socket;
       _isConnected = true;
+      connection.value = true;
 
       // Register client with daemon
       final hello = jsonEncode({
@@ -230,6 +240,9 @@ class DaemonService {
 
   void _onDisconnected() {
     _isConnected = false;
+    if (!_disposed) {
+      connection.value = false;
+    }
     _socket?.destroy();
     _socket = null;
 
@@ -337,7 +350,10 @@ class DaemonService {
     final idx = devices.indexWhere((d) => d.id == deviceId);
     if (idx != -1) {
       final current = devices[idx];
-      final nextState = current.isOn ? 'off' : 'on';
+      if (current.deviceType == 'sensor') return;
+      final nextState = current.deviceType == 'lock'
+          ? (current.state == 'locked' ? 'unlocked' : 'locked')
+          : (current.isOn ? 'off' : 'on');
       devices[idx] = SmartHomeDeviceState(
         id: current.id,
         name: current.name,

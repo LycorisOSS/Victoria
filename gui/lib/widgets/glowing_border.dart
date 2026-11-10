@@ -79,23 +79,24 @@ class _GlowingAssistantBorderState extends State<GlowingAssistantBorder>
 
   @override
   Widget build(BuildContext context) {
-    if (widget.state == AssistantState.idle) {
-      return widget.child;
-    }
+    // Keep one stable element tree across states so the page subtree is not
+    // rebuilt from scratch every time the assistant starts listening.
     return AnimatedBuilder(
       animation: _controller,
       builder: (context, child) {
         return CustomPaint(
-          foregroundPainter: _WearOSGlowPainter(
-            animationValue: _controller.value,
-            state: widget.state,
-            cornerRadius: widget.cornerRadius,
-            colors: _googleColors,
-          ),
+          foregroundPainter: widget.state == AssistantState.idle
+              ? null
+              : _WearOSGlowPainter(
+                  animationValue: _controller.value,
+                  state: widget.state,
+                  cornerRadius: widget.cornerRadius,
+                  colors: _googleColors,
+                ),
           child: child,
         );
       },
-      child: widget.child,
+      child: RepaintBoundary(child: widget.child),
     );
   }
 }

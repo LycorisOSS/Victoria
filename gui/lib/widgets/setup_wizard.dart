@@ -4,9 +4,11 @@
 //
 
 import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import '../services/daemon_client.dart';
+import '../theme.dart';
 
 class SetupWizardWidget extends StatefulWidget {
   final DaemonService daemonService;
@@ -36,7 +38,7 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget>
 
   bool _isTestingSpeaker = false;
   Timer? _speakerTestTimer;
-  late AnimationController _vuController;
+  late final AnimationController _vuController;
 
   final _nameController = TextEditingController();
   final _geminiKeyController = TextEditingController();
@@ -59,11 +61,6 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget>
   StreamSubscription<Map<String, dynamic>>? _oauthPromptSub;
   StreamSubscription<String>? _oauthSuccessSub;
 
-  static const _googleBlue = Color(0xFF4285F4);
-  static const _googleRed = Color(0xFFEA4335);
-  static const _googleYellow = Color(0xFFFBBC05);
-  static const _googleGreen = Color(0xFF34A853);
-
   @override
   void initState() {
     super.initState();
@@ -71,8 +68,8 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget>
     _nameController.text = widget.daemonService.userName ?? '';
     _vuController = AnimationController(
       vsync: this,
-      duration: const Duration(milliseconds: 600),
-    )..repeat(reverse: true);
+      duration: const Duration(milliseconds: 900),
+    );
 
     _oauthPromptSub = widget.daemonService.oauthPrompts.listen((prompt) {
       if (mounted) {
@@ -121,58 +118,71 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget>
     super.dispose();
   }
 
+  void _setStep(int step) {
+    if (step == _currentStep) return;
+    setState(() => _currentStep = step);
+    if (step == 1) {
+      if (!_vuController.isAnimating) {
+        _vuController.repeat(reverse: true);
+      }
+    } else {
+      _vuController.stop();
+      _vuController.value = 0;
+    }
+  }
+
   void _nextStep() {
     if (_currentStep < _totalSteps - 1) {
-      setState(() => _currentStep++);
-    } else {
-      widget.daemonService.updateConfig(
-        userName: _nameController.text.trim().isNotEmpty
-            ? _nameController.text.trim()
-            : null,
-        language: _selectedLanguage,
-        llmProvider: _selectedEngine,
-        geminiApiKey: _geminiKeyController.text.trim().isNotEmpty
-            ? _geminiKeyController.text.trim()
-            : null,
-        openaiApiKey: _openaiKeyController.text.trim().isNotEmpty
-            ? _openaiKeyController.text.trim()
-            : null,
-        openaiModel: _openaiModelController.text.trim().isNotEmpty
-            ? _openaiModelController.text.trim()
-            : null,
-        ollamaEndpoint: _ollamaHostController.text.trim().isNotEmpty
-            ? _ollamaHostController.text.trim()
-            : null,
-        ollamaModel: _ollamaModelController.text.trim().isNotEmpty
-            ? _ollamaModelController.text.trim()
-            : null,
-        smarthomeProvider: _selectedSmartHome,
-        haUrl: _haUrlController.text.trim().isNotEmpty
-            ? _haUrlController.text.trim()
-            : null,
-        haToken: _haTokenController.text.trim().isNotEmpty
-            ? _haTokenController.text.trim()
-            : null,
-        spotifyClientId: _spotifyClientIdController.text.trim().isNotEmpty
-            ? _spotifyClientIdController.text.trim()
-            : null,
-        spotifyClientSecret:
-            _spotifyClientSecretController.text.trim().isNotEmpty
-                ? _spotifyClientSecretController.text.trim()
-                : null,
-        spotifyRefreshToken:
-            _spotifyRefreshTokenController.text.trim().isNotEmpty
-                ? _spotifyRefreshTokenController.text.trim()
-                : null,
-      );
-      widget.daemonService.setLanguage(_selectedLanguage);
-      widget.onFinish();
+      _setStep(_currentStep + 1);
+      return;
     }
+
+    widget.daemonService.updateConfig(
+      userName: _nameController.text.trim().isNotEmpty
+          ? _nameController.text.trim()
+          : null,
+      language: _selectedLanguage,
+      llmProvider: _selectedEngine,
+      geminiApiKey: _geminiKeyController.text.trim().isNotEmpty
+          ? _geminiKeyController.text.trim()
+          : null,
+      openaiApiKey: _openaiKeyController.text.trim().isNotEmpty
+          ? _openaiKeyController.text.trim()
+          : null,
+      openaiModel: _openaiModelController.text.trim().isNotEmpty
+          ? _openaiModelController.text.trim()
+          : null,
+      ollamaEndpoint: _ollamaHostController.text.trim().isNotEmpty
+          ? _ollamaHostController.text.trim()
+          : null,
+      ollamaModel: _ollamaModelController.text.trim().isNotEmpty
+          ? _ollamaModelController.text.trim()
+          : null,
+      smarthomeProvider: _selectedSmartHome,
+      haUrl: _haUrlController.text.trim().isNotEmpty
+          ? _haUrlController.text.trim()
+          : null,
+      haToken: _haTokenController.text.trim().isNotEmpty
+          ? _haTokenController.text.trim()
+          : null,
+      spotifyClientId: _spotifyClientIdController.text.trim().isNotEmpty
+          ? _spotifyClientIdController.text.trim()
+          : null,
+      spotifyClientSecret: _spotifyClientSecretController.text.trim().isNotEmpty
+          ? _spotifyClientSecretController.text.trim()
+          : null,
+      spotifyRefreshToken:
+          _spotifyRefreshTokenController.text.trim().isNotEmpty
+              ? _spotifyRefreshTokenController.text.trim()
+              : null,
+    );
+    widget.daemonService.setLanguage(_selectedLanguage);
+    widget.onFinish();
   }
 
   void _prevStep() {
     if (_currentStep > 0) {
-      setState(() => _currentStep--);
+      _setStep(_currentStep - 1);
     } else if (widget.onCancel != null) {
       widget.onCancel!();
     }
@@ -190,182 +200,102 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget>
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+
     return Container(
       decoration: BoxDecoration(
-        color: const Color(0xFF121212),
+        color: scheme.surfaceContainerLow.withOpacity(0.97),
         borderRadius: BorderRadius.circular(28),
-        border: Border.all(color: Colors.white.withOpacity(0.12)),
+        border: Border.all(color: scheme.outlineVariant.withOpacity(0.5)),
       ),
-      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
+      padding: const EdgeInsets.fromLTRB(20, 16, 20, 14),
       child: Stack(
         children: [
           Column(
             children: [
-              _buildHeader(),
-              const SizedBox(height: 12),
+              _buildHeader(theme, scheme),
+              const SizedBox(height: 14),
               Expanded(child: _buildCurrentStepContent()),
               const SizedBox(height: 12),
-              _buildFooterNavigation(),
+              _buildFooterNavigation(scheme),
             ],
           ),
-          if (_oauthPromptData != null) _buildOAuthOverlay(),
-          if (_oauthSuccessMessage != null) _buildSuccessBanner(),
+          if (_oauthPromptData != null) _buildOAuthOverlay(theme, scheme),
+          if (_oauthSuccessMessage != null) _buildSuccessBanner(theme, scheme),
         ],
       ),
     );
   }
 
-  Widget _buildOAuthOverlay() {
-    final verificationUrl =
-        _oauthPromptData!['verification_url'] as String? ??
-            'https://www.google.com/device';
-    final userCode = _oauthPromptData!['user_code'] as String? ?? '----';
-
-    return Positioned.fill(
-      child: Container(
-        decoration: BoxDecoration(
-          color: Colors.black.withOpacity(0.92),
-          borderRadius: BorderRadius.circular(24),
-          border: Border.all(color: _googleBlue.withOpacity(0.5)),
-        ),
-        padding: const EdgeInsets.all(20),
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            const Icon(Icons.qr_code_2, size: 44, color: _googleBlue),
-            const SizedBox(height: 8),
-            const Text(
-              'Sign In with Google Account',
-              style: TextStyle(
-                color: Colors.white,
-                fontSize: 15,
-                fontWeight: FontWeight.bold,
-              ),
-            ),
-            const SizedBox(height: 6),
-            Text(
-              'Visit $verificationUrl\non your phone or computer and enter code:',
-              textAlign: TextAlign.center,
-              style: TextStyle(
-                color: Colors.white.withOpacity(0.7),
-                fontSize: 11,
-                height: 1.3,
-              ),
-            ),
-            const SizedBox(height: 12),
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-              decoration: BoxDecoration(
-                color: _googleBlue.withOpacity(0.2),
-                borderRadius: BorderRadius.circular(12),
-                border: Border.all(color: _googleBlue),
-              ),
-              child: Text(
-                userCode,
-                style: const TextStyle(
-                  color: Colors.white,
-                  fontSize: 20,
-                  fontWeight: FontWeight.bold,
-                  letterSpacing: 3,
-                ),
-              ),
-            ),
-            const SizedBox(height: 12),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                const SizedBox(
-                  width: 14,
-                  height: 14,
-                  child: CircularProgressIndicator(
-                    strokeWidth: 2,
-                    valueColor: AlwaysStoppedAnimation<Color>(_googleBlue),
-                  ),
-                ),
-                const SizedBox(width: 8),
-                Text(
-                  'Waiting for authorization...',
-                  style: TextStyle(
-                    color: Colors.white.withOpacity(0.5),
-                    fontSize: 11,
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 10),
-            TextButton(
-              onPressed: () => setState(() => _oauthPromptData = null),
-              child: const Text(
-                'Cancel',
-                style: TextStyle(color: Colors.white54, fontSize: 11),
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _buildSuccessBanner() {
-    return Positioned(
-      top: 10,
-      left: 10,
-      right: 10,
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-        decoration: BoxDecoration(
-          color: _googleGreen,
-          borderRadius: BorderRadius.circular(12),
-        ),
-        child: Row(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            const Icon(Icons.check_circle, size: 16, color: Colors.white),
-            const SizedBox(width: 8),
-            Text(
-              _oauthSuccessMessage!,
-              style: const TextStyle(
-                color: Colors.white,
-                fontSize: 12,
-                fontWeight: FontWeight.w600,
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _buildHeader() {
-    return Row(
-      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+  Widget _buildHeader(ThemeData theme, ColorScheme scheme) {
+    return Column(
       children: [
         Row(
           children: [
-            const Icon(Icons.auto_fix_high, size: 16, color: _googleBlue),
-            const SizedBox(width: 8),
-            Text(
-              'Setup Wizard (${_currentStep + 1}/$_totalSteps)',
-              style: const TextStyle(
-                color: Colors.white,
-                fontSize: 13,
-                fontWeight: FontWeight.w600,
+            Container(
+              width: 36,
+              height: 36,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                color: scheme.primaryContainer,
+              ),
+              child: Icon(
+                Icons.auto_awesome,
+                size: 18,
+                color: scheme.onPrimaryContainer,
               ),
             ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'Setup',
+                    style: theme.textTheme.titleMedium?.copyWith(
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                  Text(
+                    'Step ${_currentStep + 1} of $_totalSteps',
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: scheme.onSurfaceVariant,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            _buildBrandDots(),
           ],
         ),
-        Row(
-          children: const [
-            CircleAvatar(radius: 3, backgroundColor: _googleBlue),
-            SizedBox(width: 4),
-            CircleAvatar(radius: 3, backgroundColor: _googleRed),
-            SizedBox(width: 4),
-            CircleAvatar(radius: 3, backgroundColor: _googleYellow),
-            SizedBox(width: 4),
-            CircleAvatar(radius: 3, backgroundColor: _googleGreen),
-          ],
+        const SizedBox(height: 12),
+        ClipRRect(
+          borderRadius: BorderRadius.circular(2),
+          child: LinearProgressIndicator(
+            value: (_currentStep + 1) / _totalSteps,
+            minHeight: 4,
+            backgroundColor: scheme.surfaceContainerHighest,
+          ),
         ),
       ],
+    );
+  }
+
+  Widget _buildBrandDots() {
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: List.generate(DaqiaoTheme.googleColors.length, (index) {
+        return Container(
+          margin: const EdgeInsets.only(left: 4),
+          width: 6,
+          height: 6,
+          decoration: BoxDecoration(
+            shape: BoxShape.circle,
+            color: DaqiaoTheme.googleColors[index],
+          ),
+        );
+      }),
     );
   }
 
@@ -385,23 +315,24 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget>
   }
 
   Widget _buildLanguageStep() {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final isVi = _selectedLanguage.startsWith('vi');
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const Text(
+        Text(
           'Choose Assistant Language',
-          style: TextStyle(
-            color: Colors.white,
-            fontSize: 15,
+          style: theme.textTheme.titleMedium?.copyWith(
             fontWeight: FontWeight.w600,
           ),
         ),
         const SizedBox(height: 4),
         Text(
-          'Sets default speech recognition & voice synthesis model.',
-          style: TextStyle(
-            color: Colors.white.withOpacity(0.5),
-            fontSize: 12,
+          'Sets the speech recognition and voice model.',
+          style: theme.textTheme.bodySmall?.copyWith(
+            color: scheme.onSurfaceVariant,
           ),
         ),
         const SizedBox(height: 14),
@@ -409,23 +340,23 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget>
           child: Row(
             children: [
               Expanded(
-                child: _selectionCard(
+                child: _LanguageCard(
                   title: 'Tiếng Việt',
-                  subtitle: 'Giọng đọc tự nhiên\nHỗ trợ ngữ cảnh Việt Nam',
-                  selected: _selectedLanguage.startsWith('vi'),
-                  icon: Icons.language,
-                  accentColor: _googleRed,
+                  subtitle: 'Giọng đọc tự nhiên',
+                  icon: Icons.translate,
+                  accent: DaqiaoTheme.googleRed,
+                  selected: isVi,
                   onTap: () => setState(() => _selectedLanguage = 'vi-VN'),
                 ),
               ),
               const SizedBox(width: 12),
               Expanded(
-                child: _selectionCard(
+                child: _LanguageCard(
                   title: 'English',
-                  subtitle: 'Natural US voice\nGlobal speech corpus',
-                  selected: _selectedLanguage.startsWith('en'),
+                  subtitle: 'Natural US voice',
                   icon: Icons.public,
-                  accentColor: _googleBlue,
+                  accent: DaqiaoTheme.googleBlue,
+                  selected: !isVi,
                   onTap: () => setState(() => _selectedLanguage = 'en-US'),
                 ),
               ),
@@ -435,33 +366,31 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget>
         const SizedBox(height: 10),
         _buildInputField(
           controller: _nameController,
-          label: _selectedLanguage.startsWith('vi') ? 'Tên của bạn' : 'Your Name',
-          hint: _selectedLanguage.startsWith('vi')
-              ? 'Nhập tên của bạn'
-              : 'Enter your name',
+          label: isVi ? 'Tên của bạn' : 'Your Name',
+          hint: isVi ? 'Nhập tên của bạn' : 'Enter your name',
         ),
       ],
     );
   }
 
   Widget _buildAudioCalibrationStep() {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const Text(
+        Text(
           'Audio Calibration',
-          style: TextStyle(
-            color: Colors.white,
-            fontSize: 15,
+          style: theme.textTheme.titleMedium?.copyWith(
             fontWeight: FontWeight.w600,
           ),
         ),
         const SizedBox(height: 4),
         Text(
-          'Check microphone input level and test speaker playback.',
-          style: TextStyle(
-            color: Colors.white.withOpacity(0.5),
-            fontSize: 12,
+          'Check microphone input and test speaker playback.',
+          style: theme.textTheme.bodySmall?.copyWith(
+            color: scheme.onSurfaceVariant,
           ),
         ),
         const SizedBox(height: 14),
@@ -469,108 +398,93 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget>
           child: Column(
             mainAxisAlignment: MainAxisAlignment.spaceEvenly,
             children: [
-              Container(
-                padding: const EdgeInsets.all(14),
-                decoration: BoxDecoration(
-                  color: Colors.white.withOpacity(0.04),
-                  borderRadius: BorderRadius.circular(16),
-                  border: Border.all(color: Colors.white.withOpacity(0.08)),
-                ),
+              _buildSurfaceCard(
+                scheme,
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Row(
                       children: [
-                        const Icon(
-                          Icons.mic_none,
+                        Icon(
+                          Icons.mic_none_rounded,
                           size: 18,
-                          color: _googleGreen,
+                          color: DaqiaoTheme.googleGreen,
                         ),
                         const SizedBox(width: 8),
-                        const Text(
+                        Text(
                           'Microphone Level',
-                          style: TextStyle(
-                            color: Colors.white,
-                            fontSize: 13,
-                            fontWeight: FontWeight.w500,
-                          ),
+                          style: theme.textTheme.labelLarge,
                         ),
                         const Spacer(),
                         Text(
                           'Live VU',
-                          style: TextStyle(
-                            color: Colors.white.withOpacity(0.4),
-                            fontSize: 11,
+                          style: theme.textTheme.labelSmall?.copyWith(
+                            color: scheme.onSurfaceVariant,
                           ),
                         ),
                       ],
                     ),
                     const SizedBox(height: 10),
-                    AnimatedBuilder(
-                      animation: _vuController,
-                      builder: (context, _) {
-                        final val = (_vuController.value * 0.7) + 0.15;
-                        return ClipRRect(
-                          borderRadius: BorderRadius.circular(6),
-                          child: LinearProgressIndicator(
-                            value: val,
-                            minHeight: 8,
-                            backgroundColor: Colors.white12,
-                            valueColor:
-                                const AlwaysStoppedAnimation<Color>(_googleGreen),
-                          ),
-                        );
-                      },
+                    RepaintBoundary(
+                      child: AnimatedBuilder(
+                        animation: _vuController,
+                        builder: (context, _) {
+                          final value = (_vuController.value * 0.7) + 0.15;
+                          return ClipRRect(
+                            borderRadius: BorderRadius.circular(4),
+                            child: LinearProgressIndicator(
+                              value: value,
+                              minHeight: 8,
+                              backgroundColor: scheme.surfaceContainerHighest,
+                              color: DaqiaoTheme.googleGreen,
+                            ),
+                          );
+                        },
+                      ),
                     ),
                   ],
                 ),
               ),
-              InkWell(
-                onTap: _testSpeaker,
-                borderRadius: BorderRadius.circular(16),
-                child: Container(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-                  decoration: BoxDecoration(
-                    color: Colors.white.withOpacity(0.04),
-                    borderRadius: BorderRadius.circular(16),
-                    border: Border.all(color: Colors.white.withOpacity(0.08)),
-                  ),
-                  child: Row(
-                    children: [
-                      const Icon(
-                        Icons.volume_up_outlined,
-                        size: 18,
-                        color: _googleBlue,
-                      ),
-                      const SizedBox(width: 10),
-                      Text(
-                        _isTestingSpeaker
-                            ? 'Playing chime...'
-                            : 'Test Speaker Chime',
-                        style: const TextStyle(
-                          color: Colors.white,
-                          fontSize: 12,
+              Material(
+                color: scheme.surfaceContainerHighest.withOpacity(0.5),
+                borderRadius: BorderRadius.circular(20),
+                clipBehavior: Clip.antiAlias,
+                child: InkWell(
+                  onTap: _testSpeaker,
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 16,
+                      vertical: 14,
+                    ),
+                    child: Row(
+                      children: [
+                        Icon(
+                          Icons.volume_up_outlined,
+                          size: 18,
+                          color: scheme.primary,
                         ),
-                      ),
-                      const Spacer(),
-                      if (_isTestingSpeaker)
-                        const SizedBox(
-                          width: 14,
-                          height: 14,
-                          child: CircularProgressIndicator(
-                            strokeWidth: 2,
-                            valueColor:
-                                AlwaysStoppedAnimation<Color>(_googleBlue),
+                        const SizedBox(width: 10),
+                        Text(
+                          _isTestingSpeaker
+                              ? 'Playing chime...'
+                              : 'Test Speaker',
+                          style: theme.textTheme.labelLarge,
+                        ),
+                        const Spacer(),
+                        if (_isTestingSpeaker)
+                          const SizedBox(
+                            width: 14,
+                            height: 14,
+                            child: CircularProgressIndicator(strokeWidth: 2),
+                          )
+                        else
+                          Icon(
+                            Icons.play_arrow_rounded,
+                            size: 18,
+                            color: scheme.onSurfaceVariant,
                           ),
-                        )
-                      else
-                        const Icon(
-                          Icons.play_arrow,
-                          size: 16,
-                          color: Colors.white38,
-                        ),
-                    ],
+                      ],
+                    ),
                   ),
                 ),
               ),
@@ -582,72 +496,52 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget>
   }
 
   Widget _buildEngineStep() {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+
     return SingleChildScrollView(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text(
+          Text(
             'AI Assistant Engine',
-            style: TextStyle(
-              color: Colors.white,
-              fontSize: 15,
+            style: theme.textTheme.titleMedium?.copyWith(
               fontWeight: FontWeight.w600,
             ),
           ),
           const SizedBox(height: 4),
           Text(
-            'Select and configure speech processing and LLM reasoning provider.',
-            style: TextStyle(
-              color: Colors.white.withOpacity(0.5),
-              fontSize: 12,
+            'Select the speech and reasoning provider.',
+            style: theme.textTheme.bodySmall?.copyWith(
+              color: scheme.onSurfaceVariant,
             ),
           ),
-          const SizedBox(height: 10),
-          Row(
+          const SizedBox(height: 12),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
             children: [
-              _engineChip('gemini', 'Google Gemini', Icons.auto_awesome),
-              const SizedBox(width: 8),
-              _engineChip('local', 'Ollama (Local)', Icons.memory),
-              const SizedBox(width: 8),
+              _engineChip(
+                'gemini',
+                'Google Gemini',
+                Icons.auto_awesome,
+              ),
+              _engineChip('local', 'Ollama', Icons.memory),
               _engineChip('openai', 'OpenAI', Icons.hub_outlined),
             ],
           ),
-          const SizedBox(height: 12),
+          const SizedBox(height: 14),
           if (_selectedEngine == 'gemini') ...[
-            InkWell(
-              onTap: () => widget.daemonService.startOAuth('google'),
-              borderRadius: BorderRadius.circular(12),
-              child: Container(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-                decoration: BoxDecoration(
-                  color: _googleBlue.withOpacity(0.15),
-                  borderRadius: BorderRadius.circular(12),
-                  border: Border.all(color: _googleBlue.withOpacity(0.5)),
-                ),
-                child: Row(
-                  children: const [
-                    Icon(Icons.login, size: 18, color: _googleBlue),
-                    SizedBox(width: 10),
-                    Text(
-                      'Sign In with Google Account (Device Code)',
-                      style: TextStyle(
-                        color: Colors.white,
-                        fontSize: 12,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                    Spacer(),
-                    Icon(Icons.chevron_right, size: 16, color: Colors.white54),
-                  ],
-                ),
-              ),
+            OutlinedButton.icon(
+              onPressed: () => widget.daemonService.startOAuth('google'),
+              icon: const Icon(Icons.login, size: 18),
+              label: const Text('Sign in with Google'),
             ),
-            const SizedBox(height: 8),
+            const SizedBox(height: 10),
             _buildInputField(
               controller: _geminiKeyController,
-              label: 'Or Enter Gemini API Key (AIzaSy...)',
-              hint: 'Optional if using Google Sign-In',
+              label: 'Gemini API Key',
+              hint: 'Optional with Google sign-in',
               obscureText: true,
             ),
           ] else if (_selectedEngine == 'local') ...[
@@ -660,18 +554,19 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget>
             _buildInputField(
               controller: _ollamaModelController,
               label: 'Ollama Model',
-              hint: 'llama3.2, qwen2.5, mistral',
+              hint: 'llama3.2',
             ),
           ] else if (_selectedEngine == 'openai') ...[
             _buildInputField(
               controller: _openaiKeyController,
-              label: 'OpenAI API Key (sk-...)',
+              label: 'OpenAI API Key',
+              hint: 'sk-...',
               obscureText: true,
             ),
             const SizedBox(height: 8),
             _buildInputField(
               controller: _openaiModelController,
-              label: 'Model Name',
+              label: 'Model',
               hint: 'gpt-4o-mini',
             ),
           ],
@@ -682,155 +577,115 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget>
 
   Widget _engineChip(String value, String label, IconData icon) {
     final selected = _selectedEngine == value;
-    return Expanded(
-      child: GestureDetector(
-        onTap: () => setState(() => _selectedEngine = value),
-        child: Container(
-          padding: const EdgeInsets.symmetric(vertical: 8),
-          decoration: BoxDecoration(
-            color: selected
-                ? _googleBlue.withOpacity(0.2)
-                : Colors.white.withOpacity(0.04),
-            borderRadius: BorderRadius.circular(12),
-            border: Border.all(
-              color: selected ? _googleBlue : Colors.white12,
-            ),
-          ),
-          child: Column(
-            children: [
-              Icon(icon,
-                  size: 16, color: selected ? _googleBlue : Colors.white54),
-              const SizedBox(height: 4),
-              Text(
-                label,
-                textAlign: TextAlign.center,
-                style: TextStyle(
-                  color: selected ? Colors.white : Colors.white70,
-                  fontSize: 11,
-                  fontWeight: selected ? FontWeight.w600 : FontWeight.normal,
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
+    return ChoiceChip(
+      avatar: Icon(icon, size: 16),
+      label: Text(label),
+      selected: selected,
+      showCheckmark: false,
+      onSelected: (_) => setState(() => _selectedEngine = value),
     );
   }
 
   Widget _buildServicesStep() {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+
     return SingleChildScrollView(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text(
+          Text(
             'Media',
-            style: TextStyle(
-              color: Colors.white,
-              fontSize: 15,
+            style: theme.textTheme.titleMedium?.copyWith(
               fontWeight: FontWeight.w600,
             ),
           ),
           const SizedBox(height: 4),
           Text(
-            'Configure dynamic provider connections without editing files.',
-            style: TextStyle(
-              color: Colors.white.withOpacity(0.5),
-              fontSize: 12,
+            'Connect smart home and music providers.',
+            style: theme.textTheme.bodySmall?.copyWith(
+              color: scheme.onSurfaceVariant,
             ),
           ),
-          const SizedBox(height: 10),
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
-            decoration: BoxDecoration(
-              color: Colors.white.withOpacity(0.04),
-              borderRadius: BorderRadius.circular(12),
-              border: Border.all(color: Colors.white.withOpacity(0.08)),
+          const SizedBox(height: 12),
+          DropdownButtonFormField<String>(
+            value: _selectedSmartHome,
+            decoration: const InputDecoration(
+              labelText: 'Smart Home Provider',
+              prefixIcon: Icon(Icons.home_outlined, size: 18),
             ),
-            child: Row(
-              children: [
-                const Icon(Icons.home_outlined,
-                    size: 16, color: _googleYellow),
-                const SizedBox(width: 8),
-                const Text(
-                  'Smart Home',
-                  style: TextStyle(color: Colors.white, fontSize: 12),
-                ),
-                const Spacer(),
-                DropdownButton<String>(
-                  value: _selectedSmartHome,
-                  dropdownColor: const Color(0xFF1E1E1E),
-                  underline: const SizedBox.shrink(),
-                  style: const TextStyle(color: _googleBlue, fontSize: 12),
-                  items: const [
-                    DropdownMenuItem(
-                      value: 'homeassistant',
-                      child: Text('Home Assistant'),
-                    ),
-                    DropdownMenuItem(value: 'mqtt', child: Text('MQTT')),
-                  ],
-                  onChanged: (val) {
-                    if (val != null) setState(() => _selectedSmartHome = val);
-                  },
-                ),
-              ],
-            ),
+            items: const [
+              DropdownMenuItem(
+                value: 'homeassistant',
+                child: Text('Home Assistant'),
+              ),
+              DropdownMenuItem(value: 'mqtt', child: Text('MQTT')),
+            ],
+            onChanged: (value) {
+              if (value != null) {
+                setState(() => _selectedSmartHome = value);
+              }
+            },
           ),
           if (_selectedSmartHome == 'homeassistant') ...[
-            const SizedBox(height: 6),
+            const SizedBox(height: 8),
             _buildInputField(
               controller: _haUrlController,
               label: 'Home Assistant URL',
               hint: 'http://localhost:8123',
             ),
-            const SizedBox(height: 6),
+            const SizedBox(height: 8),
             _buildInputField(
               controller: _haTokenController,
-              label: 'Long-Lived Access Token',
+              label: 'Access Token',
               obscureText: true,
             ),
           ],
-          const SizedBox(height: 10),
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
-            decoration: BoxDecoration(
-              color: Colors.white.withOpacity(0.04),
-              borderRadius: BorderRadius.circular(12),
-              border: Border.all(color: Colors.white.withOpacity(0.08)),
-            ),
-            child: Row(
-              children: [
-                const Icon(Icons.music_note_outlined,
-                    size: 16, color: _googleGreen),
-                const SizedBox(width: 8),
-                const Text(
-                  'Spotify Integration',
-                  style: TextStyle(color: Colors.white, fontSize: 12),
-                ),
-                const Spacer(),
-                Switch(
-                  value: _enableSpotify,
-                  activeColor: _googleGreen,
-                  onChanged: (val) => setState(() => _enableSpotify = val),
-                ),
-              ],
+          const SizedBox(height: 12),
+          Material(
+            color: scheme.surfaceContainerHighest.withOpacity(0.5),
+            borderRadius: BorderRadius.circular(20),
+            clipBehavior: Clip.antiAlias,
+            child: SwitchListTile(
+              value: _enableSpotify,
+              onChanged: (value) => setState(() => _enableSpotify = value),
+              secondary: Icon(
+                Icons.music_note_outlined,
+                size: 20,
+                color: DaqiaoTheme.googleGreen,
+              ),
+              title: const Text('Spotify'),
+              subtitle: const Text('Playback control'),
             ),
           ),
           if (_enableSpotify) ...[
-            const SizedBox(height: 6),
+            const SizedBox(height: 8),
             _buildInputField(
               controller: _spotifyClientIdController,
               label: 'Spotify Client ID',
             ),
-            const SizedBox(height: 6),
+            const SizedBox(height: 8),
             _buildInputField(
               controller: _spotifyRefreshTokenController,
-              label: 'User Refresh Token',
-              hint: 'OAuth refresh token for playback control',
+              label: 'Refresh Token',
+              hint: 'OAuth refresh token',
               obscureText: true,
             ),
           ],
         ],
       ),
+    );
+  }
+
+  Widget _buildSurfaceCard(ColorScheme scheme, {required Widget child}) {
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: scheme.surfaceContainerHighest.withOpacity(0.5),
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: scheme.outlineVariant.withOpacity(0.4)),
+      ),
+      child: child,
     );
   }
 
@@ -840,88 +695,20 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget>
     String? hint,
     bool obscureText = false,
   }) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 2),
-      decoration: BoxDecoration(
-        color: Colors.white.withOpacity(0.04),
-        borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: Colors.white.withOpacity(0.1)),
-      ),
-      child: TextField(
-        controller: controller,
-        obscureText: obscureText,
-        style: const TextStyle(color: Colors.white, fontSize: 12),
-        decoration: InputDecoration(
-          labelText: label,
-          labelStyle:
-              TextStyle(color: Colors.white.withOpacity(0.6), fontSize: 11),
-          hintText: hint,
-          hintStyle:
-              TextStyle(color: Colors.white.withOpacity(0.25), fontSize: 11),
-          border: InputBorder.none,
-          isDense: true,
-        ),
+    final scheme = Theme.of(context).colorScheme;
+    return TextField(
+      controller: controller,
+      obscureText: obscureText,
+      style: TextStyle(color: scheme.onSurface, fontSize: 13),
+      decoration: InputDecoration(
+        labelText: label,
+        hintText: hint,
+        isDense: true,
       ),
     );
   }
 
-  Widget _selectionCard({
-    required String title,
-    required String subtitle,
-    required bool selected,
-    required IconData icon,
-    required Color accentColor,
-    required VoidCallback onTap,
-  }) {
-    return GestureDetector(
-      onTap: onTap,
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 200),
-        padding: const EdgeInsets.all(14),
-        decoration: BoxDecoration(
-          color: selected
-              ? accentColor.withOpacity(0.12)
-              : Colors.white.withOpacity(0.03),
-          borderRadius: BorderRadius.circular(16),
-          border: Border.all(
-            color: selected ? accentColor.withOpacity(0.6) : Colors.white12,
-            width: selected ? 1.5 : 1.0,
-          ),
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Icon(
-              icon,
-              size: 24,
-              color: selected ? accentColor : Colors.white.withOpacity(0.5),
-            ),
-            const SizedBox(height: 10),
-            Text(
-              title,
-              style: TextStyle(
-                color: selected ? Colors.white : Colors.white.withOpacity(0.8),
-                fontSize: 14,
-                fontWeight: FontWeight.w600,
-              ),
-            ),
-            const SizedBox(height: 4),
-            Text(
-              subtitle,
-              style: TextStyle(
-                color: Colors.white.withOpacity(0.4),
-                fontSize: 11,
-                height: 1.25,
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _buildFooterNavigation() {
+  Widget _buildFooterNavigation(ColorScheme scheme) {
     final isLastStep = _currentStep == _totalSteps - 1;
 
     return Row(
@@ -929,44 +716,221 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget>
       children: [
         TextButton(
           onPressed: _prevStep,
-          child: Text(
-            _currentStep == 0 ? 'Cancel' : 'Back',
-            style: TextStyle(
-              color: Colors.white.withOpacity(0.5),
-              fontSize: 12,
-            ),
-          ),
+          child: Text(_currentStep == 0 ? 'Cancel' : 'Back'),
         ),
         Row(
           children: List.generate(_totalSteps, (index) {
             final active = index == _currentStep;
-            return Container(
+            return AnimatedContainer(
+              duration: const Duration(milliseconds: 200),
               margin: const EdgeInsets.symmetric(horizontal: 3),
               width: active ? 16 : 6,
               height: 6,
               decoration: BoxDecoration(
                 borderRadius: BorderRadius.circular(3),
-                color: active ? _googleBlue : Colors.white.withOpacity(0.15),
+                color: active ? scheme.primary : scheme.outlineVariant,
               ),
             );
           }),
         ),
-        ElevatedButton(
+        FilledButton(
           onPressed: _nextStep,
-          style: ElevatedButton.styleFrom(
-            backgroundColor: _googleBlue,
-            foregroundColor: Colors.white,
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(12),
-            ),
-          ),
-          child: Text(
-            isLastStep ? 'Apply & Save' : 'Next',
-            style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w500),
-          ),
+          child: Text(isLastStep ? 'Apply & Save' : 'Next'),
         ),
       ],
+    );
+  }
+
+  Widget _buildOAuthOverlay(ThemeData theme, ColorScheme scheme) {
+    final verificationUrl =
+        _oauthPromptData!['verification_url'] as String? ??
+            'https://www.google.com/device';
+    final userCode = _oauthPromptData!['user_code'] as String? ?? '----';
+
+    return Positioned.fill(
+      child: Container(
+        decoration: BoxDecoration(
+          color: scheme.surfaceContainerHigh,
+          borderRadius: BorderRadius.circular(24),
+          border: Border.all(color: scheme.primary.withOpacity(0.6)),
+        ),
+        padding: const EdgeInsets.all(20),
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Icon(Icons.qr_code_2, size: 44, color: scheme.primary),
+            const SizedBox(height: 8),
+            Text(
+              'Sign in with Google',
+              style: theme.textTheme.titleMedium?.copyWith(
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+            const SizedBox(height: 6),
+            Text(
+              'Visit $verificationUrl and enter this code:',
+              textAlign: TextAlign.center,
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: scheme.onSurfaceVariant,
+                height: 1.3,
+              ),
+            ),
+            const SizedBox(height: 12),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+              decoration: BoxDecoration(
+                color: scheme.primaryContainer,
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: Text(
+                userCode,
+                style: TextStyle(
+                  color: scheme.onPrimaryContainer,
+                  fontSize: 20,
+                  fontWeight: FontWeight.w700,
+                  letterSpacing: 3,
+                ),
+              ),
+            ),
+            const SizedBox(height: 12),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                const SizedBox(
+                  width: 14,
+                  height: 14,
+                  child: CircularProgressIndicator(strokeWidth: 2),
+                ),
+                const SizedBox(width: 8),
+                Text(
+                  'Waiting for authorization...',
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: scheme.onSurfaceVariant,
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 10),
+            TextButton(
+              onPressed: () => setState(() => _oauthPromptData = null),
+              child: const Text('Cancel'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildSuccessBanner(ThemeData theme, ColorScheme scheme) {
+    return Positioned(
+      top: 8,
+      left: 8,
+      right: 8,
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
+        decoration: BoxDecoration(
+          color: scheme.primaryContainer,
+          borderRadius: BorderRadius.circular(16),
+        ),
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Icon(
+              Icons.check_circle,
+              size: 16,
+              color: scheme.onPrimaryContainer,
+            ),
+            const SizedBox(width: 8),
+            Text(
+              _oauthSuccessMessage!,
+              style: theme.textTheme.labelLarge?.copyWith(
+                color: scheme.onPrimaryContainer,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _LanguageCard extends StatelessWidget {
+  final String title;
+  final String subtitle;
+  final IconData icon;
+  final Color accent;
+  final bool selected;
+  final VoidCallback onTap;
+
+  const _LanguageCard({
+    required this.title,
+    required this.subtitle,
+    required this.icon,
+    required this.accent,
+    required this.selected,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+
+    return AnimatedContainer(
+      duration: const Duration(milliseconds: 200),
+      decoration: BoxDecoration(
+        color: selected
+            ? accent.withOpacity(0.16)
+            : scheme.surfaceContainerHighest.withOpacity(0.45),
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(
+          color: selected
+              ? accent.withOpacity(0.7)
+              : scheme.outlineVariant.withOpacity(0.4),
+          width: selected ? 1.5 : 1,
+        ),
+      ),
+      child: Material(
+        type: MaterialType.transparency,
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(20),
+          child: Padding(
+            padding: const EdgeInsets.all(12),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Icon(
+                  icon,
+                  size: 22,
+                  color: selected ? accent : scheme.onSurfaceVariant,
+                ),
+                const SizedBox(height: 6),
+                Text(
+                  title,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: theme.textTheme.titleSmall?.copyWith(
+                    fontWeight: FontWeight.w600,
+                    color: selected ? Colors.white : scheme.onSurface,
+                  ),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  subtitle,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: scheme.onSurfaceVariant,
+                    height: 1.25,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
     );
   }
 }

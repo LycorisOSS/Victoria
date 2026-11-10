@@ -6,6 +6,7 @@
 import 'package:flutter/material.dart';
 
 import 'services/daemon_client.dart';
+import 'theme.dart';
 import 'widgets/assistant_screen.dart';
 
 void main(List<String> args) {
@@ -45,15 +46,7 @@ class DaqiaoApp extends StatelessWidget {
     return MaterialApp(
       title: 'Daqiao Assistant',
       debugShowCheckedModeBanner: false,
-      theme: ThemeData(
-        brightness: Brightness.dark,
-        scaffoldBackgroundColor: Colors.black,
-        fontFamily: 'GoogleSansFlex',
-        colorScheme: const ColorScheme.dark(
-          primary: Color(0xFF4285F4),
-          surface: Colors.black,
-        ),
-      ),
+      theme: DaqiaoTheme.dark(),
       home: AssistantScreen(daemonService: daemonService),
     );
   }

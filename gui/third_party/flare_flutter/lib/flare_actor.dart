@@ -78,6 +78,9 @@ class FlareActor extends LeafRenderObjectWidget {
   /// When false disables antialiasing on drawables.
   final bool antialias;
 
+  /// Optional cap for animation repaints per second. Null means uncapped.
+  final int? frameRateLimit;
+
   const FlareActor(
     this.filename, {
     this.boundsNode,
@@ -93,6 +96,7 @@ class FlareActor extends LeafRenderObjectWidget {
     this.sizeFromArtboard = false,
     this.artboard,
     this.antialias = true,
+    this.frameRateLimit,
   }) : flareProvider = null;
 
   const FlareActor.asset(
@@ -110,6 +114,7 @@ class FlareActor extends LeafRenderObjectWidget {
     this.sizeFromArtboard = false,
     this.artboard,
     this.antialias = true,
+    this.frameRateLimit,
   }) : filename = null;
 
   FlareActor.bundle(
@@ -127,6 +132,7 @@ class FlareActor extends LeafRenderObjectWidget {
     this.sizeFromArtboard = false,
     this.artboard,
     this.antialias = true,
+    this.frameRateLimit,
     AssetBundle? bundle,
   })  : filename = null,
         flareProvider = AssetFlare(bundle: bundle ?? rootBundle, name: name);
@@ -146,6 +152,7 @@ class FlareActor extends LeafRenderObjectWidget {
     this.sizeFromArtboard = false,
     this.artboard,
     this.antialias = true,
+    this.frameRateLimit,
   })  : filename = null,
         flareProvider = MemoryFlare(bytes: bytes);
 
@@ -166,7 +173,8 @@ class FlareActor extends LeafRenderObjectWidget {
       ..boundsNodeName = boundsNode
       ..useIntrinsicSize = sizeFromArtboard
       ..artboardName = artboard
-      ..useAntialias = antialias;
+      ..useAntialias = antialias
+      ..frameRateLimit = frameRateLimit;
   }
 
   @override
@@ -185,7 +193,8 @@ class FlareActor extends LeafRenderObjectWidget {
       ..boundsNodeName = boundsNode
       ..useIntrinsicSize = sizeFromArtboard
       ..artboardName = artboard
-      ..useAntialias = antialias;
+      ..useAntialias = antialias
+      ..frameRateLimit = frameRateLimit;
   }
 }
 
