@@ -18,7 +18,8 @@ import 'package:daqiao_gui/widgets/setup_wizard.dart';
 import 'package:daqiao_gui/widgets/spotify_car_thing.dart';
 
 void main() {
-  testWidgets('GlowingAssistantBorder renders child widget', (WidgetTester tester) async {
+  testWidgets('GlowingAssistantBorder renders child widget',
+      (WidgetTester tester) async {
     await tester.pumpWidget(
       const MaterialApp(
         home: Scaffold(
@@ -33,7 +34,8 @@ void main() {
     expect(find.text('Test Assistant'), findsOneWidget);
   });
 
-  testWidgets('SetupWizardWidget navigates through steps', (WidgetTester tester) async {
+  testWidgets('SetupWizardWidget navigates through steps',
+      (WidgetTester tester) async {
     final daemonService = _TestDaemonService();
     bool finished = false;
 
@@ -271,12 +273,19 @@ void main() {
     expect(settings.hasGoogleClientSecret, isTrue);
     expect(settings.hasGoogleRefreshToken, isTrue);
     expect(settings.ollamaEndpoint, 'http://box:11434/v1');
+    expect(settings.hasLocalOllamaEndpoint, isTrue);
     expect(settings.ollamaModel, 'qwen2.5');
     expect(settings.haUrl, 'http://ha:8123');
     expect(settings.hasHaToken, isTrue);
     expect(settings.spotifyClientId, 'cid');
     expect(settings.hasSpotifyClientSecret, isTrue);
     expect(settings.hasSpotifyRefreshToken, isTrue);
+  });
+
+  test('Default Ollama endpoint does not count as configured', () {
+    final settings = parseAssistantConfigLines(const []);
+    expect(settings.ollamaEndpoint, isNotEmpty);
+    expect(settings.hasLocalOllamaEndpoint, isFalse);
   });
 
   test('Assistant config falls back to speech language', () {
