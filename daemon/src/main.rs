@@ -118,7 +118,9 @@ async fn main() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
     let capture_device = audio_cfg.capture_device;
     let sample_rate = audio_cfg.sample_rate;
     let device_hints = audio_cfg.device_hints.clone();
-    let playback_device = audio_cfg.playback_device.clone();
+    let playback_device =
+        audio::detect_best_playback_device(&audio_cfg.playback_device, &device_hints);
+    println!("[INFO] Playback device: {}", playback_device);
 
     let preamble_frames = if audio_cfg.preamble_ms > 0 {
         ((audio_cfg.preamble_ms as u32 * sample_rate) / (512 * 1000)).max(1) as usize

@@ -218,11 +218,18 @@ utterance in this mode. Non-matching utterances are discarded with
 
 Daqiao supports generic USB audio devices, conference speakerphones (eMeet Luna, Jabra Speak, Anker PowerConf), and Raspberry Pi microphone HATs (Seeed ReSpeaker):
 1. Connect your audio device via USB or GPIO header.
-2. Install the modular ALSA configuration template:
+2. Verify the card is detected:
    ```bash
-   sudo cp docs/asound.example.conf /etc/asound.conf
+   arecord -l
+   aplay -l
    ```
-3. Set `capture_device = "auto"` in `daqiao.toml`. The daemon automatically inspects `/proc/asound/cards` against priority hints (`device_hints = ["usb-audio", "usb", "respeaker", "seeed", "jabra", "emeet", "luna"]`) to dynamically bind the optimal soundcard index.
+3. Set `capture_device = "auto"` and `playback_device = "auto"` in `daqiao.toml`. The daemon inspects `/proc/asound/cards` against priority hints (`device_hints = ["usb-audio", "usb", "respeaker", "seeed", "jabra", "emeet", "luna"]`) and binds the matching card as `plughw:<card>,0`. `plughw` lets ALSA resample and remix, so devices that only run at 48 kHz stereo (most USB speakerphones, including the eMeet Luna) work with the daemon's 16 kHz mono pipeline without extra configuration.
+
+`docs/asound.example.conf` is optional. Install it only for a split setup (USB microphone plus 3.5 mm playback) or when you want `dmix`/`dsnoop` so speech and music can play at the same time:
+```bash
+sudo cp docs/asound.example.conf /etc/asound.conf
+```
+Edit the card index in that file to match `arecord -l` before copying it.
 
 ## 12. Performance Benchmarking
 

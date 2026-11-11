@@ -98,11 +98,11 @@ fn default_port() -> u16 {
 }
 
 fn default_capture_device() -> String {
-    "default".to_string()
+    "auto".to_string()
 }
 
 fn default_playback_device() -> String {
-    "default".to_string()
+    "auto".to_string()
 }
 
 fn default_sample_rate() -> u32 {

@@ -54,8 +54,8 @@ class DaemonConfig:
 
 @dataclass
 class AudioConfig:
-    capture_device: str = "default"
-    playback_device: str = "default"
+    capture_device: str = "auto"
+    playback_device: str = "auto"
     sample_rate: int = 16000
     channels: int = 1
     energy_threshold: float = 2000.0
@@ -282,8 +282,8 @@ class AppConfig:
                 ),
             ),
             audio=AudioConfig(
-                capture_device=audio_data.get("capture_device", "default"),
-                playback_device=audio_data.get("playback_device", "default"),
+                capture_device=audio_data.get("capture_device", "auto"),
+                playback_device=audio_data.get("playback_device", "auto"),
                 sample_rate=audio_data.get("sample_rate", 16000),
                 channels=audio_data.get("channels", 1),
                 energy_threshold=float(audio_data.get("energy_threshold", 2000.0)),
