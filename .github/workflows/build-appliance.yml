@@ -163,6 +163,14 @@ jobs:
             echo "[INFO] Falling back to standard flutter build bundle"
             flutter build bundle
           fi
+          if [ ! -f "build/flutter_assets/fonts/MaterialIcons-Regular.otf" ]; then
+            echo "[INFO] Material icon font missing; rebuilding the standard bundle"
+            flutter build bundle
+          fi
+          if [ ! -f "build/flutter_assets/fonts/MaterialIcons-Regular.otf" ]; then
+            echo "[ERROR] Material icon font missing from the Flutter bundle" >&2
+            exit 1
+          fi
 
       - name: Build appliance disk image
         run: |

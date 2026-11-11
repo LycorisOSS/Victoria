@@ -614,7 +614,7 @@ if ! grep -q "^daqiao:" "${ROOT_MNT}/etc/passwd"; then
     echo "daqiao:x:1000:1000:Daqiao Appliance User:/home/daqiao:/bin/bash" >> "${ROOT_MNT}/etc/passwd"
     echo "daqiao:x:1000:" >> "${ROOT_MNT}/etc/group"
     echo "daqiao:${USER_HASH}:19000:0:99999:7:::" >> "${ROOT_MNT}/etc/shadow"
-    for grp in sudo audio video render input gpio dialout tty; do
+    for grp in sudo audio video render input gpio dialout tty netdev; do
         if grep -q "^${grp}:" "${ROOT_MNT}/etc/group"; then
             sed -i "s/^${grp}:.*/&,daqiao/" "${ROOT_MNT}/etc/group"
             sed -i "s/:,daqiao/:daqiao/" "${ROOT_MNT}/etc/group"
@@ -633,6 +633,18 @@ chmod 700 "${ROOT_MNT}/home/daqiao/.config/daqiao"
 mkdir -p "${ROOT_MNT}/etc/sudoers.d"
 echo "daqiao ALL=(ALL) NOPASSWD: ALL" > "${ROOT_MNT}/etc/sudoers.d/010_daqiao-nopasswd"
 chmod 440 "${ROOT_MNT}/etc/sudoers.d/010_daqiao-nopasswd"
+
+# Allow the appliance UI to manage Wi-Fi without escalating privileges
+mkdir -p "${ROOT_MNT}/etc/polkit-1/rules.d"
+cat << 'EOF' > "${ROOT_MNT}/etc/polkit-1/rules.d/50-daqiao-network.rules"
+polkit.addRule(function(action, subject) {
+    if (action.id.indexOf("org.freedesktop.NetworkManager.") === 0 &&
+        subject.user === "daqiao") {
+        return polkit.Result.YES;
+    }
+});
+EOF
+chmod 644 "${ROOT_MNT}/etc/polkit-1/rules.d/50-daqiao-network.rules"
 
 # Mask getty on tty1 so systemd never claims tty1 or terminates the GUI kiosk service
 ln -sf /dev/null "${ROOT_MNT}/etc/systemd/system/getty@tty1.service"
@@ -738,6 +750,7 @@ if [[ "$can_run_arm64" == "true" ]]; then
         libxkbcommon0 \
         libgudev-1.0-0 \
         fontconfig \
+        fonts-noto-cjk \
         alsa-utils \
         rfkill \
         network-manager \
