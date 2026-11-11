@@ -9,8 +9,10 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 
 import '../models/assistant_state.dart';
+import '../services/browser_launcher.dart';
 import '../services/daemon_client.dart';
 import '../services/daemon_config.dart';
+import '../services/wifi_service.dart';
 import '../theme.dart';
 
 class SetupWizardWidget extends StatefulWidget {
@@ -31,7 +33,7 @@ class SetupWizardWidget extends StatefulWidget {
 
 class _SetupWizardWidgetState extends State<SetupWizardWidget> {
   int _currentStep = 0;
-  static const int _totalSteps = 4;
+  static const int _totalSteps = 5;
 
   late String _selectedLanguage;
   String _selectedEngine = 'gemini';
@@ -43,12 +45,23 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
   Timer? _speakerTestTimer;
   double _micLevel = 0.0;
   bool _audioIsVirtual = false;
+  bool _audioUnavailable = false;
 
   StreamSubscription<AudioLevel>? _audioLevelSub;
   StreamSubscription<bool>? _testToneSub;
 
+  final _wifiPasswordController = TextEditingController();
+  List<WifiNetwork> _wifiNetworks = [];
+  WifiNetwork? _selectedWifi;
+  bool _isScanningWifi = false;
+  bool _isConnectingWifi = false;
+  bool _wifiError = false;
+  String? _wifiStatus;
+
   final _nameController = TextEditingController();
   final _geminiKeyController = TextEditingController();
+  final _googleClientIdController = TextEditingController();
+  final _googleClientSecretController = TextEditingController();
   final _ollamaHostController =
       TextEditingController(text: 'http://localhost:11434/v1');
   final _ollamaModelController = TextEditingController(text: 'llama3.2');
@@ -68,7 +81,9 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
   Map<String, dynamic>? _oauthPromptData;
   String? _oauthSuccessMessage;
   bool _oauthSubmitting = false;
+  bool _isSaving = false;
   Timer? _oauthSuccessTimer;
+  Timer? _saveTimer;
 
   StreamSubscription<Map<String, dynamic>>? _oauthPromptSub;
   StreamSubscription<String>? _oauthSuccessSub;
@@ -92,6 +107,7 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
     final runtimeName = widget.daemonService.userName ?? '';
     _nameController.text =
         runtimeName.isNotEmpty ? runtimeName : _savedSettings.userName;
+    _googleClientIdController.text = _savedSettings.googleClientId;
     _openaiModelController.text = _savedSettings.openaiModel;
     _groqModelController.text = _savedSettings.groqModel;
     _ollamaHostController.text = _savedSettings.ollamaEndpoint;
@@ -105,6 +121,7 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
       setState(() {
         _micLevel = _micLevel * 0.55 + target * 0.45;
         _audioIsVirtual = level.virtualSource;
+        _audioUnavailable = level.unavailable;
       });
     });
     _testToneSub = widget.daemonService.testToneResults.listen((success) {
@@ -149,10 +166,21 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
 
     _configResponseSub = widget.daemonService.configResponses.listen((response) {
       if (!mounted) return;
-      if (response['success'] as bool? ?? false) return;
+      final success = response['success'] as bool? ?? false;
+      if (success) {
+        if (_isSaving) {
+          _saveTimer?.cancel();
+          setState(() => _isSaving = false);
+          widget.onFinish();
+        }
+        return;
+      }
+
       final message =
           response['message'] as String? ?? 'Configuration failed.';
+      _saveTimer?.cancel();
       setState(() {
+        _isSaving = false;
         _oauthPromptData = null;
         _oauthSubmitting = false;
       });
@@ -170,12 +198,15 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
     _testToneSub?.cancel();
     _speakerTestTimer?.cancel();
     _oauthSuccessTimer?.cancel();
+    _saveTimer?.cancel();
     _oauthPromptSub?.cancel();
     _oauthSuccessSub?.cancel();
     _configResponseSub?.cancel();
 
     _nameController.dispose();
     _geminiKeyController.dispose();
+    _googleClientIdController.dispose();
+    _googleClientSecretController.dispose();
     _ollamaHostController.dispose();
     _ollamaModelController.dispose();
     _openaiKeyController.dispose();
@@ -188,6 +219,7 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
     _spotifyClientSecretController.dispose();
     _spotifyRefreshTokenController.dispose();
     _oauthCallbackController.dispose();
+    _wifiPasswordController.dispose();
 
     super.dispose();
   }
@@ -195,12 +227,21 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
   void _setStep(int step) {
     if (step == _currentStep) return;
     setState(() => _currentStep = step);
-    widget.daemonService.setAudioMonitor(step == 1);
+    widget.daemonService.setAudioMonitor(step == 2);
   }
 
   void _handleConnectionChanged() {
     if (!mounted) return;
-    if (_currentStep == 1 && widget.daemonService.isConnected) {
+    if (!widget.daemonService.isConnected && _isSaving) {
+      _saveTimer?.cancel();
+      setState(() => _isSaving = false);
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Daemon disconnected before the configuration saved.'),
+        ),
+      );
+    }
+    if (_currentStep == 2 && widget.daemonService.isConnected) {
       widget.daemonService.setAudioMonitor(true);
     }
   }
@@ -217,6 +258,16 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
       return;
     }
 
+    if (!widget.daemonService.isConnected) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Daemon not connected; configuration was not saved.'),
+        ),
+      );
+      return;
+    }
+
+    setState(() => _isSaving = true);
     widget.daemonService.updateConfig(
       userName: _nameController.text.trim().isNotEmpty
           ? _nameController.text.trim()
@@ -225,6 +276,12 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
       llmProvider: _selectedEngine,
       geminiApiKey: _geminiKeyController.text.trim().isNotEmpty
           ? _geminiKeyController.text.trim()
+          : null,
+      googleClientId: _googleClientIdController.text.trim().isNotEmpty
+          ? _googleClientIdController.text.trim()
+          : null,
+      googleClientSecret: _googleClientSecretController.text.trim().isNotEmpty
+          ? _googleClientSecretController.text.trim()
           : null,
       openaiApiKey: _openaiKeyController.text.trim().isNotEmpty
           ? _openaiKeyController.text.trim()
@@ -263,7 +320,16 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
               : null,
     );
     widget.daemonService.setLanguage(_selectedLanguage);
-    widget.onFinish();
+    _saveTimer?.cancel();
+    _saveTimer = Timer(const Duration(seconds: 12), () {
+      if (!mounted || !_isSaving) return;
+      setState(() => _isSaving = false);
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('No response from the brain; configuration was not saved.'),
+        ),
+      );
+    });
   }
 
   void _prevStep() {
@@ -289,6 +355,96 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
         setState(() => _isTestingSpeaker = false);
       }
     });
+  }
+
+  Future<void> _scanWifi() async {
+    if (!WifiService.isSupported || _isScanningWifi) return;
+    setState(() {
+      _isScanningWifi = true;
+      _wifiStatus = null;
+      _wifiError = false;
+    });
+    final networks = await WifiService.scan();
+    if (!mounted) return;
+    setState(() {
+      _isScanningWifi = false;
+      _wifiNetworks = networks;
+      if (networks.isEmpty) {
+        _wifiStatus = 'No networks found';
+      }
+    });
+  }
+
+  void _selectWifi(WifiNetwork network) {
+    setState(() {
+      _selectedWifi = network;
+      _wifiStatus = null;
+      _wifiError = false;
+    });
+  }
+
+  Future<void> _connectWifi() async {
+    final network = _selectedWifi;
+    if (network == null) return;
+    if (!network.isOpen && _wifiPasswordController.text.isEmpty) {
+      setState(() {
+        _wifiStatus = 'Enter the network password';
+        _wifiError = true;
+      });
+      return;
+    }
+    if (_isConnectingWifi) return;
+
+    setState(() {
+      _isConnectingWifi = true;
+      _wifiError = false;
+      _wifiStatus = 'Connecting to ${network.ssid}...';
+    });
+    final error = await WifiService.connect(
+      network.ssid,
+      _wifiPasswordController.text,
+    );
+    if (!mounted) return;
+    setState(() {
+      _isConnectingWifi = false;
+      _wifiError = error != null;
+      _wifiStatus = error ?? 'Connected to ${network.ssid}';
+    });
+    if (error == null) {
+      await _scanWifi();
+    }
+  }
+
+  Future<void> _openOAuthUrl(String url) async {
+    final opened = await BrowserLauncher.open(url);
+    if (!mounted || opened) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(
+        content: Text('No browser found; open the link on another device.'),
+      ),
+    );
+  }
+
+  void _startGoogleOAuth() {
+    if (!widget.daemonService.isConnected) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Daemon not connected')),
+      );
+      return;
+    }
+    final clientId = _googleClientIdController.text.trim();
+    if (clientId.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Enter the Google OAuth Client ID first.')),
+      );
+      return;
+    }
+    final secret = _googleClientSecretController.text.trim();
+    widget.daemonService.updateConfig(
+      googleClientId: clientId,
+      googleClientSecret: secret.isNotEmpty ? secret : null,
+    );
+    widget.daemonService.startOAuth('google');
   }
 
   void _startSpotifyOAuth() {
@@ -433,10 +589,12 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
       case 0:
         return _buildLanguageStep();
       case 1:
-        return _buildAudioCalibrationStep();
+        return _buildWifiStep();
       case 2:
-        return _buildEngineStep();
+        return _buildAudioCalibrationStep();
       case 3:
+        return _buildEngineStep();
+      case 4:
         return _buildServicesStep();
       default:
         return const SizedBox.shrink();
@@ -513,6 +671,178 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
     );
   }
 
+  Widget _buildWifiStep() {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+
+    if (!WifiService.isSupported) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            'Wi-Fi',
+            style: theme.textTheme.titleMedium?.copyWith(
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            'Network scanning is not available on this device.',
+            style: theme.textTheme.bodySmall?.copyWith(
+              color: scheme.onSurfaceVariant,
+            ),
+          ),
+          const SizedBox(height: 14),
+          _buildSurfaceCard(
+            scheme,
+            child: Text(
+              'Preconfigure Wi-Fi with the image builder, or run nmcli on '
+              'the appliance.',
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: scheme.onSurfaceVariant,
+              ),
+            ),
+          ),
+        ],
+      );
+    }
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          'Wi-Fi',
+          style: theme.textTheme.titleMedium?.copyWith(
+            fontWeight: FontWeight.w600,
+          ),
+        ),
+        const SizedBox(height: 4),
+        Text(
+          'Connect the appliance to a network.',
+          style: theme.textTheme.bodySmall?.copyWith(
+            color: scheme.onSurfaceVariant,
+          ),
+        ),
+        const SizedBox(height: 10),
+        Row(
+          children: [
+            OutlinedButton.icon(
+              onPressed: _isScanningWifi ? null : _scanWifi,
+              icon: _isScanningWifi
+                  ? const SizedBox(
+                      width: 14,
+                      height: 14,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    )
+                  : const Icon(Icons.refresh, size: 18),
+              label: Text(_isScanningWifi ? 'Scanning' : 'Scan'),
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Text(
+                _wifiStatus ?? 'Tap Scan to list nearby networks.',
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: _wifiError ? scheme.error : scheme.onSurfaceVariant,
+                ),
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 8),
+        Expanded(
+          child: Container(
+            decoration: BoxDecoration(
+              color: scheme.surfaceContainerHighest.withOpacity(0.35),
+              borderRadius: BorderRadius.circular(16),
+              border: Border.all(color: scheme.outlineVariant.withOpacity(0.4)),
+            ),
+            child: _wifiNetworks.isEmpty
+                ? Center(
+                    child: Text(
+                      _isScanningWifi ? 'Scanning for networks...' : 'No networks',
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: scheme.onSurfaceVariant,
+                      ),
+                    ),
+                  )
+                : ListView.builder(
+                    padding: const EdgeInsets.symmetric(vertical: 4),
+                    itemCount: _wifiNetworks.length,
+                    itemBuilder: (context, index) {
+                      final network = _wifiNetworks[index];
+                      final selected = _selectedWifi?.ssid == network.ssid;
+                      return ListTile(
+                        dense: true,
+                        selected: selected,
+                        contentPadding: const EdgeInsets.symmetric(
+                          horizontal: 12,
+                        ),
+                        leading: Icon(
+                          Icons.wifi,
+                          size: 18,
+                          color: selected
+                              ? scheme.primary
+                              : scheme.onSurfaceVariant,
+                        ),
+                        title: Text(
+                          network.ssid,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: theme.textTheme.bodyMedium?.copyWith(
+                            fontSize: 13,
+                          ),
+                        ),
+                        subtitle: Text(
+                          network.isOpen ? 'Open' : 'Secured',
+                          style: theme.textTheme.labelSmall?.copyWith(
+                            color: scheme.onSurfaceVariant,
+                          ),
+                        ),
+                        trailing: selected
+                            ? Icon(
+                                Icons.check_circle,
+                                size: 18,
+                                color: scheme.primary,
+                              )
+                            : Text(
+                                '${network.signal}%',
+                                style: theme.textTheme.labelSmall?.copyWith(
+                                  color: scheme.onSurfaceVariant,
+                                ),
+                              ),
+                        onTap: () => _selectWifi(network),
+                      );
+                    },
+                  ),
+          ),
+        ),
+        if (_selectedWifi != null) ...[
+          const SizedBox(height: 8),
+          if (!_selectedWifi!.isOpen)
+            _buildInputField(
+              controller: _wifiPasswordController,
+              label: 'Password',
+              obscureText: true,
+            ),
+          const SizedBox(height: 8),
+          FilledButton.icon(
+            onPressed: _isConnectingWifi ? null : _connectWifi,
+            icon: _isConnectingWifi
+                ? const SizedBox(
+                    width: 14,
+                    height: 14,
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  )
+                : const Icon(Icons.wifi, size: 18),
+            label: Text(_isConnectingWifi ? 'Connecting' : 'Connect'),
+          ),
+        ],
+      ],
+    );
+  }
+
   Widget _buildAudioCalibrationStep() {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
@@ -581,6 +911,14 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
                         if (!connected) {
                           return Text(
                             'Daemon not connected; calibration is unavailable.',
+                            style: theme.textTheme.labelSmall?.copyWith(
+                              color: scheme.error,
+                            ),
+                          );
+                        }
+                        if (_audioUnavailable) {
+                          return Text(
+                            'No microphone detected; audio input is unavailable.',
                             style: theme.textTheme.labelSmall?.copyWith(
                               color: scheme.error,
                             ),
@@ -688,19 +1026,41 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
           ),
           const SizedBox(height: 14),
           if (_selectedEngine == 'gemini') ...[
-            OutlinedButton.icon(
-              onPressed: () => widget.daemonService.startOAuth('google'),
-              icon: const Icon(Icons.login, size: 18),
-              label: const Text('Sign in with Google'),
-            ),
-            const SizedBox(height: 10),
             _buildInputField(
               controller: _geminiKeyController,
               label: 'Gemini API Key',
               hint: _savedSettings.hasGeminiApiKey
                   ? 'Configured; leave blank to keep'
-                  : 'Optional with Google sign-in',
+                  : 'From Google AI Studio',
               obscureText: true,
+            ),
+            const SizedBox(height: 10),
+            Text(
+              'Or sign in with a Google OAuth client:',
+              style: theme.textTheme.labelSmall?.copyWith(
+                color: scheme.onSurfaceVariant,
+              ),
+            ),
+            const SizedBox(height: 8),
+            _buildInputField(
+              controller: _googleClientIdController,
+              label: 'Google OAuth Client ID',
+              hint: 'TV and Limited Input client',
+            ),
+            const SizedBox(height: 8),
+            _buildInputField(
+              controller: _googleClientSecretController,
+              label: 'Google OAuth Client Secret',
+              hint: _savedSettings.hasGoogleClientSecret
+                  ? 'Configured; leave blank to keep'
+                  : null,
+              obscureText: true,
+            ),
+            const SizedBox(height: 10),
+            OutlinedButton.icon(
+              onPressed: _startGoogleOAuth,
+              icon: const Icon(Icons.login, size: 18),
+              label: const Text('Sign in with Google'),
             ),
           ] else if (_selectedEngine == 'local') ...[
             _buildInputField(
@@ -918,13 +1278,18 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
   Widget _buildFooterNavigation(ColorScheme scheme) {
     final isLastStep = _currentStep == _totalSteps - 1;
 
+    final canGoBack = _currentStep > 0 || widget.onCancel != null;
+
     return Row(
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: [
-        TextButton(
-          onPressed: _prevStep,
-          child: Text(_currentStep == 0 ? 'Cancel' : 'Back'),
-        ),
+        if (canGoBack)
+          TextButton(
+            onPressed: _isSaving ? null : _prevStep,
+            child: Text(_currentStep == 0 ? 'Cancel' : 'Back'),
+          )
+        else
+          const SizedBox(width: 48),
         Row(
           children: List.generate(_totalSteps, (index) {
             final active = index == _currentStep;
@@ -941,8 +1306,14 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
           }),
         ),
         FilledButton(
-          onPressed: _nextStep,
-          child: Text(isLastStep ? 'Apply & Save' : 'Next'),
+          onPressed: _isSaving ? null : _nextStep,
+          child: _isSaving
+              ? const SizedBox(
+                  width: 16,
+                  height: 16,
+                  child: CircularProgressIndicator(strokeWidth: 2),
+                )
+              : Text(isLastStep ? 'Apply & Save' : 'Next'),
         ),
       ],
     );
@@ -1018,6 +1389,12 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
           ),
         ),
       ),
+      const SizedBox(height: 10),
+      OutlinedButton.icon(
+        onPressed: () => _openOAuthUrl(verificationUrl),
+        icon: const Icon(Icons.open_in_new, size: 18),
+        label: const Text('Open link'),
+      ),
       const SizedBox(height: 12),
       Row(
         mainAxisAlignment: MainAxisAlignment.center,
@@ -1088,6 +1465,12 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
             ),
           ),
         ),
+      ),
+      const SizedBox(height: 8),
+      OutlinedButton.icon(
+        onPressed: authUrl.isEmpty ? null : () => _openOAuthUrl(authUrl),
+        icon: const Icon(Icons.open_in_new, size: 18),
+        label: const Text('Open link'),
       ),
       const SizedBox(height: 8),
       Row(

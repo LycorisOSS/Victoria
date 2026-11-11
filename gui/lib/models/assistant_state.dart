@@ -25,8 +25,13 @@ class AssistantEvent {
 class AudioLevel {
   final double rms;
   final bool virtualSource;
+  final bool unavailable;
 
-  const AudioLevel({required this.rms, this.virtualSource = false});
+  const AudioLevel({
+    required this.rms,
+    this.virtualSource = false,
+    this.unavailable = false,
+  });
 }
 
 class ActiveTimer {

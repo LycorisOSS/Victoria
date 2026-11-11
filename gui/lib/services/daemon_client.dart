@@ -104,6 +104,8 @@ class DaemonService {
     String? language,
     String? llmProvider,
     String? geminiApiKey,
+    String? googleClientId,
+    String? googleClientSecret,
     String? openaiApiKey,
     String? openaiBaseUrl,
     String? openaiModel,
@@ -128,6 +130,9 @@ class DaemonService {
         if (language != null) 'language': language,
         if (llmProvider != null) 'llm_provider': llmProvider,
         if (geminiApiKey != null) 'gemini_api_key': geminiApiKey,
+        if (googleClientId != null) 'google_client_id': googleClientId,
+        if (googleClientSecret != null)
+          'google_client_secret': googleClientSecret,
         if (openaiApiKey != null) 'openai_api_key': openaiApiKey,
         if (openaiBaseUrl != null) 'openai_base_url': openaiBaseUrl,
         if (openaiModel != null) 'openai_model': openaiModel,
@@ -321,6 +326,7 @@ class DaemonService {
             AudioLevel(
               rms: (json['rms'] as num?)?.toDouble() ?? 0.0,
               virtualSource: json['virtual_source'] as bool? ?? false,
+              unavailable: json['unavailable'] as bool? ?? false,
             ),
           );
           break;
