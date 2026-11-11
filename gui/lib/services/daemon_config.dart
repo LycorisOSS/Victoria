@@ -36,6 +36,9 @@ class AssistantSettings {
   final String language;
   final String llmProvider;
   final String geminiApiKey;
+  final String googleClientId;
+  final String googleClientSecret;
+  final String googleRefreshToken;
   final String openaiApiKey;
   final String openaiModel;
   final String groqApiKey;
@@ -54,6 +57,9 @@ class AssistantSettings {
     this.language = '',
     this.llmProvider = 'gemini',
     this.geminiApiKey = '',
+    this.googleClientId = '',
+    this.googleClientSecret = '',
+    this.googleRefreshToken = '',
     this.openaiApiKey = '',
     this.openaiModel = 'gpt-4o-mini',
     this.groqApiKey = '',
@@ -69,6 +75,8 @@ class AssistantSettings {
   });
 
   bool get hasGeminiApiKey => geminiApiKey.isNotEmpty;
+  bool get hasGoogleClientSecret => googleClientSecret.isNotEmpty;
+  bool get hasGoogleRefreshToken => googleRefreshToken.isNotEmpty;
   bool get hasOpenAiApiKey => openaiApiKey.isNotEmpty;
   bool get hasGroqApiKey => groqApiKey.isNotEmpty;
   bool get hasHaToken => haToken.isNotEmpty;
@@ -153,6 +161,9 @@ AssistantSettings parseAssistantConfigLines(List<String> lines) {
   var speechLanguage = '';
   var llmProvider = 'gemini';
   var geminiApiKey = '';
+  var googleClientId = '';
+  var googleClientSecret = '';
+  var googleRefreshToken = '';
   var openaiApiKey = '';
   var openaiModel = 'gpt-4o-mini';
   var groqApiKey = '';
@@ -196,6 +207,15 @@ AssistantSettings parseAssistantConfigLines(List<String> lines) {
         break;
       case '[providers.gemini]':
         if (entry.key == 'api_key') geminiApiKey = entry.value;
+        break;
+      case '[google]':
+        if (entry.key == 'client_id') {
+          googleClientId = entry.value;
+        } else if (entry.key == 'client_secret') {
+          googleClientSecret = entry.value;
+        } else if (entry.key == 'refresh_token') {
+          googleRefreshToken = entry.value;
+        }
         break;
       case '[providers.openai]':
         if (entry.key == 'api_key') {
@@ -244,6 +264,9 @@ AssistantSettings parseAssistantConfigLines(List<String> lines) {
     language: i18nLanguage.isNotEmpty ? i18nLanguage : speechLanguage,
     llmProvider: llmProvider,
     geminiApiKey: geminiApiKey,
+    googleClientId: googleClientId,
+    googleClientSecret: googleClientSecret,
+    googleRefreshToken: googleRefreshToken,
     openaiApiKey: openaiApiKey,
     openaiModel: openaiModel,
     groqApiKey: groqApiKey,

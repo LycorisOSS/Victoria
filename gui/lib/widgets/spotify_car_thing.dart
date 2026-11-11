@@ -1293,12 +1293,14 @@ class _SpotifyCarThingActivityState extends State<SpotifyCarThingActivity> {
                     size: 40,
                     color: Colors.white,
                   ),
-                  onPressed: () {
+                  onPressed: () async {
                     final token = _media.accessToken ?? '';
                     if (token.isNotEmpty) {
-                      _api.previous(token);
+                      await _api.previous(token);
+                      widget.daemonService.requestMediaStatus();
+                    } else {
+                      widget.daemonService.skipPrevious();
                     }
-                    widget.daemonService.skipPrevious();
                   },
                 ),
                 IconButton(
@@ -1307,16 +1309,18 @@ class _SpotifyCarThingActivityState extends State<SpotifyCarThingActivity> {
                     size: 44,
                     color: Colors.white,
                   ),
-                  onPressed: () {
+                  onPressed: () async {
                     final token = _media.accessToken ?? '';
                     if (token.isNotEmpty) {
                       if (_media.isPlaying) {
-                        _api.pause(token);
+                        await _api.pause(token);
                       } else {
-                        _api.resume(token);
+                        await _api.resume(token);
                       }
+                      widget.daemonService.requestMediaStatus();
+                    } else {
+                      widget.daemonService.togglePlayback();
                     }
-                    widget.daemonService.togglePlayback();
                   },
                 ),
                 IconButton(
@@ -1325,12 +1329,14 @@ class _SpotifyCarThingActivityState extends State<SpotifyCarThingActivity> {
                     size: 40,
                     color: Colors.white,
                   ),
-                  onPressed: () {
+                  onPressed: () async {
                     final token = _media.accessToken ?? '';
                     if (token.isNotEmpty) {
-                      _api.next(token);
+                      await _api.next(token);
+                      widget.daemonService.requestMediaStatus();
+                    } else {
+                      widget.daemonService.skipNext();
                     }
-                    widget.daemonService.skipNext();
                   },
                 ),
                 IconButton(

@@ -41,6 +41,7 @@ class _AssistantScreenState extends State<AssistantScreen> {
   String? _response;
   bool _showDebugPanel = false;
   bool _showSetupWizard = false;
+  bool _setupRequired = false;
   bool _enableFroggy = true;
   bool _dimmed = false;
   bool _blanked = false;
@@ -62,10 +63,18 @@ class _AssistantScreenState extends State<AssistantScreen> {
             ? '$home/.config/daqiao/.setup_done'
             : '/tmp/.daqiao_setup_done',
       );
-      if (!setupFile.existsSync()) {
-        _showSetupWizard = true;
-      }
-    } catch (_) {}
+      final settings = loadAssistantSettings();
+      final hasProvider = settings.hasGeminiApiKey ||
+          settings.hasGoogleRefreshToken ||
+          settings.hasOpenAiApiKey ||
+          settings.hasGroqApiKey ||
+          settings.llmProvider == 'local';
+      _setupRequired = !setupFile.existsSync() || !hasProvider;
+      _showSetupWizard = _setupRequired;
+    } catch (_) {
+      _setupRequired = true;
+      _showSetupWizard = true;
+    }
   }
 
   void _markSetupComplete() {
@@ -275,6 +284,22 @@ class _AssistantScreenState extends State<AssistantScreen> {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
+    final theme = Theme.of(context);
+
+    if (_setupRequired) {
+      return Scaffold(
+        backgroundColor: theme.colorScheme.surfaceContainerLowest,
+        body: SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.all(20),
+            child: SetupWizardWidget(
+              daemonService: widget.daemonService,
+              onFinish: _finishSetup,
+            ),
+          ),
+        ),
+      );
+    }
 
     return KeyboardListener(
       focusNode: _shortcutFocus,
@@ -395,13 +420,6 @@ class _AssistantScreenState extends State<AssistantScreen> {
           color: _showSetupWizard ? scheme.primary : null,
           onPressed: () => setState(() => _showSetupWizard = !_showSetupWizard),
         ),
-        const SizedBox(width: 4),
-        _topIconButton(
-          icon: Icons.developer_mode,
-          tooltip: 'Debug panel (D)',
-          color: _showDebugPanel ? scheme.primary : null,
-          onPressed: () => setState(() => _showDebugPanel = !_showDebugPanel),
-        ),
       ],
     );
 
@@ -441,7 +459,7 @@ class _AssistantScreenState extends State<AssistantScreen> {
       style: TextButton.styleFrom(
         foregroundColor: Colors.white,
         backgroundColor: Colors.black.withOpacity(0.28),
-        minimumSize: const Size(40, 32),
+        minimumSize: const Size(40, 40),
         padding: const EdgeInsets.symmetric(horizontal: 10),
         tapTargetSize: MaterialTapTargetSize.shrinkWrap,
         shape: const StadiumBorder(),
@@ -466,18 +484,27 @@ class _AssistantScreenState extends State<AssistantScreen> {
     return IconButton(
       onPressed: onPressed,
       tooltip: tooltip,
-      iconSize: 18,
+      iconSize: 20,
       visualDensity: VisualDensity.compact,
       style: IconButton.styleFrom(
         backgroundColor: Colors.black.withOpacity(0.28),
         foregroundColor: color ?? Colors.white.withOpacity(0.8),
-        minimumSize: const Size(34, 34),
+        minimumSize: const Size(40, 40),
         padding: EdgeInsets.zero,
         tapTargetSize: MaterialTapTargetSize.shrinkWrap,
         shape: const CircleBorder(),
       ),
       icon: Icon(icon),
     );
+  }
+
+  void _finishSetup() {
+    _markSetupComplete();
+    if (!mounted) return;
+    setState(() {
+      _setupRequired = false;
+      _showSetupWizard = false;
+    });
   }
 
   Widget _buildSetupWizard() {
@@ -488,25 +515,8 @@ class _AssistantScreenState extends State<AssistantScreen> {
           padding: const EdgeInsets.fromLTRB(20, 48, 20, 20),
           child: SetupWizardWidget(
             daemonService: widget.daemonService,
-            onFinish: () {
-              _markSetupComplete();
-              setState(() => _showSetupWizard = false);
-              final isVi = widget.daemonService.language.startsWith('vi');
-              final name = widget.daemonService.userName;
-              final greeting = (name != null && name.isNotEmpty)
-                  ? (isVi
-                      ? 'Xin chào $name! Thiết bị đã sẵn sàng sử dụng.'
-                      : 'Hello $name! Your assistant is ready to use.')
-                  : (isVi
-                      ? 'Xin chào! Thiết bị đã sẵn sàng sử dụng.'
-                      : 'Hello! Your assistant is ready to use.');
-              widget.daemonService.simulateState(
-                AssistantState.speaking,
-                response: greeting,
-              );
-            },
+            onFinish: _finishSetup,
             onCancel: () {
-              _markSetupComplete();
               setState(() => _showSetupWizard = false);
             },
           ),

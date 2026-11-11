@@ -3,6 +3,8 @@
 // SPDX-License-Identifier: Apache-2.0
 //
 
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -32,7 +34,7 @@ void main() {
   });
 
   testWidgets('SetupWizardWidget navigates through steps', (WidgetTester tester) async {
-    final daemonService = DaemonService();
+    final daemonService = _TestDaemonService();
     bool finished = false;
 
     await tester.pumpWidget(
@@ -52,6 +54,11 @@ void main() {
     expect(find.text('English'), findsOneWidget);
     await tester.enterText(find.byType(TextField).first, 'custom_name');
 
+    // Step to Wi-Fi
+    await tester.tap(find.text('Next'));
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(find.text('Wi-Fi'), findsOneWidget);
+
     // Step to audio calibration
     await tester.tap(find.text('Next'));
     await tester.pump(const Duration(milliseconds: 100));
@@ -67,8 +74,10 @@ void main() {
     await tester.pump(const Duration(milliseconds: 100));
     expect(find.text('Media'), findsOneWidget);
 
-    // Finish wizard
+    // Finish wizard and acknowledge the brain save response
     await tester.tap(find.text('Apply & Save'));
+    await tester.pump(const Duration(milliseconds: 100));
+    daemonService.responses.add({'success': true, 'message': 'saved'});
     await tester.pump(const Duration(milliseconds: 100));
     expect(finished, isTrue);
     expect(daemonService.userName, 'custom_name');
@@ -232,6 +241,10 @@ void main() {
       '[providers.groq]',
       'api_key = "gsk_test"',
       'model = "llama-test"',
+      '[google]',
+      'client_id = "google-client"',
+      'client_secret = "google-secret"',
+      'refresh_token = "google-refresh"',
       '[providers.ollama]',
       'base_url = "http://box:11434/v1"',
       'model = "qwen2.5"',
@@ -254,6 +267,9 @@ void main() {
     expect(settings.openaiModel, 'gpt-4o');
     expect(settings.hasGroqApiKey, isTrue);
     expect(settings.groqModel, 'llama-test');
+    expect(settings.googleClientId, 'google-client');
+    expect(settings.hasGoogleClientSecret, isTrue);
+    expect(settings.hasGoogleRefreshToken, isTrue);
     expect(settings.ollamaEndpoint, 'http://box:11434/v1');
     expect(settings.ollamaModel, 'qwen2.5');
     expect(settings.haUrl, 'http://ha:8123');
@@ -343,4 +359,20 @@ void main() {
     final night = dayPartFor(DateTime(2026, 10, 23, 23, 0), null, null);
     expect(night, DayPart.night);
   });
+}
+
+class _TestDaemonService extends DaemonService {
+  final responses = StreamController<Map<String, dynamic>>.broadcast();
+
+  @override
+  bool get isConnected => true;
+
+  @override
+  Stream<Map<String, dynamic>> get configResponses => responses.stream;
+
+  @override
+  void dispose() {
+    responses.close();
+    super.dispose();
+  }
 }
