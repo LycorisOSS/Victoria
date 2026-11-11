@@ -295,64 +295,77 @@ class _AssistantScreenState extends State<AssistantScreen> {
                 child: Visibility(
                   visible: !_blanked,
                   maintainState: true,
-                  child: Stack(
-                    children: [
-                      Positioned.fill(
-                        child: Padding(
-                          padding: const EdgeInsets.all(12),
-                          child: GlowingAssistantBorder(
-                            state: _state,
-                            cornerRadius: 32,
-                            child: ClipRRect(
-                              borderRadius: BorderRadius.circular(32),
-                              child: _showSetupWizard
-                                  ? _buildSetupWizard()
-                                  : PageView(
-                                      controller: _pageController,
-                                      onPageChanged: (page) => setState(
-                                        () => _currentPage = page,
-                                      ),
-                                      children: [
-                                        _buildAssistantPage(),
-                                        DecoratedBox(
-                                          decoration: BoxDecoration(
-                                            gradient: LinearGradient(
-                                              begin: Alignment.topLeft,
-                                              end: Alignment.bottomRight,
-                                              colors: [
-                                                scheme.surfaceContainerLow,
-                                                scheme.surfaceContainerLowest,
-                                              ],
-                                            ),
-                                          ),
-                                          child: Padding(
-                                            padding: const EdgeInsets.fromLTRB(
-                                              0,
-                                              52,
-                                              0,
-                                              12,
-                                            ),
-                                            child: SmartHomeGridWidget(
-                                              daemonService:
-                                                  widget.daemonService,
-                                            ),
-                                          ),
+                  // Stop every ticker (border glow, waveform, Flare actor)
+                  // while the screen is dimmed or blanked.
+                  child: TickerMode(
+                    enabled: !_blanked && !_dimmed,
+                    child: Stack(
+                      children: [
+                        Positioned.fill(
+                          child: Padding(
+                            padding: const EdgeInsets.all(12),
+                            child: GlowingAssistantBorder(
+                              state: _state,
+                              cornerRadius: 32,
+                              child: ClipRRect(
+                                borderRadius: BorderRadius.circular(32),
+                                child: _showSetupWizard
+                                    ? _buildSetupWizard()
+                                    : PageView(
+                                        controller: _pageController,
+                                        onPageChanged: (page) => setState(
+                                          () => _currentPage = page,
                                         ),
-                                      ],
-                                    ),
+                                        children: [
+                                          TickerMode(
+                                            enabled: _currentPage == 0,
+                                            child: _buildAssistantPage(),
+                                          ),
+                                          TickerMode(
+                                            enabled: _currentPage == 1,
+                                            child: DecoratedBox(
+                                              decoration: BoxDecoration(
+                                                gradient: LinearGradient(
+                                                  begin: Alignment.topLeft,
+                                                  end: Alignment.bottomRight,
+                                                  colors: [
+                                                    scheme.surfaceContainerLow,
+                                                    scheme
+                                                        .surfaceContainerLowest,
+                                                  ],
+                                                ),
+                                              ),
+                                              child: Padding(
+                                                padding:
+                                                    const EdgeInsets.fromLTRB(
+                                                  0,
+                                                  52,
+                                                  0,
+                                                  12,
+                                                ),
+                                                child: SmartHomeGridWidget(
+                                                  daemonService:
+                                                      widget.daemonService,
+                                                ),
+                                              ),
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                              ),
                             ),
                           ),
                         ),
-                      ),
-                      _buildTopBar(scheme),
-                      if (_showDebugPanel)
-                        Positioned(
-                          bottom: 24,
-                          left: 24,
-                          right: 24,
-                          child: _buildDebugPanel(scheme),
-                        ),
-                    ],
+                        _buildTopBar(scheme),
+                        if (_showDebugPanel)
+                          Positioned(
+                            bottom: 24,
+                            left: 24,
+                            right: 24,
+                            child: _buildDebugPanel(scheme),
+                          ),
+                      ],
+                    ),
                   ),
                 ),
               ),
