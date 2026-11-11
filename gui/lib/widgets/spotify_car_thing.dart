@@ -197,8 +197,8 @@ class _SpotifyCarThingActivityState extends State<SpotifyCarThingActivity> {
           _CarThingPlaylist(
             id: item['id'] as String? ?? '',
             name: item['name'] as String? ?? 'Untitled',
-            owner:
-                (item['owner'] as Map?)?['display_name'] as String? ?? 'Spotify',
+            owner: (item['owner'] as Map?)?['display_name'] as String? ??
+                'Spotify',
             imageUrl: imgUrl,
             uri: item['uri'] as String?,
           ),
@@ -264,7 +264,8 @@ class _SpotifyCarThingActivityState extends State<SpotifyCarThingActivity> {
               uri: t['uri'] as String? ?? '',
               name: t['name'] as String? ?? 'Unknown',
               artist:
-                  (t['artists'] as List?)?.map((a) => a['name']).join(', ') ?? '',
+                  (t['artists'] as List?)?.map((a) => a['name']).join(', ') ??
+                      '',
               album: (t['album'] as Map?)?['name'] as String? ?? '',
               albumArtUrl: (images != null && images.isNotEmpty)
                   ? images[0]['url'] as String?
@@ -311,8 +312,8 @@ class _SpotifyCarThingActivityState extends State<SpotifyCarThingActivity> {
               _CarThingPlaylist(
                 id: item['id'] as String? ?? '',
                 name: item['name'] as String? ?? '',
-                owner:
-                    (item['owner'] as Map?)?['display_name'] as String? ?? 'Spotify',
+                owner: (item['owner'] as Map?)?['display_name'] as String? ??
+                    'Spotify',
                 imageUrl: (images != null && images.isNotEmpty)
                     ? images[0]['url'] as String?
                     : null,
@@ -335,8 +336,7 @@ class _SpotifyCarThingActivityState extends State<SpotifyCarThingActivity> {
     if (token.isNotEmpty) {
       if (_selectedPlaylist?.isLikedSongs == true &&
           _selectedPlaylist?.tracks.isNotEmpty == true) {
-        final uris =
-            _selectedPlaylist!.tracks.map((t) => t.uri).toList();
+        final uris = _selectedPlaylist!.tracks.map((t) => t.uri).toList();
         _api.play(token, uris: uris, trackUri: track.uri);
       } else {
         _api.play(
@@ -1140,7 +1140,7 @@ class _SpotifyCarThingActivityState extends State<SpotifyCarThingActivity> {
                       borderRadius: BorderRadius.circular(8),
                       boxShadow: [
                         BoxShadow(
-                          color: Colors.black.withOpacity(0.4),
+                          color: Colors.black.withValues(alpha: 0.4),
                           offset: const Offset(0, 8),
                           blurRadius: 11.14,
                         ),
@@ -1176,7 +1176,7 @@ class _SpotifyCarThingActivityState extends State<SpotifyCarThingActivity> {
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: TextStyle(
-                            color: Colors.white.withOpacity(0.75),
+                            color: Colors.white.withValues(alpha: 0.75),
                             fontSize: 18,
                             fontWeight: FontWeight.w600,
                           ),
@@ -1210,7 +1210,7 @@ class _SpotifyCarThingActivityState extends State<SpotifyCarThingActivity> {
                             Icon(
                               Icons.volume_up_rounded,
                               size: 18,
-                              color: Colors.white.withOpacity(0.7),
+                              color: Colors.white.withValues(alpha: 0.7),
                             ),
                             Expanded(
                               child: SliderTheme(
@@ -1219,12 +1219,10 @@ class _SpotifyCarThingActivityState extends State<SpotifyCarThingActivity> {
                                   thumbShape: const RoundSliderThumbShape(
                                     enabledThumbRadius: 7,
                                   ),
-                                  overlayShape:
-                                      SliderComponentShape.noOverlay,
+                                  overlayShape: SliderComponentShape.noOverlay,
                                 ),
                                 child: Slider(
-                                  value: (_volumeDraft ??
-                                          _media.volumePercent)
+                                  value: (_volumeDraft ?? _media.volumePercent)
                                       .toDouble()
                                       .clamp(0, 100)
                                       .toDouble(),
@@ -1235,8 +1233,7 @@ class _SpotifyCarThingActivityState extends State<SpotifyCarThingActivity> {
                                   onChanged: token.isEmpty
                                       ? null
                                       : (value) => setState(
-                                            () => _volumeDraft =
-                                                value.round(),
+                                            () => _volumeDraft = value.round(),
                                           ),
                                   onChangeEnd: token.isEmpty
                                       ? null
@@ -1274,7 +1271,7 @@ class _SpotifyCarThingActivityState extends State<SpotifyCarThingActivity> {
             ),
           ),
           Container(
-            color: Colors.black.withOpacity(0.25),
+            color: Colors.black.withValues(alpha: 0.25),
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
             child: Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -1437,17 +1434,17 @@ class _SpotifyHomeWidgetState extends State<SpotifyHomeWidget> {
         duration: const Duration(milliseconds: 250),
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
         decoration: BoxDecoration(
-          color: const Color(0xFF121212).withOpacity(0.85),
+          color: const Color(0xFF121212).withValues(alpha: 0.85),
           borderRadius: BorderRadius.circular(20),
           border: Border.all(
             color: hasActiveTrack
-                ? const Color(0xFF1DB954).withOpacity(0.35)
-                : Colors.white.withOpacity(0.12),
+                ? const Color(0xFF1DB954).withValues(alpha: 0.35)
+                : Colors.white.withValues(alpha: 0.12),
             width: 1.2,
           ),
           boxShadow: [
             BoxShadow(
-              color: Colors.black.withOpacity(0.35),
+              color: Colors.black.withValues(alpha: 0.35),
               blurRadius: 10,
               offset: const Offset(0, 4),
             ),
@@ -1504,7 +1501,7 @@ class _SpotifyHomeWidgetState extends State<SpotifyHomeWidget> {
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(
-                      color: Colors.white.withOpacity(0.65),
+                      color: Colors.white.withValues(alpha: 0.65),
                       fontSize: 11,
                     ),
                   ),
@@ -1520,7 +1517,7 @@ class _SpotifyHomeWidgetState extends State<SpotifyHomeWidget> {
                 padding: const EdgeInsets.all(4),
                 decoration: BoxDecoration(
                   shape: BoxShape.circle,
-                  color: Colors.white.withOpacity(0.1),
+                  color: Colors.white.withValues(alpha: 0.1),
                 ),
                 child: Icon(
                   configured

@@ -107,10 +107,12 @@ class _SmartHomeGridWidgetState extends State<SmartHomeGridWidget> {
                   children: [
                     Text(
                       device.name,
-                      style:
-                          Theme.of(sheetContext).textTheme.titleMedium?.copyWith(
-                                fontWeight: FontWeight.w600,
-                              ),
+                      style: Theme.of(sheetContext)
+                          .textTheme
+                          .titleMedium
+                          ?.copyWith(
+                            fontWeight: FontWeight.w600,
+                          ),
                     ),
                     const SizedBox(height: 8),
                     Row(
@@ -236,7 +238,7 @@ class _SmartHomeGridWidgetState extends State<SmartHomeGridWidget> {
           Icon(
             Icons.devices_other_outlined,
             size: 40,
-            color: scheme.onSurfaceVariant.withOpacity(0.6),
+            color: scheme.onSurfaceVariant.withValues(alpha: 0.6),
           ),
           const SizedBox(height: 12),
           Text(
@@ -249,7 +251,7 @@ class _SmartHomeGridWidgetState extends State<SmartHomeGridWidget> {
           Text(
             'Connect a provider in Setup.',
             style: theme.textTheme.bodySmall?.copyWith(
-              color: scheme.onSurfaceVariant.withOpacity(0.7),
+              color: scheme.onSurfaceVariant.withValues(alpha: 0.7),
             ),
           ),
         ],
@@ -283,14 +285,14 @@ class _DeviceTile extends StatelessWidget {
         ? scheme.tertiaryContainer
         : (device.isOn
             ? scheme.primaryContainer
-            : scheme.surfaceContainerHighest.withOpacity(0.55));
+            : scheme.surfaceContainerHighest.withValues(alpha: 0.55));
     final foreground = isSensor
         ? scheme.onTertiaryContainer
         : (device.isOn ? scheme.onPrimaryContainer : scheme.onSurface);
     final secondary = isSensor
-        ? scheme.onTertiaryContainer.withOpacity(0.75)
+        ? scheme.onTertiaryContainer.withValues(alpha: 0.75)
         : (device.isOn
-            ? scheme.onPrimaryContainer.withOpacity(0.75)
+            ? scheme.onPrimaryContainer.withValues(alpha: 0.75)
             : scheme.onSurfaceVariant);
 
     return Semantics(
@@ -323,7 +325,7 @@ class _DeviceTile extends StatelessWidget {
                         height: 42,
                         decoration: BoxDecoration(
                           shape: BoxShape.circle,
-                          color: foreground.withOpacity(0.12),
+                          color: foreground.withValues(alpha: 0.12),
                         ),
                         child: Icon(icon, size: 22, color: foreground),
                       ),
@@ -346,9 +348,7 @@ class _DeviceTile extends StatelessWidget {
                         height: 10,
                         decoration: BoxDecoration(
                           shape: BoxShape.circle,
-                          color: highlighted
-                              ? foreground
-                              : Colors.transparent,
+                          color: highlighted ? foreground : Colors.transparent,
                           border: highlighted
                               ? null
                               : Border.all(color: scheme.outlineVariant),
