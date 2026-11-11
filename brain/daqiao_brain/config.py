@@ -135,6 +135,13 @@ class WakeConfig:
 
 
 @dataclass
+class GoogleAuthConfig:
+    client_id: str = ""
+    client_secret: str = ""
+    refresh_token: str = ""
+
+
+@dataclass
 class SpeechConfig:
     stt_engine: str = "faster_whisper"
     stt_model_path: str = ""
@@ -172,6 +179,7 @@ class AppConfig:
     user: UserConfig = field(default_factory=UserConfig)
     brain: BrainConfig = field(default_factory=BrainConfig)
     providers: ProvidersConfig = field(default_factory=ProvidersConfig)
+    google: GoogleAuthConfig = field(default_factory=GoogleAuthConfig)
     gui: GuiConfig = field(default_factory=GuiConfig)
     display: DisplayConfig = field(default_factory=DisplayConfig)
     wake: WakeConfig = field(default_factory=WakeConfig)
@@ -224,6 +232,7 @@ class AppConfig:
         user_data = data.get("user", {})
         brain_data = data.get("brain", {})
         providers_data = data.get("providers", {})
+        google_data = data.get("google", {})
         gui_data = data.get("gui", {})
         display_data = data.get("display", {})
         wake_data = data.get("wake", {})
@@ -311,6 +320,11 @@ class AppConfig:
                     model=ollama_data.get("model", "llama3.2"),
                 ),
             ),
+            google=GoogleAuthConfig(
+                client_id=str(google_data.get("client_id", "")).strip(),
+                client_secret=str(google_data.get("client_secret", "")).strip(),
+                refresh_token=str(google_data.get("refresh_token", "")).strip(),
+            ),
             gui=GuiConfig(
                 dimensions=gui_data.get("dimensions", "480,480"),
                 orientation=gui_data.get("orientation", 0),
@@ -383,6 +397,13 @@ class AppConfig:
             self.providers.groq.api_key = update["groq_api_key"]
         if "groq_model" in update and update["groq_model"]:
             self.providers.groq.model = update["groq_model"]
+        if "google_client_id" in update and update["google_client_id"] is not None:
+            self.google.client_id = update["google_client_id"]
+        if (
+            "google_client_secret" in update
+            and update["google_client_secret"] is not None
+        ):
+            self.google.client_secret = update["google_client_secret"]
         if "ollama_endpoint" in update and update["ollama_endpoint"]:
             self.providers.ollama.base_url = update["ollama_endpoint"]
         if "ollama_model" in update and update["ollama_model"]:
@@ -453,6 +474,11 @@ class AppConfig:
             "[providers.ollama]",
             f'base_url = "{self.providers.ollama.base_url}"',
             f'model = "{self.providers.ollama.model}"',
+            "",
+            "[google]",
+            f'client_id = "{self.google.client_id}"',
+            f'client_secret = "{self.google.client_secret}"',
+            f'refresh_token = "{self.google.refresh_token}"',
             "",
             "[gui]",
             f'dimensions = "{self.gui.dimensions}"',

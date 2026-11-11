@@ -58,6 +58,12 @@ api_key = ""                   # Or set via GROQ_API_KEY environment variable
 base_url = "https://api.groq.com/openai/v1"
 model = "llama-3.3-70b-versatile"
 
+[google]
+# Optional OAuth client for Google device-flow sign-in
+client_id = ""                     # TV and Limited Input OAuth client ID
+client_secret = ""                 # OAuth client secret
+refresh_token = ""                 # Filled by Setup > Sign in with Google
+
 [speech]
 # Speech-to-Text (STT) and Text-to-Speech (TTS) configuration for Raspberry Pi 4B
 stt_engine = "faster_whisper"  # "faster_whisper"

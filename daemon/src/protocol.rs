@@ -84,6 +84,8 @@ pub enum DaemonEvent {
         noise_floor: f32,
         #[serde(default)]
         virtual_source: bool,
+        #[serde(default)]
+        unavailable: bool,
     },
     #[serde(rename = "test_tone_result")]
     TestToneResult { success: bool },
@@ -112,6 +114,8 @@ pub enum DaemonEvent {
         #[serde(default)]
         access_token: String,
     },
+    #[serde(rename = "media_command")]
+    MediaCommand { action: String },
     #[serde(rename = "device_command")]
     DeviceCommand {
         device_id: String,
@@ -160,6 +164,10 @@ pub enum DaemonEvent {
         llm_provider: Option<String>,
         #[serde(default)]
         gemini_api_key: Option<String>,
+        #[serde(default)]
+        google_client_id: Option<String>,
+        #[serde(default)]
+        google_client_secret: Option<String>,
         #[serde(default)]
         openai_api_key: Option<String>,
         #[serde(default)]
@@ -323,6 +331,10 @@ pub enum BrainCommand {
         llm_provider: Option<String>,
         #[serde(default)]
         gemini_api_key: Option<String>,
+        #[serde(default)]
+        google_client_id: Option<String>,
+        #[serde(default)]
+        google_client_secret: Option<String>,
         #[serde(default)]
         openai_api_key: Option<String>,
         #[serde(default)]
@@ -571,6 +583,7 @@ mod tests {
             rms: 123.4,
             noise_floor: 10.0,
             virtual_source: false,
+            unavailable: false,
         };
         let line = level.to_line().unwrap();
         assert!(line.contains("\"type\":\"audio_level\""));
@@ -627,6 +640,16 @@ mod tests {
             BrainCommand::from_line("{\"type\":\"get_media_status\"}\n").unwrap(),
             BrainCommand::GetMediaStatus
         ));
+        let media =
+            BrainCommand::from_line("{\"type\":\"media_command\",\"action\":\"pause\"}\n").unwrap();
+        match media {
+            BrainCommand::MediaCommand { action } => {
+                assert_eq!(action, "pause");
+                let event = DaemonEvent::MediaCommand { action };
+                assert!(event.to_line().unwrap().contains("\"media_command\""));
+            }
+            _ => panic!("Unexpected command variant"),
+        }
     }
 
     #[test]

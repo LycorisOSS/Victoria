@@ -3,6 +3,7 @@
 # SPDX-License-Identifier: Apache-2.0
 #
 
+import json
 import os
 import tempfile
 import time
@@ -291,6 +292,52 @@ class TestDaqiaoBrain(unittest.TestCase):
         self.assertAlmostEqual(cfg.weather.longitude, 106.25)
         self.assertEqual(cfg.weather.units, "imperial")
         self.assertIn("[weather]", cfg.to_toml())
+
+    def test_gemini_oauth_uses_bearer_token(self):
+        from daqiao_brain.llm import GeminiProvider
+
+        provider = GeminiProvider(access_token="oauth-token")
+        response = {"candidates": [{"content": {"parts": [{"text": "hello"}]}}]}
+        with patch("urllib.request.urlopen") as mock_urlopen:
+            mock_resp = MagicMock()
+            mock_resp.read.return_value = json.dumps(response).encode("utf-8")
+            mock_resp.__enter__.return_value = mock_resp
+            mock_urlopen.return_value = mock_resp
+
+            result = provider.generate([{"role": "user", "content": "hi"}])
+
+        request = mock_urlopen.call_args[0][0]
+        self.assertEqual(request.get_header("Authorization"), "Bearer oauth-token")
+        self.assertNotIn("key=", request.full_url)
+        self.assertEqual(result.content, "hello")
+
+    def test_google_oauth_config_round_trip(self):
+        from daqiao_brain.config import AppConfig
+
+        cfg = AppConfig.from_dict(
+            {
+                "google": {
+                    "client_id": "client-id",
+                    "client_secret": "client-secret",
+                    "refresh_token": "refresh-token",
+                }
+            }
+        )
+        self.assertEqual(cfg.google.client_id, "client-id")
+        self.assertEqual(cfg.google.client_secret, "client-secret")
+        self.assertEqual(cfg.google.refresh_token, "refresh-token")
+        toml = cfg.to_toml()
+        self.assertIn("[google]", toml)
+        self.assertIn('client_id = "client-id"', toml)
+
+        cfg.apply_update(
+            {
+                "google_client_id": "new-id",
+                "google_client_secret": "new-secret",
+            }
+        )
+        self.assertEqual(cfg.google.client_id, "new-id")
+        self.assertEqual(cfg.google.client_secret, "new-secret")
 
     def test_wake_config_round_trip(self):
         from daqiao_brain.config import AppConfig

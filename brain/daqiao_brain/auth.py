@@ -108,6 +108,38 @@ def poll_google_device_token(
     return None
 
 
+def refresh_google_access_token(
+    client_id: str,
+    client_secret: str,
+    refresh_token: str,
+) -> Optional[str]:
+    if not client_id or not refresh_token:
+        return None
+
+    data = urllib.parse.urlencode(
+        {
+            "client_id": client_id,
+            "client_secret": client_secret,
+            "refresh_token": refresh_token,
+            "grant_type": "refresh_token",
+        }
+    ).encode("utf-8")
+    req = urllib.request.Request(
+        "https://oauth2.googleapis.com/token",
+        data=data,
+        headers={"Content-Type": "application/x-www-form-urlencoded"},
+        method="POST",
+    )
+    try:
+        with urllib.request.urlopen(req, timeout=8.0) as resp:
+            if resp.status == 200:
+                payload = json.loads(resp.read().decode("utf-8"))
+                return payload.get("access_token")
+    except Exception as exc:
+        logger.warning("Failed to refresh Google access token: %s", exc)
+    return None
+
+
 def build_spotify_auth_url(client_id: str, redirect_uri: str) -> str:
     params = {
         "client_id": client_id,

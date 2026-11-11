@@ -13,6 +13,7 @@ import threading
 import time
 import urllib.parse
 import urllib.request
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from typing import Any, Dict, Optional
 
 from .config import AppConfig
@@ -58,6 +59,8 @@ class DaemonClient:
         self._sock: Optional[socket.socket] = None
         self._send_lock = threading.Lock()
         self._spotify_oauth: Optional[Dict[str, Any]] = None
+        self._spotify_callback_server: Optional[ThreadingHTTPServer] = None
+        self._spotify_callback_timer: Optional[threading.Timer] = None
         self._wake_listener: Optional[WakeWordListener] = None
         self._phrase_matcher: Optional[WakePhraseMatcher] = None
         self._phrase_gate = False
@@ -104,6 +107,7 @@ class DaemonClient:
 
     def stop(self) -> None:
         self._running = False
+        self._stop_spotify_callback_server()
         self._stop_wake_word()
         if self._alarm_scheduler:
             self._alarm_scheduler.stop()
@@ -261,6 +265,26 @@ class DaemonClient:
             )
             return
         self._send_device_list()
+
+    def _handle_media_command(self, action: str) -> None:
+        client = getattr(self.engine, "spotify_client", None)
+        if client is None or not getattr(client, "is_configured", False):
+            return
+        try:
+            if action in ("play", "resume"):
+                client.resume()
+            elif action == "pause":
+                client.pause()
+            elif action == "next":
+                client.next_track()
+            elif action == "previous":
+                client.previous_track()
+            else:
+                return
+        except Exception:
+            logger.warning("Media command failed: %s", action, exc_info=True)
+            return
+        self._send_media_status()
 
     def _handle_timer_command(self, payload: Dict[str, Any]) -> None:
         db = getattr(self.engine, "db", None)
@@ -447,6 +471,8 @@ class DaemonClient:
             threading.Thread(target=self._send_media_status, daemon=True).start()
         elif msg.msg_type == "get_timers":
             self._send_timers()
+        elif msg.msg_type == "media_command":
+            self._handle_media_command(str(msg.payload.get("action", "")))
         elif msg.msg_type == "timer_command":
             self._handle_timer_command(msg.payload)
         elif msg.msg_type == "device_command":
@@ -535,6 +561,7 @@ class DaemonClient:
         }
 
         redirect_uri = self.config.spotify.redirect_uri
+        self._start_spotify_callback_server(redirect_uri)
         url = build_authorize_url(
             self.config.spotify.client_id,
             redirect_uri,
@@ -554,7 +581,75 @@ class DaemonClient:
             )
         )
 
+    def _start_spotify_callback_server(self, redirect_uri: str) -> None:
+        self._stop_spotify_callback_server()
+        parsed = urllib.parse.urlparse(redirect_uri)
+        if (parsed.hostname or "") not in ("localhost", "127.0.0.1", "::1"):
+            return
+
+        port = parsed.port or 80
+        path = parsed.path or "/callback"
+        callback = self._handle_spotify_oauth_callback
+
+        class CallbackHandler(BaseHTTPRequestHandler):
+            def do_GET(self) -> None:
+                if not self.path.startswith(path):
+                    self.send_error(404)
+                    return
+                body = (
+                    b"<html><body><h2>Spotify authorization received</h2>"
+                    b"<p>You can close this window.</p></body></html>"
+                )
+                self.send_response(200)
+                self.send_header("Content-Type", "text/html; charset=utf-8")
+                self.send_header("Content-Length", str(len(body)))
+                self.end_headers()
+                self.wfile.write(body)
+                callback_url = f"http://{parsed.netloc}{self.path}"
+                threading.Thread(
+                    target=self.server.shutdown,
+                    daemon=True,
+                ).start()
+                callback(callback_url)
+
+            def log_message(self, format: str, *args: Any) -> None:
+                return
+
+        try:
+            server = ThreadingHTTPServer(("127.0.0.1", port), CallbackHandler)
+        except OSError as exc:
+            logger.warning(
+                "Could not start Spotify callback server on port %d: %s",
+                port,
+                exc,
+            )
+            return
+
+        server.daemon_threads = True
+        self._spotify_callback_server = server
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        self._spotify_callback_timer = threading.Timer(
+            600, self._stop_spotify_callback_server
+        )
+        self._spotify_callback_timer.daemon = True
+        self._spotify_callback_timer.start()
+        logger.info(
+            "Spotify callback server listening on http://localhost:%d%s",
+            port,
+            path,
+        )
+
+    def _stop_spotify_callback_server(self) -> None:
+        if self._spotify_callback_timer:
+            self._spotify_callback_timer.cancel()
+            self._spotify_callback_timer = None
+        server = self._spotify_callback_server
+        if server:
+            self._spotify_callback_server = None
+            threading.Thread(target=server.shutdown, daemon=True).start()
+
     def _handle_spotify_oauth_callback(self, callback_url: str) -> None:
+        self._stop_spotify_callback_server()
         pending = self._spotify_oauth
         if not pending:
             self._send_message(
@@ -690,9 +785,20 @@ class DaemonClient:
     def _start_google_oauth(self) -> None:
         from .auth import initiate_google_device_flow, poll_google_device_token
 
-        cid = ""
-        if self.config:
-            cid = self.config.providers.gemini.api_key
+        cid = self.config.google.client_id if self.config else ""
+        secret = self.config.google.client_secret if self.config else ""
+        if not cid:
+            self._send_message(
+                IPCMessage(
+                    "config_response",
+                    {
+                        "success": False,
+                        "message": "Set the Google OAuth Client ID before signing in.",
+                    },
+                )
+            )
+            return
+
         res = initiate_google_device_flow(client_id=cid)
         if res.get("success"):
             user_code = res.get("user_code", "")
@@ -715,22 +821,34 @@ class DaemonClient:
             device_code = res.get("device_code", "")
 
             def _on_success(token_data: Dict[str, Any]) -> None:
-                token = token_data.get("access_token") or token_data.get(
-                    "refresh_token"
-                )
-                if token and self.config:
-                    self.config.providers.gemini.api_key = token
-                    self.config.save()
-                    from .cli import reload_engine_providers
+                refresh_token = token_data.get("refresh_token", "")
+                if not refresh_token or not self.config:
+                    self._send_message(
+                        IPCMessage(
+                            "config_response",
+                            {
+                                "success": False,
+                                "message": (
+                                    "Google did not return a refresh token. "
+                                    "Revoke the app and sign in again."
+                                ),
+                            },
+                        )
+                    )
+                    return
 
-                    reload_engine_providers(self.engine, self.config)
+                self.config.google.refresh_token = refresh_token
+                self.config.save()
+                from .cli import reload_engine_providers
+
+                reload_engine_providers(self.engine, self.config)
                 self._send_message(IPCMessage("oauth_success", {"provider": "google"}))
 
             threading.Thread(
                 target=poll_google_device_token,
                 kwargs={
                     "client_id": cid,
-                    "client_secret": "",
+                    "client_secret": secret,
                     "device_code": device_code,
                     "interval": res.get("interval", 5),
                     "timeout": expires_in,
