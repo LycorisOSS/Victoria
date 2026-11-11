@@ -65,12 +65,12 @@ client_secret = ""                 # OAuth client secret
 refresh_token = ""                 # Filled by Setup > Sign in with Google
 
 [speech]
-# Speech-to-Text (STT) and Text-to-Speech (TTS) configuration for Raspberry Pi 4B
+# Speech-to-Text (STT) and Text-to-Speech (TTS) configuration
 stt_engine = "faster_whisper"  # "faster_whisper"
 stt_model_path = "tiny"        # Model size (tiny/base) or path to local CT2 model
 tts_engine = "piper"           # "piper", "espeak", or "pyttsx3"
-tts_model_path = ""            # e.g. "models/vi_VN-25hours-medium.onnx"
-language = "vi"                # "vi" for Vietnamese, "en" for English
+tts_model_path = ""            # Voice alias or path, e.g. "vi_VN-25hours_single-low"
+language = "vi"                # "vi" for Vietnamese, "en" for English, "ja"
 
 [gui]
 # Screen dimensions and orientation for flutter-pi DRM/KMS
