@@ -42,18 +42,24 @@ class _SmartHomeGridWidgetState extends State<SmartHomeGridWidget> {
     super.dispose();
   }
 
-  IconData _iconForType(String type) {
+  IconData _iconForType(String type, {bool filled = false}) {
     switch (type.toLowerCase()) {
       case 'light':
-        return Icons.lightbulb_outline_rounded;
+        return filled
+            ? Icons.lightbulb_rounded
+            : Icons.lightbulb_outline_rounded;
       case 'climate':
-        return Icons.ac_unit_rounded;
+        return filled ? Icons.ac_unit_rounded : Icons.ac_unit_outlined;
       case 'lock':
-        return Icons.lock_outline_rounded;
+        return filled ? Icons.lock_rounded : Icons.lock_outline_rounded;
       case 'sensor':
         return Icons.thermostat_rounded;
+      case 'switch':
+        return filled ? Icons.toggle_on_rounded : Icons.toggle_off_outlined;
+      case 'media':
+        return filled ? Icons.speaker_rounded : Icons.speaker_outlined;
       default:
-        return Icons.toggle_on_outlined;
+        return Icons.devices_other_rounded;
     }
   }
 
@@ -89,60 +95,80 @@ class _SmartHomeGridWidgetState extends State<SmartHomeGridWidget> {
 
   Future<void> _openLightControls(SmartHomeDeviceState device) async {
     var brightness = _brightnessPercent(device);
-    final scheme = Theme.of(context).colorScheme;
 
     await showModalBottomSheet<void>(
       context: context,
-      backgroundColor: scheme.surfaceContainerHigh,
-      showDragHandle: true,
       builder: (sheetContext) {
+        final sheetTheme = Theme.of(sheetContext);
+        final sheetScheme = sheetTheme.colorScheme;
+
         return StatefulBuilder(
           builder: (sheetContext, setSheetState) {
+            void commit(int percent) {
+              setSheetState(() => brightness = percent);
+              widget.daemonService.setDeviceBrightness(device.id, percent);
+            }
+
             return SafeArea(
               child: Padding(
-                padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
+                padding: const EdgeInsets.fromLTRB(24, 0, 24, 24),
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(
-                      device.name,
-                      style: Theme.of(sheetContext)
-                          .textTheme
-                          .titleMedium
-                          ?.copyWith(
-                            fontWeight: FontWeight.w600,
-                          ),
-                    ),
-                    const SizedBox(height: 8),
                     Row(
                       children: [
-                        const Icon(Icons.tune_rounded, size: 18),
-                        const SizedBox(width: 8),
                         Expanded(
-                          child: Slider(
-                            value: brightness.toDouble(),
-                            min: 1,
-                            max: 100,
-                            divisions: 99,
-                            label: '$brightness%',
-                            onChanged: (value) => setSheetState(
-                              () => brightness = value.round(),
-                            ),
-                            onChangeEnd: (value) =>
-                                widget.daemonService.setDeviceBrightness(
-                              device.id,
-                              value.round(),
-                            ),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                device.name,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: sheetTheme.textTheme.titleLarge,
+                              ),
+                              Text(
+                                device.room.isEmpty || device.room == 'general'
+                                    ? 'Light'
+                                    : 'Light · ${device.room}',
+                                style: sheetTheme.textTheme.bodySmall?.copyWith(
+                                  color: sheetScheme.onSurfaceVariant,
+                                ),
+                              ),
+                            ],
                           ),
                         ),
-                        SizedBox(
-                          width: 40,
-                          child: Text(
-                            '$brightness%',
-                            textAlign: TextAlign.end,
+                        Text(
+                          '$brightness%',
+                          style: sheetTheme.textTheme.headlineSmall?.copyWith(
+                            color: sheetScheme.primary,
                           ),
                         ),
+                      ],
+                    ),
+                    const SizedBox(height: 20),
+                    Slider(
+                      value: brightness.toDouble(),
+                      min: 1,
+                      max: 100,
+                      divisions: 99,
+                      label: '$brightness%',
+                      onChanged: (value) =>
+                          setSheetState(() => brightness = value.round()),
+                      onChangeEnd: (value) => widget.daemonService
+                          .setDeviceBrightness(device.id, value.round()),
+                    ),
+                    const SizedBox(height: 4),
+                    Wrap(
+                      spacing: 8,
+                      children: [
+                        for (final preset in const [25, 50, 75, 100])
+                          ChoiceChip(
+                            label: Text('$preset%'),
+                            selected: brightness == preset,
+                            onSelected: (_) => commit(preset),
+                          ),
                       ],
                     ),
                   ],
@@ -212,7 +238,14 @@ class _SmartHomeGridWidgetState extends State<SmartHomeGridWidget> {
                       final device = _devices[index];
                       return _DeviceTile(
                         device: device,
-                        icon: _iconForType(device.deviceType),
+                        icon: _iconForType(
+                          device.deviceType,
+                          // Locks read as engaged when locked, unlike the
+                          // on/off polarity of every other device type.
+                          filled: device.deviceType == 'lock'
+                              ? device.state == 'locked'
+                              : device.isOn,
+                        ),
                         status: _statusFor(device),
                         onTap: device.deviceType == 'sensor'
                             ? null
@@ -283,9 +316,7 @@ class _DeviceTile extends StatelessWidget {
     final highlighted = device.isOn || isSensor;
     final background = isSensor
         ? scheme.tertiaryContainer
-        : (device.isOn
-            ? scheme.primaryContainer
-            : scheme.surfaceContainerHighest.withValues(alpha: 0.55));
+        : (device.isOn ? scheme.primaryContainer : scheme.surfaceContainerHigh);
     final foreground = isSensor
         ? scheme.onTertiaryContainer
         : (device.isOn ? scheme.onPrimaryContainer : scheme.onSurface);
@@ -294,6 +325,7 @@ class _DeviceTile extends StatelessWidget {
         : (device.isOn
             ? scheme.onPrimaryContainer.withValues(alpha: 0.75)
             : scheme.onSurfaceVariant);
+    final room = device.room == 'general' ? '' : device.room;
 
     return Semantics(
       button: onTap != null,
@@ -366,15 +398,15 @@ class _DeviceTile extends StatelessWidget {
                         overflow: TextOverflow.ellipsis,
                         style: theme.textTheme.titleSmall?.copyWith(
                           color: foreground,
-                          fontWeight: FontWeight.w600,
                         ),
                       ),
-                      const SizedBox(height: 3),
+                      const SizedBox(height: 2),
                       Text(
-                        status,
+                        room.isEmpty ? status : '$status · $room',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
                         style: theme.textTheme.labelMedium?.copyWith(
                           color: secondary,
-                          fontWeight: FontWeight.w500,
                         ),
                       ),
                     ],
