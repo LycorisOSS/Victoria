@@ -27,8 +27,9 @@ GEMINI_API_KEY=""
 APPLIANCE_PASS=""
 SSH_KEY_PATH=""
 ENABLE_SSH=true
-EXPAND_MB=1500
+EXPAND_MB=2500
 EXTRA_DEBS_DIR=""
+SPEECH_BUNDLE_DIR=""
 CACHE_DIR="${DAQIAO_CACHE_DIR:-${HOME}/.cache/daqiao-build}"
 WORK_DIR=""
 LOOP_DEV=""
@@ -62,6 +63,8 @@ Options:
   --ssh-key <path>        Path to SSH public key for daqiao user (optional)
   --enable-ssh            Enable SSH service (Default: disabled)
   --extra-debs <dir>      Directory with pre-downloaded .deb packages to bundle
+  --speech-bundle <dir>   Offline speech stack cache from scripts/speech_bundle.sh
+                          (Default: $CACHE_DIR/speech)
   --expand <MB>           Megabytes to expand root partition (Default: $EXPAND_MB)
   -h, --help              Show this help message
 EOF
@@ -133,6 +136,10 @@ while [[ $# -gt 0 ]]; do
             ;;
         --extra-debs)
             EXTRA_DEBS_DIR="$2"
+            shift 2
+            ;;
+        --speech-bundle)
+            SPEECH_BUNDLE_DIR="$2"
             shift 2
             ;;
         --expand)
@@ -323,6 +330,19 @@ if [[ -z "$EXTRA_DEBS_DIR" ]]; then
 fi
 if [[ -n "$EXTRA_DEBS_DIR" && -d "$EXTRA_DEBS_DIR" ]]; then
     echo "[INFO] Using offline deb packages directory: $EXTRA_DEBS_DIR"
+fi
+
+# Fallback discovery for the offline speech stack bundle
+if [[ -z "$SPEECH_BUNDLE_DIR" ]]; then
+    if [[ -d "${CACHE_DIR}/speech" ]]; then
+        SPEECH_BUNDLE_DIR="${CACHE_DIR}/speech"
+    fi
+fi
+if [[ -n "$SPEECH_BUNDLE_DIR" && -d "$SPEECH_BUNDLE_DIR" ]]; then
+    echo "[INFO] Using offline speech bundle: $SPEECH_BUNDLE_DIR"
+else
+    SPEECH_BUNDLE_DIR=""
+    echo "[WARN] No offline speech bundle found; the appliance will have no offline STT, TTS, or wake word until packages are installed on device." >&2
 fi
 
 # Setup cleanup trap
@@ -558,6 +578,12 @@ if [[ -f "${REPO_ROOT}/scripts/dump_logs.sh" ]]; then
     chmod 755 "${ROOT_MNT}/usr/local/bin/daqiao-dump"
 fi
 
+# 1f. Shared ALSA profile so speech, music, and the daemon can share one card
+if [[ -f "${REPO_ROOT}/scripts/audio_setup.sh" ]]; then
+    cp "${REPO_ROOT}/scripts/audio_setup.sh" "${ROOT_MNT}/usr/local/bin/daqiao-audio-setup"
+    chmod 755 "${ROOT_MNT}/usr/local/bin/daqiao-audio-setup"
+fi
+
 # 2. Brain codebase, GUI assets, and scripts
 mkdir -p "${ROOT_MNT}/opt/daqiao"
 cp -r "${REPO_ROOT}/brain" "${ROOT_MNT}/opt/daqiao/"
@@ -578,6 +604,22 @@ if [[ -n "$FLUTTER_ASSETS" && -d "$FLUTTER_ASSETS" ]]; then
     fi
 fi
 mkdir -p "${ROOT_MNT}/opt/daqiao/models"
+
+# 2b. Offline speech stack: aarch64 wheels, whisper/Piper models, librespot
+mkdir -p "${ROOT_MNT}/opt/daqiao/speech/wheels" "${ROOT_MNT}/opt/daqiao/models"
+if [[ -n "$SPEECH_BUNDLE_DIR" ]]; then
+    if compgen -G "${SPEECH_BUNDLE_DIR}/wheels-aarch64/*.whl" > /dev/null; then
+        cp "${SPEECH_BUNDLE_DIR}/wheels-aarch64/"*.whl "${ROOT_MNT}/opt/daqiao/speech/wheels/"
+    fi
+    if [[ -d "${SPEECH_BUNDLE_DIR}/models" ]]; then
+        cp -r "${SPEECH_BUNDLE_DIR}/models/." "${ROOT_MNT}/opt/daqiao/models/"
+    fi
+    if [[ -x "${SPEECH_BUNDLE_DIR}/bin/librespot" ]]; then
+        cp "${SPEECH_BUNDLE_DIR}/bin/librespot" "${ROOT_MNT}/usr/local/bin/librespot"
+        chmod 755 "${ROOT_MNT}/usr/local/bin/librespot"
+    fi
+    echo "[INFO] Bundled $(find "${ROOT_MNT}/opt/daqiao/speech/wheels" -name '*.whl' | wc -l) speech wheels"
+fi
 
 # 3. Appliance configuration (/etc/daqiao/daqiao.toml)
 mkdir -p "${ROOT_MNT}/etc/daqiao"
@@ -754,7 +796,12 @@ if [[ "$can_run_arm64" == "true" ]]; then
         alsa-utils \
         rfkill \
         network-manager \
-        python3-requests; then
+        python3-requests \
+        python3-venv \
+        python3-pip \
+        espeak-ng \
+        libgomp1 \
+        libpulse0; then
         echo "[ERROR] Failed to install runtime packages inside the image rootfs." >&2
         exit 1
     fi
@@ -783,9 +830,11 @@ echo "[INFO] Installing and enabling systemd services..."
 mkdir -p "${ROOT_MNT}/etc/systemd/system/multi-user.target.wants"
 if [[ -d "${REPO_ROOT}/systemd" ]]; then
     cp "${REPO_ROOT}/systemd/"*.service "${ROOT_MNT}/etc/systemd/system/"
+    ln -sf /etc/systemd/system/daqiao-audio.service "${ROOT_MNT}/etc/systemd/system/multi-user.target.wants/daqiao-audio.service"
     ln -sf /etc/systemd/system/daqiao-daemon.service "${ROOT_MNT}/etc/systemd/system/multi-user.target.wants/daqiao-daemon.service"
     ln -sf /etc/systemd/system/daqiao-brain.service "${ROOT_MNT}/etc/systemd/system/multi-user.target.wants/daqiao-brain.service"
     ln -sf /etc/systemd/system/daqiao-gui.service "${ROOT_MNT}/etc/systemd/system/multi-user.target.wants/daqiao-gui.service"
+    ln -sf /etc/systemd/system/librespot.service "${ROOT_MNT}/etc/systemd/system/multi-user.target.wants/librespot.service"
 fi
 
 # 6. First-boot automated initialization service
@@ -797,9 +846,24 @@ echo "[INFO] Running Daqiao first-boot initialization..."
 if [ ! -d "/opt/daqiao/venv" ]; then
     if python3 -m venv /opt/daqiao/venv 2>/dev/null; then
         /opt/daqiao/venv/bin/pip install --upgrade pip 2>/dev/null || true
-        if [ -f "/opt/daqiao/brain/pyproject.toml" ]; then
-            /opt/daqiao/venv/bin/pip install -e /opt/daqiao/brain/ 2>/dev/null || true
-        fi
+    fi
+fi
+if [ -x "/opt/daqiao/venv/bin/pip" ]; then
+    echo "[INFO] Installing offline speech stack into /opt/daqiao/venv"
+    if compgen -G "/opt/daqiao/speech/wheels/*.whl" > /dev/null; then
+        WHEEL_ARGS=()
+        for wheel in /opt/daqiao/speech/wheels/*.whl; do
+            WHEEL_ARGS+=("$wheel")
+        done
+        /opt/daqiao/venv/bin/pip install --no-index --no-deps "${WHEEL_ARGS[@]}" 2>/dev/null || \
+            echo "[WARN] Some offline wheels failed to install; speech engines may be incomplete."
+    else
+        echo "[WARN] No offline wheels bundled; installing brain without speech extras."
+    fi
+    if [ -f "/opt/daqiao/brain/pyproject.toml" ]; then
+        /opt/daqiao/venv/bin/pip install --no-index --no-build-isolation \
+            --find-links /opt/daqiao/speech/wheels \
+            -e /opt/daqiao/brain/ 2>/dev/null || true
     fi
 fi
 if ls /opt/daqiao/packages/*.deb 1> /dev/null 2>&1; then
@@ -838,6 +902,10 @@ if grep -q 'auth_token = ""' /etc/daqiao/daqiao.toml 2>/dev/null; then
 fi
 timedatectl set-timezone Asia/Ho_Chi_Minh 2>/dev/null || true
 systemctl restart systemd-timesyncd 2>/dev/null || true
+if [ -x "/usr/local/bin/daqiao-audio-setup" ]; then
+    /usr/local/bin/daqiao-audio-setup --force || true
+fi
+systemctl restart daqiao-daemon.service daqiao-brain.service librespot.service 2>/dev/null || true
 if [ -x "/usr/local/bin/daqiao-dump" ]; then
     /usr/local/bin/daqiao-dump 2>/dev/null || true
 fi

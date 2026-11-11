@@ -931,4 +931,7 @@ class DaemonClient:
                 )
             )
             return
-        self.tts_engine.speak(text)
+        if not self.tts_engine.speak(text):
+            logger.error(
+                "Text-to-speech failed for the current engine; the reply stays on screen"
+            )

@@ -3,12 +3,48 @@
 # SPDX-License-Identifier: Apache-2.0
 #
 
+import logging
 import os
 import shutil
 import subprocess
 import tempfile
 from abc import ABC, abstractmethod
 from typing import Optional
+
+logger = logging.getLogger(__name__)
+
+_LOCAL_MODEL_DIRS = (
+    "/opt/daqiao/models/piper",
+    "models/piper",
+    os.path.join(
+        os.path.dirname(os.path.dirname(os.path.dirname(__file__))), "models", "piper"
+    ),
+)
+_VOICE_ALIASES = {
+    "vi": ("vi_VN-25hours_single-low", "vi_VN-vais1000-medium", "vi_VN-vivos-x_low"),
+    "en": ("en_US-amy-low", "en_US-amy-medium", "en_GB-alba-medium"),
+    "ja": ("ja_JP-hi_fi_captain-medium",),
+}
+
+
+def resolve_tts_model(model: Optional[str], language: str = "vi") -> tuple[str, str]:
+    """Return (model_path, config_path) for a bundled Piper voice."""
+    target = (model or "").strip()
+    if target and os.path.isfile(target):
+        config = f"{target}.json"
+        return target, config if os.path.isfile(config) else ""
+
+    names = []
+    if target:
+        names.append(target)
+    names.extend(_VOICE_ALIASES.get(language[:2], ()))
+    names.extend(_VOICE_ALIASES["en"])
+    for base in _LOCAL_MODEL_DIRS:
+        for name in names:
+            candidate = os.path.join(base, f"{name}.onnx")
+            if os.path.isfile(candidate):
+                return candidate, f"{candidate}.json"
+    return "", ""
 
 
 class BaseTTSEngine(ABC):
@@ -47,9 +83,13 @@ class PiperTTSEngine(BaseTTSEngine):
         model_path: Optional[str] = None,
         config_path: Optional[str] = None,
         piper_bin: str = "piper",
+        language: str = "vi",
     ):
-        self.model_path = model_path or os.environ.get("PIPER_MODEL_PATH")
-        self.config_path = config_path
+        resolved, resolved_config = resolve_tts_model(
+            model_path or os.environ.get("PIPER_MODEL_PATH"), language
+        )
+        self.model_path = resolved
+        self.config_path = config_path or resolved_config
         self.piper_bin = piper_bin
 
     @property
@@ -58,7 +98,11 @@ class PiperTTSEngine(BaseTTSEngine):
 
     def is_available(self) -> bool:
         piper_exists = shutil.which(self.piper_bin) is not None
-        model_exists = self.model_path and os.path.exists(self.model_path)
+        model_exists = bool(self.model_path) and os.path.exists(self.model_path)
+        if not piper_exists:
+            logger.warning("Piper binary '%s' not found in PATH", self.piper_bin)
+        elif not model_exists:
+            logger.warning("No Piper voice model found; using a fallback engine")
         return bool(piper_exists and model_exists)
 
     def synthesize_to_file(self, text: str, output_wav_path: str) -> bool:
@@ -215,19 +259,25 @@ def create_tts_engine(
 ) -> BaseTTSEngine:
     engine_lower = (engine_name or "piper").lower()
     if engine_lower == "piper":
-        engine = PiperTTSEngine(model_path=model_path)
+        engine = PiperTTSEngine(model_path=model_path, language=language)
         if engine.is_available():
             return engine
         espeak = ESpeakTTSEngine(language=language)
         if espeak.is_available():
+            logger.warning("Piper unavailable; speaking with eSpeak instead")
             return espeak
         pyttsx = Pyttsx3TTSEngine()
         if pyttsx.is_available():
+            logger.warning("Piper unavailable; speaking with pyttsx3 instead")
             return pyttsx
+        logger.error(
+            "No text-to-speech engine available: install piper-tts with a voice "
+            "model or espeak-ng. Responses will be shown on screen only."
+        )
         return engine
     elif engine_lower == "espeak":
         return ESpeakTTSEngine(language=language)
     elif engine_lower == "pyttsx3":
         return Pyttsx3TTSEngine()
 
-    return PiperTTSEngine(model_path=model_path)
+    return PiperTTSEngine(model_path=model_path, language=language)

@@ -4,8 +4,9 @@
 #
 
 [Unit]
-Description=librespot Spotify Connect Receiver for Daqiao
-After=sound.target network.target
+Description=Spotify Connect Receiver for Daqiao
+After=sound.target network.target avahi-daemon.service daqiao-audio.service
+Wants=daqiao-audio.service
 
 [Service]
 Type=simple
@@ -15,7 +16,8 @@ NoNewPrivileges=true
 ProtectSystem=full
 ProtectHome=false
 RestrictSUIDSGID=true
-ExecStart=/usr/local/bin/librespot --name "Daqiao Speaker" --device-type speaker --backend alsa --device default --bitrate 320 --initial-volume 75
+Environment=HOME=/home/daqiao
+ExecStart=/usr/local/bin/librespot --name "Daqiao Speaker" --device-type speaker --backend alsa --device default --bitrate 320 --initial-volume 75 --zeroconf-backend avahi
 Restart=on-failure
 RestartSec=5
 StandardOutput=journal

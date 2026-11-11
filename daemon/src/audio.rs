@@ -281,9 +281,24 @@ pub fn parse_asound_cards(content: &str, hints: &[String]) -> Option<String> {
     None
 }
 
+const ALSA_CONF_PATH: &str = "/etc/asound.conf";
+const ALSA_PROFILE_MARKER: &str = "daqiao_dmix";
+
+/// True when the appliance audio profile is installed, meaning `default`
+/// already routes through dmix/dsnoop and every process should use it.
+fn shared_profile_available(path: &str) -> bool {
+    std::fs::read_to_string(path)
+        .map(|content| content.contains(ALSA_PROFILE_MARKER))
+        .unwrap_or(false)
+}
+
 pub fn detect_best_capture_device(preferred: &str, hints: &[String]) -> String {
     if preferred != "default" && preferred != "auto" && !preferred.is_empty() {
         return preferred.to_string();
+    }
+
+    if shared_profile_available(ALSA_CONF_PATH) {
+        return "default".to_string();
     }
 
     if let Ok(content) = std::fs::read_to_string("/proc/asound/cards") {
@@ -298,6 +313,10 @@ pub fn detect_best_capture_device(preferred: &str, hints: &[String]) -> String {
 pub fn detect_best_playback_device(preferred: &str, hints: &[String]) -> String {
     if preferred != "auto" && !preferred.is_empty() {
         return preferred.to_string();
+    }
+
+    if shared_profile_available(ALSA_CONF_PATH) {
+        return "default".to_string();
     }
 
     if let Ok(content) = std::fs::read_to_string("/proc/asound/cards") {
@@ -361,5 +380,17 @@ mod tests {
             "plughw:2,0"
         );
         assert_eq!(detect_best_capture_device("hw:1,0", &hints), "hw:1,0");
+    }
+
+    #[test]
+    fn test_shared_profile_is_detected() {
+        let dir = std::env::temp_dir().join(format!("daqiao-asound-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let conf = dir.join("asound.conf");
+        std::fs::write(&conf, "pcm.daqiao_dmix {\n    type dmix\n}\n").unwrap();
+        assert!(shared_profile_available(conf.to_str().unwrap()));
+        std::fs::write(&conf, "pcm.!default {\n    type hw\n}\n").unwrap();
+        assert!(!shared_profile_available(conf.to_str().unwrap()));
+        std::fs::remove_dir_all(&dir).ok();
     }
 }
