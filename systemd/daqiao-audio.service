@@ -1,0 +1,20 @@
+#
+# SPDX-FileCopyrightText: LycorisOSS
+# SPDX-License-Identifier: Apache-2.0
+#
+
+[Unit]
+Description=Daqiao shared ALSA profile (dmix playback, dsnoop capture)
+After=sound.target local-fs.target
+Before=daqiao-daemon.service daqiao-brain.service librespot.service
+Wants=sound.target
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/local/bin/daqiao-audio-setup
+StandardOutput=journal
+StandardError=journal
+
+[Install]
+WantedBy=multi-user.target

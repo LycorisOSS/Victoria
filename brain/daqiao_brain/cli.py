@@ -309,6 +309,36 @@ def build_parser() -> argparse.ArgumentParser:
     return parser
 
 
+def log_speech_stack(config: AppConfig, stt, tts) -> None:
+    """Report which offline engines are really usable."""
+    stt_ok = getattr(stt, "is_available", lambda: True)()
+    tts_ok = getattr(tts, "is_available", lambda: True)()
+    print(
+        f"[INFO] Speech: STT={stt.name} ({'ready' if stt_ok else 'unavailable'}), "
+        f"TTS={tts.name} ({'ready' if tts_ok else 'unavailable'})"
+    )
+    if not stt_ok:
+        model = config.speech.stt_model_path or "tiny"
+        print(
+            f"[ERROR] Speech-to-text is unavailable for model '{model}'. "
+            "Install faster-whisper and a local model, or run scripts/speech_bundle.sh "
+            "and rebuild the image."
+        )
+    if not tts_ok:
+        print(
+            "[ERROR] Text-to-speech is unavailable. Install piper-tts with a voice "
+            "model under /opt/daqiao/models/piper, or install espeak-ng."
+        )
+    wake = config.wake
+    if wake.enabled and wake.engine == "openwakeword" and not wake.model_path:
+        print(
+            "[WARN] Wake engine is openwakeword but no model_path is set; "
+            "falling back to the transcript phrase gate."
+        )
+    elif wake.enabled and wake.engine == "phrase":
+        print(f"[INFO] Wake phrase gate: '{wake.phrase}'")
+
+
 def main() -> None:
     parser = build_parser()
     args = parser.parse_args()
@@ -337,7 +367,7 @@ def main() -> None:
     optimize_runtime_gc()
 
     if args.command == "voice":
-        print(f"Speech Engines: STT={stt.name}, TTS={tts.name}")
+        log_speech_stack(config, stt, tts)
         if args.say:
             print(f"Synthesizing: '{args.say}'...")
             success = tts.speak(args.say)
@@ -384,9 +414,8 @@ def main() -> None:
     elif args.command == "connect":
         host = args.host or config.daemon.host
         port = args.port or config.daemon.port
-        print(
-            f"Connecting to audio daemon at {host}:{port} with STT={stt.name}, TTS={tts.name}..."
-        )
+        log_speech_stack(config, stt, tts)
+        print(f"Connecting to audio daemon at {host}:{port}...")
         client = DaemonClient(
             engine=engine,
             host=host,

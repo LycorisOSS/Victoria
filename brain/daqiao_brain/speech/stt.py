@@ -3,10 +3,35 @@
 # SPDX-License-Identifier: Apache-2.0
 #
 
+import logging
+import os
 import tempfile
 import wave
 from abc import ABC, abstractmethod
 from typing import Optional
+
+logger = logging.getLogger(__name__)
+
+_LOCAL_MODEL_DIRS = (
+    "/opt/daqiao/models",
+    "models",
+    os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(__file__))), "models"),
+)
+_WHISPER_SIZES = ("tiny", "base", "small", "medium", "large-v3")
+
+
+def resolve_stt_model(model: Optional[str]) -> str:
+    """Prefer a bundled CTranslate2 model over a download from the hub."""
+    target = (model or "").strip() or "tiny"
+    if os.path.isdir(target):
+        return target
+    if target not in _WHISPER_SIZES:
+        return target
+    for base in _LOCAL_MODEL_DIRS:
+        candidate = os.path.join(base, f"faster-whisper-{target}")
+        if os.path.isfile(os.path.join(candidate, "model.bin")):
+            return candidate
+    return target
 
 
 class BaseSTTEngine(ABC):
@@ -46,11 +71,12 @@ class FasterWhisperSTTEngine(BaseSTTEngine):
         compute_type: str = "int8",
         language: Optional[str] = "vi",
     ):
-        self.model_size_or_path = model_size_or_path or "tiny"
+        self.model_size_or_path = resolve_stt_model(model_size_or_path)
         self.device = device
         self.compute_type = compute_type
         self.language = language
         self._model = None
+        self.last_error = ""
         self._init_model()
 
     @property
@@ -66,7 +92,12 @@ class FasterWhisperSTTEngine(BaseSTTEngine):
                 device=self.device,
                 compute_type=self.compute_type,
             )
-        except Exception:
+            logger.info("Speech-to-text model loaded: %s", self.model_size_or_path)
+        except Exception as exc:
+            self.last_error = str(exc)
+            logger.error(
+                "Speech-to-text unavailable (%s): %s", self.model_size_or_path, exc
+            )
             self._model = None
 
     def is_available(self) -> bool:

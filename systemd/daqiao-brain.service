@@ -15,6 +15,7 @@ Group=daqiao
 WorkingDirectory=/opt/daqiao
 Environment=PYTHONUNBUFFERED=1
 Environment=HOME=/home/daqiao
+Environment=PATH=/opt/daqiao/venv/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
 NoNewPrivileges=true
 ProtectSystem=full
 ProtectHome=false
