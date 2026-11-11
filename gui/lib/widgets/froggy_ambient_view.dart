@@ -128,8 +128,7 @@ class _FroggyAmbientViewState extends State<FroggyAmbientView>
     final current = weather.temperatureC.round();
     final high = weather.tempMaxC?.round();
     final low = weather.tempMinC?.round();
-    final range =
-        high != null && low != null ? ' · $high°/$low°' : '';
+    final range = high != null && low != null ? ' · $high°/$low°' : '';
     return '$current$unit • ${weather.description}$range';
   }
 
@@ -235,7 +234,7 @@ class _FroggyAmbientViewState extends State<FroggyAmbientView>
                     begin: Alignment.topCenter,
                     end: Alignment.bottomCenter,
                     colors: [
-                      Colors.black.withOpacity(0.55),
+                      Colors.black.withValues(alpha: 0.55),
                       Colors.transparent,
                     ],
                   ),
@@ -255,7 +254,7 @@ class _FroggyAmbientViewState extends State<FroggyAmbientView>
                     begin: Alignment.bottomCenter,
                     end: Alignment.topCenter,
                     colors: [
-                      Colors.black.withOpacity(0.65),
+                      Colors.black.withValues(alpha: 0.65),
                       Colors.transparent,
                     ],
                   ),
@@ -267,7 +266,7 @@ class _FroggyAmbientViewState extends State<FroggyAmbientView>
             Positioned.fill(
               child: IgnorePointer(
                 child: ColoredBox(
-                  color: Colors.black.withOpacity(dimFactor),
+                  color: Colors.black.withValues(alpha: dimFactor),
                 ),
               ),
             ),
@@ -313,7 +312,6 @@ class _LoopingFrog extends StatefulWidget {
   final VoidCallback? onCompleted;
 
   const _LoopingFrog({
-    super.key,
     required this.asset,
     required this.animationName,
     this.playToken = 0,

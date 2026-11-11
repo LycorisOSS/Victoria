@@ -362,7 +362,7 @@ class _AssistantScreenState extends State<AssistantScreen> {
                     behavior: HitTestBehavior.opaque,
                     onTap: () => _registerActivity(wake: true),
                     child: ColoredBox(
-                      color: Colors.black.withOpacity(0.55),
+                      color: Colors.black.withValues(alpha: 0.55),
                     ),
                   ),
                 ),
@@ -438,7 +438,7 @@ class _AssistantScreenState extends State<AssistantScreen> {
       onPressed: _toggleLanguage,
       style: TextButton.styleFrom(
         foregroundColor: Colors.white,
-        backgroundColor: Colors.black.withOpacity(0.28),
+        backgroundColor: Colors.black.withValues(alpha: 0.28),
         minimumSize: const Size(40, 40),
         padding: const EdgeInsets.symmetric(horizontal: 10),
         tapTargetSize: MaterialTapTargetSize.shrinkWrap,
@@ -467,8 +467,8 @@ class _AssistantScreenState extends State<AssistantScreen> {
       iconSize: 20,
       visualDensity: VisualDensity.compact,
       style: IconButton.styleFrom(
-        backgroundColor: Colors.black.withOpacity(0.28),
-        foregroundColor: color ?? Colors.white.withOpacity(0.8),
+        backgroundColor: Colors.black.withValues(alpha: 0.28),
+        foregroundColor: color ?? Colors.white.withValues(alpha: 0.8),
         minimumSize: const Size(40, 40),
         padding: EdgeInsets.zero,
         tapTargetSize: MaterialTapTargetSize.shrinkWrap,
@@ -564,7 +564,7 @@ class _AssistantScreenState extends State<AssistantScreen> {
               child: Text(
                 'Timer',
                 style: TextStyle(
-                  color: Colors.white.withOpacity(0.85),
+                  color: Colors.white.withValues(alpha: 0.85),
                   fontSize: 12,
                   fontWeight: FontWeight.w500,
                 ),
@@ -614,7 +614,7 @@ class _AssistantScreenState extends State<AssistantScreen> {
           child: Text(
             '${sensor.state}$unit · ${sensor.room}',
             style: TextStyle(
-              color: Colors.white.withOpacity(0.85),
+              color: Colors.white.withValues(alpha: 0.85),
               fontSize: 12,
               fontWeight: FontWeight.w500,
             ),
@@ -655,7 +655,7 @@ class _AssistantScreenState extends State<AssistantScreen> {
               '"$_query"',
               textAlign: TextAlign.center,
               style: TextStyle(
-                color: Colors.white.withOpacity(0.9),
+                color: Colors.white.withValues(alpha: 0.9),
                 fontSize: 15,
                 fontStyle: FontStyle.italic,
               ),
@@ -684,7 +684,7 @@ class _AssistantScreenState extends State<AssistantScreen> {
             _query!,
             textAlign: TextAlign.center,
             style: TextStyle(
-              color: Colors.white.withOpacity(0.72),
+              color: Colors.white.withValues(alpha: 0.72),
               fontSize: 13,
               shadows: const [
                 Shadow(color: Colors.black87, blurRadius: 8),
@@ -697,9 +697,9 @@ class _AssistantScreenState extends State<AssistantScreen> {
           constraints: const BoxConstraints(maxWidth: 640),
           padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
           decoration: BoxDecoration(
-            color: Colors.black.withOpacity(0.55),
+            color: Colors.black.withValues(alpha: 0.55),
             borderRadius: BorderRadius.circular(24),
-            border: Border.all(color: Colors.white.withOpacity(0.12)),
+            border: Border.all(color: Colors.white.withValues(alpha: 0.12)),
           ),
           child: Text(
             _response ?? '',
@@ -732,7 +732,7 @@ class _AssistantScreenState extends State<AssistantScreen> {
           height: 8,
           decoration: BoxDecoration(
             shape: BoxShape.circle,
-            color: DaqiaoTheme.googleColors[index].withOpacity(0.9),
+            color: DaqiaoTheme.googleColors[index].withValues(alpha: 0.9),
           ),
         );
       }),
@@ -745,7 +745,7 @@ class _AssistantScreenState extends State<AssistantScreen> {
       decoration: BoxDecoration(
         color: scheme.surfaceContainerHigh,
         borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: scheme.outlineVariant.withOpacity(0.5)),
+        border: Border.all(color: scheme.outlineVariant.withValues(alpha: 0.5)),
       ),
       child: Column(
         mainAxisSize: MainAxisSize.min,
@@ -861,9 +861,9 @@ class _GlassPill extends StatelessWidget {
       constraints: const BoxConstraints(maxWidth: 560),
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
       decoration: BoxDecoration(
-        color: Colors.black.withOpacity(0.45),
+        color: Colors.black.withValues(alpha: 0.45),
         borderRadius: BorderRadius.circular(24),
-        border: Border.all(color: Colors.white.withOpacity(0.12)),
+        border: Border.all(color: Colors.white.withValues(alpha: 0.12)),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
@@ -958,7 +958,7 @@ class _TimerPillState extends State<_TimerPill> {
         child: Text(
           '${_formatRemaining(remaining)}$extra',
           style: TextStyle(
-            color: Colors.white.withOpacity(0.9),
+            color: Colors.white.withValues(alpha: 0.9),
             fontSize: 12,
             fontWeight: FontWeight.w600,
             letterSpacing: 0.4,
@@ -1078,8 +1078,8 @@ class _TimerSheetState extends State<_TimerSheet> {
                           IconButton(
                             icon: const Icon(Icons.close, size: 18),
                             tooltip: 'Cancel',
-                            onPressed: () => widget.daemonService
-                                .cancelTimer(timer.id),
+                            onPressed: () =>
+                                widget.daemonService.cancelTimer(timer.id),
                           ),
                         ],
                       ),
@@ -1193,7 +1193,7 @@ class _AmbientClockState extends State<_AmbientClock> {
         Text(
           _formatDate(_now),
           style: TextStyle(
-            color: Colors.white.withOpacity(0.85),
+            color: Colors.white.withValues(alpha: 0.85),
             fontSize: 14,
             fontWeight: FontWeight.w500,
             letterSpacing: 0.2,
@@ -1262,7 +1262,7 @@ class _WaveformPainter extends CustomPainter {
 
     final colors = DaqiaoTheme.googleColors;
     final glowShader = LinearGradient(
-      colors: [for (final color in colors) color.withOpacity(0.14)],
+      colors: [for (final color in colors) color.withValues(alpha: 0.14)],
       stops: const [0.0, 0.34, 0.66, 1.0],
     ).createShader(rect);
     final coreShader = LinearGradient(
@@ -1345,7 +1345,7 @@ class _ConnectionPill extends StatelessWidget {
               Text(
                 connected ? 'Connected' : 'Standalone',
                 style: TextStyle(
-                  color: Colors.white.withOpacity(0.75),
+                  color: Colors.white.withValues(alpha: 0.75),
                   fontSize: 11,
                   fontWeight: FontWeight.w500,
                   letterSpacing: 0.3,
@@ -1376,9 +1376,9 @@ class _PageSwitcher extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(4),
       decoration: BoxDecoration(
-        color: Colors.black.withOpacity(0.32),
+        color: Colors.black.withValues(alpha: 0.32),
         borderRadius: BorderRadius.circular(999),
-        border: Border.all(color: Colors.white.withOpacity(0.1)),
+        border: Border.all(color: Colors.white.withValues(alpha: 0.1)),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
@@ -1411,8 +1411,9 @@ class _PageSwitcher extends StatelessWidget {
     required bool showLabel,
   }) {
     final selected = currentPage == index;
-    final foreground =
-        selected ? scheme.onPrimaryContainer : Colors.white.withOpacity(0.7);
+    final foreground = selected
+        ? scheme.onPrimaryContainer
+        : Colors.white.withValues(alpha: 0.7);
 
     return Semantics(
       button: true,
@@ -1424,7 +1425,8 @@ class _PageSwitcher extends StatelessWidget {
         child: AnimatedContainer(
           duration: const Duration(milliseconds: 200),
           curve: Curves.easeOutCubic,
-          padding: EdgeInsets.symmetric(horizontal: showLabel ? 12 : 10, vertical: 7),
+          padding: EdgeInsets.symmetric(
+              horizontal: showLabel ? 12 : 10, vertical: 7),
           decoration: BoxDecoration(
             color: selected ? scheme.primaryContainer : Colors.transparent,
             borderRadius: BorderRadius.circular(999),
@@ -1440,8 +1442,7 @@ class _PageSwitcher extends StatelessWidget {
                   style: TextStyle(
                     color: foreground,
                     fontSize: 11,
-                    fontWeight:
-                        selected ? FontWeight.w600 : FontWeight.w500,
+                    fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
                   ),
                 ),
               ],

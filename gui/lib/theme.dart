@@ -20,6 +20,57 @@ class DaqiaoTheme {
     googleGreen,
   ];
 
+  static TextStyle _font(
+    double size,
+    double lineHeight, {
+    double weight = 400,
+    double tracking = 0,
+  }) {
+    return TextStyle(
+      fontFamily: 'GoogleSansFlex',
+      fontSize: size,
+      height: lineHeight / size,
+      letterSpacing: tracking,
+      fontWeight: _closestWeight(weight),
+      fontVariations: [
+        FontVariation('wght', weight),
+        FontVariation('opsz', size.clamp(17, 144)),
+      ],
+    );
+  }
+
+  /// `fontWeight` still matters for widgets that inspect it, so map the
+  /// variable axis onto the nearest static bucket.
+  static FontWeight _closestWeight(double weight) {
+    if (weight <= 250) return FontWeight.w200;
+    if (weight <= 350) return FontWeight.w300;
+    if (weight < 450) return FontWeight.w400;
+    if (weight < 550) return FontWeight.w500;
+    if (weight < 650) return FontWeight.w600;
+    if (weight < 750) return FontWeight.w700;
+    return FontWeight.w800;
+  }
+
+  static TextTheme _textTheme() {
+    return TextTheme(
+      displayLarge: _font(56, 62, weight: 400, tracking: -0.5),
+      displayMedium: _font(45, 52, weight: 400, tracking: -0.4),
+      displaySmall: _font(36, 44, weight: 400, tracking: -0.3),
+      headlineLarge: _font(32, 40, weight: 400, tracking: -0.2),
+      headlineMedium: _font(28, 36, weight: 400, tracking: -0.2),
+      headlineSmall: _font(24, 32, weight: 400),
+      titleLarge: _font(22, 28, weight: 500),
+      titleMedium: _font(16, 24, weight: 500, tracking: 0.1),
+      titleSmall: _font(14, 20, weight: 500, tracking: 0.1),
+      bodyLarge: _font(16, 24, weight: 400, tracking: 0.3),
+      bodyMedium: _font(14, 20, weight: 400, tracking: 0.2),
+      bodySmall: _font(12, 16, weight: 400, tracking: 0.3),
+      labelLarge: _font(14, 20, weight: 500, tracking: 0.1),
+      labelMedium: _font(12, 16, weight: 500, tracking: 0.4),
+      labelSmall: _font(11, 16, weight: 500, tracking: 0.4),
+    );
+  }
+
   static ThemeData dark() {
     final scheme = ColorScheme.fromSeed(
       seedColor: googleBlue,
@@ -47,6 +98,9 @@ class DaqiaoTheme {
       outlineVariant: const Color(0xFF3A3E46),
     );
 
+    final textTheme = _textTheme();
+    final labelLarge = textTheme.labelLarge!;
+
     final base = ThemeData(
       useMaterial3: true,
       brightness: Brightness.dark,
@@ -55,15 +109,39 @@ class DaqiaoTheme {
       scaffoldBackgroundColor: Colors.black,
     );
 
+    final filledButton = FilledButton.styleFrom(
+      minimumSize: const Size(64, 40),
+      maximumSize: const Size(double.infinity, 56),
+      shape: const StadiumBorder(),
+      padding: const EdgeInsets.symmetric(horizontal: 24),
+      textStyle: labelLarge,
+    );
+
+    final outlinedButton = OutlinedButton.styleFrom(
+      minimumSize: const Size(64, 40),
+      shape: const StadiumBorder(),
+      padding: const EdgeInsets.symmetric(horizontal: 24),
+      side: BorderSide(color: scheme.outlineVariant),
+      textStyle: labelLarge,
+    );
+
+    final textButton = TextButton.styleFrom(
+      minimumSize: const Size(48, 40),
+      shape: const StadiumBorder(),
+      padding: const EdgeInsets.symmetric(horizontal: 12),
+      textStyle: labelLarge,
+    );
+
     return base.copyWith(
-      textTheme: base.textTheme.apply(
+      textTheme: textTheme.apply(
         bodyColor: scheme.onSurface,
         displayColor: scheme.onSurface,
       ),
       iconTheme: IconThemeData(color: scheme.onSurfaceVariant),
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
-        fillColor: scheme.surfaceContainerHighest.withOpacity(0.5),
+        fillColor: scheme.surfaceContainerHighest.withValues(alpha: 0.5),
+        isDense: true,
         contentPadding:
             const EdgeInsets.symmetric(horizontal: 16, vertical: 13),
         border: OutlineInputBorder(
@@ -72,69 +150,147 @@ class DaqiaoTheme {
         ),
         enabledBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(16),
-          borderSide: BorderSide(color: scheme.outlineVariant.withOpacity(0.4)),
+          borderSide:
+              BorderSide(color: scheme.outlineVariant.withValues(alpha: 0.4)),
         ),
         focusedBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(16),
           borderSide: BorderSide(color: scheme.primary, width: 1.5),
         ),
-        labelStyle: TextStyle(color: scheme.onSurfaceVariant, fontSize: 12),
-        hintStyle: TextStyle(
-          color: scheme.onSurfaceVariant.withOpacity(0.6),
-          fontSize: 12,
+        labelStyle: textTheme.bodySmall?.copyWith(
+          color: scheme.onSurfaceVariant,
+        ),
+        hintStyle: textTheme.bodySmall?.copyWith(
+          color: scheme.onSurfaceVariant.withValues(alpha: 0.6),
         ),
       ),
-      filledButtonTheme: FilledButtonThemeData(
-        style: FilledButton.styleFrom(
+      filledButtonTheme: FilledButtonThemeData(style: filledButton),
+      outlinedButtonTheme: OutlinedButtonThemeData(style: outlinedButton),
+      textButtonTheme: TextButtonThemeData(style: textButton),
+      elevatedButtonTheme: ElevatedButtonThemeData(
+        style: ElevatedButton.styleFrom(
           minimumSize: const Size(64, 40),
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(20),
-          ),
+          shape: const StadiumBorder(),
           padding: const EdgeInsets.symmetric(horizontal: 24),
-          textStyle: const TextStyle(
-            fontSize: 14,
-            fontWeight: FontWeight.w500,
-            letterSpacing: 0.1,
+          backgroundColor: scheme.surfaceContainerHigh,
+          foregroundColor: scheme.onSurface,
+          elevation: 0,
+          textStyle: labelLarge,
+        ),
+      ),
+      iconButtonTheme: IconButtonThemeData(
+        style: IconButton.styleFrom(
+          minimumSize: const Size(40, 40),
+          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+          visualDensity: VisualDensity.compact,
+        ),
+      ),
+      segmentedButtonTheme: SegmentedButtonThemeData(
+        style: ButtonStyle(
+          textStyle: WidgetStatePropertyAll(textTheme.labelLarge),
+          minimumSize: const WidgetStatePropertyAll(Size(48, 40)),
+          padding: const WidgetStatePropertyAll(
+            EdgeInsets.symmetric(horizontal: 16),
           ),
         ),
       ),
-      outlinedButtonTheme: OutlinedButtonThemeData(
-        style: OutlinedButton.styleFrom(
-          minimumSize: const Size(64, 40),
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(20),
-          ),
-          padding: const EdgeInsets.symmetric(horizontal: 24),
-          side: BorderSide(color: scheme.outlineVariant),
-          textStyle: const TextStyle(
-            fontSize: 14,
-            fontWeight: FontWeight.w500,
-            letterSpacing: 0.1,
-          ),
+      chipTheme: ChipThemeData(
+        labelStyle: textTheme.labelLarge?.copyWith(color: scheme.onSurface),
+        backgroundColor: scheme.surfaceContainerHigh,
+        selectedColor: scheme.secondaryContainer,
+        side: BorderSide(color: scheme.outlineVariant.withValues(alpha: 0.6)),
+        shape: const StadiumBorder(),
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+      ),
+      cardTheme: CardThemeData(
+        color: scheme.surfaceContainerLow,
+        surfaceTintColor: Colors.transparent,
+        elevation: 0,
+        margin: EdgeInsets.zero,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(20),
+          side: BorderSide(color: scheme.outlineVariant.withValues(alpha: 0.4)),
         ),
       ),
-      textButtonTheme: TextButtonThemeData(
-        style: TextButton.styleFrom(
-          minimumSize: const Size(48, 40),
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(20),
-          ),
-          padding: const EdgeInsets.symmetric(horizontal: 12),
-          textStyle: const TextStyle(
-            fontSize: 14,
-            fontWeight: FontWeight.w500,
-            letterSpacing: 0.1,
-          ),
+      dialogTheme: DialogThemeData(
+        backgroundColor: scheme.surfaceContainerHigh,
+        surfaceTintColor: Colors.transparent,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(28)),
+        titleTextStyle: textTheme.headlineSmall?.copyWith(
+          color: scheme.onSurface,
         ),
+      ),
+      bottomSheetTheme: BottomSheetThemeData(
+        backgroundColor: scheme.surfaceContainerHigh,
+        surfaceTintColor: Colors.transparent,
+        modalBackgroundColor: scheme.surfaceContainerHigh,
+        showDragHandle: true,
+        shape: const RoundedRectangleBorder(
+          borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+        ),
+      ),
+      snackBarTheme: SnackBarThemeData(
+        backgroundColor: scheme.surfaceContainerHighest,
+        contentTextStyle: textTheme.bodyMedium?.copyWith(
+          color: scheme.onSurface,
+        ),
+        behavior: SnackBarBehavior.floating,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+        insetPadding: const EdgeInsets.all(16),
+      ),
+      listTileTheme: ListTileThemeData(
+        iconColor: scheme.onSurfaceVariant,
+        titleTextStyle: textTheme.bodyLarge?.copyWith(color: scheme.onSurface),
+        subtitleTextStyle: textTheme.bodyMedium?.copyWith(
+          color: scheme.onSurfaceVariant,
+        ),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+        contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+      ),
+      switchTheme: SwitchThemeData(
+        thumbColor: WidgetStateProperty.resolveWith(
+          (states) => states.contains(WidgetState.selected)
+              ? scheme.onPrimary
+              : scheme.outline,
+        ),
+        trackColor: WidgetStateProperty.resolveWith(
+          (states) => states.contains(WidgetState.selected)
+              ? scheme.primary
+              : scheme.surfaceContainerHighest,
+        ),
+      ),
+      sliderTheme: SliderThemeData(
+        trackHeight: 4,
+        activeTrackColor: scheme.primary,
+        inactiveTrackColor: scheme.surfaceContainerHighest,
+        thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 8),
+        overlayShape: const RoundSliderOverlayShape(overlayRadius: 18),
       ),
       progressIndicatorTheme: ProgressIndicatorThemeData(
         color: scheme.primary,
         linearTrackColor: scheme.surfaceContainerHighest,
+        circularTrackColor: Colors.transparent,
       ),
       dividerTheme: DividerThemeData(
-        color: scheme.outlineVariant.withOpacity(0.4),
+        color: scheme.outlineVariant.withValues(alpha: 0.4),
         space: 1,
       ),
+      tooltipTheme: TooltipThemeData(
+        decoration: BoxDecoration(
+          color: scheme.surfaceContainerHighest,
+          borderRadius: BorderRadius.circular(8),
+        ),
+        textStyle: textTheme.bodySmall?.copyWith(color: scheme.onSurface),
+        waitDuration: const Duration(milliseconds: 500),
+      ),
+      scrollbarTheme: ScrollbarThemeData(
+        thumbColor: WidgetStatePropertyAll(
+          scheme.onSurfaceVariant.withValues(alpha: 0.4),
+        ),
+        radius: const Radius.circular(4),
+        thickness: const WidgetStatePropertyAll(4),
+      ),
+      splashFactory: InkSparkle.splashFactory,
     );
   }
 }

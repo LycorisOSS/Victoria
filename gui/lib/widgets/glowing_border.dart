@@ -250,14 +250,14 @@ class _AssistantGlowPainter extends CustomPainter {
     // Faint inner hairline for depth.
     paint
       ..shader = null
-      ..color = Colors.white.withOpacity(0.10 * intensity)
+      ..color = Colors.white.withValues(alpha: 0.10 * intensity)
       ..strokeWidth = 1.0;
     canvas.drawRRect(inner, paint);
   }
 
   Shader _sweepShader(Rect rect, double angle, double alpha) {
     return SweepGradient(
-      colors: [for (final color in _colors) color.withOpacity(alpha)],
+      colors: [for (final color in _colors) color.withValues(alpha: alpha)],
       stops: _stops,
       transform: GradientRotation(angle),
     ).createShader(rect);
@@ -269,14 +269,14 @@ class _AssistantGlowPainter extends CustomPainter {
     double primaryAlpha,
     double secondaryAlpha,
   ) {
-    final clear = Colors.white.withOpacity(0.0);
+    final clear = Colors.white.withValues(alpha: 0.0);
     return SweepGradient(
       colors: [
         clear,
-        Colors.white.withOpacity(primaryAlpha),
+        Colors.white.withValues(alpha: primaryAlpha),
         clear,
         clear,
-        Colors.white.withOpacity(secondaryAlpha),
+        Colors.white.withValues(alpha: secondaryAlpha),
         clear,
       ],
       stops: const [0.0, 0.055, 0.13, 0.46, 0.53, 0.61],
