@@ -9,11 +9,11 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 
 import '../models/assistant_state.dart';
-import '../services/browser_launcher.dart';
 import '../services/daemon_client.dart';
 import '../services/daemon_config.dart';
 import '../services/wifi_service.dart';
 import '../theme.dart';
+import 'link_share.dart';
 
 class SetupWizardWidget extends StatefulWidget {
   final DaemonService daemonService;
@@ -70,8 +70,7 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
   final _groqKeyController = TextEditingController();
   final _groqModelController =
       TextEditingController(text: 'llama-3.3-70b-versatile');
-  final _haUrlController =
-      TextEditingController(text: 'http://localhost:8123');
+  final _haUrlController = TextEditingController(text: 'http://localhost:8123');
   final _haTokenController = TextEditingController();
   final _spotifyClientIdController = TextEditingController();
   final _spotifyClientSecretController = TextEditingController();
@@ -164,7 +163,8 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
       }
     });
 
-    _configResponseSub = widget.daemonService.configResponses.listen((response) {
+    _configResponseSub =
+        widget.daemonService.configResponses.listen((response) {
       if (!mounted) return;
       final success = response['success'] as bool? ?? false;
       if (success) {
@@ -176,8 +176,7 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
         return;
       }
 
-      final message =
-          response['message'] as String? ?? 'Configuration failed.';
+      final message = response['message'] as String? ?? 'Configuration failed.';
       _saveTimer?.cancel();
       setState(() {
         _isSaving = false;
@@ -314,10 +313,9 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
       spotifyClientSecret: _spotifyClientSecretController.text.trim().isNotEmpty
           ? _spotifyClientSecretController.text.trim()
           : null,
-      spotifyRefreshToken:
-          _spotifyRefreshTokenController.text.trim().isNotEmpty
-              ? _spotifyRefreshTokenController.text.trim()
-              : null,
+      spotifyRefreshToken: _spotifyRefreshTokenController.text.trim().isNotEmpty
+          ? _spotifyRefreshTokenController.text.trim()
+          : null,
     );
     widget.daemonService.setLanguage(_selectedLanguage);
     _saveTimer?.cancel();
@@ -326,7 +324,8 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
       setState(() => _isSaving = false);
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
-          content: Text('No response from the brain; configuration was not saved.'),
+          content:
+              Text('No response from the brain; configuration was not saved.'),
         ),
       );
     });
@@ -415,16 +414,6 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
     }
   }
 
-  Future<void> _openOAuthUrl(String url) async {
-    final opened = await BrowserLauncher.open(url);
-    if (!mounted || opened) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
-        content: Text('No browser found; open the link on another device.'),
-      ),
-    );
-  }
-
   void _startGoogleOAuth() {
     if (!widget.daemonService.isConnected) {
       ScaffoldMessenger.of(context).showSnackBar(
@@ -435,7 +424,8 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
     final clientId = _googleClientIdController.text.trim();
     if (clientId.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Enter the Google OAuth Client ID first.')),
+        const SnackBar(
+            content: Text('Enter the Google OAuth Client ID first.')),
       );
       return;
     }
@@ -490,9 +480,9 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
 
     return Container(
       decoration: BoxDecoration(
-        color: scheme.surfaceContainerLow.withOpacity(0.97),
+        color: scheme.surfaceContainerLow.withValues(alpha: 0.97),
         borderRadius: BorderRadius.circular(28),
-        border: Border.all(color: scheme.outlineVariant.withOpacity(0.5)),
+        border: Border.all(color: scheme.outlineVariant.withValues(alpha: 0.5)),
       ),
       padding: const EdgeInsets.fromLTRB(20, 16, 20, 14),
       child: Stack(
@@ -754,14 +744,17 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
         Expanded(
           child: Container(
             decoration: BoxDecoration(
-              color: scheme.surfaceContainerHighest.withOpacity(0.35),
+              color: scheme.surfaceContainerHighest.withValues(alpha: 0.35),
               borderRadius: BorderRadius.circular(16),
-              border: Border.all(color: scheme.outlineVariant.withOpacity(0.4)),
+              border: Border.all(
+                  color: scheme.outlineVariant.withValues(alpha: 0.4)),
             ),
             child: _wifiNetworks.isEmpty
                 ? Center(
                     child: Text(
-                      _isScanningWifi ? 'Scanning for networks...' : 'No networks',
+                      _isScanningWifi
+                          ? 'Scanning for networks...'
+                          : 'No networks',
                       style: theme.textTheme.bodySmall?.copyWith(
                         color: scheme.onSurfaceVariant,
                       ),
@@ -939,7 +932,7 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
                 ),
               ),
               Material(
-                color: scheme.surfaceContainerHighest.withOpacity(0.5),
+                color: scheme.surfaceContainerHighest.withValues(alpha: 0.5),
                 borderRadius: BorderRadius.circular(20),
                 clipBehavior: Clip.antiAlias,
                 child: InkWell(
@@ -1152,7 +1145,7 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
           ),
           const SizedBox(height: 12),
           DropdownButtonFormField<String>(
-            value: _selectedSmartHome,
+            initialValue: _selectedSmartHome,
             decoration: const InputDecoration(
               labelText: 'Smart Home Provider',
               prefixIcon: Icon(Icons.home_outlined, size: 18),
@@ -1193,7 +1186,7 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
           ],
           const SizedBox(height: 12),
           Material(
-            color: scheme.surfaceContainerHighest.withOpacity(0.5),
+            color: scheme.surfaceContainerHighest.withValues(alpha: 0.5),
             borderRadius: BorderRadius.circular(20),
             clipBehavior: Clip.antiAlias,
             child: SwitchListTile(
@@ -1248,9 +1241,9 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: scheme.surfaceContainerHighest.withOpacity(0.5),
+        color: scheme.surfaceContainerHighest.withValues(alpha: 0.5),
         borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: scheme.outlineVariant.withOpacity(0.4)),
+        border: Border.all(color: scheme.outlineVariant.withValues(alpha: 0.4)),
       ),
       child: child,
     );
@@ -1333,7 +1326,7 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
         decoration: BoxDecoration(
           color: scheme.surfaceContainerHigh,
           borderRadius: BorderRadius.circular(24),
-          border: Border.all(color: scheme.primary.withOpacity(0.6)),
+          border: Border.all(color: scheme.primary.withValues(alpha: 0.6)),
         ),
         padding: const EdgeInsets.all(20),
         child: Center(
@@ -1349,9 +1342,8 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
   }
 
   Widget _buildGoogleOAuthOverlay(ThemeData theme, ColorScheme scheme) {
-    final verificationUrl =
-        _oauthPromptData!['verification_url'] as String? ??
-            'https://www.google.com/device';
+    final verificationUrl = _oauthPromptData!['verification_url'] as String? ??
+        'https://www.google.com/device';
     final userCode = _oauthPromptData!['user_code'] as String? ?? '----';
 
     return _buildOAuthSurface(scheme, [
@@ -1389,11 +1381,12 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
           ),
         ),
       ),
-      const SizedBox(height: 10),
-      OutlinedButton.icon(
-        onPressed: () => _openOAuthUrl(verificationUrl),
-        icon: const Icon(Icons.open_in_new, size: 18),
-        label: const Text('Open link'),
+      const SizedBox(height: 12),
+      LinkSharePanel(
+        url: verificationUrl,
+        title: 'Google',
+        hint: 'Scan with your phone, then enter the code above',
+        size: 112,
       ),
       const SizedBox(height: 12),
       Row(
@@ -1423,8 +1416,7 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
 
   Widget _buildSpotifyOAuthOverlay(ThemeData theme, ColorScheme scheme) {
     final authUrl = _oauthPromptData!['verification_url'] as String? ?? '';
-    final redirectUri =
-        _oauthPromptData!['redirect_uri'] as String? ?? '';
+    final redirectUri = _oauthPromptData!['redirect_uri'] as String? ?? '';
 
     return _buildOAuthSurface(scheme, [
       Icon(Icons.music_note_rounded, size: 40, color: DaqiaoTheme.googleGreen),
@@ -1466,13 +1458,14 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
           ),
         ),
       ),
-      const SizedBox(height: 8),
-      OutlinedButton.icon(
-        onPressed: authUrl.isEmpty ? null : () => _openOAuthUrl(authUrl),
-        icon: const Icon(Icons.open_in_new, size: 18),
-        label: const Text('Open link'),
+      const SizedBox(height: 10),
+      LinkSharePanel(
+        url: authUrl,
+        title: 'Spotify',
+        hint: 'Scan with the phone holding your Spotify account',
+        size: 104,
       ),
-      const SizedBox(height: 8),
+      const SizedBox(height: 10),
       Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -1590,13 +1583,13 @@ class _LanguageCard extends StatelessWidget {
       duration: const Duration(milliseconds: 200),
       decoration: BoxDecoration(
         color: selected
-            ? accent.withOpacity(0.16)
-            : scheme.surfaceContainerHighest.withOpacity(0.45),
+            ? accent.withValues(alpha: 0.16)
+            : scheme.surfaceContainerHighest.withValues(alpha: 0.45),
         borderRadius: BorderRadius.circular(20),
         border: Border.all(
           color: selected
-              ? accent.withOpacity(0.7)
-              : scheme.outlineVariant.withOpacity(0.4),
+              ? accent.withValues(alpha: 0.7)
+              : scheme.outlineVariant.withValues(alpha: 0.4),
           width: selected ? 1.5 : 1,
         ),
       ),

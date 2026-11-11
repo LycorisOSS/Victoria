@@ -79,6 +79,9 @@ class AssistantSettings {
   bool get hasGoogleRefreshToken => googleRefreshToken.isNotEmpty;
   bool get hasOpenAiApiKey => openaiApiKey.isNotEmpty;
   bool get hasGroqApiKey => groqApiKey.isNotEmpty;
+  bool get hasLocalOllamaEndpoint =>
+      ollamaEndpoint.isNotEmpty &&
+      ollamaEndpoint != 'http://localhost:11434/v1';
   bool get hasHaToken => haToken.isNotEmpty;
   bool get hasSpotifyClientSecret => spotifyClientSecret.isNotEmpty;
   bool get hasSpotifyRefreshToken => spotifyRefreshToken.isNotEmpty;
