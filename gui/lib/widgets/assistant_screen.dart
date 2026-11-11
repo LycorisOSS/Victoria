@@ -4,7 +4,6 @@
 //
 
 import 'dart:async';
-import 'dart:io';
 import 'dart:math' as math;
 import 'dart:ui' as ui;
 
@@ -57,38 +56,19 @@ class _AssistantScreenState extends State<AssistantScreen> {
 
   void _checkFirstBoot() {
     try {
-      final home = Platform.environment['HOME'] ?? '';
-      final setupFile = File(
-        home.isNotEmpty
-            ? '$home/.config/daqiao/.setup_done'
-            : '/tmp/.daqiao_setup_done',
-      );
       final settings = loadAssistantSettings();
+      // Ollama needs no key, so a reachable endpoint counts as configured.
       final hasProvider = settings.hasGeminiApiKey ||
           settings.hasGoogleRefreshToken ||
           settings.hasOpenAiApiKey ||
           settings.hasGroqApiKey ||
-          settings.llmProvider == 'local';
-      _setupRequired = !setupFile.existsSync() || !hasProvider;
+          (settings.llmProvider == 'local' && settings.hasLocalOllamaEndpoint);
+      _setupRequired = !hasProvider;
       _showSetupWizard = _setupRequired;
     } catch (_) {
       _setupRequired = true;
       _showSetupWizard = true;
     }
-  }
-
-  void _markSetupComplete() {
-    try {
-      final home = Platform.environment['HOME'] ?? '';
-      final configDir = Directory(
-        home.isNotEmpty ? '$home/.config/daqiao' : '/tmp',
-      );
-      if (!configDir.existsSync()) {
-        configDir.createSync(recursive: true);
-      }
-      final setupFile = File('${configDir.path}/.setup_done');
-      setupFile.writeAsStringSync(DateTime.now().toIso8601String());
-    } catch (_) {}
   }
 
   @override
@@ -499,7 +479,6 @@ class _AssistantScreenState extends State<AssistantScreen> {
   }
 
   void _finishSetup() {
-    _markSetupComplete();
     if (!mounted) return;
     setState(() {
       _setupRequired = false;

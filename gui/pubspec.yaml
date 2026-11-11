@@ -16,6 +16,7 @@ dependencies:
     sdk: flutter
   flare_flutter:
     path: third_party/flare_flutter
+  qr_flutter: ^4.1.0
 
 dev_dependencies:
   flutter_test:
