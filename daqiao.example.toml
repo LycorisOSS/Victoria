@@ -18,8 +18,8 @@ auth_token = ""                # Optional shared secret token for IPC client aut
 
 [audio]
 # ALSA capture and playback devices (use `arecord -l` and `aplay -l` to inspect)
-capture_device = "auto"        # "auto" (probes device_hints), "default", or explicit "hw:1,0"
-playback_device = "default"    # "default" or explicit "hw:0,0"
+capture_device = "auto"        # "auto" (probes device_hints), "default", or explicit "plughw:1,0"
+playback_device = "auto"       # "auto" (probes device_hints), "default", or explicit "plughw:0,0"
 sample_rate = 16000
 channels = 1
 energy_threshold = 2000.0

@@ -256,7 +256,7 @@ pub fn parse_asound_cards(content: &str, hints: &[String]) -> Option<String> {
             if lower.contains(&hint_lower) {
                 if let Some(card_num) = line.split_whitespace().next() {
                     if card_num.parse::<u32>().is_ok() {
-                        return Some(format!("hw:{},0", card_num));
+                        return Some(format!("plughw:{},0", card_num));
                     }
                 }
             }
@@ -272,7 +272,7 @@ pub fn parse_asound_cards(content: &str, hints: &[String]) -> Option<String> {
         {
             if let Some(card_num) = line.split_whitespace().next() {
                 if card_num.parse::<u32>().is_ok() {
-                    return Some(format!("hw:{},0", card_num));
+                    return Some(format!("plughw:{},0", card_num));
                 }
             }
         }
@@ -293,6 +293,20 @@ pub fn detect_best_capture_device(preferred: &str, hints: &[String]) -> String {
     }
 
     preferred.to_string()
+}
+
+pub fn detect_best_playback_device(preferred: &str, hints: &[String]) -> String {
+    if preferred != "auto" && !preferred.is_empty() {
+        return preferred.to_string();
+    }
+
+    if let Ok(content) = std::fs::read_to_string("/proc/asound/cards") {
+        if let Some(dev) = parse_asound_cards(&content, hints) {
+            return dev;
+        }
+    }
+
+    "default".to_string()
 }
 
 #[cfg(test)]
@@ -321,11 +335,11 @@ mod tests {
 "#;
         let hints = vec!["seeed".to_string(), "usb".to_string()];
         let dev = parse_asound_cards(sample_cards, &hints);
-        assert_eq!(dev, Some("hw:1,0".to_string()));
+        assert_eq!(dev, Some("plughw:1,0".to_string()));
 
         let usb_hints = vec!["usb".to_string()];
         let dev_usb = parse_asound_cards(sample_cards, &usb_hints);
-        assert_eq!(dev_usb, Some("hw:2,0".to_string()));
+        assert_eq!(dev_usb, Some("plughw:2,0".to_string()));
     }
 
     #[test]
@@ -336,6 +350,16 @@ mod tests {
 "#;
         let hints: Vec<String> = vec![];
         let dev = parse_asound_cards(sample_cards, &hints);
-        assert_eq!(dev, Some("hw:3,0".to_string()));
+        assert_eq!(dev, Some("plughw:3,0".to_string()));
+    }
+
+    #[test]
+    fn test_explicit_devices_are_preserved() {
+        let hints = vec!["usb".to_string()];
+        assert_eq!(
+            detect_best_playback_device("plughw:2,0", &hints),
+            "plughw:2,0"
+        );
+        assert_eq!(detect_best_capture_device("hw:1,0", &hints), "hw:1,0");
     }
 }
