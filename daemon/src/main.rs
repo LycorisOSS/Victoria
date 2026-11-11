@@ -155,19 +155,19 @@ async fn main() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
         preroll_frames: preamble_frames,
     };
 
-    let use_virtual =
-        cli.pulse_interval.is_some() || capture_device == "virtual" || capture_device == "none";
+    let use_virtual = cli.pulse_interval.is_some() || capture_device == "virtual";
+    let capture_disabled = capture_device == "none";
 
     tokio::spawn(async move {
-        let mut alsa = if !use_virtual {
+        let mut alsa = if !use_virtual && !capture_disabled {
             let active_device = audio::detect_best_capture_device(&capture_device, &device_hints);
             let mut driver = AlsaAudioDriver::new(&active_device, sample_rate, 1, 512);
             if driver.is_alive() {
                 println!("[INFO] Capturing from ALSA device: {}", active_device);
                 Some(driver)
             } else {
-                println!(
-                    "[WARN] ALSA capture on '{}' unavailable, falling back to virtual driver",
+                eprintln!(
+                    "[ERROR] ALSA capture on '{}' is unavailable; audio input disabled",
                     active_device
                 );
                 None
@@ -176,13 +176,16 @@ async fn main() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
             None
         };
 
-        if alsa.is_none() {
+        if use_virtual {
             println!(
                 "[INFO] Using virtual audio driver (pulse_interval={})",
                 pulse_interval
             );
+        } else if capture_disabled {
+            println!("[INFO] Audio capture disabled by configuration");
         }
 
+        let mut input_unavailable = !use_virtual && alsa.is_none();
         let mut virtual_driver = VirtualAudioDriver::new(sample_rate, 512, pulse_interval);
         let mut trigger = SoundTrigger::with_config(trigger_config);
         let mut wake_gate = WakeGate::new(wake_gate_config);
@@ -190,6 +193,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
         let mut utterance_samples: Vec<i16> = Vec::new();
         let mut preroll_buffer: VecDeque<Vec<i16>> = VecDeque::with_capacity(preamble_frames + 1);
         let mut level_counter: usize = 0;
+        let mut unavailable_counter: usize = 0;
 
         loop {
             interval.tick().await;
@@ -203,13 +207,29 @@ async fn main() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
                 continue;
             }
 
+            if input_unavailable {
+                if audio_monitor.load(Ordering::Relaxed) {
+                    unavailable_counter = unavailable_counter.wrapping_add(1);
+                    if unavailable_counter % 16 == 0 {
+                        let _ = event_tx_clone.send(DaemonEvent::AudioLevel {
+                            rms: 0.0,
+                            noise_floor: 0.0,
+                            virtual_source: false,
+                            unavailable: true,
+                        });
+                    }
+                }
+                continue;
+            }
+
             let frame = if let Some(ref mut driver) = alsa {
                 // arecord reads block until the next audio frame is available.
                 let f = tokio::task::block_in_place(|| driver.next_frame());
                 if f.is_none() {
-                    println!("[WARN] ALSA capture stream ended, switching to virtual driver");
+                    eprintln!("[ERROR] ALSA capture stream ended; audio input disabled");
                     alsa = None;
-                    virtual_driver.next_frame()
+                    input_unavailable = true;
+                    None
                 } else {
                     f
                 }
@@ -228,7 +248,8 @@ async fn main() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
                             let _ = event_tx_clone.send(DaemonEvent::AudioLevel {
                                 rms: wake_out.rms,
                                 noise_floor: 0.0,
-                                virtual_source: alsa.is_none(),
+                                virtual_source: use_virtual,
+                                unavailable: false,
                             });
                         }
                     }
@@ -288,7 +309,8 @@ async fn main() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
                         let _ = event_tx_clone.send(DaemonEvent::AudioLevel {
                             rms: res.rms,
                             noise_floor: res.noise_floor,
-                            virtual_source: alsa.is_none(),
+                            virtual_source: use_virtual,
+                            unavailable: false,
                         });
                     }
                 }

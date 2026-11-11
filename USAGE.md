@@ -29,6 +29,9 @@ The GUI Setup screen (`8` or `W`) reads the current values from this file and
 saves changes through the brain. Secret fields left blank keep their saved
 values.
 
+Gemini can use an API key or a Google OAuth device-flow client. Enter the OAuth
+client ID and secret in Setup; the refresh token is stored under `[google]`.
+
 ## 3. Build and run the audio daemon (Rust)
 
 Works natively on Linux and macOS:

@@ -11,6 +11,7 @@ import sys
 import time
 from typing import Optional, Tuple
 
+from .auth import refresh_google_access_token
 from .client import DaemonClient
 from .config import AppConfig
 from .db import AssistantDB
@@ -53,13 +54,40 @@ def build_providers_for_engine(
     gemini_key = (config.providers.gemini.api_key if config else "") or os.environ.get(
         "GEMINI_API_KEY", ""
     )
-    if gemini_key:
+    google_client_id = config.google.client_id if config else ""
+    google_client_secret = config.google.client_secret if config else ""
+    google_refresh_token = config.google.refresh_token if config else ""
+    gemini_access_token = ""
+    if not gemini_key and google_client_id and google_refresh_token:
+        gemini_access_token = (
+            refresh_google_access_token(
+                google_client_id,
+                google_client_secret,
+                google_refresh_token,
+            )
+            or ""
+        )
+    if gemini_key or gemini_access_token:
         model = (
             config.providers.gemini.model
             if config and config.providers.gemini.model
             else "gemini-1.5-flash"
         )
-        providers["gemini"] = GeminiProvider(api_key=gemini_key, model=model)
+        if gemini_access_token:
+            gemini_provider = GeminiProvider(
+                access_token=gemini_access_token,
+                model=model,
+            )
+            gemini_provider.set_token_refresh(
+                lambda: refresh_google_access_token(
+                    google_client_id,
+                    google_client_secret,
+                    google_refresh_token,
+                )
+            )
+            providers["gemini"] = gemini_provider
+        else:
+            providers["gemini"] = GeminiProvider(api_key=gemini_key, model=model)
 
     # OpenAI
     openai_key = (config.providers.openai.api_key if config else "") or os.environ.get(

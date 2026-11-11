@@ -295,15 +295,7 @@ impl IpcServer {
                             }
                             BrainCommand::MediaCommand { action } => {
                                 println!("[INFO] Media command received: {}", action);
-                                let query_text = match action.as_str() {
-                                    "play" => "resume music".to_string(),
-                                    "pause" => "pause music".to_string(),
-                                    "toggle" => "resume music".to_string(),
-                                    "next" => "skip to next song".to_string(),
-                                    "previous" => "play previous track".to_string(),
-                                    _ => action,
-                                };
-                                let _ = tx_events.send(DaemonEvent::TextQuery { text: query_text });
+                                let _ = tx_events.send(DaemonEvent::MediaCommand { action });
                             }
                             BrainCommand::DeviceCommand { device_id, state, brightness } => {
                                 println!("[INFO] SmartHome device command: {} -> {}", device_id, state);
@@ -387,6 +379,8 @@ impl IpcServer {
                                 language,
                                 llm_provider,
                                 gemini_api_key,
+                                google_client_id,
+                                google_client_secret,
                                 openai_api_key,
                                 openai_base_url,
                                 openai_model,
@@ -407,6 +401,8 @@ impl IpcServer {
                                     language,
                                     llm_provider,
                                     gemini_api_key,
+                                    google_client_id,
+                                    google_client_secret,
                                     openai_api_key,
                                     openai_base_url,
                                     openai_model,
