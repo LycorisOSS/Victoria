@@ -86,6 +86,7 @@ class _SpotifyCarThingActivityState extends State<SpotifyCarThingActivity> {
   StreamSubscription<MediaState>? _mediaSubscription;
   Timer? _progressTimer;
   Timer? _tokenRefreshTimer;
+  final ValueNotifier<double> _progress = ValueNotifier<double>(0.0);
   bool _isLiked = false;
   int? _volumeDraft;
   final Set<String> _followedPlaylistIds = {};
@@ -149,12 +150,20 @@ class _SpotifyCarThingActivityState extends State<SpotifyCarThingActivity> {
   void _syncProgressTimer() {
     _progressTimer?.cancel();
     _progressTimer = null;
+    _updateProgress();
     if (!_media.isPlaying) return;
     _progressTimer = Timer.periodic(const Duration(seconds: 1), (_) {
       if (mounted && _currentModal == _CarThingModal.player) {
-        setState(() {});
+        _updateProgress();
       }
     });
+  }
+
+  void _updateProgress() {
+    final duration = _media.durationMs;
+    _progress.value = duration > 0
+        ? (_media.progressAt(DateTime.now()) / duration).clamp(0.0, 1.0)
+        : 0.0;
   }
 
   Future<void> _refreshLikedState(String trackId, String token) async {
@@ -170,6 +179,7 @@ class _SpotifyCarThingActivityState extends State<SpotifyCarThingActivity> {
     _tokenRefreshTimer?.cancel();
     _mediaSubscription?.cancel();
     _searchController.dispose();
+    _progress.dispose();
     _api.dispose();
     super.dispose();
   }
@@ -1116,10 +1126,6 @@ class _SpotifyCarThingActivityState extends State<SpotifyCarThingActivity> {
   }
 
   Widget _buildPlayerScreen() {
-    final progressMs = _media.progressAt(DateTime.now());
-    final progress = (_media.durationMs > 0)
-        ? (progressMs / _media.durationMs).clamp(0.0, 1.0)
-        : 0.0;
     final token = _media.accessToken ?? '';
     final trackId = _media.trackId ?? '';
     final canLike = token.isNotEmpty && trackId.isNotEmpty;
@@ -1261,14 +1267,19 @@ class _SpotifyCarThingActivityState extends State<SpotifyCarThingActivity> {
               ),
             ),
           ),
-          Container(
-            height: 4,
-            color: const Color(0xFF1F2937),
-            alignment: Alignment.centerLeft,
-            child: FractionallySizedBox(
-              widthFactor: progress,
-              child: Container(color: Colors.white),
-            ),
+          ValueListenableBuilder<double>(
+            valueListenable: _progress,
+            builder: (context, progress, _) {
+              return Container(
+                height: 4,
+                color: const Color(0xFF1F2937),
+                alignment: Alignment.centerLeft,
+                child: FractionallySizedBox(
+                  widthFactor: progress,
+                  child: Container(color: Colors.white),
+                ),
+              );
+            },
           ),
           Container(
             color: Colors.black.withValues(alpha: 0.25),

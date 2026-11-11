@@ -374,6 +374,8 @@ class _LoopingFrogState extends State<_LoopingFrog> {
 
   @override
   Widget build(BuildContext context) {
+    // TickerMode does not reach the Flare render object, which schedules its
+    // own frame callbacks, so pause it explicitly when the page is hidden.
     return FlareActor(
       widget.asset,
       alignment: Alignment.center,
@@ -381,6 +383,7 @@ class _LoopingFrogState extends State<_LoopingFrog> {
       animation: _currentAnim,
       callback: _onAnimationCompleted,
       shouldClip: false,
+      isPaused: !TickerMode.valuesOf(context).enabled,
       frameRateLimit: 30,
     );
   }
