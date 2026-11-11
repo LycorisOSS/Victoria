@@ -43,6 +43,46 @@ cargo run -p daqiao-daemon -- --port 48123
 
 ## 4. Run the assistant brain (Python)
 
+### Speech engines
+
+The brain needs faster-whisper for speech-to-text and Piper for
+text-to-speech. Without them the assistant answers on screen only, and the CLI
+prints the missing piece at startup:
+
+```
+[ERROR] Speech-to-text is unavailable; install faster-whisper or bundle the offline models
+```
+
+Install the extras on a machine with network access:
+
+```bash
+pip install -e 'brain[speech]'
+pip install piper-tts
+```
+
+Models are resolved from the bundle first (`/opt/daqiao/models` for whisper,
+`/opt/daqiao/models/piper` for voices, then the matching `models/` directories
+next to the repo) and downloaded to the Hugging Face cache only when nothing
+local matches. `stt_model_path = "tiny"` in `[speech]` accepts any
+faster-whisper size name or a local CTranslate2 directory. `tts_model_path`
+accepts a voice alias such as `vi_VN-25hours_single-low` or a path to an ONNX
+file beside its `.onnx.json` config.
+
+`scripts/speech_bundle.sh` fetches the exact set the appliance image ships,
+pinned by SHA-256:
+
+```bash
+scripts/speech_bundle.sh ~/.cache/daqiao-build/speech vi
+```
+
+It writes `wheels-aarch64/`, `models/faster-whisper-tiny/`, `models/piper/`
+(Vietnamese and English voices, Japanese when the language is `ja`) and
+`bin/librespot`. Pass the directory to the image builder with
+`--speech-bundle`; the build falls back to `$DAQIAO_CACHE_DIR/speech`.
+
+espeak-ng is the last-resort TTS engine and only needs `espeak-ng` on `PATH`
+(`tts_engine = "espeak"`).
+
 ### Recommended setup
 
 Install the brain package in editable mode:
@@ -150,8 +190,15 @@ Control music playback through voice:
 
 For headless Spotify Connect streaming outputting to your connected speaker:
 ```bash
-librespot --name "Daqiao Speaker" --backend alsa --device default
+librespot --name "Daqiao Speaker" --backend alsa --device default \
+    --bitrate 320 --zeroconf-backend avahi
 ```
+
+`systemd/librespot.service` runs exactly this on the appliance and advertises
+"Daqiao Speaker" over mDNS, so any phone on the same network can pick it as the
+Spotify Connect target. The image ships the librespot binary from the speech
+bundle; on another machine, install a librespot build whose ALSA backend is
+enabled, plus `avahi-daemon` for discovery.
 
 Playback control requires a user refresh token with the `user-read-playback-state`,
 `user-modify-playback-state`, `user-library-read`, `user-library-modify`, and
@@ -225,11 +272,22 @@ Daqiao supports generic USB audio devices, conference speakerphones (eMeet Luna,
    ```
 3. Set `capture_device = "auto"` and `playback_device = "auto"` in `daqiao.toml`. The daemon inspects `/proc/asound/cards` against priority hints (`device_hints = ["usb-audio", "usb", "respeaker", "seeed", "jabra", "emeet", "luna"]`) and binds the matching card as `plughw:<card>,0`. `plughw` lets ALSA resample and remix, so devices that only run at 48 kHz stereo (most USB speakerphones, including the eMeet Luna) work with the daemon's 16 kHz mono pipeline without extra configuration.
 
-`docs/asound.example.conf` is optional. Install it only for a split setup (USB microphone plus 3.5 mm playback) or when you want `dmix`/`dsnoop` so speech and music can play at the same time:
+`docs/asound.example.conf` is a hand-written reference for split setups (USB
+microphone plus 3.5 mm playback). The appliance does not use it: on boot,
+`daqiao-audio.service` runs `daqiao-audio-setup`, which detects the card, asks
+ALSA for its native rate and writes `/etc/asound.conf` with a `dmix` playback
+path and a `dsnoop` capture path on that card. Every daemon, brain and
+librespot process then shares the device as `default`, so speech and music can
+play at the same time without a busy device. Run it manually after changing
+hardware:
+
 ```bash
-sudo cp docs/asound.example.conf /etc/asound.conf
+sudo daqiao-audio-setup --force
+sudo systemctl restart daqiao-daemon daqiao-brain librespot
 ```
-Edit the card index in that file to match `arecord -l` before copying it.
+
+When no card is found the script keeps the existing profile and exits cleanly,
+so a missing microphone at boot does not break audio after a hot-plug.
 
 ## 12. Performance Benchmarking
 
@@ -244,5 +302,35 @@ To run Daqiao automatically on Raspberry Pi boot:
 ```bash
 sudo cp systemd/*.service /etc/systemd/system/
 sudo systemctl daemon-reload
-sudo systemctl enable --now daqiao-daemon daqiao-brain daqiao-gui librespot
+sudo systemctl enable --now daqiao-audio daqiao-daemon daqiao-brain daqiao-gui librespot
 ```
+
+The units start in dependency order: `daqiao-audio.service` writes the ALSA
+profile, `daqiao-daemon.service` opens the microphone and speaker,
+`daqiao-brain.service` connects to the daemon socket, and `daqiao-gui.service`
+paints the framebuffer. `librespot.service` joins once ALSA is ready.
+
+Check the speech stack after boot:
+
+```bash
+journalctl -u daqiao-brain -b --no-pager | grep -E '\[INFO\]|\[ERROR\]'
+```
+
+A healthy start reports the STT engine, the TTS voice it resolved, and whether
+the wake gate runs on openWakeWord or the phrase fallback.
+
+### Building the appliance image
+
+On a host with Docker or root access:
+
+```bash
+sudo ./scripts/build_image.sh \
+    --flutter-assets gui/build/flutter_assets \
+    --speech-bundle ~/.cache/daqiao-build/speech \
+    --lang vi --wifi-ssid "MyNetwork" --wifi-pass "secret" \
+    --output daqiao-pi4b-arm64.img.xz
+```
+
+The image installs the offline wheels into `/opt/daqiao/venv` on first boot, so
+the device speaks and listens without network access. The full list of flags is
+in `scripts/build_image.sh --help`.
