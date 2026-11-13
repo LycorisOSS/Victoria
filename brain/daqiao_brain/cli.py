@@ -15,7 +15,7 @@ from .auth import refresh_google_access_token
 from .client import DaemonClient
 from .config import AppConfig
 from .db import AssistantDB
-from .engine import AssistantEngine
+from .engine import DEFAULT_SYSTEM_PROMPT, AssistantEngine
 from .i18n import get_i18n
 from .llm import (
     GeminiProvider,
@@ -73,10 +73,12 @@ def build_providers_for_engine(
             if config and config.providers.gemini.model
             else "gemini-1.5-flash"
         )
+        gemini_max_tokens = config.providers.gemini.max_tokens if config else 0
         if gemini_access_token:
             gemini_provider = GeminiProvider(
                 access_token=gemini_access_token,
                 model=model,
+                max_tokens=gemini_max_tokens,
             )
             gemini_provider.set_token_refresh(
                 lambda: refresh_google_access_token(
@@ -87,7 +89,9 @@ def build_providers_for_engine(
             )
             providers["gemini"] = gemini_provider
         else:
-            providers["gemini"] = GeminiProvider(api_key=gemini_key, model=model)
+            providers["gemini"] = GeminiProvider(
+                api_key=gemini_key, model=model, max_tokens=gemini_max_tokens
+            )
 
     # OpenAI
     openai_key = (config.providers.openai.api_key if config else "") or os.environ.get(
@@ -105,7 +109,11 @@ def build_providers_for_engine(
             else "https://api.openai.com/v1"
         )
         providers["openai"] = OpenAICompatibleProvider(
-            name="openai", api_key=openai_key, base_url=base_url, model=model
+            name="openai",
+            api_key=openai_key,
+            base_url=base_url,
+            model=model,
+            max_tokens=config.providers.openai.max_tokens if config else 0,
         )
 
     # Groq
@@ -124,7 +132,11 @@ def build_providers_for_engine(
             else "https://api.groq.com/openai/v1"
         )
         providers["groq"] = OpenAICompatibleProvider(
-            name="groq", api_key=groq_key, base_url=base_url, model=model
+            name="groq",
+            api_key=groq_key,
+            base_url=base_url,
+            model=model,
+            max_tokens=config.providers.groq.max_tokens if config else 0,
         )
 
     # Ollama Local
@@ -136,9 +148,14 @@ def build_providers_for_engine(
     ollama_model = (
         config.providers.ollama.model
         if config and config.providers.ollama.model
-        else "llama3.2"
+        else "qwen2.5:1.5b"
     )
-    providers["local"] = OllamaProvider(base_url=ollama_url, model=ollama_model)
+    ollama_max_tokens = config.providers.ollama.max_tokens if config else 128
+    providers["local"] = OllamaProvider(
+        base_url=ollama_url,
+        model=ollama_model,
+        max_tokens=ollama_max_tokens,
+    )
 
     preferred = "gemini"
     if config and config.brain.default_provider:
@@ -241,6 +258,8 @@ def build_engine(
         router=router,
         smarthome_manager=sh_manager,
         spotify_client=sp_client,
+        system_prompt=(config.brain.system_prompt if config else "")
+        or DEFAULT_SYSTEM_PROMPT,
     )
 
 

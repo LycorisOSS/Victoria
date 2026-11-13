@@ -868,7 +868,33 @@ class DaemonClient:
             )
 
     def _process_and_reply(self, query: str) -> None:
-        result = self.engine.process_query(query)
+        try:
+            result = self.engine.process_query(query)
+        except Exception:
+            logger.exception("Query processing failed")
+            lang = "en"
+            if self.config and getattr(self.config, "i18n", None):
+                lang = self.config.i18n.default_language or "en"
+            response = t("errors.llm_unavailable", lang=lang)
+            self._send_message(
+                IPCMessage(
+                    "assistant_response",
+                    {
+                        "query": query,
+                        "response": response,
+                        "source": "error",
+                        "latency_ms": 0.0,
+                    },
+                )
+            )
+            if self.tts_engine:
+                threading.Thread(
+                    target=self._synthesize_and_play,
+                    args=(response,),
+                    daemon=True,
+                ).start()
+            return
+
         self._send_message(
             IPCMessage(
                 "assistant_response",

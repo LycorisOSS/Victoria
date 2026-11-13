@@ -8,13 +8,15 @@ The reference device is a Raspberry Pi 4B in kiosk mode: a Rust audio daemon
 talks to ALSA, a Python brain handles speech, the LLM providers and smart home
 control, and a Flutter GUI painted by flutter-pi fills the DRM framebuffer. The
 appliance image carries an offline speech stack (faster-whisper, Piper voices,
-openWakeWord) and the librespot Spotify Connect receiver, so a freshly flashed
-card listens and speaks without network access.
+openWakeWord), the librespot Spotify Connect receiver and, when built with the
+LLM bundle, a local Qwen2.5 model, so a freshly flashed card listens, speaks
+and answers without network access.
 
 ## Features
 
 - Voice assistant with wake gating, Vietnamese, English and Japanese speech
 - Gemini, OpenAI, Groq and Ollama providers, switchable in Setup
+- Local OpenAI-compatible models (Ollama or llama.cpp) for offline answers
 - Home Assistant devices with live state, toggling and light brightness
 - Spotify playback control plus a local Connect receiver
 - Timers and alarms that survive restarts
@@ -23,6 +25,7 @@ card listens and speaks without network access.
 ## Credits
 
 - Assets are Google's, reused under fair use. Not affiliated with Google.
+- The optional Qwen2.5 model is distributed under Apache-2.0; llama.cpp is MIT.
 - @R0rt1z2 for [Froggy](https://github.com/R0rt1z2/Froggy)
 
 ## Usage

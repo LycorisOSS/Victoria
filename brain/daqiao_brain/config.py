@@ -103,6 +103,7 @@ class UserConfig:
 class BrainConfig:
     db_path: str = "daqiao.db"
     default_provider: str = "gemini"
+    system_prompt: str = ""
 
 
 @dataclass
@@ -110,6 +111,7 @@ class ProviderConfig:
     api_key: str = ""
     base_url: str = ""
     model: str = ""
+    max_tokens: int = 0
 
 
 @dataclass
@@ -131,7 +133,8 @@ class ProvidersConfig:
     ollama: ProviderConfig = field(
         default_factory=lambda: ProviderConfig(
             base_url="http://localhost:11434/v1",
-            model="llama3.2",
+            model="qwen2.5:1.5b",
+            max_tokens=128,
         )
     )
 
@@ -342,16 +345,19 @@ class AppConfig:
             brain=BrainConfig(
                 db_path=brain_data.get("db_path", "daqiao.db"),
                 default_provider=brain_data.get("default_provider", "gemini"),
+                system_prompt=str(brain_data.get("system_prompt", "")).strip(),
             ),
             providers=ProvidersConfig(
                 gemini=ProviderConfig(
                     api_key=gemini_data.get("api_key", ""),
                     model=gemini_data.get("model", "gemini-1.5-flash"),
+                    max_tokens=_safe_nonnegative_int(gemini_data.get("max_tokens"), 0),
                 ),
                 openai=ProviderConfig(
                     api_key=openai_data.get("api_key", ""),
                     base_url=openai_data.get("base_url", "https://api.openai.com/v1"),
                     model=openai_data.get("model", "gpt-4o-mini"),
+                    max_tokens=_safe_nonnegative_int(openai_data.get("max_tokens"), 0),
                 ),
                 groq=ProviderConfig(
                     api_key=groq_data.get("api_key", ""),
@@ -359,11 +365,15 @@ class AppConfig:
                         "base_url", "https://api.groq.com/openai/v1"
                     ),
                     model=groq_data.get("model", "llama-3.3-70b-versatile"),
+                    max_tokens=_safe_nonnegative_int(groq_data.get("max_tokens"), 0),
                 ),
                 ollama=ProviderConfig(
                     api_key=ollama_data.get("api_key", ""),
                     base_url=ollama_data.get("base_url", "http://localhost:11434/v1"),
-                    model=ollama_data.get("model", "llama3.2"),
+                    model=ollama_data.get("model", "qwen2.5:1.5b"),
+                    max_tokens=_safe_nonnegative_int(
+                        ollama_data.get("max_tokens"), 128
+                    ),
                 ),
             ),
             google=GoogleAuthConfig(
@@ -509,24 +519,29 @@ class AppConfig:
             "[brain]",
             f"db_path = {_toml_string(self.brain.db_path)}",
             f"default_provider = {_toml_string(self.brain.default_provider)}",
+            f"system_prompt = {_toml_string(self.brain.system_prompt)}",
             "",
             "[providers.gemini]",
             f"api_key = {_toml_string(self.providers.gemini.api_key)}",
             f"model = {_toml_string(self.providers.gemini.model)}",
+            f"max_tokens = {self.providers.gemini.max_tokens}",
             "",
             "[providers.openai]",
             f"api_key = {_toml_string(self.providers.openai.api_key)}",
             f"base_url = {_toml_string(self.providers.openai.base_url)}",
             f"model = {_toml_string(self.providers.openai.model)}",
+            f"max_tokens = {self.providers.openai.max_tokens}",
             "",
             "[providers.groq]",
             f"api_key = {_toml_string(self.providers.groq.api_key)}",
             f"base_url = {_toml_string(self.providers.groq.base_url)}",
             f"model = {_toml_string(self.providers.groq.model)}",
+            f"max_tokens = {self.providers.groq.max_tokens}",
             "",
             "[providers.ollama]",
             f"base_url = {_toml_string(self.providers.ollama.base_url)}",
             f"model = {_toml_string(self.providers.ollama.model)}",
+            f"max_tokens = {self.providers.ollama.max_tokens}",
             "",
             "[google]",
             f"client_id = {_toml_string(self.google.client_id)}",

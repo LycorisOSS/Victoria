@@ -43,6 +43,7 @@ name = ""                      # Set your preferred name, or set dynamically via
 [brain]
 db_path = "daqiao.db"
 default_provider = "gemini"    # "gemini", "openai", "groq", or "local"
+system_prompt = ""             # Empty uses the built-in concise voice prompt
 
 [providers.gemini]
 api_key = ""                   # Or set via GEMINI_API_KEY environment variable
@@ -57,6 +58,12 @@ model = "gpt-4o-mini"
 api_key = ""                   # Or set via GROQ_API_KEY environment variable
 base_url = "https://api.groq.com/openai/v1"
 model = "llama-3.3-70b-versatile"
+
+[providers.ollama]
+# Local OpenAI-compatible server; qwen2.5:1.5b fits a 4 GB Pi 4B
+base_url = "http://localhost:11434/v1"
+model = "qwen2.5:1.5b"
+max_tokens = 128               # Cap local replies to keep latency bounded
 
 [google]
 # Optional OAuth client for Google device-flow sign-in

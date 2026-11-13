@@ -13,7 +13,7 @@ from unittest.mock import MagicMock, patch
 
 from daqiao_brain.config import AppConfig
 from daqiao_brain.db import AssistantDB, normalize_query, strip_accents
-from daqiao_brain.engine import AssistantEngine
+from daqiao_brain.engine import DEFAULT_SYSTEM_PROMPT, AssistantEngine
 from daqiao_brain.llm import (
     LLMResponse,
     MultiProviderRouter,
@@ -148,6 +148,8 @@ class TestDaqiaoBrain(unittest.TestCase):
         cfg.audio.hysteresis_ratio = 0.75
         cfg.audio.preamble_ms = 450
         cfg.audio.adaptive_noise = False
+        cfg.brain.system_prompt = 'Be brief, "please".'
+        cfg.providers.ollama.max_tokens = 128
 
         path = Path(self.tmp_dir.name) / "roundtrip.toml"
         cfg.save(path)
@@ -160,6 +162,9 @@ class TestDaqiaoBrain(unittest.TestCase):
         self.assertEqual(loaded.audio.hysteresis_ratio, 0.75)
         self.assertEqual(loaded.audio.preamble_ms, 450)
         self.assertFalse(loaded.audio.adaptive_noise)
+        self.assertEqual(loaded.brain.system_prompt, 'Be brief, "please".')
+        self.assertEqual(loaded.providers.ollama.max_tokens, 128)
+        self.assertEqual(loaded.providers.gemini.max_tokens, 0)
 
     def test_config_save_escapes_special_characters(self):
         cfg = AppConfig()
@@ -172,6 +177,75 @@ class TestDaqiaoBrain(unittest.TestCase):
 
         self.assertEqual(loaded.user.name, 'Alex "The Builder"\\o/')
         self.assertEqual(loaded.wake.phrase, "hey daqiao\nnext line")
+
+    def test_engine_sends_default_system_prompt(self):
+        provider = OpenAICompatibleProvider(api_key="test_key")
+        captured = {}
+
+        def fake_generate(messages, temperature=0.7):
+            captured["messages"] = messages
+            return LLMResponse(
+                content="ok", provider="openai", model="gpt-4o-mini", latency_ms=1.0
+            )
+
+        with patch.object(provider, "generate", side_effect=fake_generate):
+            engine = AssistantEngine(db=self.db, router=MultiProviderRouter([provider]))
+            engine.process_query("tell me something")
+
+        self.assertEqual(captured["messages"][0]["role"], "system")
+        self.assertEqual(captured["messages"][0]["content"], DEFAULT_SYSTEM_PROMPT)
+        self.assertEqual(captured["messages"][-1]["role"], "user")
+
+    def test_engine_uses_configured_system_prompt(self):
+        provider = OpenAICompatibleProvider(api_key="test_key")
+        captured = {}
+
+        def fake_generate(messages, temperature=0.7):
+            captured["messages"] = messages
+            return LLMResponse(
+                content="ok", provider="openai", model="gpt-4o-mini", latency_ms=1.0
+            )
+
+        with patch.object(provider, "generate", side_effect=fake_generate):
+            engine = AssistantEngine(
+                db=self.db,
+                router=MultiProviderRouter([provider]),
+                system_prompt="Answer in haiku only.",
+            )
+            engine.process_query("tell me something")
+
+        self.assertEqual(captured["messages"][0]["content"], "Answer in haiku only.")
+
+    def test_openai_provider_sends_max_tokens(self):
+        provider = OpenAICompatibleProvider(api_key="test_key", max_tokens=64)
+        response = {"choices": [{"message": {"content": "hi"}}]}
+        with patch("urllib.request.urlopen") as mock_urlopen:
+            mock_resp = MagicMock()
+            mock_resp.read.return_value = json.dumps(response).encode("utf-8")
+            mock_resp.__enter__.return_value = mock_resp
+            mock_urlopen.return_value = mock_resp
+
+            provider.generate([{"role": "user", "content": "hi"}])
+
+        request = mock_urlopen.call_args[0][0]
+        payload = json.loads(request.data.decode("utf-8"))
+        self.assertEqual(payload["max_tokens"], 64)
+
+    def test_query_failure_returns_error_response(self):
+        from daqiao_brain.client import DaemonClient
+
+        engine = AssistantEngine(db=self.db)
+        client = DaemonClient(engine=engine, config=AppConfig())
+        sent = []
+        client._send_message = sent.append
+
+        with patch.object(engine, "process_query", side_effect=RuntimeError("down")):
+            client._process_and_reply("hello")
+
+        self.assertEqual(len(sent), 1)
+        self.assertEqual(sent[0].msg_type, "assistant_response")
+        self.assertEqual(sent[0].payload["source"], "error")
+        self.assertTrue(sent[0].payload["response"])
 
     def test_settings_storage(self):
         self.assertIsNone(self.db.get_setting("user_name"))
@@ -460,9 +534,11 @@ class TestDaqiaoBrain(unittest.TestCase):
         self.assertEqual(len(router.providers), 4)
         self.assertEqual(router.providers[0].name, "groq")
 
+        cfg.providers.ollama.max_tokens = 96
         cfg.brain.default_provider = "local"
         router, _, _ = build_providers_for_engine(cfg)
         self.assertEqual(router.providers[0].name, "ollama_local")
+        self.assertEqual(router.providers[0].max_tokens, 96)
 
         cfg.brain.default_provider = "openai"
         router, _, _ = build_providers_for_engine(cfg)

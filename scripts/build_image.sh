@@ -27,9 +27,10 @@ GEMINI_API_KEY=""
 APPLIANCE_PASS=""
 SSH_KEY_PATH=""
 ENABLE_SSH=true
-EXPAND_MB=2500
+EXPAND_MB=3500
 EXTRA_DEBS_DIR=""
 SPEECH_BUNDLE_DIR=""
+LLM_BUNDLE_DIR=""
 CACHE_DIR="${DAQIAO_CACHE_DIR:-${HOME}/.cache/daqiao-build}"
 WORK_DIR=""
 LOOP_DEV=""
@@ -65,6 +66,8 @@ Options:
   --extra-debs <dir>      Directory with pre-downloaded .deb packages to bundle
   --speech-bundle <dir>   Offline speech stack cache from scripts/speech_bundle.sh
                           (Default: $CACHE_DIR/speech)
+  --llm-bundle <dir>      Offline LLM cache from scripts/llm_bundle.sh
+                          (Default: $CACHE_DIR/llm)
   --expand <MB>           Megabytes to expand root partition (Default: $EXPAND_MB)
   -h, --help              Show this help message
 EOF
@@ -140,6 +143,10 @@ while [[ $# -gt 0 ]]; do
             ;;
         --speech-bundle)
             SPEECH_BUNDLE_DIR="$2"
+            shift 2
+            ;;
+        --llm-bundle)
+            LLM_BUNDLE_DIR="$2"
             shift 2
             ;;
         --expand)
@@ -343,6 +350,25 @@ if [[ -n "$SPEECH_BUNDLE_DIR" && -d "$SPEECH_BUNDLE_DIR" ]]; then
 else
     SPEECH_BUNDLE_DIR=""
     echo "[WARN] No offline speech bundle found; the appliance will have no offline STT, TTS, or wake word until packages are installed on device." >&2
+fi
+
+# Fallback discovery for the offline LLM bundle
+if [[ -z "$LLM_BUNDLE_DIR" ]]; then
+    if [[ -d "${CACHE_DIR}/llm" ]]; then
+        LLM_BUNDLE_DIR="${CACHE_DIR}/llm"
+    fi
+fi
+if [[ -n "$LLM_BUNDLE_DIR" && -x "${LLM_BUNDLE_DIR}/bin/llama-server" ]] &&
+    compgen -G "${LLM_BUNDLE_DIR}/models/*.gguf" > /dev/null; then
+    echo "[INFO] Using offline LLM bundle: $LLM_BUNDLE_DIR"
+    LLM_MB=$(du -sm "${LLM_BUNDLE_DIR}/models" | cut -f1)
+    if ((EXPAND_MB < LLM_MB + 1500)); then
+        echo "[WARN] LLM bundle is ${LLM_MB}MB; use --expand $((LLM_MB + 1500)) or more." >&2
+    fi
+else
+    LLM_BUNDLE_DIR=""
+    echo "[WARN] No offline LLM bundle found; the appliance will use the configured cloud provider only." >&2
+    echo "[WARN] Run scripts/llm_bundle.sh \"${CACHE_DIR}/llm\" to bundle local answers." >&2
 fi
 
 # Setup cleanup trap
@@ -621,6 +647,23 @@ if [[ -n "$SPEECH_BUNDLE_DIR" ]]; then
     echo "[INFO] Bundled $(find "${ROOT_MNT}/opt/daqiao/speech/wheels" -name '*.whl' | wc -l) speech wheels"
 fi
 
+# 2c. Offline LLM: llama.cpp server and GGUF model
+if [[ -n "$LLM_BUNDLE_DIR" ]]; then
+    mkdir -p "${ROOT_MNT}/opt/daqiao/llm/bin" "${ROOT_MNT}/opt/daqiao/llm/lib" \
+        "${ROOT_MNT}/opt/daqiao/models/llm"
+    cp "${LLM_BUNDLE_DIR}/bin/llama-server" "${ROOT_MNT}/opt/daqiao/llm/bin/llama-server"
+    chmod 755 "${ROOT_MNT}/opt/daqiao/llm/bin/llama-server"
+    if compgen -G "${LLM_BUNDLE_DIR}/lib/*.so*" > /dev/null; then
+        cp -a "${LLM_BUNDLE_DIR}/lib/." "${ROOT_MNT}/opt/daqiao/llm/lib/"
+    fi
+    if [[ -d "${LLM_BUNDLE_DIR}/licenses" ]]; then
+        mkdir -p "${ROOT_MNT}/opt/daqiao/llm/licenses"
+        cp -a "${LLM_BUNDLE_DIR}/licenses/." "${ROOT_MNT}/opt/daqiao/llm/licenses/"
+    fi
+    cp "${LLM_BUNDLE_DIR}/models/"*.gguf "${ROOT_MNT}/opt/daqiao/models/llm/"
+    echo "[INFO] Bundled local LLM ($(du -sh "${ROOT_MNT}/opt/daqiao/models/llm" | cut -f1))"
+fi
+
 # 3. Appliance configuration (/etc/daqiao/daqiao.toml)
 mkdir -p "${ROOT_MNT}/etc/daqiao"
 CONFIG_DEST="${ROOT_MNT}/etc/daqiao/daqiao.toml"
@@ -630,9 +673,15 @@ cp "${REPO_ROOT}/daqiao.example.toml" "$CONFIG_DEST"
 sed -i "s/language = \"vi\"/language = \"${DEFAULT_LANG}\"/g" "$CONFIG_DEST"
 sed -i "s/default_language = \"vi\"/default_language = \"${DEFAULT_LANG}\"/g" "$CONFIG_DEST"
 
-# Inject API key if supplied
+# Inject the Gemini key into its own provider section only
 if [[ -n "$GEMINI_API_KEY" ]]; then
-    sed -i "s/api_key = \"\"/api_key = \"${GEMINI_API_KEY}\"/g" "$CONFIG_DEST"
+    sed -i "/^\[providers\.gemini\]/,/^\[/ s|^api_key = \"\"|api_key = \"${GEMINI_API_KEY}\"|" "$CONFIG_DEST"
+fi
+
+# Prefer the bundled local model; cloud providers remain fallbacks
+if [[ -n "$LLM_BUNDLE_DIR" ]]; then
+    sed -i 's/^default_provider = "gemini"/default_provider = "local"/' "$CONFIG_DEST"
+    sed -i 's#base_url = "http://localhost:11434/v1"#base_url = "http://127.0.0.1:11434/v1"#' "$CONFIG_DEST"
 fi
 
 # Auto-generate cryptographically secure random token for daemon IPC authentication
@@ -835,6 +884,9 @@ if [[ -d "${REPO_ROOT}/systemd" ]]; then
     ln -sf /etc/systemd/system/daqiao-brain.service "${ROOT_MNT}/etc/systemd/system/multi-user.target.wants/daqiao-brain.service"
     ln -sf /etc/systemd/system/daqiao-gui.service "${ROOT_MNT}/etc/systemd/system/multi-user.target.wants/daqiao-gui.service"
     ln -sf /etc/systemd/system/librespot.service "${ROOT_MNT}/etc/systemd/system/multi-user.target.wants/librespot.service"
+    if [[ -n "$LLM_BUNDLE_DIR" ]]; then
+        ln -sf /etc/systemd/system/daqiao-llm.service "${ROOT_MNT}/etc/systemd/system/multi-user.target.wants/daqiao-llm.service"
+    fi
 fi
 
 # 6. First-boot automated initialization service
