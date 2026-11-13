@@ -83,6 +83,55 @@ It writes `wheels-aarch64/`, `models/faster-whisper-tiny/`, `models/piper/`
 espeak-ng is the last-resort TTS engine and only needs `espeak-ng` on `PATH`
 (`tts_engine = "espeak"`).
 
+### Offline LLM
+
+The brain accepts any OpenAI-compatible chat endpoint, so a local model keeps
+general answers working without a cloud provider.
+
+For a 4 GB Raspberry Pi 4B, use Qwen2.5-1.5B-Instruct at Q4_K_M: it leaves
+memory for whisper, Piper, the GUI and librespot. `scripts/llm_bundle.sh`
+builds an aarch64 llama.cpp server and downloads the model, whose checksum is
+read from the Hugging Face API:
+
+```bash
+scripts/llm_bundle.sh ~/.cache/daqiao-build/llm
+```
+
+Pass the directory to the image builder with `--llm-bundle`; the build falls
+back to `$DAQIAO_CACHE_DIR/llm`. The image then starts
+`daqiao-llm.service` on port 11434 and sets `default_provider = "local"`.
+Building the server requires `cmake`, `git`, `python3` and
+`g++-aarch64-linux-gnu`; set `LLAMA_CPP_REF` to pin a release tag, or pass
+`--server <path>` to use a prebuilt aarch64 binary instead.
+
+To run the server manually for development:
+
+```bash
+llama-server -m qwen2.5-1.5b-instruct-q4_k_m.gguf \
+    --host 127.0.0.1 --port 11434 \
+    --ctx-size 2048 --threads 3 --n-predict 128
+```
+
+Ollama works too (`ollama pull qwen2.5:1.5b`); set `OLLAMA_KEEP_ALIVE=-1` so
+the model stays resident. Then select **Ollama** in Setup, or configure it
+directly:
+
+```toml
+[brain]
+default_provider = "local"
+
+[providers.ollama]
+base_url = "http://127.0.0.1:11434/v1"
+model = "qwen2.5:1.5b"
+max_tokens = 128
+```
+
+`max_tokens` caps reply length; the built-in system prompt already asks for
+short answers. Set `[brain].system_prompt` to override it. Keep one CPU core
+free (`--threads 3`) and use a heatsink: sustained inference will otherwise
+throttle the Pi. `llama-server` answers the same `/v1/chat/completions` API as
+Ollama, so the `ollama` provider settings apply to both.
+
 ### Recommended setup
 
 Install the brain package in editable mode:
@@ -309,6 +358,9 @@ The units start in dependency order: `daqiao-audio.service` writes the ALSA
 profile, `daqiao-daemon.service` opens the microphone and speaker,
 `daqiao-brain.service` connects to the daemon socket, and `daqiao-gui.service`
 paints the framebuffer. `librespot.service` joins once ALSA is ready.
+`daqiao-llm.service` is enabled by the image builder when the LLM bundle is
+present and stays on 127.0.0.1:11434. If you deploy the bundle outside the
+image, enable that unit manually.
 
 Check the speech stack after boot:
 
@@ -324,13 +376,16 @@ the wake gate runs on openWakeWord or the phrase fallback.
 On a host with Docker or root access:
 
 ```bash
+scripts/speech_bundle.sh ~/.cache/daqiao-build/speech vi
+scripts/llm_bundle.sh ~/.cache/daqiao-build/llm
 sudo ./scripts/build_image.sh \
     --flutter-assets gui/build/flutter_assets \
     --speech-bundle ~/.cache/daqiao-build/speech \
+    --llm-bundle ~/.cache/daqiao-build/llm \
     --lang vi --wifi-ssid "MyNetwork" --wifi-pass "secret" \
     --output daqiao-pi4b-arm64.img.xz
 ```
 
 The image installs the offline wheels into `/opt/daqiao/venv` on first boot, so
-the device speaks and listens without network access. The full list of flags is
-in `scripts/build_image.sh --help`.
+the device speaks, listens and answers without network access. The full list of
+flags is in `scripts/build_image.sh --help`.

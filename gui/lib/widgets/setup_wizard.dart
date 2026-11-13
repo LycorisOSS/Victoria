@@ -64,7 +64,7 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
   final _googleClientSecretController = TextEditingController();
   final _ollamaHostController =
       TextEditingController(text: 'http://localhost:11434/v1');
-  final _ollamaModelController = TextEditingController(text: 'llama3.2');
+  final _ollamaModelController = TextEditingController(text: 'qwen2.5:1.5b');
   final _openaiKeyController = TextEditingController();
   final _openaiModelController = TextEditingController(text: 'gpt-4o-mini');
   final _groqKeyController = TextEditingController();
@@ -1065,7 +1065,7 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
             _buildInputField(
               controller: _ollamaModelController,
               label: 'Ollama Model',
-              hint: 'llama3.2',
+              hint: 'qwen2.5:1.5b',
             ),
           ] else if (_selectedEngine == 'openai') ...[
             _buildInputField(

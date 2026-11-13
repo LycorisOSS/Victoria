@@ -42,6 +42,9 @@
   "system": {
     "info": "Running on {system} ({machine}), node {node}."
   },
+  "errors": {
+    "llm_unavailable": "I couldn't reach the language model. Check the local server or your network."
+  },
   "greeting": {
     "welcome": "Hello, I am Daqiao Smart Assistant."
   },

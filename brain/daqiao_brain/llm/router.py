@@ -43,12 +43,14 @@ class OpenAICompatibleProvider(BaseLLMProvider):
         base_url: str = "https://api.openai.com/v1",
         model: str = "gpt-4o-mini",
         timeout_seconds: float = 10.0,
+        max_tokens: Optional[int] = None,
     ):
         self._name = name
         self.api_key = api_key or os.environ.get("OPENAI_API_KEY", "")
         self.base_url = base_url.rstrip("/")
         self.model = model
         self.timeout = timeout_seconds
+        self.max_tokens = max_tokens if max_tokens and max_tokens > 0 else None
 
     @property
     def name(self) -> str:
@@ -63,6 +65,8 @@ class OpenAICompatibleProvider(BaseLLMProvider):
             "messages": messages,
             "temperature": temperature,
         }
+        if self.max_tokens:
+            payload["max_tokens"] = self.max_tokens
         headers = {
             "Content-Type": "application/json",
             "Authorization": f"Bearer {self.api_key}",
@@ -97,11 +101,13 @@ class GeminiProvider(BaseLLMProvider):
         access_token: Optional[str] = None,
         model: str = "gemini-1.5-flash",
         timeout_seconds: float = 10.0,
+        max_tokens: Optional[int] = None,
     ):
         self.api_key = api_key or os.environ.get("GEMINI_API_KEY", "")
         self.access_token = access_token or ""
         self.model = model
         self.timeout = timeout_seconds
+        self.max_tokens = max_tokens if max_tokens and max_tokens > 0 else None
         self._token_refresh: Optional[Callable[[], Optional[str]]] = None
 
     @property
@@ -140,9 +146,12 @@ class GeminiProvider(BaseLLMProvider):
             role = "user" if msg["role"] in ("user", "system") else "model"
             contents.append({"role": role, "parts": [{"text": msg["content"]}]})
 
+        generation_config: Dict[str, Any] = {"temperature": temperature}
+        if self.max_tokens:
+            generation_config["maxOutputTokens"] = self.max_tokens
         payload = {
             "contents": contents,
-            "generationConfig": {"temperature": temperature},
+            "generationConfig": generation_config,
         }
 
         start = time.perf_counter()
@@ -181,6 +190,7 @@ class OllamaProvider(OpenAICompatibleProvider):
         base_url: str = "http://localhost:11434/v1",
         model: str = "qwen2.5:1.5b",
         timeout_seconds: float = 30.0,
+        max_tokens: Optional[int] = 128,
     ):
         super().__init__(
             name="ollama_local",
@@ -188,6 +198,7 @@ class OllamaProvider(OpenAICompatibleProvider):
             base_url=base_url,
             model=model,
             timeout_seconds=timeout_seconds,
+            max_tokens=max_tokens,
         )
 
 

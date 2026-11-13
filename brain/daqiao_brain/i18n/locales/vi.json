@@ -42,6 +42,9 @@
   "system": {
     "info": "Hệ thống đang chạy trên {system} ({machine}), nút {node}."
   },
+  "errors": {
+    "llm_unavailable": "Tôi không kết nối được tới mô hình ngôn ngữ. Hãy kiểm tra máy chủ cục bộ hoặc mạng."
+  },
   "greeting": {
     "welcome": "Xin chào, tôi là trợ lý ảo Daqiao."
   },

@@ -22,6 +22,13 @@ from .llm import LLMResponse, MultiProviderRouter, OllamaProvider
 from .smarthome import SmartHomeManager, UnconfiguredSmartHomeClient
 from .spotify import BaseSpotifyClient, SpotifyHook, UnconfiguredSpotifyClient
 
+DEFAULT_SYSTEM_PROMPT = (
+    "You are Daqiao, a concise voice assistant. Reply in the user's language "
+    "in one or two short sentences unless the user asks for detail. Do not "
+    "claim to control devices, play music, or set timers; the system handles "
+    "those commands separately."
+)
+
 
 @dataclass
 class TurnResult:
@@ -41,10 +48,12 @@ class AssistantEngine:
         smarthome_manager: Optional[SmartHomeManager] = None,
         spotify_client: Optional[BaseSpotifyClient] = None,
         min_llm_interval_seconds: float = 0.5,
+        system_prompt: str = DEFAULT_SYSTEM_PROMPT,
     ):
         self.db = db or AssistantDB()
         self.router = router or MultiProviderRouter([OllamaProvider()])
         self.min_llm_interval_seconds = min_llm_interval_seconds
+        self.system_prompt = system_prompt
         self._last_llm_time: float = 0.0
         self.smarthome_manager = smarthome_manager or SmartHomeManager(
             client=UnconfiguredSmartHomeClient(), db=self.db
@@ -117,7 +126,10 @@ class AssistantEngine:
             )
 
         history = self.db.get_recent_history(session_id, limit=6)
-        messages = [{"role": m["role"], "content": m["content"]} for m in history]
+        messages = []
+        if self.system_prompt.strip():
+            messages.append({"role": "system", "content": self.system_prompt})
+        messages.extend({"role": m["role"], "content": m["content"]} for m in history)
         messages.append({"role": "user", "content": query_str})
 
         now = time.monotonic()

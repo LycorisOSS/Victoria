@@ -49,10 +49,19 @@ on:
         required: false
         type: boolean
         default: true
+      enable_llm:
+        description: 'Bundle the offline llama.cpp server and Qwen2.5 model'
+        required: false
+        type: boolean
+        default: true
+      llama_cpp_ref:
+        description: 'llama.cpp release tag (default: latest)'
+        required: false
+        default: ''
       expand_mb:
         description: 'Megabytes to expand root partition'
         required: false
-        default: '2500'
+        default: '3500'
       release_tag:
         description: 'Release tag for the image (default: appliance-<run number>)'
         required: false
@@ -76,7 +85,7 @@ jobs:
         uses: actions/cache@v4
         with:
           path: ~/.cache/daqiao-build
-          key: daqiao-downloads-${{ runner.os }}-${{ hashFiles('scripts/build_image.sh', 'scripts/speech_bundle.sh') }}
+          key: daqiao-downloads-${{ runner.os }}-${{ inputs.llama_cpp_ref || 'latest' }}-${{ hashFiles('scripts/build_image.sh', 'scripts/speech_bundle.sh', 'scripts/llm_bundle.sh') }}
           restore-keys: |
             daqiao-downloads-${{ runner.os }}-
 
@@ -96,7 +105,10 @@ jobs:
           sudo DEBIAN_FRONTEND=noninteractive apt-get update
           sudo DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
             gcc-aarch64-linux-gnu \
+            g++-aarch64-linux-gnu \
             libc6-dev-arm64-cross \
+            cmake \
+            make \
             xz-utils \
             unzip \
             parted \
@@ -177,6 +189,14 @@ jobs:
           export DAQIAO_CACHE_DIR="${HOME}/.cache/daqiao-build"
           ./scripts/speech_bundle.sh "${DAQIAO_CACHE_DIR}/speech" "${{ inputs.default_language || 'vi' }}"
 
+      - name: Fetch offline LLM bundle
+        if: ${{ github.event_name == 'push' || inputs.enable_llm }}
+        env:
+          LLAMA_CPP_REF: ${{ inputs.llama_cpp_ref }}
+        run: |
+          export DAQIAO_CACHE_DIR="${HOME}/.cache/daqiao-build"
+          ./scripts/llm_bundle.sh "${DAQIAO_CACHE_DIR}/llm"
+
       - name: Build appliance disk image
         run: |
           mkdir -p dist
@@ -187,10 +207,14 @@ jobs:
             --flutter-assets gui/build/flutter_assets
             --lang "${{ inputs.default_language || 'vi' }}"
             --hostname "${{ inputs.hostname || 'daqiao' }}"
-            --expand "${{ inputs.expand_mb || '2500' }}"
+            --expand "${{ inputs.expand_mb || '3500' }}"
             --speech-bundle "${DAQIAO_CACHE_DIR}/speech"
             --output dist/daqiao-pi4b-arm64.img.xz
           )
+
+          if [ "${{ inputs.enable_llm }}" != "false" ]; then
+            BUILD_ARGS+=(--llm-bundle "${DAQIAO_CACHE_DIR}/llm")
+          fi
 
           if [ -n "${{ inputs.wifi_ssid }}" ]; then
             BUILD_ARGS+=(--wifi-ssid "${{ inputs.wifi_ssid }}")
