@@ -37,12 +37,36 @@ def _safe_float(value: Any, default: float) -> float:
         return default
 
 
-def _safe_seconds(value: Any, default: int) -> int:
+def _safe_nonnegative_int(value: Any, default: int) -> int:
     try:
         parsed = int(value)
     except (TypeError, ValueError):
         return default
     return parsed if parsed >= 0 else default
+
+
+def _safe_bool(value: Any, default: bool) -> bool:
+    return value if isinstance(value, bool) else default
+
+
+def _toml_string(value: Any) -> str:
+    escaped = []
+    for char in str(value):
+        if char == "\\":
+            escaped.append("\\\\")
+        elif char == '"':
+            escaped.append('\\"')
+        elif char == "\n":
+            escaped.append("\\n")
+        elif char == "\r":
+            escaped.append("\\r")
+        elif char == "\t":
+            escaped.append("\\t")
+        elif ord(char) < 0x20 or ord(char) == 0x7F:
+            escaped.append(f"\\u{ord(char):04X}")
+        else:
+            escaped.append(char)
+    return '"' + "".join(escaped) + '"'
 
 
 @dataclass
@@ -61,6 +85,13 @@ class AudioConfig:
     energy_threshold: float = 2000.0
     silence_frames: int = 15
     device_hints: List[str] = field(default_factory=lambda: list(DEFAULT_DEVICE_HINTS))
+    pulse_interval: int = 200
+    preroll_frames: int = 3
+    min_speech_frames: int = 2
+    max_utterance_frames: int = 350
+    hysteresis_ratio: float = 0.6
+    preamble_ms: int = 300
+    adaptive_noise: bool = True
 
 
 @dataclass
@@ -289,6 +320,21 @@ class AppConfig:
                 energy_threshold=float(audio_data.get("energy_threshold", 2000.0)),
                 silence_frames=audio_data.get("silence_frames", 15),
                 device_hints=audio_data.get("device_hints", list(DEFAULT_DEVICE_HINTS)),
+                pulse_interval=_safe_nonnegative_int(
+                    audio_data.get("pulse_interval"), 200
+                ),
+                preroll_frames=_safe_nonnegative_int(
+                    audio_data.get("preroll_frames"), 3
+                ),
+                min_speech_frames=_safe_nonnegative_int(
+                    audio_data.get("min_speech_frames"), 2
+                ),
+                max_utterance_frames=_safe_nonnegative_int(
+                    audio_data.get("max_utterance_frames"), 350
+                ),
+                hysteresis_ratio=_safe_float(audio_data.get("hysteresis_ratio"), 0.6),
+                preamble_ms=_safe_nonnegative_int(audio_data.get("preamble_ms"), 300),
+                adaptive_noise=_safe_bool(audio_data.get("adaptive_noise"), True),
             ),
             user=UserConfig(
                 name=user_data.get("name", ""),
@@ -330,10 +376,10 @@ class AppConfig:
                 orientation=gui_data.get("orientation", 0),
             ),
             display=DisplayConfig(
-                dim_after_seconds=_safe_seconds(
+                dim_after_seconds=_safe_nonnegative_int(
                     display_data.get("dim_after_seconds"), 60
                 ),
-                blank_after_seconds=_safe_seconds(
+                blank_after_seconds=_safe_nonnegative_int(
                     display_data.get("blank_after_seconds"), 180
                 ),
                 wake_on_voice=wake_on_voice,
@@ -437,51 +483,58 @@ class AppConfig:
             "#",
             "",
             "[daemon]",
-            f'host = "{self.daemon.host}"',
+            f"host = {_toml_string(self.daemon.host)}",
             f"port = {self.daemon.port}",
-            f'auth_token = "{self.daemon.auth_token}"',
+            f"auth_token = {_toml_string(self.daemon.auth_token)}",
             "",
             "[audio]",
-            f'capture_device = "{self.audio.capture_device}"',
-            f'playback_device = "{self.audio.playback_device}"',
+            f"capture_device = {_toml_string(self.audio.capture_device)}",
+            f"playback_device = {_toml_string(self.audio.playback_device)}",
             f"sample_rate = {self.audio.sample_rate}",
             f"channels = {self.audio.channels}",
             f"energy_threshold = {self.audio.energy_threshold}",
             f"silence_frames = {self.audio.silence_frames}",
             f"device_hints = {json.dumps(self.audio.device_hints)}",
+            f"pulse_interval = {self.audio.pulse_interval}",
+            f"preroll_frames = {self.audio.preroll_frames}",
+            f"min_speech_frames = {self.audio.min_speech_frames}",
+            f"max_utterance_frames = {self.audio.max_utterance_frames}",
+            f"hysteresis_ratio = {self.audio.hysteresis_ratio}",
+            f"preamble_ms = {self.audio.preamble_ms}",
+            f"adaptive_noise = {str(self.audio.adaptive_noise).lower()}",
             "",
             "[user]",
-            f'name = "{self.user.name}"',
+            f"name = {_toml_string(self.user.name)}",
             "",
             "[brain]",
-            f'db_path = "{self.brain.db_path}"',
-            f'default_provider = "{self.brain.default_provider}"',
+            f"db_path = {_toml_string(self.brain.db_path)}",
+            f"default_provider = {_toml_string(self.brain.default_provider)}",
             "",
             "[providers.gemini]",
-            f'api_key = "{self.providers.gemini.api_key}"',
-            f'model = "{self.providers.gemini.model}"',
+            f"api_key = {_toml_string(self.providers.gemini.api_key)}",
+            f"model = {_toml_string(self.providers.gemini.model)}",
             "",
             "[providers.openai]",
-            f'api_key = "{self.providers.openai.api_key}"',
-            f'base_url = "{self.providers.openai.base_url}"',
-            f'model = "{self.providers.openai.model}"',
+            f"api_key = {_toml_string(self.providers.openai.api_key)}",
+            f"base_url = {_toml_string(self.providers.openai.base_url)}",
+            f"model = {_toml_string(self.providers.openai.model)}",
             "",
             "[providers.groq]",
-            f'api_key = "{self.providers.groq.api_key}"',
-            f'base_url = "{self.providers.groq.base_url}"',
-            f'model = "{self.providers.groq.model}"',
+            f"api_key = {_toml_string(self.providers.groq.api_key)}",
+            f"base_url = {_toml_string(self.providers.groq.base_url)}",
+            f"model = {_toml_string(self.providers.groq.model)}",
             "",
             "[providers.ollama]",
-            f'base_url = "{self.providers.ollama.base_url}"',
-            f'model = "{self.providers.ollama.model}"',
+            f"base_url = {_toml_string(self.providers.ollama.base_url)}",
+            f"model = {_toml_string(self.providers.ollama.model)}",
             "",
             "[google]",
-            f'client_id = "{self.google.client_id}"',
-            f'client_secret = "{self.google.client_secret}"',
-            f'refresh_token = "{self.google.refresh_token}"',
+            f"client_id = {_toml_string(self.google.client_id)}",
+            f"client_secret = {_toml_string(self.google.client_secret)}",
+            f"refresh_token = {_toml_string(self.google.refresh_token)}",
             "",
             "[gui]",
-            f'dimensions = "{self.gui.dimensions}"',
+            f"dimensions = {_toml_string(self.gui.dimensions)}",
             f"orientation = {self.gui.orientation}",
             "",
             "[display]",
@@ -491,38 +544,38 @@ class AppConfig:
             "",
             "[wake]",
             f"enabled = {str(self.wake.enabled).lower()}",
-            f'engine = "{self.wake.engine}"',
-            f'model_path = "{self.wake.model_path}"',
+            f"engine = {_toml_string(self.wake.engine)}",
+            f"model_path = {_toml_string(self.wake.model_path)}",
             f"threshold = {self.wake.threshold}",
-            f'phrase = "{self.wake.phrase}"',
+            f"phrase = {_toml_string(self.wake.phrase)}",
             "",
             "[weather]",
             f"latitude = {self.weather.latitude}",
             f"longitude = {self.weather.longitude}",
-            f'units = "{self.weather.units}"',
+            f"units = {_toml_string(self.weather.units)}",
             "",
             "[speech]",
-            f'stt_engine = "{self.speech.stt_engine}"',
-            f'stt_model_path = "{self.speech.stt_model_path}"',
-            f'tts_engine = "{self.speech.tts_engine}"',
-            f'tts_model_path = "{self.speech.tts_model_path}"',
-            f'language = "{self.speech.language}"',
+            f"stt_engine = {_toml_string(self.speech.stt_engine)}",
+            f"stt_model_path = {_toml_string(self.speech.stt_model_path)}",
+            f"tts_engine = {_toml_string(self.speech.tts_engine)}",
+            f"tts_model_path = {_toml_string(self.speech.tts_model_path)}",
+            f"language = {_toml_string(self.speech.language)}",
             "",
             "[smarthome]",
-            f'provider = "{self.smarthome.provider}"',
-            f'ha_url = "{self.smarthome.ha_url}"',
-            f'ha_token = "{self.smarthome.ha_token}"',
+            f"provider = {_toml_string(self.smarthome.provider)}",
+            f"ha_url = {_toml_string(self.smarthome.ha_url)}",
+            f"ha_token = {_toml_string(self.smarthome.ha_token)}",
             "",
             "[spotify]",
-            f'client_id = "{self.spotify.client_id}"',
-            f'client_secret = "{self.spotify.client_secret}"',
-            f'refresh_token = "{self.spotify.refresh_token}"',
-            f'redirect_uri = "{self.spotify.redirect_uri}"',
-            f'device_name = "{self.spotify.device_name}"',
+            f"client_id = {_toml_string(self.spotify.client_id)}",
+            f"client_secret = {_toml_string(self.spotify.client_secret)}",
+            f"refresh_token = {_toml_string(self.spotify.refresh_token)}",
+            f"redirect_uri = {_toml_string(self.spotify.redirect_uri)}",
+            f"device_name = {_toml_string(self.spotify.device_name)}",
             "",
             "[i18n]",
-            f'default_language = "{self.i18n.default_language}"',
-            f'custom_locales_dir = "{self.i18n.custom_locales_dir}"',
+            f"default_language = {_toml_string(self.i18n.default_language)}",
+            f"custom_locales_dir = {_toml_string(self.i18n.custom_locales_dir)}",
             "",
         ]
         return "\n".join(lines)

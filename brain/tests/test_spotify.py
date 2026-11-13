@@ -9,6 +9,7 @@ from unittest.mock import MagicMock, patch
 
 from daqiao_brain.cli import build_engine
 from daqiao_brain.config import AppConfig, SpotifyConfig
+from daqiao_brain.db import AssistantDB
 from daqiao_brain.engine import AssistantEngine
 from daqiao_brain.llm import MultiProviderRouter, OllamaProvider
 from daqiao_brain.spotify import (
@@ -186,7 +187,9 @@ class TestSpotifyIntegration(unittest.TestCase):
 
     def test_engine_spotify_voice_flow(self):
         router = MultiProviderRouter([OllamaProvider()])
-        engine = AssistantEngine(router=router, spotify_client=self.client)
+        engine = AssistantEngine(
+            db=AssistantDB(":memory:"), router=router, spotify_client=self.client
+        )
 
         with patch.object(self.client, "_request", return_value={}):
             res_play = engine.process_query("phát nhạc")
@@ -207,7 +210,9 @@ class TestSpotifyIntegration(unittest.TestCase):
         self.assertFalse(unconf_client.get_playback_state().is_configured)
 
         router = MultiProviderRouter([OllamaProvider()])
-        engine = AssistantEngine(router=router, spotify_client=unconf_client)
+        engine = AssistantEngine(
+            db=AssistantDB(":memory:"), router=router, spotify_client=unconf_client
+        )
 
         res_vi = engine.process_query("phát nhạc lofi")
         self.assertEqual(res_vi.source, "hook")
@@ -276,7 +281,7 @@ class TestSpotifyIntegration(unittest.TestCase):
                 refresh_token="rtoken",
             )
         )
-        eng = build_engine("daqiao.db", cfg)
+        eng = build_engine(":memory:", cfg)
         self.assertIsInstance(eng.spotify_client, SpotifyWebClient)
 
     def test_cli_spotify_config_resolution(self):
@@ -288,7 +293,7 @@ class TestSpotifyIntegration(unittest.TestCase):
                 refresh_token="rtoken",
             )
         )
-        eng_real = build_engine("daqiao.db", cfg_real)
+        eng_real = build_engine(":memory:", cfg_real)
         self.assertIsInstance(eng_real.spotify_client, SpotifyWebClient)
 
         # Config without credentials -> UnconfiguredSpotifyClient
@@ -298,7 +303,7 @@ class TestSpotifyIntegration(unittest.TestCase):
                 client_secret="",
             )
         )
-        eng_unconf = build_engine("daqiao.db", cfg_unconf)
+        eng_unconf = build_engine(":memory:", cfg_unconf)
         self.assertIsInstance(eng_unconf.spotify_client, UnconfiguredSpotifyClient)
 
 
