@@ -139,6 +139,40 @@ class TestDaqiaoBrain(unittest.TestCase):
         self.assertEqual(custom_cfg.audio.device_hints, ["seeed", "custom_hat"])
         self.assertEqual(custom_cfg.gui.dimensions, "800,480")
 
+    def test_config_round_trip_preserves_audio_settings(self):
+        cfg = AppConfig()
+        cfg.audio.pulse_interval = 120
+        cfg.audio.preroll_frames = 7
+        cfg.audio.min_speech_frames = 4
+        cfg.audio.max_utterance_frames = 240
+        cfg.audio.hysteresis_ratio = 0.75
+        cfg.audio.preamble_ms = 450
+        cfg.audio.adaptive_noise = False
+
+        path = Path(self.tmp_dir.name) / "roundtrip.toml"
+        cfg.save(path)
+        loaded = AppConfig.from_file(path)
+
+        self.assertEqual(loaded.audio.pulse_interval, 120)
+        self.assertEqual(loaded.audio.preroll_frames, 7)
+        self.assertEqual(loaded.audio.min_speech_frames, 4)
+        self.assertEqual(loaded.audio.max_utterance_frames, 240)
+        self.assertEqual(loaded.audio.hysteresis_ratio, 0.75)
+        self.assertEqual(loaded.audio.preamble_ms, 450)
+        self.assertFalse(loaded.audio.adaptive_noise)
+
+    def test_config_save_escapes_special_characters(self):
+        cfg = AppConfig()
+        cfg.user.name = 'Alex "The Builder"\\o/'
+        cfg.wake.phrase = "hey daqiao\nnext line"
+
+        path = Path(self.tmp_dir.name) / "escaped.toml"
+        cfg.save(path)
+        loaded = AppConfig.from_file(path)
+
+        self.assertEqual(loaded.user.name, 'Alex "The Builder"\\o/')
+        self.assertEqual(loaded.wake.phrase, "hey daqiao\nnext line")
+
     def test_settings_storage(self):
         self.assertIsNone(self.db.get_setting("user_name"))
         self.db.set_setting("user_name", "test_user")
