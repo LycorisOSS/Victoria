@@ -13,6 +13,7 @@ Wants=sound.target
 Type=oneshot
 RemainAfterExit=yes
 ExecStart=/usr/local/bin/daqiao-audio-setup
+ExecStartPost=/bin/touch /run/daqiao-audio-ready
 StandardOutput=journal
 StandardError=journal
 

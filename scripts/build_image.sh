@@ -609,6 +609,10 @@ if [[ -f "${REPO_ROOT}/scripts/audio_setup.sh" ]]; then
     cp "${REPO_ROOT}/scripts/audio_setup.sh" "${ROOT_MNT}/usr/local/bin/daqiao-audio-setup"
     chmod 755 "${ROOT_MNT}/usr/local/bin/daqiao-audio-setup"
 fi
+if [[ -f "${REPO_ROOT}/scripts/audio_hotplug.sh" ]]; then
+    cp "${REPO_ROOT}/scripts/audio_hotplug.sh" "${ROOT_MNT}/usr/local/bin/daqiao-audio-hotplug"
+    chmod 755 "${ROOT_MNT}/usr/local/bin/daqiao-audio-hotplug"
+fi
 
 # 2. Brain codebase, GUI assets, and scripts
 mkdir -p "${ROOT_MNT}/opt/daqiao"
@@ -767,6 +771,7 @@ KERNEL=="card*", SUBSYSTEM=="drm", MODE="0660", GROUP="video"
 KERNEL=="renderD*", SUBSYSTEM=="drm", MODE="0660", GROUP="render"
 KERNEL=="tty[0-9]*", MODE="0660", GROUP="tty"
 SUBSYSTEM=="sound", MODE="0660", GROUP="audio"
+SUBSYSTEM=="sound", ACTION=="add|remove", KERNEL=="card[0-9]*", TEST=="/run/daqiao-audio-ready", TAG+="systemd", ENV{SYSTEMD_WANTS}+="daqiao-audio-hotplug.service"
 EOF
 
 # 4b. Inject and unpack bundled offline deb packages if available
@@ -957,6 +962,7 @@ systemctl restart systemd-timesyncd 2>/dev/null || true
 if [ -x "/usr/local/bin/daqiao-audio-setup" ]; then
     /usr/local/bin/daqiao-audio-setup --force || true
 fi
+touch /run/daqiao-audio-ready 2>/dev/null || true
 systemctl restart daqiao-daemon.service daqiao-brain.service librespot.service 2>/dev/null || true
 if [ -x "/usr/local/bin/daqiao-dump" ]; then
     /usr/local/bin/daqiao-dump 2>/dev/null || true

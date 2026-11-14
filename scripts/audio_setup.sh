@@ -3,22 +3,33 @@
 # SPDX-FileCopyrightText: LycorisOSS
 # SPDX-License-Identifier: Apache-2.0
 #
-# Generates /etc/asound.conf so every Daqiao process can share one USB
-# speakerphone: dmix for playback (speech, music, alerts) and dsnoop for
-# capture (wake word and STT) on the card the daemon selects.
+# Generates /etc/asound.conf so every Daqiao process can share the selected
+# audio hardware: dmix for playback and dsnoop for capture. Capture and
+# playback may live on different cards, for example a USB microphone plus the
+# onboard 3.5 mm output.
 #
-# The file is only written when a usable card is found. When no card is
-# present the previous profile is kept, so a missing microphone at boot does
-# not break audio for a later hot-plug.
-#
-# Usage: daqiao-audio-setup [--force]
+# Usage: daqiao-audio-setup [--force] [--hotplug]
 #
 
 set -u
 
 CONF_PATH="${DAQIAO_ASOUND_CONF:-/etc/asound.conf}"
-FORCE=0
-[[ "${1:-}" == "--force" ]] && FORCE=1
+CONFIG_PATH="${DAQIAO_CONFIG:-/etc/daqiao/daqiao.toml}"
+ASOUND_ROOT="${DAQIAO_ASOUND_ROOT:-/proc/asound}"
+CARDS_FILE="${DAQIAO_CARDS_FILE:-${ASOUND_ROOT}/cards}"
+HOTPLUG=0
+
+for arg in "$@"; do
+    case "$arg" in
+        --force) ;;
+        --hotplug) HOTPLUG=1 ;;
+        -h|--help)
+            echo "Usage: $0 [--force] [--hotplug]"
+            exit 0
+            ;;
+        *) echo "[WARN] Unknown argument: $arg" >&2 ;;
+    esac
+done
 
 HINTS=("usb-audio" "usb" "respeaker" "seeed" "jabra" "emeet" "luna")
 
@@ -30,78 +41,217 @@ warn() {
     echo "[WARN] $*" >&2
 }
 
+card_has() {
+    local card="$1" kind="$2"
+    case "$kind" in
+        p) [[ -d "${ASOUND_ROOT}/card${card}/pcm0p" ]] ;;
+        c) [[ -d "${ASOUND_ROOT}/card${card}/pcm0c" ]] ;;
+        b) card_has "$card" p && card_has "$card" c ;;
+        *) return 1 ;;
+    esac
+}
+
+card_from_line() {
+    local card rest
+    read -r card rest <<< "$1"
+    [[ "$card" =~ ^[0-9]+$ ]] && echo "$card"
+}
+
 detect_card() {
-    local hint line card
-    [[ -r /proc/asound/cards ]] || return 1
+    local require="$1" hint line card lower
+    [[ -r "$CARDS_FILE" ]] || return 1
 
     for hint in "${HINTS[@]}"; do
         while IFS= read -r line; do
-            if [[ "${line,,}" == *"$hint"* ]]; then
-                card="${line%% *}"
-                card="${card//[[:space:]]/}"
-                [[ "$card" =~ ^[0-9]+$ ]] && { echo "$card"; return 0; }
+            [[ "${line,,}" == *"$hint"* ]] || continue
+            card="$(card_from_line "$line")" || continue
+            if [[ -z "$require" ]] || card_has "$card" "$require"; then
+                echo "$card"
+                return 0
             fi
-        done < /proc/asound/cards
+        done < "$CARDS_FILE"
     done
 
     while IFS= read -r line; do
         [[ "$line" == *"["* ]] || continue
-        local lower="${line,,}"
+        lower="${line,,}"
         [[ "$lower" == *dummy* || "$lower" == *loopback* || "$lower" == *bcm2835* ]] && continue
-        card="${line%% *}"
-        card="${card//[[:space:]]/}"
-        [[ "$card" =~ ^[0-9]+$ ]] && { echo "$card"; return 0; }
-    done < /proc/asound/cards
+        card="$(card_from_line "$line")" || continue
+        if [[ -z "$require" ]] || card_has "$card" "$require"; then
+            echo "$card"
+            return 0
+        fi
+    done < "$CARDS_FILE"
+
+    if [[ "$require" == "p" ]]; then
+        while IFS= read -r line; do
+            [[ "$line" == *"["* && "${line,,}" == *bcm2835* ]] || continue
+            card="$(card_from_line "$line")" || continue
+            card_has "$card" p && { echo "$card"; return 0; }
+        done < "$CARDS_FILE"
+    fi
 
     return 1
 }
 
-detect_rate() {
-    local card="$1" params rate best=""
-    params="$(aplay -D "hw:${card},0" --dump-hw-params /dev/null 2>&1 </dev/null)" || true
-    rate="$(grep -m1 '^RATE:' <<< "$params" | sed 's/^RATE:[[:space:]]*//')"
-    for value in $rate; do
-        if [[ "$value" == "48000" ]]; then
-            echo 48000
-            return 0
-        fi
-        [[ -z "$best" && "$value" =~ ^[0-9]+$ ]] && best="$value"
+resolve_card() {
+    local dev="$1" spec card line number
+    case "$dev" in
+        plughw:* | hw:*)
+            spec="${dev#*:}"
+            card="${spec%%,*}"
+            [[ -z "$card" ]] && return 1
+            [[ "$card" =~ ^[0-9]+$ ]] && { echo "$card"; return 0; }
+            card="${card,,}"
+            while IFS= read -r line; do
+                [[ "${line,,}" == *"[${card}"* ]] || continue
+                number="$(card_from_line "$line")" || continue
+                echo "$number"
+                return 0
+            done < "$CARDS_FILE"
+            ;;
+    esac
+    return 1
+}
+
+read_device_setting() {
+    local key="$1"
+    [[ -r "$CONFIG_PATH" ]] || return 1
+    awk -v key="$key" '
+        /^[[:space:]]*\[/ {
+            in_audio = ($0 ~ /^[[:space:]]*\[audio\]/)
+            next
+        }
+        in_audio {
+            line = $0
+            sub(/#.*/, "", line)
+            if (line ~ "^[[:space:]]*" key "[[:space:]]*=") {
+                sub(/^[^=]*=[[:space:]]*/, "", line)
+                gsub(/^[[:space:]]+|[[:space:]]+$/, "", line)
+                gsub(/^"|"$/, "", line)
+                print line
+                exit
+            }
+        }
+    ' "$CONFIG_PATH"
+}
+
+detect_format() {
+    local card="$1" direction="$2" params rate_line ch_line
+    local value rate="" channels=""
+    if [[ "$direction" == "p" ]]; then
+        params="$(aplay -D "hw:${card},0" --dump-hw-params /dev/null 2>&1 </dev/null)" || true
+    else
+        params="$(arecord -D "hw:${card},0" --dump-hw-params /dev/null 2>&1 </dev/null)" || true
+    fi
+    rate_line="$(grep -m1 '^RATE:' <<< "$params" | sed 's/^RATE:[[:space:]]*//' | tr -d '[]')"
+    ch_line="$(grep -m1 '^CHANNELS:' <<< "$params" | sed 's/^CHANNELS:[[:space:]]*//' | tr -d '[]')"
+
+    for value in $rate_line; do
+        [[ "$value" == "48000" ]] && { rate=48000; break; }
+        [[ -z "$rate" && "$value" =~ ^[0-9]+$ ]] && rate="$value"
     done
-    echo "${best:-48000}"
+    for value in $ch_line; do
+        [[ "$value" == "2" ]] && { channels=2; break; }
+        [[ -z "$channels" && "$value" =~ ^[0-9]+$ ]] && channels="$value"
+    done
+
+    echo "${rate:-48000} ${channels:-2}"
 }
 
-card="$(detect_card)" || {
-    warn "No ALSA card found; keeping the existing audio profile."
-    exit 0
-}
+cap_setting="$(read_device_setting capture_device || true)"
+play_setting="$(read_device_setting playback_device || true)"
 
-if [[ -s "$CONF_PATH" && "$FORCE" -eq 0 ]] && grep -q "daqiao-audio-setup" "$CONF_PATH"; then
-    existing="$(sed -n 's/.*card \([0-9][0-9]*\).*/\1/p' "$CONF_PATH" | head -n1)"
-    if [[ "$existing" == "$card" ]]; then
-        log "Audio profile already targets card ${card}"
-        exit 0
+cap_card=""
+play_card=""
+
+case "$cap_setting" in
+    none | disabled) cap_card="none" ;;
+    "" | auto | default) ;;
+    *)
+        cap_card="$(resolve_card "$cap_setting" || true)"
+        if [[ -z "$cap_card" ]]; then
+            warn "Explicit capture device '${cap_setting}' is unavailable."
+            cap_card="none"
+        fi
+        ;;
+esac
+
+case "$play_setting" in
+    none | disabled) play_card="none" ;;
+    "" | auto | default) ;;
+    *)
+        play_card="$(resolve_card "$play_setting" || true)"
+        if [[ -z "$play_card" ]]; then
+            warn "Explicit playback device '${play_setting}' is unavailable."
+            play_card="none"
+        fi
+        ;;
+esac
+
+if [[ -z "$cap_card" && -z "$play_card" ]]; then
+    both="$(detect_card b || true)"
+    if [[ -n "$both" ]]; then
+        cap_card="$both"
+        play_card="$both"
     fi
 fi
 
-playback_rate="$(detect_rate "$card")"
-has_playback=0
-has_capture=0
-[[ -d "/proc/asound/card${card}/pcm0p" ]] && has_playback=1
-[[ -d "/proc/asound/card${card}/pcm0c" ]] && has_capture=1
+if [[ -z "$cap_card" ]]; then
+    if [[ -n "$play_card" && "$play_card" != "none" ]] && card_has "$play_card" c; then
+        cap_card="$play_card"
+    else
+        cap_card="$(detect_card c || true)"
+    fi
+fi
 
-if [[ "$has_playback" -eq 0 && "$has_capture" -eq 0 ]]; then
-    warn "Card ${card} exposes no PCM devices; keeping the existing audio profile."
+if [[ -z "$play_card" ]]; then
+    if [[ -n "$cap_card" && "$cap_card" != "none" ]] && card_has "$cap_card" p; then
+        play_card="$cap_card"
+    else
+        play_card="$(detect_card p || true)"
+    fi
+fi
+
+[[ "$cap_card" == "none" ]] && cap_card=""
+[[ "$play_card" == "none" ]] && play_card=""
+
+if [[ -z "$cap_card" && -z "$play_card" ]]; then
+    if [[ "$HOTPLUG" -eq 1 && -f "$CONF_PATH" ]] &&
+        grep -q "Generated by daqiao-audio-setup" "$CONF_PATH"; then
+        rm -f "$CONF_PATH"
+        log "No audio card found; removed the generated profile."
+    else
+        warn "No audio card found; keeping the existing audio profile."
+    fi
     exit 0
+fi
+
+play_rate=48000
+play_channels=2
+cap_rate=48000
+cap_channels=2
+
+if [[ -n "$play_card" ]]; then
+    read -r play_rate play_channels <<< "$(detect_format "$play_card" p)"
+fi
+if [[ -n "$cap_card" ]]; then
+    read -r cap_rate cap_channels <<< "$(detect_format "$cap_card" c)"
 fi
 
 tmp_conf="$(mktemp "${TMPDIR:-/tmp}/daqiao-asound.XXXXXX")"
 {
-    echo "# Generated by daqiao-audio-setup; card ${card}."
+    echo "# Generated by daqiao-audio-setup."
     echo "# Do not edit by hand: the service rewrites this file on boot."
+    [[ -n "$play_card" ]] && echo "# playback card ${play_card}"
+    [[ -n "$cap_card" ]] && echo "# capture card ${cap_card}"
 } > "$tmp_conf"
 
-if [[ "$has_playback" -eq 1 ]]; then
+if [[ -n "$play_card" ]]; then
+    bindings="        0 0"
+    [[ "$play_channels" -ge 2 ]] && bindings+=$'\n'"        1 1"
     cat >> "$tmp_conf" << EOF
+
 pcm.daqiao_playback {
     type plug
     slave.pcm "daqiao_dmix"
@@ -112,21 +262,22 @@ pcm.daqiao_dmix {
     ipc_key 1024
     ipc_perm 0666
     slave {
-        pcm "hw:${card},0"
-        rate ${playback_rate}
-        channels 2
+        pcm "hw:${play_card},0"
+        rate ${play_rate}
+        channels ${play_channels}
         period_size 1024
         buffer_size 8192
     }
     bindings {
-        0 0
-        1 1
+${bindings}
     }
 }
 EOF
 fi
 
-if [[ "$has_capture" -eq 1 ]]; then
+if [[ -n "$cap_card" ]]; then
+    bindings="        0 0"
+    [[ "$cap_channels" -ge 2 ]] && bindings+=$'\n'"        1 1"
     cat >> "$tmp_conf" << EOF
 
 pcm.daqiao_capture {
@@ -139,15 +290,14 @@ pcm.daqiao_dsnoop {
     ipc_key 2048
     ipc_perm 0666
     slave {
-        pcm "hw:${card},0"
-        rate ${playback_rate}
-        channels 2
+        pcm "hw:${cap_card},0"
+        rate ${cap_rate}
+        channels ${cap_channels}
         period_size 512
         buffer_size 4096
     }
     bindings {
-        0 0
-        1 1
+${bindings}
     }
 }
 EOF
@@ -157,16 +307,16 @@ fi
     echo ""
     echo "pcm.!default {"
     echo "    type asym"
-    [[ "$has_playback" -eq 1 ]] && echo "    playback.pcm \"daqiao_playback\""
-    [[ "$has_capture" -eq 1 ]] && echo "    capture.pcm \"daqiao_capture\""
+    [[ -n "$play_card" ]] && echo "    playback.pcm \"daqiao_playback\""
+    [[ -n "$cap_card" ]] && echo "    capture.pcm \"daqiao_capture\""
     echo "}"
     echo ""
     echo "ctl.!default {"
     echo "    type hw"
-    echo "    card ${card}"
+    echo "    card ${play_card:-$cap_card}"
     echo "}"
 } >> "$tmp_conf"
 
 install -m 644 "$tmp_conf" "$CONF_PATH"
 rm -f "$tmp_conf"
-log "Audio profile written for card ${card} at ${CONF_PATH} (rate ${playback_rate} Hz)"
+log "Audio profile written: playback card ${play_card:-none}, capture card ${cap_card:-none}."
