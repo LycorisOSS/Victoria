@@ -247,6 +247,11 @@ jobs:
             sudo chown "$(id -u):$(id -g)" dist/daqiao-debs-arm64.tar.xz
           fi
 
+      - name: Prepare release image assets
+        run: |
+          ./scripts/split_release_image.sh dist/daqiao-pi4b-arm64.img.xz
+          ls -lh dist
+
       - name: Publish to GitHub release
         uses: softprops/action-gh-release@v2
         with:
