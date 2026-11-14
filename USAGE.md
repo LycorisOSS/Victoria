@@ -407,3 +407,15 @@ sudo ./scripts/build_image.sh \
 The image installs the offline wheels into `/opt/daqiao/venv` on first boot, so
 the device speaks, listens and answers without network access. The full list of
 flags is in `scripts/build_image.sh --help`.
+
+GitHub caps each release asset at 2 GiB, so the release workflow splits larger
+images with `scripts/split_release_image.sh` into numbered parts and uploads a
+README beside them. Rejoin and verify before flashing:
+
+```bash
+cat daqiao-pi4b-arm64.img.xz.[0-9][0-9][0-9] > daqiao-pi4b-arm64.img.xz
+sha256sum -c daqiao-pi4b-arm64.img.xz.sha256
+xz -dc daqiao-pi4b-arm64.img.xz | sudo dd of=/dev/sdX bs=4M status=progress
+```
+
+The checksum covers the joined image, not the individual parts.
