@@ -67,6 +67,7 @@ fi
 
 fetch() {
     local url="$1" dest="$2" sha="${3:-}"
+    mkdir -p "$(dirname "$dest")"
     if [[ -n "$sha" && -f "$dest" ]] &&
         echo "${sha}  ${dest}" | sha256sum -c --status -; then
         return 0

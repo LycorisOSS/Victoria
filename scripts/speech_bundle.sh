@@ -26,10 +26,11 @@ WHISPER="${HF}/Systran/faster-whisper-tiny/resolve/main"
 LIBRESPOT_DEB="https://github.com/dtcooper/raspotify/releases/download/0.48.4/raspotify_0.48.4.librespot.v0.8.0-99b6088_arm64.deb"
 LIBRESPOT_SHA="4d272678f475ad18961563951b6c36e5395c8a85b8d5607d1e3e9f94671108e2"
 
-mkdir -p "$WHEEL_DIR" "$MODEL_DIR/piper" "$BIN_DIR"
+mkdir -p "$WHEEL_DIR" "$MODEL_DIR/piper" "$MODEL_DIR/faster-whisper-tiny" "$BIN_DIR"
 
 fetch() {
     local url="$1" dest="$2" sha="$3"
+    mkdir -p "$(dirname "$dest")"
     if [[ -f "$dest" ]] && echo "${sha}  ${dest}" | sha256sum -c --status -; then
         return 0
     fi
