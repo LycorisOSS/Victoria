@@ -321,22 +321,39 @@ Daqiao supports generic USB audio devices, conference speakerphones (eMeet Luna,
    ```
 3. Set `capture_device = "auto"` and `playback_device = "auto"` in `daqiao.toml`. The daemon inspects `/proc/asound/cards` against priority hints (`device_hints = ["usb-audio", "usb", "respeaker", "seeed", "jabra", "emeet", "luna"]`) and binds the matching card as `plughw:<card>,0`. `plughw` lets ALSA resample and remix, so devices that only run at 48 kHz stereo (most USB speakerphones, including the eMeet Luna) work with the daemon's 16 kHz mono pipeline without extra configuration.
 
-`docs/asound.example.conf` is a hand-written reference for split setups (USB
-microphone plus 3.5 mm playback). The appliance does not use it: on boot,
-`daqiao-audio.service` runs `daqiao-audio-setup`, which detects the card, asks
-ALSA for its native rate and writes `/etc/asound.conf` with a `dmix` playback
-path and a `dsnoop` capture path on that card. Every daemon, brain and
-librespot process then shares the device as `default`, so speech and music can
-play at the same time without a busy device. Run it manually after changing
-hardware:
+`daqiao-audio-setup` runs at boot and writes `/etc/asound.conf` with a `dmix`
+playback path and a `dsnoop` capture path. Every daemon, brain and librespot
+process then shares the device as `default`, so speech and music can play at
+the same time without a busy device. Auto mode prefers a single card with both
+capture and playback (the USB speakerphone case); if none exists it pairs the
+best capture card with the best playback card.
+
+Split hardware is configured explicitly in `daqiao.toml`:
+
+```toml
+[audio]
+capture_device = "plughw:1,0"   # USB microphone
+playback_device = "plughw:0,0"  # onboard 3.5 mm jack
+```
+
+Card names work too (`plughw:Luna,0`). The Pi 4B's 3.5 mm jack is output-only,
+so a 3.5 mm headset needs a USB adapter that exposes microphone capture; a
+separate USB microphone is the simpler option. `docs/asound.example.conf` is a
+hand-written reference for the same routing.
+
+The image also watches for sound-card add/remove events. After boot, a udev
+rule starts `daqiao-audio-hotplug.service`, which reruns the setup and
+restarts `daqiao-daemon` and `librespot`; the brain and GUI reconnect on their
+own. To force a re-detect manually:
 
 ```bash
 sudo daqiao-audio-setup --force
 sudo systemctl restart daqiao-daemon daqiao-brain librespot
 ```
 
-When no card is found the script keeps the existing profile and exits cleanly,
-so a missing microphone at boot does not break audio after a hot-plug.
+At boot the script keeps the existing profile when no card is present; during
+a hot-plug removal it deletes the generated profile so ALSA falls back to the
+onboard output.
 
 ## 12. Performance Benchmarking
 
@@ -360,7 +377,8 @@ profile, `daqiao-daemon.service` opens the microphone and speaker,
 paints the framebuffer. `librespot.service` joins once ALSA is ready.
 `daqiao-llm.service` is enabled by the image builder when the LLM bundle is
 present and stays on 127.0.0.1:11434. If you deploy the bundle outside the
-image, enable that unit manually.
+image, enable that unit manually. `daqiao-audio-hotplug.service` is started by
+a udev rule when a sound card appears or disappears; do not enable it directly.
 
 Check the speech stack after boot:
 

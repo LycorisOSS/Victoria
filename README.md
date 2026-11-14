@@ -19,6 +19,7 @@ and answers without network access.
 - Local OpenAI-compatible models (Ollama or llama.cpp) for offline answers
 - Home Assistant devices with live state, toggling and light brightness
 - Spotify playback control plus a local Connect receiver
+- Automatic USB audio hot-plug and split microphone/playback routing
 - Timers and alarms that survive restarts
 - First-run Setup wizard for Wi-Fi, provider keys and language
 
