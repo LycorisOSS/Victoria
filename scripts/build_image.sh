@@ -964,6 +964,22 @@ cat << 'EOF' > "$FIRSTBOOT_SCRIPT"
 #!/usr/bin/env bash
 set +e
 echo "[INFO] Running Daqiao first-boot initialization..."
+# Bring the radio up before the offline package work below, which takes minutes
+# on a Pi 4 and used to hold Wi-Fi back until it finished.
+rfkill unblock wifi 2>/dev/null || true
+rfkill unblock all 2>/dev/null || true
+if command -v nmcli 1>/dev/null 2>&1; then
+    nmcli radio wifi on 2>/dev/null || true
+    nmcli connection reload 2>/dev/null || true
+    for _ in {1..8}; do
+        if nmcli -t -f STATE g 2>/dev/null | grep -q "^connected"; then
+            echo "[INFO] Network connection established."
+            break
+        fi
+        nmcli connection up preconfigured 2>/dev/null || true
+        sleep 2
+    done
+fi
 if [ ! -d "/opt/daqiao/venv" ]; then
     if python3 -m venv /opt/daqiao/venv 2>/dev/null; then
         /opt/daqiao/venv/bin/pip install --upgrade pip 2>/dev/null || true
@@ -991,21 +1007,6 @@ if ls /opt/daqiao/packages/*.deb 1> /dev/null 2>&1; then
     echo "[INFO] Installing bundled offline deb packages..."
     dpkg -i --force-depends /opt/daqiao/packages/*.deb 2>/dev/null || true
     ldconfig 2>/dev/null || true
-fi
-# Unblock Wi-Fi radio and activate network connection with retry loop
-rfkill unblock wifi 2>/dev/null || true
-rfkill unblock all 2>/dev/null || true
-if command -v nmcli 1>/dev/null 2>&1; then
-    nmcli radio wifi on 2>/dev/null || true
-    nmcli connection reload 2>/dev/null || true
-    for _ in {1..8}; do
-        if nmcli -t -f STATE g 2>/dev/null | grep -q "^connected"; then
-            echo "[INFO] Network connection established."
-            break
-        fi
-        nmcli connection up preconfigured 2>/dev/null || true
-        sleep 2
-    done
 fi
 
 if ! ldconfig -p 2>/dev/null | grep -q "libEGL.so.1"; then
@@ -1079,6 +1080,13 @@ fi
 # Set timezone (default Asia/Ho_Chi_Minh)
 echo "Asia/Ho_Chi_Minh" > "${ROOT_MNT}/etc/timezone"
 ln -sf /usr/share/zoneinfo/Asia/Ho_Chi_Minh "${ROOT_MNT}/etc/localtime"
+
+# NetworkManager ignores the country= line in wpa_supplicant.conf, and an
+# unset regdomain limits scanning to a narrow channel set, which slows the
+# first association. Set it on the kernel command line instead.
+if [[ -f "${BOOT_MNT}/cmdline.txt" ]] && ! grep -q "ieee80211_regdom" "${BOOT_MNT}/cmdline.txt"; then
+    sed -i "1s|\$| cfg80211.ieee80211_regdom=${WIFI_COUNTRY:-VN}|" "${BOOT_MNT}/cmdline.txt"
+fi
 
 # NetworkManager & wpa_supplicant Wi-Fi configuration (Bookworm / Trixie)
 if [[ -n "$WIFI_SSID" ]]; then
