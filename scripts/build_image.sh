@@ -291,8 +291,11 @@ if [[ -n "$FLUTTER_PI_BIN" && -f "$FLUTTER_PI_BIN" ]]; then
 fi
 
 # Fallback discovery for flutter engine binaries (libflutter_engine.so and icudtl.dat)
-FLUTTER_VERSION=""
-if command -v flutter >/dev/null 2>&1; then
+FLUTTER_VERSION="${DAQIAO_FLUTTER_VERSION:-}"
+if [[ -z "$FLUTTER_VERSION" && -n "${FLUTTER_ROOT:-}" && -f "${FLUTTER_ROOT}/version" ]]; then
+    FLUTTER_VERSION="$(tr -d '[:space:]' < "${FLUTTER_ROOT}/version")"
+fi
+if [[ -z "$FLUTTER_VERSION" ]] && command -v flutter >/dev/null 2>&1; then
     FLUTTER_VERSION="$(flutter --version 2>/dev/null | head -n 1 | awk '{print $2}')"
 fi
 CACHED_ENGINE_DIR="${CACHE_DIR}/flutter-engine-aarch64"

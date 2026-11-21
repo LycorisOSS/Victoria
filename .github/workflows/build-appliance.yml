@@ -201,6 +201,8 @@ jobs:
         run: |
           mkdir -p dist
           export DAQIAO_CACHE_DIR="${HOME}/.cache/daqiao-build"
+          export DAQIAO_FLUTTER_VERSION="$(flutter --version --machine 2>/dev/null | python3 -c 'import json, sys; print(json.load(sys.stdin).get("frameworkVersion", ""))')"
+          rm -rf "${DAQIAO_CACHE_DIR}/flutter-engine-aarch64"
           BUILD_ARGS=(
             --image "${{ inputs.image_url || 'https://downloads.raspberrypi.com/raspios_lite_arm64_latest' }}"
             --daemon-bin target/aarch64-unknown-linux-gnu/release/daqiao-daemon
@@ -239,7 +241,7 @@ jobs:
             BUILD_ARGS+=(--ssh-key /tmp/workflow_ssh_key.pub)
           fi
 
-          sudo --preserve-env=DAQIAO_CACHE_DIR ./scripts/build_image.sh "${BUILD_ARGS[@]}"
+          sudo --preserve-env=DAQIAO_CACHE_DIR,DAQIAO_FLUTTER_VERSION ./scripts/build_image.sh "${BUILD_ARGS[@]}"
 
           if compgen -G "${DAQIAO_CACHE_DIR}/debs/*.deb" > /dev/null; then
             echo "[INFO] Packaging ARM64 deb bundle into dist/daqiao-debs-arm64.tar.xz..."
