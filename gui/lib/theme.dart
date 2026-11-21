@@ -28,6 +28,13 @@ class DaqiaoTheme {
   }) {
     return TextStyle(
       fontFamily: 'GoogleSansFlex',
+      // Google Sans Flex has no CJK glyphs; name the bundled Noto CJK
+      // families so Japanese and Chinese render instead of tofu boxes.
+      fontFamilyFallback: const [
+        'Noto Sans CJK JP',
+        'Noto Sans CJK SC',
+        'Noto Sans CJK',
+      ],
       fontSize: size,
       height: lineHeight / size,
       letterSpacing: tracking,
