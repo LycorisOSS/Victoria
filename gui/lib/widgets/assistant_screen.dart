@@ -4,6 +4,7 @@
 //
 
 import 'dart:async';
+import 'dart:io';
 import 'dart:math' as math;
 import 'dart:ui' as ui;
 
@@ -45,6 +46,9 @@ class _AssistantScreenState extends State<AssistantScreen> {
   bool _enableFroggy = true;
   bool _dimmed = false;
   bool _blanked = false;
+  // Simulation and debug hotkeys stay off on a shipped appliance; pass
+  // DAQIAO_DEBUG_KEYS=1 to flutter-pi to get the development bindings back.
+  final bool _debugKeys = Platform.environment['DAQIAO_DEBUG_KEYS'] == '1';
 
   Timer? _dimTimer;
   Timer? _blankTimer;
@@ -211,6 +215,10 @@ class _AssistantScreenState extends State<AssistantScreen> {
 
   void _handleShortcut(KeyEvent event) {
     if (event is! KeyDownEvent) return;
+    // A focused text field owns the keyboard; otherwise typing "2" in a Wi-Fi
+    // password would drive the assistant.
+    if (!_shortcutFocus.hasPrimaryFocus) return;
+    if (!_debugKeys) return;
 
     if (event.logicalKey == LogicalKeyboardKey.digit1) {
       _simulate(AssistantState.idle);
@@ -344,7 +352,7 @@ class _AssistantScreenState extends State<AssistantScreen> {
                           ),
                         ),
                         _buildTopBar(scheme),
-                        if (_showDebugPanel)
+                        if (_showDebugPanel && _debugKeys)
                           Positioned(
                             bottom: 24,
                             left: 24,
