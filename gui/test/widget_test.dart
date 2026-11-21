@@ -76,10 +76,15 @@ void main() {
     await tester.pump(const Duration(milliseconds: 100));
     expect(find.text('Media'), findsOneWidget);
 
-    // Finish wizard and acknowledge the brain save response
-    await tester.tap(find.text('Apply & Save'));
+    // Save, then the finish screen completes the wizard
+    await tester.tap(find.text('Next'));
     await tester.pump(const Duration(milliseconds: 100));
     daemonService.responses.add({'success': true, 'message': 'saved'});
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(find.text('Setup finished. Enjoy!'), findsOneWidget);
+    expect(finished, isFalse);
+
+    await tester.tap(find.text('Finish'));
     await tester.pump(const Duration(milliseconds: 100));
     expect(finished, isTrue);
     expect(daemonService.userName, 'custom_name');

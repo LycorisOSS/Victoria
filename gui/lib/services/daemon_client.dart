@@ -153,6 +153,12 @@ class DaemonService {
     }
   }
 
+  void importDocuments() {
+    if (_socket != null && _isConnected) {
+      _socket!.writeln(jsonEncode({'type': 'documents_import'}));
+    }
+  }
+
   void startOAuth(String provider) {
     if (_socket != null && _isConnected) {
       final cmd = jsonEncode({
