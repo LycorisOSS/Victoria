@@ -15,7 +15,7 @@ Group=daqiao
 WorkingDirectory=/opt/daqiao
 Environment=HOME=/home/daqiao
 Environment=LD_LIBRARY_PATH=/opt/daqiao/llm/lib
-ExecStart=/opt/daqiao/llm/bin/llama-server -m /opt/daqiao/models/llm/qwen2.5-1.5b-instruct-q4_k_m.gguf --alias qwen2.5:1.5b --host 127.0.0.1 --port 11434 --ctx-size 2048 --threads 2 --n-predict 128
+ExecStart=/opt/daqiao/llm/bin/llama-server -m /opt/daqiao/models/llm/qwen2.5-1.5b-instruct-q4_k_m.gguf --alias qwen2.5:1.5b --host 127.0.0.1 --port 11434 --ctx-size 4096 --threads 2 --n-predict 512
 Nice=5
 Restart=always
 RestartSec=5
