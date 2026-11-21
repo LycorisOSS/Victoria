@@ -252,6 +252,13 @@ class TestSpotifyIntegration(unittest.TestCase):
         self.assertIsNone(parse_callback_url(""))
         self.assertIsNone(parse_callback_url("http://localhost:8888/callback"))
 
+    def test_client_credentials_only_is_not_configured(self):
+        # Client credentials yield a userless token; player endpoints reject it.
+        client = SpotifyWebClient(client_id="test_id", client_secret="test_sec")
+        self.assertFalse(client.is_configured)
+        self.assertFalse(client.play("jazz"))
+        self.assertFalse(client._ensure_access_token())
+
     def test_refresh_without_secret_uses_client_id_field(self):
         client = SpotifyWebClient(client_id="test_id", refresh_token="rt")
         captured = {}
