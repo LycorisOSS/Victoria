@@ -641,6 +641,14 @@ if [[ -f "${REPO_ROOT}/scripts/audio_hotplug.sh" ]]; then
     cp "${REPO_ROOT}/scripts/audio_hotplug.sh" "${ROOT_MNT}/usr/local/bin/daqiao-audio-hotplug"
     chmod 755 "${ROOT_MNT}/usr/local/bin/daqiao-audio-hotplug"
 fi
+if [[ -f "${REPO_ROOT}/scripts/usb_mount.sh" ]]; then
+    cp "${REPO_ROOT}/scripts/usb_mount.sh" "${ROOT_MNT}/usr/local/bin/daqiao-usb-mount"
+    chmod 755 "${ROOT_MNT}/usr/local/bin/daqiao-usb-mount"
+fi
+mkdir -p "${ROOT_MNT}/run/daqiao/usb"
+mkdir -p "${ROOT_MNT}/etc/systemd/system/multi-user.target.wants"
+ln -sf /etc/systemd/system/daqiao-usb-mount.service \
+    "${ROOT_MNT}/etc/systemd/system/multi-user.target.wants/daqiao-usb-mount.service"
 
 # 2. Brain codebase, GUI assets, and scripts
 mkdir -p "${ROOT_MNT}/opt/daqiao"
@@ -806,6 +814,7 @@ KERNEL=="renderD*", SUBSYSTEM=="drm", MODE="0660", GROUP="render"
 KERNEL=="tty[0-9]*", MODE="0660", GROUP="tty"
 SUBSYSTEM=="sound", MODE="0660", GROUP="audio"
 SUBSYSTEM=="sound", ACTION=="add|remove", KERNEL=="card[0-9]*", TEST=="/run/daqiao-audio-ready", TAG+="systemd", ENV{SYSTEMD_WANTS}+="daqiao-audio-hotplug.service"
+SUBSYSTEM=="block", ACTION=="add|remove", ENV{ID_BUS}=="usb", ENV{DEVTYPE}=="partition", RUN+="/usr/local/bin/daqiao-usb-mount --request"
 EOF
 
 # 4b. Inject and unpack bundled offline deb packages if available
@@ -883,6 +892,7 @@ if [[ "$can_run_arm64" == "true" ]]; then
         fonts-noto-cjk \
         alsa-utils \
         usbutils \
+        poppler-utils \
         rfkill \
         network-manager \
         python3-requests \
