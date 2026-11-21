@@ -27,6 +27,8 @@ and answers without network access.
 
 - Assets are Google's, reused under fair use. Not affiliated with Google.
 - The optional Qwen2.5 model is distributed under Apache-2.0; llama.cpp is MIT.
+- [Hemma](https://github.com/willsanderson/Hemma) by Will (@willsanderson),
+  GPL-3.0, for the home dashboard design.
 - @R0rt1z2 for [Froggy](https://github.com/R0rt1z2/Froggy)
 
 ## Usage
