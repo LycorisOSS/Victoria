@@ -102,16 +102,6 @@ class _AssistantScreenState extends State<AssistantScreen> {
         }
       });
 
-      if (event.state == AssistantState.listening ||
-          event.state == AssistantState.speaking) {
-        if (_currentPage != 0 && _pageController.hasClients) {
-          _pageController.animateToPage(
-            0,
-            duration: const Duration(milliseconds: 300),
-            curve: Curves.easeOutCubic,
-          );
-        }
-      }
     });
 
     _languageSubscription = widget.daemonService.languageEvents.listen((_) {
@@ -178,6 +168,11 @@ class _AssistantScreenState extends State<AssistantScreen> {
         curve: Curves.easeOutCubic,
       );
     }
+  }
+
+  void _toggleFroggy() {
+    setState(() => _enableFroggy = !_enableFroggy);
+    if (_enableFroggy) _goToPage(0);
   }
 
   Future<void> _openTimerSheet() {
@@ -249,7 +244,7 @@ class _AssistantScreenState extends State<AssistantScreen> {
         event.logicalKey == LogicalKeyboardKey.keyW) {
       setState(() => _showSetupWizard = !_showSetupWizard);
     } else if (event.logicalKey == LogicalKeyboardKey.keyF) {
-      setState(() => _enableFroggy = !_enableFroggy);
+      _toggleFroggy();
     } else if (event.logicalKey == LogicalKeyboardKey.keyM) {
       widget.daemonService.togglePlayback();
     } else if (event.logicalKey == LogicalKeyboardKey.keyD) {
@@ -288,7 +283,7 @@ class _AssistantScreenState extends State<AssistantScreen> {
         behavior: HitTestBehavior.opaque,
         onPointerDown: (_) => _registerActivity(wake: true),
         child: Scaffold(
-          backgroundColor: Colors.black,
+          backgroundColor: theme.colorScheme.surfaceContainerLowest,
           body: Stack(
             children: [
               Positioned.fill(
@@ -395,6 +390,7 @@ class _AssistantScreenState extends State<AssistantScreen> {
   }
 
   Widget _buildTopBar(ColorScheme scheme) {
+    final showLabels = MediaQuery.sizeOf(context).width >= 620;
     final rightActions = Row(
       mainAxisSize: MainAxisSize.min,
       children: [
@@ -404,7 +400,7 @@ class _AssistantScreenState extends State<AssistantScreen> {
           icon: _enableFroggy ? Icons.park : Icons.park_outlined,
           tooltip: 'Toggle ambient scene (F)',
           color: _enableFroggy ? DaqiaoTheme.googleGreen : null,
-          onPressed: () => setState(() => _enableFroggy = !_enableFroggy),
+          onPressed: _toggleFroggy,
         ),
         const SizedBox(width: 4),
         _topIconButton(
@@ -431,9 +427,26 @@ class _AssistantScreenState extends State<AssistantScreen> {
                 child: _ConnectionPill(daemonService: widget.daemonService),
               ),
               if (!_showSetupWizard)
-                _PageSwitcher(
-                  currentPage: _currentPage,
-                  onSelected: _goToPage,
+                SegmentedButton<int>(
+                  segments: [
+                    ButtonSegment(
+                      value: 0,
+                      icon: const Icon(Icons.mic_none_rounded, size: 18),
+                      label: showLabels ? const Text('Assistant') : null,
+                    ),
+                    ButtonSegment(
+                      value: 1,
+                      icon: const Icon(Icons.home_outlined, size: 18),
+                      label: showLabels ? const Text('Home') : null,
+                    ),
+                  ],
+                  selected: {_currentPage},
+                  onSelectionChanged: (selected) => _goToPage(selected.first),
+                  showSelectedIcon: false,
+                  style: const ButtonStyle(
+                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                    visualDensity: VisualDensity.compact,
+                  ),
                 ),
               Align(
                 alignment: Alignment.centerRight,
@@ -447,11 +460,12 @@ class _AssistantScreenState extends State<AssistantScreen> {
   }
 
   Widget _languageButton() {
+    final scheme = Theme.of(context).colorScheme;
     return TextButton(
       onPressed: _toggleLanguage,
       style: TextButton.styleFrom(
-        foregroundColor: Colors.white,
-        backgroundColor: Colors.black.withValues(alpha: 0.28),
+        foregroundColor: scheme.onSurfaceVariant,
+        backgroundColor: scheme.surfaceContainerHigh,
         minimumSize: const Size(40, 40),
         padding: const EdgeInsets.symmetric(horizontal: 10),
         tapTargetSize: MaterialTapTargetSize.shrinkWrap,
@@ -474,14 +488,15 @@ class _AssistantScreenState extends State<AssistantScreen> {
     required VoidCallback onPressed,
     Color? color,
   }) {
+    final scheme = Theme.of(context).colorScheme;
     return IconButton(
       onPressed: onPressed,
       tooltip: tooltip,
       iconSize: 20,
       visualDensity: VisualDensity.compact,
       style: IconButton.styleFrom(
-        backgroundColor: Colors.black.withValues(alpha: 0.28),
-        foregroundColor: color ?? Colors.white.withValues(alpha: 0.8),
+        backgroundColor: scheme.surfaceContainerHigh,
+        foregroundColor: color ?? scheme.onSurfaceVariant,
         minimumSize: const Size(40, 40),
         padding: EdgeInsets.zero,
         tapTargetSize: MaterialTapTargetSize.shrinkWrap,
@@ -524,12 +539,13 @@ class _AssistantScreenState extends State<AssistantScreen> {
     );
 
     if (!_enableFroggy) {
+      final scheme = Theme.of(context).colorScheme;
       return DecoratedBox(
-        decoration: const BoxDecoration(
+        decoration: BoxDecoration(
           gradient: LinearGradient(
             begin: Alignment.topLeft,
             end: Alignment.bottomRight,
-            colors: [Color(0xFF14171C), Color(0xFF050608)],
+            colors: [scheme.surfaceContainerLow, scheme.surfaceContainerLowest],
           ),
         ),
         child: Center(child: content),
@@ -831,10 +847,7 @@ class _AssistantScreenState extends State<AssistantScreen> {
                 'Setup (8)',
                 () => setState(() => _showSetupWizard = !_showSetupWizard),
               ),
-              _debugBtn(
-                'Ambient (F)',
-                () => setState(() => _enableFroggy = !_enableFroggy),
-              ),
+              _debugBtn('Ambient (F)', _toggleFroggy),
               _debugBtn(
                 'Music (M)',
                 () => widget.daemonService.togglePlayback(),
@@ -870,19 +883,22 @@ class _GlassPill extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
     final pill = Container(
       constraints: const BoxConstraints(maxWidth: 560),
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
       decoration: BoxDecoration(
-        color: Colors.black.withValues(alpha: 0.45),
+        color: scheme.surfaceContainerHigh.withValues(alpha: 0.92),
         borderRadius: BorderRadius.circular(24),
-        border: Border.all(color: Colors.white.withValues(alpha: 0.12)),
+        border: Border.all(
+          color: scheme.outlineVariant.withValues(alpha: 0.5),
+        ),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
           if (icon != null) ...[
-            Icon(icon, size: 14, color: iconColor ?? Colors.white70),
+            Icon(icon, size: 14, color: iconColor ?? scheme.onSurfaceVariant),
             const SizedBox(width: 6),
           ],
           Flexible(child: child),
@@ -1368,101 +1384,6 @@ class _ConnectionPill extends StatelessWidget {
           ),
         );
       },
-    );
-  }
-}
-
-class _PageSwitcher extends StatelessWidget {
-  final int currentPage;
-  final ValueChanged<int> onSelected;
-
-  const _PageSwitcher({
-    required this.currentPage,
-    required this.onSelected,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    final showLabels = MediaQuery.sizeOf(context).width >= 620;
-
-    return Container(
-      padding: const EdgeInsets.all(4),
-      decoration: BoxDecoration(
-        color: Colors.black.withValues(alpha: 0.32),
-        borderRadius: BorderRadius.circular(999),
-        border: Border.all(color: Colors.white.withValues(alpha: 0.1)),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          _segment(
-            scheme,
-            index: 0,
-            icon: Icons.mic_none_rounded,
-            label: 'Assistant',
-            showLabel: showLabels,
-          ),
-          const SizedBox(width: 2),
-          _segment(
-            scheme,
-            index: 1,
-            icon: Icons.home_outlined,
-            label: 'Home',
-            showLabel: showLabels,
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _segment(
-    ColorScheme scheme, {
-    required int index,
-    required IconData icon,
-    required String label,
-    required bool showLabel,
-  }) {
-    final selected = currentPage == index;
-    final foreground = selected
-        ? scheme.onPrimaryContainer
-        : Colors.white.withValues(alpha: 0.7);
-
-    return Semantics(
-      button: true,
-      selected: selected,
-      label: label,
-      child: InkWell(
-        onTap: () => onSelected(index),
-        customBorder: const StadiumBorder(),
-        child: AnimatedContainer(
-          duration: const Duration(milliseconds: 200),
-          curve: Curves.easeOutCubic,
-          padding: EdgeInsets.symmetric(
-              horizontal: showLabel ? 12 : 10, vertical: 7),
-          decoration: BoxDecoration(
-            color: selected ? scheme.primaryContainer : Colors.transparent,
-            borderRadius: BorderRadius.circular(999),
-          ),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(icon, size: 16, color: foreground),
-              if (showLabel) ...[
-                const SizedBox(width: 6),
-                Text(
-                  label,
-                  style: TextStyle(
-                    color: foreground,
-                    fontSize: 11,
-                    fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
-                  ),
-                ),
-              ],
-            ],
-          ),
-        ),
-      ),
     );
   }
 }
