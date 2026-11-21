@@ -157,8 +157,35 @@ class AssistantDB:
 
                 CREATE INDEX IF NOT EXISTS idx_smarthome_events_time
                 ON smarthome_events(created_at DESC);
+
+                CREATE TABLE IF NOT EXISTS documents (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    source_path TEXT NOT NULL,
+                    title TEXT NOT NULL,
+                    page_count INTEGER DEFAULT 0,
+                    created_at REAL NOT NULL
+                );
+
+                CREATE TABLE IF NOT EXISTS document_chunks (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    document_id INTEGER NOT NULL,
+                    chunk_index INTEGER NOT NULL,
+                    content TEXT NOT NULL,
+                    page INTEGER DEFAULT 0,
+                    FOREIGN KEY(document_id) REFERENCES documents(id) ON DELETE CASCADE
+                );
+
+                CREATE INDEX IF NOT EXISTS idx_document_chunks_doc
+                ON document_chunks(document_id, chunk_index);
                 """
             )
+            try:
+                conn.execute(
+                    "CREATE VIRTUAL TABLE IF NOT EXISTS document_chunks_fts "
+                    "USING fts5(content, tokenize='unicode61 remove_diacritics 2')"
+                )
+            except sqlite3.OperationalError:
+                pass
 
         # Seed initial default offline responses
         seeds = [
@@ -506,6 +533,83 @@ class AssistantDB:
                 if p in normalized or (p_folded and p_folded in folded):
                     return r["answer"]
         return None
+
+    # --- Documents ---
+    def add_document(
+        self, source_path: str, title: str, chunks: list[tuple[int, str, int]]
+    ) -> int:
+        """Store a document and its (chunk_index, content, page) tuples."""
+        now = time.time()
+        with self._connect() as conn:
+            cursor = conn.execute(
+                """
+                INSERT INTO documents (source_path, title, page_count, created_at)
+                VALUES (?, ?, ?, ?)
+                """,
+                (
+                    source_path,
+                    title,
+                    max((page for _, _, page in chunks), default=0),
+                    now,
+                ),
+            )
+            doc_id = cursor.lastrowid or 0
+            for chunk_index, content, page in chunks:
+                row = conn.execute(
+                    """
+                    INSERT INTO document_chunks (document_id, chunk_index, content, page)
+                    VALUES (?, ?, ?, ?)
+                    """,
+                    (doc_id, chunk_index, content, page),
+                ).lastrowid
+                conn.execute(
+                    "INSERT INTO document_chunks_fts (rowid, content) VALUES (?, ?)",
+                    (row, content),
+                )
+            return doc_id
+
+    def list_documents(self, limit: int = 20) -> list[dict]:
+        with self._connect() as conn:
+            rows = conn.execute(
+                """
+                SELECT id, title, source_path, page_count, created_at
+                FROM documents ORDER BY id DESC LIMIT ?
+                """,
+                (limit,),
+            ).fetchall()
+        return [dict(r) for r in rows]
+
+    def has_documents(self) -> bool:
+        with self._connect() as conn:
+            return (
+                conn.execute("SELECT 1 FROM documents LIMIT 1").fetchone() is not None
+            )
+
+    def search_documents(self, query: str, limit: int = 3) -> list[dict]:
+        """Keyword search over document chunks. Returns best matches first."""
+        terms = [t for t in normalize_query(query).split() if len(t) > 2]
+        if not terms:
+            return []
+        # Prefix-match each term so "refund" also hits "refunds"; FTS ranks the
+        # rows, so the best chunk still comes first.
+        match = " OR ".join(f'"{t.replace(chr(34), "")}"*' for t in terms)
+        with self._connect() as conn:
+            try:
+                rows = conn.execute(
+                    """
+                    SELECT c.content, c.page, d.title, d.source_path
+                    FROM document_chunks_fts f
+                    JOIN document_chunks c ON c.id = f.rowid
+                    JOIN documents d ON d.id = c.document_id
+                    WHERE document_chunks_fts MATCH ?
+                    ORDER BY rank
+                    LIMIT ?
+                    """,
+                    (match, limit),
+                ).fetchall()
+            except sqlite3.OperationalError:
+                return []
+        return [dict(r) for r in rows]
 
     # --- Notes & Reminders ---
     def add_note(self, content: str, reminder_at: Optional[float] = None) -> int:

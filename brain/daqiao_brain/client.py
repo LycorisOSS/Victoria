@@ -538,6 +538,46 @@ class DaemonClient:
         elif msg.msg_type == "oauth_callback":
             if msg.payload.get("provider", "spotify") == "spotify":
                 self._handle_spotify_oauth_callback(msg.payload.get("callback_url", ""))
+        elif msg.msg_type == "documents_import":
+            self._handle_documents_import()
+        elif msg.msg_type == "documents_list":
+            self._send_documents_list()
+
+    def _handle_documents_import(self) -> None:
+        from pathlib import Path
+
+        from .documents import import_directory
+
+        usb_root = Path("/run/daqiao/usb")
+        if not usb_root.is_dir():
+            self._send_message(
+                IPCMessage(
+                    "config_response",
+                    {"success": False, "message": "No USB drive is mounted."},
+                )
+            )
+            return
+        try:
+            imported = import_directory(self.engine.db, usb_root)
+        except Exception:
+            logger.warning("Document import from USB failed", exc_info=True)
+            imported = []
+        if imported:
+            message = f"Imported {len(imported)} document(s): " + ", ".join(imported)
+        else:
+            message = "No supported documents were found on the USB drive."
+        logger.info("[INFO] %s", message)
+        self._send_message(
+            IPCMessage(
+                "config_response",
+                {"success": bool(imported), "message": message},
+            )
+        )
+        self._send_documents_list()
+
+    def _send_documents_list(self) -> None:
+        docs = self.engine.db.list_documents(limit=20)
+        self._send_message(IPCMessage("documents", {"documents": docs}))
 
     def _start_spotify_oauth(self) -> None:
         if not self.config or not self.config.spotify.client_id:

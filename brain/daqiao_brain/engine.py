@@ -10,6 +10,7 @@ from typing import Any, Dict, Optional
 from .db import AssistantDB
 from .hooks import (
     AlarmHook,
+    DocumentHook,
     HookRegistry,
     NoteHook,
     OfflineKnowledgeHook,
@@ -69,6 +70,7 @@ class AssistantEngine:
             self.hooks.register(UserNameHook(db=self.db))
             self.hooks.register(SmartHomeHook(manager=self.smarthome_manager))
             self.hooks.register(SpotifyHook(client=self.spotify_client))
+            self.hooks.register(DocumentHook(db=self.db))
         else:
             self.hooks = hooks
 
@@ -102,7 +104,8 @@ class AssistantEngine:
                 latency_ms=0.0,
             )
 
-        hook_res = self.hooks.dispatch(query_str, context)
+        ctx = dict(context) if context else {}
+        hook_res = self.hooks.dispatch(query_str, ctx)
         if hook_res.handled and hook_res.response:
             self.db.log_message(session_id, "user", query_str)
             self.db.log_message(session_id, "assistant", hook_res.response)
@@ -129,7 +132,24 @@ class AssistantEngine:
         messages = []
         if self.system_prompt.strip():
             messages.append({"role": "system", "content": self.system_prompt})
-        messages.extend({"role": m["role"], "content": m["content"]} for m in history)
+        excerpts = ctx.get("documents")
+        if excerpts:
+            # Document answers get the whole window: the excerpts are the
+            # grounding, and stale chat turns would crowd them out.
+            messages.append(
+                {
+                    "role": "system",
+                    "content": (
+                        "Answer using only these excerpts from the user's "
+                        "imported document. Quote or summarise them. If they "
+                        "do not contain the answer, say so.\n\n" + excerpts
+                    ),
+                }
+            )
+        else:
+            messages.extend(
+                {"role": m["role"], "content": m["content"]} for m in history
+            )
         messages.append({"role": "user", "content": query_str})
 
         now = time.monotonic()
