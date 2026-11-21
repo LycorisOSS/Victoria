@@ -34,7 +34,14 @@ class SetupWizardWidget extends StatefulWidget {
 
 class _SetupWizardWidgetState extends State<SetupWizardWidget> {
   int _currentStep = 0;
-  static const int _totalSteps = 5;
+  static const int _totalSteps = 6;
+
+  static const List<({String code, String locale, String title, String subtitle})>
+      _languageOptions = [
+    (code: 'vi', locale: 'vi-VN', title: 'Tiếng Việt', subtitle: 'Giọng đọc tự nhiên'),
+    (code: 'en', locale: 'en-US', title: 'English', subtitle: 'Natural US voice'),
+    (code: 'ja', locale: 'ja-JP', title: '日本語', subtitle: '自然な音声'),
+  ];
 
   late String _selectedLanguage;
   String _selectedEngine = 'gemini';
@@ -171,8 +178,10 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
       if (success) {
         if (_isSaving) {
           _saveTimer?.cancel();
-          setState(() => _isSaving = false);
-          widget.onFinish();
+          setState(() {
+            _isSaving = false;
+            _currentStep = _totalSteps - 1;
+          });
         }
         return;
       }
@@ -228,6 +237,10 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
     if (step == _currentStep) return;
     setState(() => _currentStep = step);
     widget.daemonService.setAudioMonitor(step == 2);
+    // Entering Wi-Fi scans straight away; the list refreshes on its own.
+    if (step == 1 && !_isScanningWifi && _wifiNetworks.isEmpty) {
+      _scanWifi();
+    }
   }
 
   void _handleConnectionChanged() {
@@ -253,11 +266,21 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
   }
 
   void _nextStep() {
-    if (_currentStep < _totalSteps - 1) {
-      _setStep(_currentStep + 1);
+    // The last step is the finish screen; leaving it completes setup.
+    if (_currentStep >= _totalSteps - 1) {
+      widget.onFinish();
       return;
     }
 
+    if (_currentStep == _totalSteps - 2) {
+      _saveConfiguration();
+      return;
+    }
+
+    _setStep(_currentStep + 1);
+  }
+
+  void _saveConfiguration() {
     if (!widget.daemonService.isConnected) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
@@ -587,9 +610,41 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
         return _buildEngineStep();
       case 4:
         return _buildServicesStep();
+      case 5:
+        return _buildFinishStep();
       default:
         return const SizedBox.shrink();
     }
+  }
+
+  Widget _buildFinishStep() {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+
+    return Center(
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          Icon(Icons.check_circle_outline, size: 56, color: scheme.primary),
+          const SizedBox(height: 16),
+          Text(
+            'Setup finished. Enjoy!',
+            textAlign: TextAlign.center,
+            style: theme.textTheme.headlineSmall?.copyWith(
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+          const SizedBox(height: 8),
+          Text(
+            'Daqiao is ready. Say the wake phrase to start.',
+            textAlign: TextAlign.center,
+            style: theme.textTheme.bodyMedium?.copyWith(
+              color: scheme.onSurfaceVariant,
+            ),
+          ),
+        ],
+      ),
+    );
   }
 
   Widget _buildLanguageStep() {
@@ -614,45 +669,17 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
           ),
         ),
         const SizedBox(height: 14),
-        Expanded(
-          child: Row(
-            children: [
-              Expanded(
-                child: _LanguageCard(
-                  title: 'Tiếng Việt',
-                  subtitle: 'Giọng đọc tự nhiên',
-                  icon: Icons.translate,
-                  accent: DaqiaoTheme.googleRed,
-                  selected: isVi,
-                  onTap: () => setState(() => _selectedLanguage = 'vi-VN'),
-                ),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: _LanguageCard(
-                  title: 'English',
-                  subtitle: 'Natural US voice',
-                  icon: Icons.public,
-                  accent: DaqiaoTheme.googleBlue,
-                  selected: _selectedLanguage.startsWith('en'),
-                  onTap: () => setState(() => _selectedLanguage = 'en-US'),
-                ),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: _LanguageCard(
-                  title: '日本語',
-                  subtitle: '自然な音声',
-                  icon: Icons.translate,
-                  accent: DaqiaoTheme.googleYellow,
-                  selected: _selectedLanguage.startsWith('ja'),
-                  onTap: () => setState(() => _selectedLanguage = 'ja-JP'),
-                ),
-              ),
-            ],
+        for (final option in _languageOptions)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 8),
+            child: _LanguageRow(
+              title: option.title,
+              subtitle: option.subtitle,
+              selected: _selectedLanguage.startsWith(option.code),
+              onTap: () => setState(() => _selectedLanguage = option.locale),
+            ),
           ),
-        ),
-        const SizedBox(height: 10),
+        const SizedBox(height: 6),
         _buildInputField(
           controller: _nameController,
           label: isVi ? 'Tên của bạn' : 'Your Name',
@@ -1246,6 +1273,29 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
               obscureText: true,
             ),
           ],
+          const SizedBox(height: 16),
+          Text(
+            'Documents',
+            style: theme.textTheme.titleMedium?.copyWith(
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            'Insert a USB drive with PDF, DOCX, or text files, then import.',
+            style: theme.textTheme.bodySmall?.copyWith(
+              color: scheme.onSurfaceVariant,
+            ),
+          ),
+          const SizedBox(height: 8),
+          Align(
+            alignment: Alignment.centerLeft,
+            child: OutlinedButton.icon(
+              onPressed: widget.daemonService.importDocuments,
+              icon: const Icon(Icons.usb, size: 18),
+              label: const Text('Import from USB'),
+            ),
+          ),
         ],
       ),
     );
@@ -1320,7 +1370,7 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
                   height: 16,
                   child: CircularProgressIndicator(strokeWidth: 2),
                 )
-              : Text(isLastStep ? 'Apply & Save' : 'Next'),
+              : Text(isLastStep ? 'Finish' : 'Next'),
         ),
       ],
     );
@@ -1571,19 +1621,15 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
   }
 }
 
-class _LanguageCard extends StatelessWidget {
+class _LanguageRow extends StatelessWidget {
   final String title;
   final String subtitle;
-  final IconData icon;
-  final Color accent;
   final bool selected;
   final VoidCallback onTap;
 
-  const _LanguageCard({
+  const _LanguageRow({
     required this.title,
     required this.subtitle,
-    required this.icon,
-    required this.accent,
     required this.selected,
     required this.onTap,
   });
@@ -1597,52 +1643,46 @@ class _LanguageCard extends StatelessWidget {
       duration: const Duration(milliseconds: 200),
       decoration: BoxDecoration(
         color: selected
-            ? accent.withValues(alpha: 0.16)
-            : scheme.surfaceContainerHighest.withValues(alpha: 0.45),
-        borderRadius: BorderRadius.circular(20),
+            ? scheme.primary.withValues(alpha: 0.14)
+            : scheme.surfaceContainerHighest.withValues(alpha: 0.35),
+        borderRadius: BorderRadius.circular(14),
         border: Border.all(
           color: selected
-              ? accent.withValues(alpha: 0.7)
+              ? scheme.primary.withValues(alpha: 0.7)
               : scheme.outlineVariant.withValues(alpha: 0.4),
-          width: selected ? 1.5 : 1,
         ),
       ),
       child: Material(
         type: MaterialType.transparency,
         child: InkWell(
           onTap: onTap,
-          borderRadius: BorderRadius.circular(20),
+          borderRadius: BorderRadius.circular(14),
           child: Padding(
-            padding: const EdgeInsets.all(12),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisAlignment: MainAxisAlignment.center,
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+            child: Row(
               children: [
-                Icon(
-                  icon,
-                  size: 22,
-                  color: selected ? accent : scheme.onSurfaceVariant,
-                ),
-                const SizedBox(height: 6),
-                Text(
-                  title,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: theme.textTheme.titleSmall?.copyWith(
-                    fontWeight: FontWeight.w600,
-                    color: selected ? Colors.white : scheme.onSurface,
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        title,
+                        style: theme.textTheme.titleSmall?.copyWith(
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        subtitle,
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: scheme.onSurfaceVariant,
+                        ),
+                      ),
+                    ],
                   ),
                 ),
-                const SizedBox(height: 2),
-                Text(
-                  subtitle,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: theme.textTheme.bodySmall?.copyWith(
-                    color: scheme.onSurfaceVariant,
-                    height: 1.25,
-                  ),
-                ),
+                if (selected)
+                  Icon(Icons.check_circle, size: 20, color: scheme.primary),
               ],
             ),
           ),
