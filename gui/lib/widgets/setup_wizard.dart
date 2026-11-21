@@ -12,6 +12,7 @@ import '../models/assistant_state.dart';
 import '../services/daemon_client.dart';
 import '../services/daemon_config.dart';
 import '../services/wifi_service.dart';
+import 'wifi_picker.dart';
 import '../theme.dart';
 import 'link_share.dart';
 
@@ -773,7 +774,7 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
                           horizontal: 12,
                         ),
                         leading: Icon(
-                          Icons.wifi,
+                          wifiSignalIcon(network.signal),
                           size: 18,
                           color: selected
                               ? scheme.primary
@@ -799,11 +800,24 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
                                 size: 18,
                                 color: scheme.primary,
                               )
-                            : Text(
-                                '${network.signal}%',
-                                style: theme.textTheme.labelSmall?.copyWith(
-                                  color: scheme.onSurfaceVariant,
-                                ),
+                            : Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  if (!network.isOpen) ...[
+                                    Icon(
+                                      Icons.lock_outline,
+                                      size: 14,
+                                      color: scheme.onSurfaceVariant,
+                                    ),
+                                    const SizedBox(width: 6),
+                                  ],
+                                  Text(
+                                    '${network.signal}%',
+                                    style: theme.textTheme.labelSmall?.copyWith(
+                                      color: scheme.onSurfaceVariant,
+                                    ),
+                                  ),
+                                ],
                               ),
                         onTap: () => _selectWifi(network),
                       );
