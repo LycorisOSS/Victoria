@@ -231,7 +231,7 @@ class DaemonService {
           .transform(utf8.decoder)
           .transform(const LineSplitter())
           .listen(
-            _onMessage,
+            onMessage,
             onDone: _onDisconnected,
             onError: (_) => _onDisconnected(),
             cancelOnError: true,
@@ -254,7 +254,8 @@ class DaemonService {
     }
   }
 
-  void _onMessage(String line) {
+  @visibleForTesting
+  void onMessage(String line) {
     if (line.trim().isEmpty) return;
 
     try {
@@ -279,6 +280,19 @@ class DaemonService {
         case 'assistant_response':
           lastQuery = json['query'] as String?;
           lastResponse = json['response'] as String?;
+          // The wake gate answers with a hint, not an answer; showing it as a
+          // reply makes it look like the assistant misunderstood the question.
+          if (json['source'] == 'wake_gate') {
+            _updateState(AssistantState.idle);
+            _speechTimeoutTimer?.cancel();
+            _speechTimeoutTimer = Timer(const Duration(seconds: 4), () {
+              if (lastResponse == json['response']) {
+                lastResponse = null;
+                _updateState(AssistantState.idle);
+              }
+            });
+            break;
+          }
           _updateState(
             AssistantState.speaking,
             query: lastQuery,

@@ -43,7 +43,8 @@
     "info": "Hệ thống đang chạy trên {system} ({machine}), nút {node}."
   },
   "errors": {
-    "llm_unavailable": "Tôi không kết nối được tới mô hình ngôn ngữ. Hãy kiểm tra máy chủ cục bộ hoặc mạng."
+    "llm_unavailable": "Tôi không kết nối được tới mô hình ngôn ngữ. Hãy kiểm tra máy chủ cục bộ hoặc mạng.",
+    "wake_phrase_required": "Hãy nói \"{phrase}\" trước, rồi hỏi câu của bạn."
   },
   "greeting": {
     "welcome": "Xin chào, tôi là trợ lý ảo Daqiao."

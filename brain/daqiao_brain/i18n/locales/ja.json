@@ -43,7 +43,8 @@
     "info": "{system} ({machine}), ノード {node} で稼働中です。"
   },
   "errors": {
-    "llm_unavailable": "言語モデルに接続できませんでした。ローカルサーバーまたはネットワークを確認してください。"
+    "llm_unavailable": "言語モデルに接続できませんでした。ローカルサーバーまたはネットワークを確認してください。",
+    "wake_phrase_required": "先に「{phrase}」と言ってから、質問してください。"
   },
   "greeting": {
     "welcome": "こんにちは、Daqiaoスマートアシスタントです。"

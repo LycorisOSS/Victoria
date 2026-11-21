@@ -4,6 +4,7 @@
 //
 
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -321,6 +322,48 @@ void main() {
     expect(settings.dimAfterSeconds, 30);
     expect(settings.blankAfterSeconds, 0);
     expect(settings.wakeOnVoice, isFalse);
+  });
+
+  test('Wake gate hint does not enter the speaking state', () async {
+    final service = DaemonService();
+    final states = <AssistantState>[];
+    final sub = service.events.listen((event) => states.add(event.state));
+
+    service.onMessage(jsonEncode({
+      'type': 'assistant_response',
+      'query': 'what time is it',
+      'response': 'Say "hey daqiao" first, then your question.',
+      'source': 'wake_gate',
+      'latency_ms': 0.0,
+    }));
+    await pumpEventQueue();
+
+    // A real answer would show as speaking; the hint must not.
+    expect(states, [AssistantState.idle]);
+    expect(service.lastResponse, contains('hey daqiao'));
+
+    sub.cancel();
+    service.dispose();
+  });
+
+  test('A normal answer still enters the speaking state', () async {
+    final service = DaemonService();
+    final states = <AssistantState>[];
+    final sub = service.events.listen((event) => states.add(event.state));
+
+    service.onMessage(jsonEncode({
+      'type': 'assistant_response',
+      'query': 'what time is it',
+      'response': 'It is noon.',
+      'source': 'llm',
+      'latency_ms': 12.0,
+    }));
+    await pumpEventQueue();
+
+    expect(states, [AssistantState.speaking]);
+
+    sub.cancel();
+    service.dispose();
   });
 
   test('Display config reads the wake phrase', () {
