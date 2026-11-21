@@ -29,6 +29,7 @@ class WakePhraseMatcher:
     """Matches a spoken wake phrase and strips it from the command."""
 
     def __init__(self, phrase: str) -> None:
+        self.phrase = (phrase or "").strip()
         normalized = normalize_query(phrase, strip_diacritics=True)
         words = normalized.split()
         core = " ".join(words[1:]) if words and words[0] in _GREETINGS else normalized

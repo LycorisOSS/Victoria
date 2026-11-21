@@ -505,7 +505,16 @@ class TestDaqiaoBrain(unittest.TestCase):
             IPCMessage("utterance_transcribed", {"text": "ambient chatter"})
         )
         client._process_and_reply.assert_not_called()
-        self.assertEqual(sent[-1].msg_type, "utterance_rejected")
+        # The gate must answer, not vanish, so the user can tell it heard them.
+        self.assertEqual(sent[-1].msg_type, "assistant_response")
+        self.assertEqual(sent[-1].payload["source"], "wake_gate")
+        self.assertIn("hey daqiao", sent[-1].payload["response"])
+
+        # A voiced hint reaches a user who is not looking at the screen.
+        client.tts_engine = MagicMock()
+        client._synthesize_and_play = MagicMock()
+        client._handle_voice_query("still nothing")
+        client._synthesize_and_play.assert_called_once()
 
         client._handle_message(
             IPCMessage(

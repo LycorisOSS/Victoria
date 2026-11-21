@@ -414,14 +414,43 @@ class DaemonClient:
             IPCMessage("wake_detected", {"confidence": float(confidence)})
         )
 
+    def _language(self) -> str:
+        if self.config and getattr(self.config, "i18n", None):
+            return self.config.i18n.default_language or "en"
+        return "en"
+
     def _handle_voice_query(self, text: str, wake_triggered: bool = False) -> None:
         if self._phrase_matcher is not None:
             remainder = self._phrase_matcher.extract(text)
             if remainder is not None:
                 text = remainder
             elif self._phrase_gate and not wake_triggered:
+                # Staying silent here looked like the assistant was dead, so
+                # say what it heard and what it needs to hear.
                 logger.info("Ignoring utterance without wake phrase: %s", text)
-                self._send_message(IPCMessage("utterance_rejected", {}))
+                phrase = self._phrase_matcher.phrase or "the wake phrase"
+                response = t(
+                    "errors.wake_phrase_required",
+                    lang=self._language(),
+                    phrase=phrase,
+                )
+                self._send_message(
+                    IPCMessage(
+                        "assistant_response",
+                        {
+                            "query": text,
+                            "response": response,
+                            "source": "wake_gate",
+                            "latency_ms": 0.0,
+                        },
+                    )
+                )
+                if self.tts_engine:
+                    threading.Thread(
+                        target=self._synthesize_and_play,
+                        args=(response,),
+                        daemon=True,
+                    ).start()
                 return
 
         text = text.strip()
