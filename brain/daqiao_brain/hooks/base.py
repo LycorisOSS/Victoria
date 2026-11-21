@@ -38,7 +38,9 @@ class HookRegistry:
         self._hooks.append(hook)
 
     def dispatch(self, query: str, context: dict[str, Any] | None = None) -> HookResult:
-        ctx = context or {}
+        # Callers pass a dict to receive context written by a hook, so an empty
+        # dict must not be replaced with a fresh one.
+        ctx = context if context is not None else {}
         for hook in self._hooks:
             if hook.can_handle(query):
                 return hook.execute(query, ctx)

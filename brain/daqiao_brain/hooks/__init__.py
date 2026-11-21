@@ -12,11 +12,13 @@ from .builtin import (
     TimeHook,
     UserNameHook,
 )
+from .documents import DocumentHook
 from .smarthome import SmartHomeHook, detect_language
 
 __all__ = [
     "AlarmHook",
     "BaseHook",
+    "DocumentHook",
     "HookRegistry",
     "HookResult",
     "NoteHook",
