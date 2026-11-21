@@ -1014,9 +1014,12 @@ if [[ "$ENABLE_SSH" == true ]]; then
     touch "${BOOT_MNT}/ssh.txt"
 fi
 
-# Pre-seed user credentials in boot partition to bypass first-run setup wizard
-echo "daqiao:${USER_HASH}" > "${BOOT_MNT}/userconf.txt"
-cp "${BOOT_MNT}/userconf.txt" "${BOOT_MNT}/userconf" 2>/dev/null || true
+# The daqiao user is provisioned in the rootfs; mask the OS first-run user
+# service and remove seeded credentials so it cannot conflict on boot.
+rm -f "${BOOT_MNT}/userconf.txt" "${BOOT_MNT}/userconf"
+ln -sf /dev/null "${ROOT_MNT}/etc/systemd/system/userconfig.service"
+rm -f "${ROOT_MNT}/etc/systemd/system/multi-user.target.wants/userconfig.service"
+rm -f "${ROOT_MNT}/etc/systemd/system/sysinit.target.wants/userconfig.service"
 
 # Set hostname
 echo "$APPLIANCE_HOSTNAME" > "${ROOT_MNT}/etc/hostname"
