@@ -193,7 +193,10 @@ class _FroggyAmbientViewState extends State<FroggyAmbientView>
               child: Image.asset(
                 assets.background,
                 key: ValueKey(assets.background),
-                fit: BoxFit.cover,
+                // The art is square. cover crops it to fill a non-square
+                // window and cuts the scene edges, so show all of it and let
+                // the frog layer, which uses the same fit, stay registered.
+                fit: BoxFit.contain,
                 cacheWidth: cacheExtent,
                 cacheHeight: cacheExtent,
                 filterQuality: FilterQuality.low,
@@ -379,7 +382,8 @@ class _LoopingFrogState extends State<_LoopingFrog> {
     return FlareActor(
       widget.asset,
       alignment: Alignment.center,
-      fit: BoxFit.cover,
+      // Must match the background, or the frog drifts off the scene.
+      fit: BoxFit.contain,
       animation: _currentAnim,
       callback: _onAnimationCompleted,
       shouldClip: false,
