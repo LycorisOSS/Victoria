@@ -100,6 +100,22 @@ class TestAudioSetup(unittest.TestCase):
         self.assertIn('playback.pcm "daqiao_playback"', conf)
         self.assertIn('capture.pcm "daqiao_capture"', conf)
 
+    def test_auto_ignores_hdmi_for_playback(self):
+        self._write_config()
+        self._write_cards(
+            [
+                (0, "bcm2835_headpho", "bcm2835 - bcm2835 Headphones", True, False),
+                (1, "vc4hdmi0", "vc4-hdmi - vc4-hdmi-0", True, False),
+                (2, "vc4hdmi1", "vc4-hdmi - vc4-hdmi-1", True, False),
+            ]
+        )
+
+        conf = self._run()
+
+        self.assertIn('pcm "hw:0,0"', conf)
+        self.assertNotIn('pcm "hw:1,0"', conf)
+        self.assertIn('playback.pcm "daqiao_playback"', conf)
+
     def test_explicit_split_devices(self):
         self._write_config(capture="plughw:1,0", playback="plughw:0,0")
         self._write_cards(

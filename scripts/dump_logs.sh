@@ -58,6 +58,31 @@ dump_main() {
         echo ""
     fi
 
+    if [[ -f "/etc/asound.conf" ]]; then
+        echo "ALSA profile (/etc/asound.conf):"
+        cat /etc/asound.conf
+        echo ""
+    fi
+
+    echo "=== USB devices ==="
+    if command -v lsusb &>/dev/null; then
+        lsusb
+    else
+        for dev in /sys/bus/usb/devices/*; do
+            [[ -r "$dev/idVendor" ]] || continue
+            printf '%s:%s %s\n' \
+                "$(cat "$dev/idVendor" 2>/dev/null)" \
+                "$(cat "$dev/idProduct" 2>/dev/null)" \
+                "$(cat "$dev/product" 2>/dev/null || true)"
+        done
+    fi
+    echo ""
+    if command -v dmesg &>/dev/null; then
+        echo "USB and audio kernel messages:"
+        dmesg 2>/dev/null | grep -iE "usb|snd|audio" | tail -40 || true
+        echo ""
+    fi
+
     echo "=== Graphics and input devices ==="
     echo "DRM devices:"
     ls -la /dev/dri 2>/dev/null || echo "No /dev/dri devices present"
@@ -110,14 +135,14 @@ dump_main() {
     echo ""
 
     echo "=== Service status ==="
-    for svc in daqiao-daemon daqiao-brain daqiao-gui daqiao-firstboot; do
+    for svc in daqiao-audio daqiao-audio-hotplug daqiao-daemon daqiao-brain daqiao-gui daqiao-firstboot; do
         echo "--- Status: $svc ---"
         systemctl status "$svc" --no-pager 2>&1 || true
         echo ""
     done
 
     echo "=== Service logs (last 50 lines, sanitized) ==="
-    for svc in daqiao-daemon daqiao-brain daqiao-gui daqiao-firstboot; do
+    for svc in daqiao-audio daqiao-audio-hotplug daqiao-daemon daqiao-brain daqiao-gui daqiao-firstboot; do
         echo "--- Logs: $svc ---"
         journalctl -u "$svc" -n 50 --no-pager 2>&1 | sed -E \
             -e 's/(Bearer\s+)[A-Za-z0-9_\-\.]{8,}/\1***REDACTED***/g' \

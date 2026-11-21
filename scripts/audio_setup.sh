@@ -75,7 +75,7 @@ detect_card() {
     while IFS= read -r line; do
         [[ "$line" == *"["* ]] || continue
         lower="${line,,}"
-        [[ "$lower" == *dummy* || "$lower" == *loopback* || "$lower" == *bcm2835* ]] && continue
+        [[ "$lower" == *dummy* || "$lower" == *loopback* || "$lower" == *bcm2835* || "$lower" == *hdmi* ]] && continue
         card="$(card_from_line "$line")" || continue
         if [[ -z "$require" ]] || card_has "$card" "$require"; then
             echo "$card"

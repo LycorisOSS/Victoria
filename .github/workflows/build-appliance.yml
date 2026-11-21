@@ -35,9 +35,6 @@ on:
         description: 'Wi-Fi regulatory country code (e.g. VN, US, GB)'
         required: false
         default: 'VN'
-      gemini_key:
-        description: 'Gemini API key'
-        required: false
       password:
         description: 'Custom password for daqiao user'
         required: false
@@ -148,6 +145,7 @@ jobs:
       - name: Set up Flutter
         uses: subosito/flutter-action@v2
         with:
+          flutter-version: '3.47.9'
           channel: 'stable'
           cache: true
 
@@ -168,6 +166,13 @@ jobs:
               if [ -n "$AOT_SO" ]; then
                 mkdir -p build/flutter_assets
                 cp "$AOT_SO" build/flutter_assets/app.so
+              fi
+              AOT_ENGINE_SO=$(find build/flutter-pi -name 'libflutter_engine.so' -type f 2>/dev/null | head -n 1)
+              AOT_ICUDTL=$(find build/flutter-pi -name icudtl.dat -type f 2>/dev/null | head -n 1)
+              if [ -n "$AOT_ENGINE_SO" ] && [ -n "$AOT_ICUDTL" ]; then
+                mkdir -p build/flutter_engine
+                cp "$AOT_ENGINE_SO" build/flutter_engine/libflutter_engine.so.release
+                cp "$AOT_ICUDTL" build/flutter_engine/icudtl.dat
               fi
             fi
           fi
@@ -202,6 +207,7 @@ jobs:
           mkdir -p dist
           export DAQIAO_CACHE_DIR="${HOME}/.cache/daqiao-build"
           export DAQIAO_FLUTTER_VERSION="$(flutter --version --machine 2>/dev/null | python3 -c 'import json, sys; print(json.load(sys.stdin).get("frameworkVersion", ""))')"
+          export DAQIAO_FLUTTER_ENGINE="$(tr -d '[:space:]' < "${FLUTTER_ROOT}/bin/internal/engine.version")"
           rm -rf "${DAQIAO_CACHE_DIR}/flutter-engine-aarch64"
           BUILD_ARGS=(
             --image "${{ inputs.image_url || 'https://downloads.raspberrypi.com/raspios_lite_arm64_latest' }}"
@@ -213,6 +219,10 @@ jobs:
             --speech-bundle "${DAQIAO_CACHE_DIR}/speech"
             --output dist/daqiao-pi4b-arm64.img.xz
           )
+
+          if [ -f gui/build/flutter_engine/icudtl.dat ]; then
+            BUILD_ARGS+=(--flutter-engine-dir "$PWD/gui/build/flutter_engine")
+          fi
 
           if [ "${{ inputs.enable_llm }}" != "false" ]; then
             BUILD_ARGS+=(--llm-bundle "${DAQIAO_CACHE_DIR}/llm")
@@ -227,9 +237,6 @@ jobs:
           if [ -n "${{ inputs.wifi_country }}" ]; then
             BUILD_ARGS+=(--wifi-country "${{ inputs.wifi_country }}")
           fi
-          if [ -n "${{ inputs.gemini_key }}" ]; then
-            BUILD_ARGS+=(--gemini-key "${{ inputs.gemini_key }}")
-          fi
           if [ -n "${{ inputs.password }}" ]; then
             BUILD_ARGS+=(--password "${{ inputs.password }}")
           fi
@@ -241,7 +248,7 @@ jobs:
             BUILD_ARGS+=(--ssh-key /tmp/workflow_ssh_key.pub)
           fi
 
-          sudo --preserve-env=DAQIAO_CACHE_DIR,DAQIAO_FLUTTER_VERSION ./scripts/build_image.sh "${BUILD_ARGS[@]}"
+          sudo --preserve-env=DAQIAO_CACHE_DIR,DAQIAO_FLUTTER_VERSION,DAQIAO_FLUTTER_ENGINE ./scripts/build_image.sh "${BUILD_ARGS[@]}"
 
           if compgen -G "${DAQIAO_CACHE_DIR}/debs/*.deb" > /dev/null; then
             echo "[INFO] Packaging ARM64 deb bundle into dist/daqiao-debs-arm64.tar.xz..."

@@ -63,7 +63,7 @@ pip install piper-tts
 Models are resolved from the bundle first (`/opt/daqiao/models` for whisper,
 `/opt/daqiao/models/piper` for voices, then the matching `models/` directories
 next to the repo) and downloaded to the Hugging Face cache only when nothing
-local matches. `stt_model_path = "tiny"` in `[speech]` accepts any
+local matches. `stt_model_path = "base"` in `[speech]` accepts any
 faster-whisper size name or a local CTranslate2 directory. `tts_model_path`
 accepts a voice alias such as `vi_VN-25hours_single-low` or a path to an ONNX
 file beside its `.onnx.json` config.
@@ -75,10 +75,11 @@ pinned by SHA-256:
 scripts/speech_bundle.sh ~/.cache/daqiao-build/speech vi
 ```
 
-It writes `wheels-aarch64/`, `models/faster-whisper-tiny/`, `models/piper/`
-(Vietnamese and English voices, Japanese when the language is `ja`) and
-`bin/librespot`. Pass the directory to the image builder with
-`--speech-bundle`; the build falls back to `$DAQIAO_CACHE_DIR/speech`.
+It writes `wheels-aarch64/`, `models/faster-whisper-tiny/`,
+`models/faster-whisper-base/`, `models/piper/` (Vietnamese and English voices,
+Japanese when the language is `ja`) and `bin/librespot`. Pass the directory to
+the image builder with `--speech-bundle`; the build falls back to
+`$DAQIAO_CACHE_DIR/speech`.
 
 espeak-ng is the last-resort TTS engine and only needs `espeak-ng` on `PATH`
 (`tts_engine = "espeak"`).
