@@ -760,6 +760,10 @@ if ! grep -q "^daqiao:" "${ROOT_MNT}/etc/passwd"; then
 else
     sed -i "s|^daqiao:[^:]*:|daqiao:${USER_HASH}:|" "${ROOT_MNT}/etc/shadow"
 fi
+
+# A renamed uid 1000 account keeps its original login shell, which on newer
+# base images is nologin and makes sshd refuse every session.
+sed -i "s|^daqiao:\([^:]*\):\([^:]*\):\([^:]*\):\([^:]*\):[^:]*:[^:]*$|daqiao:\1:\2:\3:\4:/home/daqiao:/bin/bash|" "${ROOT_MNT}/etc/passwd"
 mkdir -p "${ROOT_MNT}/home/daqiao/.config/daqiao"
 chown -R 1000:1000 "${ROOT_MNT}/home/daqiao" "${ROOT_MNT}/opt/daqiao" "${ROOT_MNT}/etc/daqiao"
 chmod 700 "${ROOT_MNT}/etc/daqiao"
