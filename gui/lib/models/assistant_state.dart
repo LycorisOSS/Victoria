@@ -72,6 +72,7 @@ class MediaState {
   final int durationMs;
   final int volumePercent;
   final String? deviceName;
+  final String deviceId;
   final String? accessToken;
   final DateTime? receivedAt;
 
@@ -87,6 +88,7 @@ class MediaState {
     this.durationMs = 180000,
     this.volumePercent = 50,
     this.deviceName,
+    this.deviceId = '',
     this.accessToken,
     this.receivedAt,
   });
@@ -115,6 +117,7 @@ class MediaState {
       durationMs: track?['duration_ms'] as int? ?? 180000,
       volumePercent: json['volume_percent'] as int? ?? 50,
       deviceName: json['device_name'] as String?,
+      deviceId: json['device_id'] as String? ?? '',
       accessToken: json['access_token'] as String?,
       receivedAt: DateTime.now(),
     );

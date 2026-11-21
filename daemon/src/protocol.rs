@@ -112,6 +112,8 @@ pub enum DaemonEvent {
         #[serde(default)]
         device_name: String,
         #[serde(default)]
+        device_id: String,
+        #[serde(default)]
         access_token: String,
     },
     #[serde(rename = "media_command")]
@@ -257,6 +259,8 @@ pub enum BrainCommand {
         volume_percent: u8,
         #[serde(default)]
         device_name: String,
+        #[serde(default)]
+        device_id: String,
         #[serde(default)]
         access_token: String,
     },
@@ -676,7 +680,7 @@ mod tests {
 
     #[test]
     fn test_media_status_preserves_nested_track() {
-        let line = "{\"type\":\"media_status\",\"is_configured\":true,\"is_playing\":true,\"current_track\":{\"title\":\"Song\",\"artist\":\"Artist\",\"album\":\"Album\",\"album_art_url\":\"https://example/art.jpg\",\"duration_ms\":123000},\"progress_ms\":1000,\"volume_percent\":70,\"device_name\":\"Speaker\",\"access_token\":\"token\"}\n";
+        let line = "{\"type\":\"media_status\",\"is_configured\":true,\"is_playing\":true,\"current_track\":{\"title\":\"Song\",\"artist\":\"Artist\",\"album\":\"Album\",\"album_art_url\":\"https://example/art.jpg\",\"duration_ms\":123000},\"progress_ms\":1000,\"volume_percent\":70,\"device_name\":\"Speaker\",\"device_id\":\"device-1\",\"access_token\":\"token\"}\n";
         let cmd = BrainCommand::from_line(line).unwrap();
         match cmd {
             BrainCommand::MediaStatus {
@@ -696,11 +700,13 @@ mod tests {
                     progress_ms: 1000,
                     volume_percent: 70,
                     device_name: "Speaker".to_string(),
+                    device_id: "device-1".to_string(),
                     access_token: "token".to_string(),
                 };
                 let serialized = event.to_line().unwrap();
                 assert!(serialized.contains("\"current_track\":{"));
                 assert!(serialized.contains("\"title\":\"Song\""));
+                assert!(serialized.contains("\"device_id\":\"device-1\""));
             }
             _ => panic!("Unexpected command variant"),
         }

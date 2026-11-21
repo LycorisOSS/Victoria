@@ -59,6 +59,12 @@ class SpotifyApiClient {
     }
   }
 
+  String _withDevice(String path, String? deviceId) {
+    if (deviceId == null || deviceId.isEmpty) return path;
+    final separator = path.contains('?') ? '&' : '?';
+    return '$path${separator}device_id=${Uri.encodeQueryComponent(deviceId)}';
+  }
+
   Future<List<Map<String, dynamic>>> getMyPlaylists(String token) async {
     final res = await _request('GET', '/me/playlists?limit=50', token);
     if (res is Map<String, dynamic> && res['items'] is List) {
@@ -104,6 +110,7 @@ class SpotifyApiClient {
     String? contextUri,
     String? trackUri,
     List<String>? uris,
+    String? deviceId,
   }) async {
     final Map<String, dynamic> body = {};
     if (contextUri != null) {
@@ -122,40 +129,60 @@ class SpotifyApiClient {
 
     final res = await _request(
       'PUT',
-      '/me/player/play',
+      _withDevice('/me/player/play', deviceId),
       token,
       body: body.isEmpty ? null : body,
     );
     return res != null;
   }
 
-  Future<bool> pause(String token) async {
-    final res = await _request('PUT', '/me/player/pause', token);
-    return res != null;
-  }
-
-  Future<bool> resume(String token) async {
-    final res = await _request('PUT', '/me/player/play', token);
-    return res != null;
-  }
-
-  Future<bool> setVolume(String token, int percent) async {
-    final vol = percent.clamp(0, 100);
+  Future<bool> pause(String token, {String? deviceId}) async {
     final res = await _request(
       'PUT',
-      '/me/player/volume?volume_percent=$vol',
+      _withDevice('/me/player/pause', deviceId),
       token,
     );
     return res != null;
   }
 
-  Future<bool> next(String token) async {
-    final res = await _request('POST', '/me/player/next', token);
+  Future<bool> resume(String token, {String? deviceId}) async {
+    final res = await _request(
+      'PUT',
+      _withDevice('/me/player/play', deviceId),
+      token,
+    );
     return res != null;
   }
 
-  Future<bool> previous(String token) async {
-    final res = await _request('POST', '/me/player/previous', token);
+  Future<bool> setVolume(
+    String token,
+    int percent, {
+    String? deviceId,
+  }) async {
+    final vol = percent.clamp(0, 100);
+    final res = await _request(
+      'PUT',
+      _withDevice('/me/player/volume?volume_percent=$vol', deviceId),
+      token,
+    );
+    return res != null;
+  }
+
+  Future<bool> next(String token, {String? deviceId}) async {
+    final res = await _request(
+      'POST',
+      _withDevice('/me/player/next', deviceId),
+      token,
+    );
+    return res != null;
+  }
+
+  Future<bool> previous(String token, {String? deviceId}) async {
+    final res = await _request(
+      'POST',
+      _withDevice('/me/player/previous', deviceId),
+      token,
+    );
     return res != null;
   }
 

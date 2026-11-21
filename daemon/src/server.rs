@@ -281,6 +281,7 @@ impl IpcServer {
                                 progress_ms,
                                 volume_percent,
                                 device_name,
+                                device_id,
                                 access_token,
                             } => {
                                 let _ = tx_events.send(DaemonEvent::MediaStatus {
@@ -290,6 +291,7 @@ impl IpcServer {
                                     progress_ms,
                                     volume_percent,
                                     device_name,
+                                    device_id,
                                     access_token,
                                 });
                             }

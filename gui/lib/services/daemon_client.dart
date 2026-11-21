@@ -532,6 +532,7 @@ class DaemonService {
       durationMs: currentMedia.durationMs,
       volumePercent: currentMedia.volumePercent,
       deviceName: currentMedia.deviceName,
+      deviceId: currentMedia.deviceId,
       accessToken: currentMedia.accessToken,
       receivedAt: DateTime.now(),
     );
