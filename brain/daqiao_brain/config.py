@@ -196,7 +196,7 @@ class SpotifyConfig:
     client_id: str = ""
     client_secret: str = ""
     refresh_token: str = ""
-    redirect_uri: str = "http://localhost:8888/callback"
+    redirect_uri: str = "http://127.0.0.1:8888/callback"
     device_name: str = "Daqiao Speaker"
 
 
@@ -423,7 +423,7 @@ class AppConfig:
                 client_secret=spotify_data.get("client_secret", ""),
                 refresh_token=spotify_data.get("refresh_token", ""),
                 redirect_uri=spotify_data.get(
-                    "redirect_uri", "http://localhost:8888/callback"
+                    "redirect_uri", "http://127.0.0.1:8888/callback"
                 ),
                 device_name=spotify_data.get("device_name", "Daqiao Speaker"),
             ),

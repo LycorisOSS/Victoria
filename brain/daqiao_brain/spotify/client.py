@@ -93,7 +93,7 @@ class SpotifyWebClient(BaseSpotifyClient):
         client_secret: str = "",
         access_token: str = "",
         refresh_token: str = "",
-        redirect_uri: str = "http://localhost:8888/callback",
+        redirect_uri: str = "http://127.0.0.1:8888/callback",
         device_name: str = "Daqiao Speaker",
     ) -> None:
         self.client_id = client_id
@@ -310,6 +310,7 @@ class SpotifyWebClient(BaseSpotifyClient):
             return PlaybackState(
                 is_configured=True,
                 is_playing=False,
+                device_id=self.get_device_id() or "",
                 access_token=self.access_token,
             )
         item = data["item"]
@@ -334,6 +335,7 @@ class SpotifyWebClient(BaseSpotifyClient):
             progress_ms=data.get("progress_ms", 0),
             volume_percent=int(device.get("volume_percent") or 0),
             device_name=str(device.get("name") or ""),
+            device_id=str(device.get("id") or self.get_device_id() or ""),
             access_token=self.access_token,
         )
 

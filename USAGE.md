@@ -255,7 +255,7 @@ Playback control requires a user refresh token with the `user-read-playback-stat
 
 To sign in with PKCE:
 1. Create an app in the Spotify Developer Dashboard and add the redirect URI from
-   `[spotify].redirect_uri` (default `http://localhost:8888/callback`).
+   `[spotify].redirect_uri` (default `http://127.0.0.1:8888/callback`).
 2. In Setup, enter the Client ID. The Client Secret is optional for PKCE.
 3. Select **Sign in with Spotify**, open the displayed link on another device, and
    approve access.

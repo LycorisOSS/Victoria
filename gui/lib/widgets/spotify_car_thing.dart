@@ -341,22 +341,32 @@ class _SpotifyCarThingActivityState extends State<SpotifyCarThingActivity> {
     } catch (_) {}
   }
 
-  void _playTrack(_CarThingTrack track) {
+  Future<void> _playTrack(_CarThingTrack track) async {
     final token = _media.accessToken ?? '';
+    var started = false;
     if (token.isNotEmpty) {
       if (_selectedPlaylist?.isLikedSongs == true &&
           _selectedPlaylist?.tracks.isNotEmpty == true) {
         final uris = _selectedPlaylist!.tracks.map((t) => t.uri).toList();
-        _api.play(token, uris: uris, trackUri: track.uri);
+        started = await _api.play(
+          token,
+          uris: uris,
+          trackUri: track.uri,
+          deviceId: _media.deviceId,
+        );
       } else {
-        _api.play(
+        started = await _api.play(
           token,
           contextUri: _selectedPlaylist?.uri,
           trackUri: track.uri,
+          deviceId: _media.deviceId,
         );
       }
     }
-    widget.daemonService.sendMediaCommand('play');
+    if (!started) {
+      widget.daemonService.sendMediaCommand('play');
+    }
+    if (!mounted) return;
 
     widget.daemonService.currentMedia = MediaState(
       isConfigured: true,
@@ -368,6 +378,7 @@ class _SpotifyCarThingActivityState extends State<SpotifyCarThingActivity> {
       trackId: track.id,
       progressMs: 0,
       durationMs: track.durationMs,
+      deviceId: _media.deviceId,
       accessToken: token,
       receivedAt: DateTime.now(),
     );
@@ -378,16 +389,23 @@ class _SpotifyCarThingActivityState extends State<SpotifyCarThingActivity> {
     _syncProgressTimer();
   }
 
-  void _playPlaylist(_CarThingPlaylist playlist) {
+  Future<void> _playPlaylist(_CarThingPlaylist playlist) async {
     final token = _media.accessToken ?? '';
     if (token.isNotEmpty && playlist.uri != null) {
-      _api.play(token, contextUri: playlist.uri);
-      widget.daemonService.sendMediaCommand('play');
+      final started = await _api.play(
+        token,
+        contextUri: playlist.uri,
+        deviceId: _media.deviceId,
+      );
+      if (!started) {
+        widget.daemonService.sendMediaCommand('play');
+      }
+      if (!mounted) return;
       setState(() {
         _currentModal = _CarThingModal.player;
       });
     } else if (playlist.tracks.isNotEmpty) {
-      _playTrack(playlist.tracks.first);
+      await _playTrack(playlist.tracks.first);
     }
   }
 
@@ -1251,6 +1269,7 @@ class _SpotifyCarThingActivityState extends State<SpotifyCarThingActivity> {
                                           await _api.setVolume(
                                             token,
                                             percent,
+                                            deviceId: _media.deviceId,
                                           );
                                           widget.daemonService
                                               .requestMediaStatus();
@@ -1304,8 +1323,15 @@ class _SpotifyCarThingActivityState extends State<SpotifyCarThingActivity> {
                   onPressed: () async {
                     final token = _media.accessToken ?? '';
                     if (token.isNotEmpty) {
-                      await _api.previous(token);
-                      widget.daemonService.requestMediaStatus();
+                      final ok = await _api.previous(
+                        token,
+                        deviceId: _media.deviceId,
+                      );
+                      if (ok) {
+                        widget.daemonService.requestMediaStatus();
+                      } else {
+                        widget.daemonService.skipPrevious();
+                      }
                     } else {
                       widget.daemonService.skipPrevious();
                     }
@@ -1320,12 +1346,20 @@ class _SpotifyCarThingActivityState extends State<SpotifyCarThingActivity> {
                   onPressed: () async {
                     final token = _media.accessToken ?? '';
                     if (token.isNotEmpty) {
-                      if (_media.isPlaying) {
-                        await _api.pause(token);
+                      final ok = _media.isPlaying
+                          ? await _api.pause(
+                              token,
+                              deviceId: _media.deviceId,
+                            )
+                          : await _api.resume(
+                              token,
+                              deviceId: _media.deviceId,
+                            );
+                      if (ok) {
+                        widget.daemonService.requestMediaStatus();
                       } else {
-                        await _api.resume(token);
+                        widget.daemonService.togglePlayback();
                       }
-                      widget.daemonService.requestMediaStatus();
                     } else {
                       widget.daemonService.togglePlayback();
                     }
@@ -1340,8 +1374,15 @@ class _SpotifyCarThingActivityState extends State<SpotifyCarThingActivity> {
                   onPressed: () async {
                     final token = _media.accessToken ?? '';
                     if (token.isNotEmpty) {
-                      await _api.next(token);
-                      widget.daemonService.requestMediaStatus();
+                      final ok = await _api.next(
+                        token,
+                        deviceId: _media.deviceId,
+                      );
+                      if (ok) {
+                        widget.daemonService.requestMediaStatus();
+                      } else {
+                        widget.daemonService.skipNext();
+                      }
                     } else {
                       widget.daemonService.skipNext();
                     }

@@ -1492,7 +1492,7 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
         style: TextStyle(color: scheme.onSurface, fontSize: 12),
         decoration: const InputDecoration(
           labelText: 'Callback URL',
-          hintText: 'http://localhost:8888/callback?code=...',
+          hintText: 'http://127.0.0.1:8888/callback?code=...',
           isDense: true,
         ),
       ),

@@ -170,6 +170,13 @@ def build_providers_for_engine(
         if provider is not None:
             router.add_provider(provider)
 
+    print(
+        "[INFO] LLM provider order: "
+        + ", ".join(provider.name for provider in router.providers)
+    )
+    if "local" in providers:
+        print(f"[INFO] Local LLM endpoint: {ollama_url} (model {ollama_model})")
+
     # Smart Home Client
     ha_token = (
         (config.smarthome.ha_token if config else "")
@@ -208,7 +215,7 @@ def build_providers_for_engine(
 
     if has_spotify_creds:
         redirect_uri = (
-            config.spotify.redirect_uri if config else "http://localhost:8888/callback"
+            config.spotify.redirect_uri if config else "http://127.0.0.1:8888/callback"
         )
         sp_client = SpotifyWebClient(
             client_id=spotify_client_id,

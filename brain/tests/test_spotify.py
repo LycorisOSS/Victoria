@@ -165,6 +165,7 @@ class TestSpotifyIntegration(unittest.TestCase):
             self.assertEqual(state.current_track.artist, "Daqiao Artist")
             self.assertEqual(state.volume_percent, 55)
             self.assertEqual(state.device_name, "Kitchen Speaker")
+            self.assertEqual(state.device_id, "dev_speaker")
 
     def test_spotify_web_client_refresh_token(self):
         client = SpotifyWebClient(
