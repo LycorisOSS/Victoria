@@ -8,6 +8,7 @@ import os
 import shutil
 import subprocess
 import tempfile
+import wave
 from abc import ABC, abstractmethod
 from typing import Optional
 
@@ -91,44 +92,76 @@ class PiperTTSEngine(BaseTTSEngine):
         self.model_path = resolved
         self.config_path = config_path or resolved_config
         self.piper_bin = piper_bin
+        self._voice = None
 
     @property
     def name(self) -> str:
         return "piper"
 
     def is_available(self) -> bool:
-        piper_exists = shutil.which(self.piper_bin) is not None
         model_exists = bool(self.model_path) and os.path.exists(self.model_path)
-        if not piper_exists:
-            logger.warning("Piper binary '%s' not found in PATH", self.piper_bin)
-        elif not model_exists:
+        if not model_exists:
             logger.warning("No Piper voice model found; using a fallback engine")
-        return bool(piper_exists and model_exists)
-
-    def synthesize_to_file(self, text: str, output_wav_path: str) -> bool:
-        if not self.is_available() or not self.model_path:
             return False
+        if self._piper_api_available():
+            return True
+        if shutil.which(self.piper_bin) is None:
+            logger.warning("Piper binary '%s' not found in PATH", self.piper_bin)
+            return False
+        return True
+
+    @staticmethod
+    def _piper_api_available() -> bool:
         try:
-            cmd = [
-                self.piper_bin,
-                "--model",
-                self.model_path,
-                "--output_file",
-                output_wav_path,
-            ]
-            if self.config_path and os.path.exists(self.config_path):
-                cmd.extend(["--config", self.config_path])
+            import piper  # noqa: F401
+        except Exception:
+            return False
+        return True
+
+    def _load_voice(self):
+        if self._voice is None:
+            from piper import PiperVoice
+
+            self._voice = PiperVoice.load(
+                self.model_path, config_path=self.config_path or None
+            )
+        return self._voice
+
+    def _synthesize_with_cli(self, text: str, output_wav_path: str) -> bool:
+        cmd = [
+            self.piper_bin,
+            "--model",
+            self.model_path,
+            "--output_file",
+            output_wav_path,
+        ]
+        if self.config_path and os.path.exists(self.config_path):
+            cmd.extend(["--config", self.config_path])
+        try:
             proc = subprocess.run(
                 cmd,
                 input=text.encode("utf-8"),
                 stdout=subprocess.PIPE,
                 stderr=subprocess.PIPE,
-                timeout=10,
+                timeout=30,
                 check=True,
             )
             return proc.returncode == 0 and os.path.exists(output_wav_path)
         except Exception:
+            logger.warning("Piper CLI synthesis failed", exc_info=True)
             return False
+
+    def synthesize_to_file(self, text: str, output_wav_path: str) -> bool:
+        if not self.is_available() or not self.model_path:
+            return False
+        try:
+            voice = self._load_voice()
+            with wave.open(output_wav_path, "wb") as wav_file:
+                voice.synthesize_wav(text, wav_file)
+            return os.path.exists(output_wav_path)
+        except Exception:
+            logger.warning("Piper synthesis failed; falling back to CLI", exc_info=True)
+            return self._synthesize_with_cli(text, output_wav_path)
 
     def synthesize_to_bytes(self, text: str) -> Optional[bytes]:
         with tempfile.NamedTemporaryFile(suffix=".wav", delete=True) as tmp:

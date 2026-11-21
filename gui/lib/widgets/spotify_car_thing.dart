@@ -153,7 +153,9 @@ class _SpotifyCarThingActivityState extends State<SpotifyCarThingActivity> {
     _updateProgress();
     if (!_media.isPlaying) return;
     _progressTimer = Timer.periodic(const Duration(seconds: 1), (_) {
-      if (mounted && _currentModal == _CarThingModal.player) {
+      if (mounted &&
+          TickerMode.of(context) &&
+          _currentModal == _CarThingModal.player) {
         _updateProgress();
       }
     });

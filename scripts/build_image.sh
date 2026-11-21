@@ -23,7 +23,6 @@ DEFAULT_LANG="vi"
 WIFI_SSID=""
 WIFI_PASS=""
 WIFI_COUNTRY="VN"
-GEMINI_API_KEY=""
 APPLIANCE_PASS=""
 SSH_KEY_PATH=""
 ENABLE_SSH=true
@@ -59,7 +58,6 @@ Options:
   --wifi-ssid <ssid>      Pre-configure Wi-Fi network SSID (optional)
   --wifi-pass <password>  Pre-configure Wi-Fi network password (optional)
   --wifi-country <code>   Wi-Fi regulatory country code (Default: $WIFI_COUNTRY)
-  --gemini-key <key>      Gemini API key for daqiao.toml (optional)
   --password <password>   Set custom password for daqiao user (optional)
   --ssh-key <path>        Path to SSH public key for daqiao user (optional)
   --enable-ssh            Enable SSH service (Default: disabled)
@@ -118,10 +116,6 @@ while [[ $# -gt 0 ]]; do
             ;;
         --wifi-country)
             WIFI_COUNTRY="$2"
-            shift 2
-            ;;
-        --gemini-key)
-            GEMINI_API_KEY="$2"
             shift 2
             ;;
         --password)
@@ -298,10 +292,15 @@ fi
 if [[ -z "$FLUTTER_VERSION" ]] && command -v flutter >/dev/null 2>&1; then
     FLUTTER_VERSION="$(flutter --version 2>/dev/null | head -n 1 | awk '{print $2}')"
 fi
+FLUTTER_ENGINE="${DAQIAO_FLUTTER_ENGINE:-}"
+if [[ -z "$FLUTTER_ENGINE" && -n "${FLUTTER_ROOT:-}" && -f "${FLUTTER_ROOT}/bin/internal/engine.version" ]]; then
+    FLUTTER_ENGINE="$(tr -d '[:space:]' < "${FLUTTER_ROOT}/bin/internal/engine.version")"
+fi
 CACHED_ENGINE_DIR="${CACHE_DIR}/flutter-engine-aarch64"
+ENGINE_STAMP="${FLUTTER_VERSION}-${FLUTTER_ENGINE}"
 if [[ -n "$FLUTTER_VERSION" && -d "$CACHED_ENGINE_DIR" ]] &&
-    [[ "$(cat "$CACHED_ENGINE_DIR/.flutter_version" 2>/dev/null)" != "$FLUTTER_VERSION" ]]; then
-    echo "[INFO] Refreshing Flutter engine for ${FLUTTER_VERSION}"
+    [[ "$(cat "$CACHED_ENGINE_DIR/.flutter_version" 2>/dev/null)" != "$ENGINE_STAMP" ]]; then
+    echo "[INFO] Refreshing Flutter engine for ${FLUTTER_VERSION} (${FLUTTER_ENGINE:-unknown})"
     rm -rf "$CACHED_ENGINE_DIR"
 fi
 
@@ -324,13 +323,24 @@ if [[ -z "$FLUTTER_ENGINE_DIR" || ! -d "$FLUTTER_ENGINE_DIR" ]]; then
     mkdir -p "${CACHE_DIR}/flutter-engine-aarch64"
     ENGINE_REPO_URL="https://github.com/ardera/flutter-engine-binaries-for-arm.git"
     TEMP_ENGINE_CLONE="${CACHE_DIR}/engine-clone"
-    if git clone --depth 1 "$ENGINE_REPO_URL" "$TEMP_ENGINE_CLONE" 2>/dev/null; then
+    ENGINE_BRANCH="engine_${FLUTTER_ENGINE}"
+    rm -rf "$TEMP_ENGINE_CLONE"
+    if [[ -n "$FLUTTER_ENGINE" ]] &&
+        git ls-remote --heads "$ENGINE_REPO_URL" "$ENGINE_BRANCH" 2>/dev/null | grep -q .; then
+        git clone --depth 1 --branch "$ENGINE_BRANCH" "$ENGINE_REPO_URL" "$TEMP_ENGINE_CLONE" 2>/dev/null
+    else
+        if [[ -n "$FLUTTER_ENGINE" ]]; then
+            echo "[WARN] Flutter engine branch ${ENGINE_BRANCH} not found; using the repository default" >&2
+        fi
+        git clone --depth 1 "$ENGINE_REPO_URL" "$TEMP_ENGINE_CLONE" 2>/dev/null
+    fi
+    if [[ -d "$TEMP_ENGINE_CLONE" ]]; then
         cp "$TEMP_ENGINE_CLONE/arm64"/libflutter_engine.so.* "${CACHE_DIR}/flutter-engine-aarch64/" 2>/dev/null || true
         cp "$TEMP_ENGINE_CLONE/arm64"/icudtl.dat "${CACHE_DIR}/flutter-engine-aarch64/" 2>/dev/null || true
         rm -rf "$TEMP_ENGINE_CLONE"
         if [[ -f "${CACHE_DIR}/flutter-engine-aarch64/icudtl.dat" ]]; then
             if [[ -n "$FLUTTER_VERSION" ]]; then
-                echo "$FLUTTER_VERSION" \
+                echo "$ENGINE_STAMP" \
                     > "${CACHE_DIR}/flutter-engine-aarch64/.flutter_version"
             fi
             FLUTTER_ENGINE_DIR="${CACHE_DIR}/flutter-engine-aarch64"
@@ -695,11 +705,6 @@ cp "${REPO_ROOT}/daqiao.example.toml" "$CONFIG_DEST"
 sed -i "s/language = \"vi\"/language = \"${DEFAULT_LANG}\"/g" "$CONFIG_DEST"
 sed -i "s/default_language = \"vi\"/default_language = \"${DEFAULT_LANG}\"/g" "$CONFIG_DEST"
 
-# Inject the Gemini key into its own provider section only
-if [[ -n "$GEMINI_API_KEY" ]]; then
-    sed -i "/^\[providers\.gemini\]/,/^\[/ s|^api_key = \"\"|api_key = \"${GEMINI_API_KEY}\"|" "$CONFIG_DEST"
-fi
-
 # Prefer the bundled local model; cloud providers remain fallbacks
 if [[ -n "$LLM_BUNDLE_DIR" ]]; then
     sed -i 's/^default_provider = "gemini"/default_provider = "local"/' "$CONFIG_DEST"
@@ -721,6 +726,17 @@ if [[ -n "$APPLIANCE_PASS" ]]; then
 else
     # Default appliance password is 'daqiao'
     USER_HASH='$6$daqiao$QMZUEEgg4A3J33TfB7gJuC4KxKfbEo2UhLFyHq7/EIeSWqrs/4XVohfjK8iIbDbXxknniTfnx94ImtvAJwF3D.'
+fi
+
+existing_user="$(awk -F: '$3 == 1000 { print $1; exit }' "${ROOT_MNT}/etc/passwd")"
+if [[ -n "$existing_user" && "$existing_user" != "daqiao" ]]; then
+    echo "[INFO] Renaming uid 1000 user '${existing_user}' to 'daqiao'..."
+    sed -i "s/^${existing_user}:/daqiao:/" "${ROOT_MNT}/etc/passwd" "${ROOT_MNT}/etc/shadow"
+    sed -i "s/\\b${existing_user}\\b/daqiao/g" "${ROOT_MNT}/etc/group"
+    sed -i "s|^daqiao:\\([^:]*\\):\\([^:]*\\):\\([^:]*\\):\\([^:]*\\):[^:]*:|daqiao:\\1:\\2:\\3:\\4:/home/daqiao:|" "${ROOT_MNT}/etc/passwd"
+    if [[ -d "${ROOT_MNT}/home/${existing_user}" && ! -e "${ROOT_MNT}/home/daqiao" ]]; then
+        mv "${ROOT_MNT}/home/${existing_user}" "${ROOT_MNT}/home/daqiao"
+    fi
 fi
 
 if ! grep -q "^daqiao:" "${ROOT_MNT}/etc/passwd"; then
@@ -866,6 +882,7 @@ if [[ "$can_run_arm64" == "true" ]]; then
         fontconfig \
         fonts-noto-cjk \
         alsa-utils \
+        usbutils \
         rfkill \
         network-manager \
         python3-requests \

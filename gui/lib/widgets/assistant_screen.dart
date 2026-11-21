@@ -966,7 +966,7 @@ class _TimerPillState extends State<_TimerPill> {
       return;
     }
     _ticker ??= Timer.periodic(const Duration(seconds: 1), (_) {
-      if (mounted) setState(() {});
+      if (mounted && TickerMode.of(context)) setState(() {});
     });
   }
 
@@ -1041,7 +1041,7 @@ class _TimerSheetState extends State<_TimerSheet> {
   void initState() {
     super.initState();
     _ticker = Timer.periodic(const Duration(seconds: 1), (_) {
-      if (mounted) setState(() {});
+      if (mounted && TickerMode.of(context)) setState(() {});
     });
   }
 
