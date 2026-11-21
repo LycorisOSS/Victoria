@@ -323,6 +323,22 @@ void main() {
     expect(settings.wakeOnVoice, isFalse);
   });
 
+  test('Display config reads the wake phrase', () {
+    final settings = parseDisplayConfigLines([
+      '[display]',
+      'dim_after_seconds = 30',
+      '[wake]',
+      'phrase = "ok daqiao"',
+    ]);
+
+    expect(settings.wakePhrase, 'ok daqiao');
+    expect(settings.dimAfterSeconds, 30);
+  });
+
+  test('Display config keeps the default wake phrase', () {
+    expect(parseDisplayConfigLines(const []).wakePhrase, 'hey daqiao');
+  });
+
   test('Display config keeps defaults for invalid values', () {
     final settings = parseDisplayConfigLines([
       '[display]',
