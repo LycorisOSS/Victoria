@@ -51,7 +51,7 @@ class _AssistantScreenState extends State<AssistantScreen> {
 
   late final FocusNode _shortcutFocus;
   late PageController _pageController;
-  int _currentPage = 0;
+  int _currentPage = 1;
   StreamSubscription<AssistantEvent>? _eventsSubscription;
   StreamSubscription<String>? _languageSubscription;
 
@@ -76,7 +76,7 @@ class _AssistantScreenState extends State<AssistantScreen> {
   void initState() {
     super.initState();
     _checkFirstBoot();
-    _pageController = PageController();
+    _pageController = PageController(initialPage: 1);
     _shortcutFocus = FocusNode(debugLabel: 'AssistantShortcuts');
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) {
@@ -342,6 +342,8 @@ class _AssistantScreenState extends State<AssistantScreen> {
                                                 child: SmartHomeGridWidget(
                                                   daemonService:
                                                       widget.daemonService,
+                                                  onOpenSpotify: () =>
+                                                      _openSpotifyActivity(),
                                                 ),
                                               ),
                                             ),
