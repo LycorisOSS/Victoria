@@ -1016,7 +1016,6 @@ if ! ldconfig -p 2>/dev/null | grep -q "libEGL.so.1"; then
         libgbm1 libdrm2 libegl1 libegl-mesa0 libgles2 libgl1 libgl1-mesa-dri libvulkan1 \
         libgstreamer1.0-0 libgstreamer-plugins-base1.0-0 libinput10 libxkbcommon0 \
         libgudev-1.0-0 fontconfig alsa-utils 2>/dev/null || true
-    systemctl restart daqiao-gui.service 2>/dev/null || true
 fi
 if grep -q 'auth_token = ""' /etc/daqiao/daqiao.toml 2>/dev/null; then
     NEW_IPC_TOKEN=$(openssl rand -hex 16 2>/dev/null || tr -dc 'a-f0-9' < /dev/urandom | head -c 32)
