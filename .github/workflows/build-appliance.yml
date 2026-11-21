@@ -155,7 +155,7 @@ jobs:
         run: |
           cd gui
           flutter pub get
-          if dart pub global activate flutterpi_tool 2>/dev/null; then
+          if flutter pub global activate flutterpi_tool; then
             export PATH="$PATH:$HOME/.pub-cache/bin"
             if flutterpi_tool build --arch=arm64 --cpu=pi4 --release; then
               echo "[INFO] Built Flutter GUI AOT release snapshot with flutterpi_tool"

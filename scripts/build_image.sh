@@ -291,6 +291,17 @@ if [[ -n "$FLUTTER_PI_BIN" && -f "$FLUTTER_PI_BIN" ]]; then
 fi
 
 # Fallback discovery for flutter engine binaries (libflutter_engine.so and icudtl.dat)
+FLUTTER_VERSION=""
+if command -v flutter >/dev/null 2>&1; then
+    FLUTTER_VERSION="$(flutter --version 2>/dev/null | head -n 1 | awk '{print $2}')"
+fi
+CACHED_ENGINE_DIR="${CACHE_DIR}/flutter-engine-aarch64"
+if [[ -n "$FLUTTER_VERSION" && -d "$CACHED_ENGINE_DIR" ]] &&
+    [[ "$(cat "$CACHED_ENGINE_DIR/.flutter_version" 2>/dev/null)" != "$FLUTTER_VERSION" ]]; then
+    echo "[INFO] Refreshing Flutter engine for ${FLUTTER_VERSION}"
+    rm -rf "$CACHED_ENGINE_DIR"
+fi
+
 if [[ -z "$FLUTTER_ENGINE_DIR" ]]; then
     CANDIDATES=(
         "${REPO_ROOT}/bin-aarch64/engine"
@@ -315,6 +326,10 @@ if [[ -z "$FLUTTER_ENGINE_DIR" || ! -d "$FLUTTER_ENGINE_DIR" ]]; then
         cp "$TEMP_ENGINE_CLONE/arm64"/icudtl.dat "${CACHE_DIR}/flutter-engine-aarch64/" 2>/dev/null || true
         rm -rf "$TEMP_ENGINE_CLONE"
         if [[ -f "${CACHE_DIR}/flutter-engine-aarch64/icudtl.dat" ]]; then
+            if [[ -n "$FLUTTER_VERSION" ]]; then
+                echo "$FLUTTER_VERSION" \
+                    > "${CACHE_DIR}/flutter-engine-aarch64/.flutter_version"
+            fi
             FLUTTER_ENGINE_DIR="${CACHE_DIR}/flutter-engine-aarch64"
         fi
     else
