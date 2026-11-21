@@ -107,11 +107,9 @@ class SpotifyWebClient(BaseSpotifyClient):
 
     @property
     def is_configured(self) -> bool:
-        return bool(
-            self.access_token
-            or self.refresh_token
-            or (self.client_id and self.client_secret)
-        )
+        # A client-credentials token carries no user, so it cannot drive the
+        # player endpoints. Only a user token counts as configured.
+        return bool(self.access_token or (self.refresh_token and self.client_id))
 
     def _ensure_access_token(self) -> bool:
         if self.access_token:
@@ -147,31 +145,6 @@ class SpotifyWebClient(BaseSpotifyClient):
             except Exception as e:
                 logger.warning("Failed to refresh Spotify access token: %s", e)
 
-        if not (self.client_id and self.client_secret):
-            return False
-
-        try:
-            auth_str = f"{self.client_id}:{self.client_secret}"
-            b64_auth = base64.b64encode(auth_str.encode("utf-8")).decode("utf-8")
-            data = urllib.parse.urlencode({"grant_type": "client_credentials"}).encode(
-                "utf-8"
-            )
-            req = urllib.request.Request(
-                "https://accounts.spotify.com/api/token",
-                data=data,
-                headers={
-                    "Authorization": f"Basic {b64_auth}",
-                    "Content-Type": "application/x-www-form-urlencoded",
-                },
-                method="POST",
-            )
-            with urllib.request.urlopen(req, timeout=5.0) as resp:
-                if resp.status == 200:
-                    payload = json.loads(resp.read().decode("utf-8"))
-                    self.access_token = payload.get("access_token", "")
-                    return bool(self.access_token)
-        except Exception as e:
-            logger.warning("Failed to authenticate with Spotify Accounts API: %s", e)
         return False
 
     def _headers(self) -> Dict[str, str]:
