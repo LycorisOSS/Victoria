@@ -56,20 +56,9 @@ class _AssistantScreenState extends State<AssistantScreen> {
   StreamSubscription<String>? _languageSubscription;
 
   void _checkFirstBoot() {
-    try {
-      final settings = loadAssistantSettings();
-      // Ollama needs no key, so a reachable endpoint counts as configured.
-      final hasProvider = settings.hasGeminiApiKey ||
-          settings.hasGoogleRefreshToken ||
-          settings.hasOpenAiApiKey ||
-          settings.hasGroqApiKey ||
-          (settings.llmProvider == 'local' && settings.hasLocalOllamaEndpoint);
-      _setupRequired = !hasProvider;
-      _showSetupWizard = _setupRequired;
-    } catch (_) {
-      _setupRequired = true;
-      _showSetupWizard = true;
-    }
+    final complete = SetupState.isComplete();
+    _setupRequired = !complete;
+    _showSetupWizard = !complete;
   }
 
   @override
@@ -522,6 +511,7 @@ class _AssistantScreenState extends State<AssistantScreen> {
 
   void _finishSetup() {
     if (!mounted) return;
+    SetupState.markComplete();
     setState(() {
       _setupRequired = false;
       _showSetupWizard = false;

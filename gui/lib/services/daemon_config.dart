@@ -134,8 +134,35 @@ List<String>? _readConfigLines({String? configPath}) {
   return null;
 }
 
-DaemonConnectionSettings loadDaemonConnectionSettings({String? configPath}) {
-  final lines = _readConfigLines(configPath: configPath);
+/// Marker written once setup finishes. Its presence, not the availability of
+/// a provider key, decides whether the wizard is shown on boot.
+class SetupState {
+  static const _fileName = '.setup-complete';
+
+  static String? _markerPath() {
+    final home = Platform.environment['HOME'] ?? '';
+    if (home.isEmpty) return null;
+    return '$home/.config/daqiao/$_fileName';
+  }
+
+  static bool isComplete() {
+    final path = _markerPath();
+    if (path == null) return true;
+    return File(path).existsSync();
+  }
+
+  static void markComplete() {
+    final path = _markerPath();
+    if (path == null) return;
+    try {
+      File(path).createSync(recursive: true);
+    } catch (_) {
+      // A read-only home must not trap the user in the wizard.
+    }
+  }
+}
+
+DaemonConnectionSettings loadDaemonConnectionSettings({String? configPath}) {  final lines = _readConfigLines(configPath: configPath);
   if (lines == null) return const DaemonConnectionSettings();
   return parseDaemonConfigLines(lines);
 }
