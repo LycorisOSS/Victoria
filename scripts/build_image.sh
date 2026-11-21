@@ -894,6 +894,21 @@ if [[ -d "${REPO_ROOT}/systemd" ]]; then
     fi
 fi
 
+# 5b. The USB audio hot-plug path is required for the appliance image.
+for path in \
+    usr/local/bin/daqiao-audio-setup \
+    usr/local/bin/daqiao-audio-hotplug \
+    etc/systemd/system/daqiao-audio-hotplug.service; do
+    if [[ ! -e "${ROOT_MNT}/${path}" ]]; then
+        echo "[ERROR] Missing ${path} in the appliance image." >&2
+        exit 1
+    fi
+done
+if ! grep -q "daqiao-audio-hotplug" "${ROOT_MNT}/etc/udev/rules.d/99-daqiao-hardware.rules"; then
+    echo "[ERROR] Missing the audio hot-plug udev rule." >&2
+    exit 1
+fi
+
 # 6. First-boot automated initialization service
 FIRSTBOOT_SCRIPT="${ROOT_MNT}/opt/daqiao/firstboot_setup.sh"
 cat << 'EOF' > "$FIRSTBOOT_SCRIPT"
