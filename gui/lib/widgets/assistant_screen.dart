@@ -19,6 +19,7 @@ import 'glowing_border.dart';
 import 'setup_wizard.dart';
 import 'smarthome_grid.dart';
 import 'spotify_car_thing.dart';
+import 'wifi_picker.dart';
 
 class AssistantScreen extends StatefulWidget {
   final DaemonService daemonService;
@@ -424,7 +425,18 @@ class _AssistantScreenState extends State<AssistantScreen> {
             children: [
               Align(
                 alignment: Alignment.centerLeft,
-                child: _ConnectionPill(daemonService: widget.daemonService),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    _ConnectionPill(daemonService: widget.daemonService),
+                    const SizedBox(width: 6),
+                    _topIconButton(
+                      icon: Icons.wifi,
+                      tooltip: 'Wi-Fi',
+                      onPressed: () => WifiPickerSheet.show(context),
+                    ),
+                  ],
+                ),
               ),
               if (!_showSetupWizard)
                 SegmentedButton<int>(
