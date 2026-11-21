@@ -369,6 +369,14 @@ def main() -> None:
     parser = build_parser()
     args = parser.parse_args()
 
+    # Without a handler Python drops everything below WARNING, so the wake
+    # gate and transcription logs never reached the journal.
+    logging.basicConfig(
+        level=logging.INFO,
+        format="[%(levelname)s] %(message)s",
+        stream=sys.stdout,
+    )
+
     if hasattr(os, "geteuid") and os.geteuid() == 0 and not args.allow_root:
         sys.stderr.write(
             "[ERROR] Refusing to run as root. Run as user daqiao or pass --allow-root.\n"
