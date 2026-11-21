@@ -599,6 +599,18 @@ class _AssistantScreenState extends State<AssistantScreen> {
               onTap: _openTimerSheet,
             ),
             _GlassPill(
+              icon: Icons.mic_none_rounded,
+              iconColor: DaqiaoTheme.googleRed,
+              child: Text(
+                '"${widget.displaySettings.wakePhrase}"',
+                style: TextStyle(
+                  color: Colors.white.withValues(alpha: 0.85),
+                  fontSize: 12,
+                  fontWeight: FontWeight.w500,
+                ),
+              ),
+            ),
+            _GlassPill(
               icon: Icons.add_alarm,
               iconColor: DaqiaoTheme.googleYellow,
               onTap: _openTimerSheet,

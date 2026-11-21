@@ -105,11 +105,13 @@ class DisplaySettings {
   final int dimAfterSeconds;
   final int blankAfterSeconds;
   final bool wakeOnVoice;
+  final String wakePhrase;
 
   const DisplaySettings({
     this.dimAfterSeconds = 60,
     this.blankAfterSeconds = 180,
     this.wakeOnVoice = true,
+    this.wakePhrase = 'hey daqiao',
   });
 }
 
@@ -316,21 +318,26 @@ DisplaySettings parseDisplayConfigLines(List<String> lines) {
   var dimAfterSeconds = 60;
   var blankAfterSeconds = 180;
   var wakeOnVoice = true;
-  var inDisplaySection = false;
+  var wakePhrase = 'hey daqiao';
+  var section = '';
 
   for (final rawLine in lines) {
     final line = rawLine.trim();
     if (line.isEmpty || line.startsWith('#')) continue;
     if (line.startsWith('[')) {
       final end = line.indexOf(']');
-      final section = end > 0 ? line.substring(0, end + 1) : line;
-      inDisplaySection = section == '[display]';
+      section = end > 0 ? line.substring(0, end + 1) : line;
       continue;
     }
-    if (!inDisplaySection) continue;
 
     final entry = _parseTomlEntry(line);
     if (entry == null) continue;
+
+    if (section == '[wake]' && entry.key == 'phrase' && entry.value.isNotEmpty) {
+      wakePhrase = entry.value;
+      continue;
+    }
+    if (section != '[display]') continue;
 
     switch (entry.key) {
       case 'dim_after_seconds':
@@ -354,6 +361,7 @@ DisplaySettings parseDisplayConfigLines(List<String> lines) {
     dimAfterSeconds: dimAfterSeconds,
     blankAfterSeconds: blankAfterSeconds,
     wakeOnVoice: wakeOnVoice,
+    wakePhrase: wakePhrase,
   );
 }
 

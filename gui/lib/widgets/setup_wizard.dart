@@ -48,6 +48,7 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
   String _selectedSmartHome = 'homeassistant';
   bool _enableSpotify = true;
   late final AssistantSettings _savedSettings;
+  late final String _wakePhrase;
 
   bool _isTestingSpeaker = false;
   Timer? _speakerTestTimer;
@@ -100,6 +101,7 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
   void initState() {
     super.initState();
     _savedSettings = loadAssistantSettings();
+    _wakePhrase = loadDisplaySettings().wakePhrase;
     _selectedLanguage = widget.daemonService.language;
     if (_savedSettings.language.isNotEmpty) {
       _selectedLanguage = _savedSettings.guiLanguage;
@@ -636,7 +638,7 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
           ),
           const SizedBox(height: 8),
           Text(
-            'Daqiao is ready. Say the wake phrase to start.',
+            'Say "$_wakePhrase" to start.',
             textAlign: TextAlign.center,
             style: theme.textTheme.bodyMedium?.copyWith(
               color: scheme.onSurfaceVariant,
