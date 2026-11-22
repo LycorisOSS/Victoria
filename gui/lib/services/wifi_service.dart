@@ -74,14 +74,49 @@ class WifiService {
     return sorted;
   }
 
-  static Future<String?> connect(String ssid, String password) async {
+  static Future<String?> connect(
+    String ssid,
+    String password, {
+    String security = '',
+  }) async {
     if (!isSupported) return 'Wi-Fi tools are not available on this device.';
-    final args = ['device', 'wifi', 'connect', ssid];
-    if (password.isNotEmpty) {
-      args.addAll(['password', password]);
+
+    if (password.isEmpty) {
+      final result = await _run(['device', 'wifi', 'connect', ssid]);
+      return _error(result, ssid, password);
     }
 
-    final result = await _run(args);
+    // "nmcli device wifi connect ... password" infers the security type from
+    // the scan cache and fails with "802-11-wireless-security.key-mgmt:
+    // property is missing" when it cannot. Build the profile explicitly.
+    final upper = security.toUpperCase();
+    final wpa3Only = (upper.contains('WPA3') || upper.contains('SAE')) &&
+        !upper.contains('WPA2');
+    final keyMgmt = wpa3Only ? 'sae' : 'wpa-psk';
+
+    await _run(['connection', 'delete', ssid]);
+    final added = await _run([
+      'connection', 'add', 'type', 'wifi',
+      'con-name', ssid,
+      'ssid', ssid,
+    ]);
+    final addError = _error(added, ssid, password);
+    if (addError != null) return addError;
+
+    final modified = await _run([
+      'connection', 'modify', ssid,
+      'connection.autoconnect', 'yes',
+      'wifi-sec.key-mgmt', keyMgmt,
+      'wifi-sec.psk', password,
+    ]);
+    final modifyError = _error(modified, ssid, password);
+    if (modifyError != null) return modifyError;
+
+    final activated = await _run(['connection', 'up', ssid]);
+    return _error(activated, ssid, password);
+  }
+
+  static String? _error(ProcessResult? result, String ssid, String password) {
     if (result == null) return 'NetworkManager is not available.';
     if (result.exitCode == 0) return null;
 

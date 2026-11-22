@@ -423,6 +423,7 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
     final error = await WifiService.connect(
       network.ssid,
       _wifiPasswordController.text,
+      security: network.security,
     );
     if (!mounted) return;
     setState(() {

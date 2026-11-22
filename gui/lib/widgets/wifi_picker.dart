@@ -72,7 +72,11 @@ class _WifiPickerSheetState extends State<WifiPickerSheet> {
       _status = 'Connecting to ${network.ssid}...';
       _isError = false;
     });
-    final error = await WifiService.connect(network.ssid, password);
+    final error = await WifiService.connect(
+      network.ssid,
+      password,
+      security: network.security,
+    );
     if (!mounted) return;
     setState(() {
       _connecting = false;
