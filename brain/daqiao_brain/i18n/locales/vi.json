@@ -47,7 +47,8 @@
     "wake_phrase_required": "Hãy nói \"{phrase}\" trước, rồi hỏi câu của bạn."
   },
   "greeting": {
-    "welcome": "Xin chào, tôi là trợ lý ảo Daqiao."
+    "welcome": "Xin chào, tôi là trợ lý ảo Daqiao.",
+    "setup_welcome": "Xin chào {name}, chào mừng bạn đến với hệ thống trợ lý gia đình."
   },
   "gui": {
     "tab_assistant": "Trợ lý",

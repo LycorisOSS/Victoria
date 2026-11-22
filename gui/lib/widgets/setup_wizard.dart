@@ -57,7 +57,6 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
   bool _audioUnavailable = false;
 
   StreamSubscription<AudioLevel>? _audioLevelSub;
-  StreamSubscription<bool>? _testToneSub;
 
   final _wifiPasswordController = TextEditingController();
   List<WifiNetwork> _wifiNetworks = [];
@@ -133,18 +132,6 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
         _audioUnavailable = level.unavailable;
       });
     });
-    _testToneSub = widget.daemonService.testToneResults.listen((success) {
-      if (!mounted) return;
-      _speakerTestTimer?.cancel();
-      setState(() => _isTestingSpeaker = false);
-      if (!success) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Test tone failed; check the playback device.'),
-          ),
-        );
-      }
-    });
     widget.daemonService.connection.addListener(_handleConnectionChanged);
 
     _oauthPromptSub = widget.daemonService.oauthPrompts.listen((prompt) {
@@ -206,7 +193,6 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
     widget.daemonService.connection.removeListener(_handleConnectionChanged);
     widget.daemonService.setAudioMonitor(false);
     _audioLevelSub?.cancel();
-    _testToneSub?.cancel();
     _speakerTestTimer?.cancel();
     _oauthSuccessTimer?.cancel();
     _saveTimer?.cancel();
@@ -372,10 +358,11 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
       );
       return;
     }
-    widget.daemonService.playTestTone();
+    widget.daemonService.testSpeaker(_nameController.text.trim());
     setState(() => _isTestingSpeaker = true);
     _speakerTestTimer?.cancel();
-    _speakerTestTimer = Timer(const Duration(milliseconds: 1500), () {
+    // Covers the greeting; the brain starts playback a moment after dispatch.
+    _speakerTestTimer = Timer(const Duration(seconds: 6), () {
       if (mounted) {
         setState(() => _isTestingSpeaker = false);
       }
@@ -995,7 +982,7 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
                         const SizedBox(width: 10),
                         Text(
                           _isTestingSpeaker
-                              ? 'Playing chime...'
+                              ? 'Speaking...'
                               : 'Test Speaker',
                           style: theme.textTheme.labelLarge,
                         ),

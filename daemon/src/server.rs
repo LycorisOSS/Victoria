@@ -376,6 +376,9 @@ impl IpcServer {
                                         .send(DaemonEvent::TestToneResult { success });
                                 });
                             }
+                            BrainCommand::SpeakTest { name, language } => {
+                                let _ = tx_events.send(DaemonEvent::SpeakTest { name, language });
+                            }
                             BrainCommand::ConfigUpdate {
                                 user_name,
                                 language,

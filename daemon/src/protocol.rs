@@ -89,6 +89,13 @@ pub enum DaemonEvent {
     },
     #[serde(rename = "test_tone_result")]
     TestToneResult { success: bool },
+    #[serde(rename = "speak_test")]
+    SpeakTest {
+        #[serde(default)]
+        name: String,
+        #[serde(default)]
+        language: String,
+    },
     #[serde(rename = "audio_frame")]
     AudioFrame {
         data_base64: String,
@@ -323,6 +330,13 @@ pub enum BrainCommand {
     UtteranceRejected,
     #[serde(rename = "play_test_tone")]
     PlayTestTone,
+    #[serde(rename = "speak_test")]
+    SpeakTest {
+        #[serde(default)]
+        name: String,
+        #[serde(default)]
+        language: String,
+    },
     #[serde(rename = "stop_audio")]
     StopAudio,
     #[serde(rename = "config_update")]
@@ -598,6 +612,27 @@ mod tests {
             .to_line()
             .unwrap()
             .contains("\"type\":\"test_tone_result\""));
+    }
+
+    #[test]
+    fn test_speak_test_roundtrip() {
+        let cmd = BrainCommand::from_line(
+            "{\"type\":\"speak_test\",\"name\":\"Alex\",\"language\":\"en-US\"}\n",
+        )
+        .unwrap();
+        assert!(matches!(
+            cmd,
+            BrainCommand::SpeakTest { ref name, ref language }
+                if name == "Alex" && language == "en-US"
+        ));
+
+        let event = DaemonEvent::SpeakTest {
+            name: "Alex".to_string(),
+            language: "en-US".to_string(),
+        };
+        let line = event.to_line().unwrap();
+        assert!(line.contains("\"type\":\"speak_test\""));
+        assert!(line.contains("\"name\":\"Alex\""));
     }
 
     #[test]

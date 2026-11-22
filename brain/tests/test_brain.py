@@ -487,6 +487,35 @@ class TestDaqiaoBrain(unittest.TestCase):
         self.assertAlmostEqual(invalid.wake.threshold, 0.5)
         self.assertEqual(invalid.wake.phrase, "")
 
+    def test_speak_test_says_the_greeting(self):
+        from daqiao_brain.client import DaemonClient
+
+        cfg = AppConfig()
+        cfg.i18n.default_language = "en"
+        cfg.user.name = "Alex"
+        engine = AssistantEngine(db=self.db)
+        client = DaemonClient(engine=engine, config=cfg)
+        client.tts_engine = MagicMock()
+        client._synthesize_and_play = MagicMock()
+
+        client._handle_message(
+            IPCMessage("speak_test", {"name": "Alex", "language": "en-US"})
+        )
+        time.sleep(0.05)
+        spoken = client._synthesize_and_play.call_args.args[0]
+        self.assertEqual(spoken, "Hello Alex, welcome to your home assistant system.")
+
+        # An empty request falls back to the name saved during setup.
+        client._synthesize_and_play.reset_mock()
+        client._handle_message(IPCMessage("speak_test", {}))
+        time.sleep(0.05)
+        spoken = client._synthesize_and_play.call_args.args[0]
+        self.assertEqual(spoken, "Hello Alex, welcome to your home assistant system.")
+
+        # Without a TTS engine the test cannot speak; it must not crash.
+        client.tts_engine = None
+        client._handle_message(IPCMessage("speak_test", {"name": "Alex"}))
+
     def test_daemon_client_wake_phrase_gate(self):
         from daqiao_brain.client import DaemonClient
 

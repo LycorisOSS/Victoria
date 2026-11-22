@@ -500,6 +500,8 @@ class DaemonClient:
             threading.Thread(target=self._send_media_status, daemon=True).start()
         elif msg.msg_type == "get_timers":
             self._send_timers()
+        elif msg.msg_type == "speak_test":
+            self._speak_test(msg.payload)
         elif msg.msg_type == "media_command":
             self._handle_media_command(str(msg.payload.get("action", "")))
         elif msg.msg_type == "timer_command":
@@ -571,6 +573,21 @@ class DaemonClient:
             self._handle_documents_import()
         elif msg.msg_type == "documents_list":
             self._send_documents_list()
+
+    def _speak_test(self, payload: Dict[str, Any]) -> None:
+        name = str(payload.get("name") or "").strip()
+        if not name and self.config:
+            name = self.config.user.name.strip()
+        language = str(payload.get("language") or "").strip() or self._language()
+        response = t("greeting.setup_welcome", lang=language, name=name or "Alex")
+        if not self.tts_engine:
+            logger.warning("Speaker test requested but no TTS engine is configured")
+            return
+        threading.Thread(
+            target=self._synthesize_and_play,
+            args=(response,),
+            daemon=True,
+        ).start()
 
     def _handle_documents_import(self) -> None:
         from pathlib import Path

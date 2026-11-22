@@ -47,7 +47,8 @@
     "wake_phrase_required": "Say \"{phrase}\" first, then your question."
   },
   "greeting": {
-    "welcome": "Hello, I am Daqiao Smart Assistant."
+    "welcome": "Hello, I am Daqiao Smart Assistant.",
+    "setup_welcome": "Hello {name}, welcome to your home assistant system."
   },
   "gui": {
     "tab_assistant": "Assistant",
