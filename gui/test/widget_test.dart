@@ -93,6 +93,30 @@ void main() {
     daemonService.dispose();
   });
 
+  testWidgets('SetupWizard requires a name before continuing',
+      (WidgetTester tester) async {
+    final daemonService = _TestDaemonService();
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: SetupWizardWidget(
+            daemonService: daemonService,
+            onFinish: () {},
+          ),
+        ),
+      ),
+    );
+
+    await tester.tap(find.text('Next'));
+    await tester.pump(const Duration(milliseconds: 100));
+
+    expect(find.text('Choose Assistant Language'), findsOneWidget);
+    expect(find.text('Enter your name to continue.'), findsOneWidget);
+
+    daemonService.dispose();
+  });
+
   testWidgets('SpotifyHomeWidget renders track info and triggers tap callback',
       (WidgetTester tester) async {
     final daemonService = DaemonService();

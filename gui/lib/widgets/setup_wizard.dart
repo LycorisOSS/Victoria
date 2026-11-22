@@ -260,6 +260,13 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
       return;
     }
 
+    if (_currentStep == 0 && _nameController.text.trim().isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Enter your name to continue.')),
+      );
+      return;
+    }
+
     if (_currentStep == _totalSteps - 2) {
       _saveConfiguration();
       return;
@@ -671,7 +678,7 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
         const SizedBox(height: 6),
         _buildInputField(
           controller: _nameController,
-          label: isVi ? 'Tên của bạn' : 'Your Name',
+          label: isVi ? 'Tên của bạn *' : 'Your Name *',
           hint: isVi ? 'Nhập tên của bạn' : 'Enter your name',
         ),
       ],
