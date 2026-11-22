@@ -8,6 +8,7 @@ import gc
 import logging
 import os
 import sys
+import threading
 import time
 from typing import Optional, Tuple
 
@@ -449,6 +450,9 @@ def main() -> None:
         host = args.host or config.daemon.host
         port = args.port or config.daemon.port
         log_speech_stack(config, stt, tts)
+        # Load the voice while the daemon handshake happens, so the first
+        # spoken reply does not pay for it.
+        threading.Thread(target=tts.prewarm, daemon=True).start()
         print(f"Connecting to audio daemon at {host}:{port}...")
         client = DaemonClient(
             engine=engine,
