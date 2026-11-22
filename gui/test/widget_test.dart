@@ -117,6 +117,35 @@ void main() {
     daemonService.dispose();
   });
 
+  testWidgets('Settings mode lists sections instead of setup steps',
+      (WidgetTester tester) async {
+    final daemonService = _TestDaemonService();
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: SetupWizardWidget(
+            daemonService: daemonService,
+            settingsMode: true,
+            onFinish: () {},
+          ),
+        ),
+      ),
+    );
+
+    expect(find.text('Settings'), findsOneWidget);
+    expect(find.text('Assistant'), findsOneWidget);
+    expect(find.text('Wi-Fi'), findsOneWidget);
+    expect(find.text('AI Engine'), findsOneWidget);
+    expect(find.text('Step 1 of 6'), findsNothing);
+
+    await tester.tap(find.text('Assistant'));
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(find.text('Choose Assistant Language'), findsOneWidget);
+
+    daemonService.dispose();
+  });
+
   testWidgets('SpotifyHomeWidget renders track info and triggers tap callback',
       (WidgetTester tester) async {
     final daemonService = DaemonService();
