@@ -71,6 +71,9 @@ class BaseTTSEngine(ABC):
         """Directly synthesize and play audio through speaker."""
         pass
 
+    def prewarm(self) -> None:
+        """Load any model needed by the first request, if the engine has one."""
+
 
 class PiperTTSEngine(BaseTTSEngine):
     """
@@ -97,6 +100,16 @@ class PiperTTSEngine(BaseTTSEngine):
     @property
     def name(self) -> str:
         return "piper"
+
+    def prewarm(self) -> None:
+        # Loading the ONNX voice costs seconds on a Pi 4; do it before the
+        # first request instead of inside it.
+        if not self.is_available() or not self.model_path:
+            return
+        try:
+            self._load_voice()
+        except Exception:
+            logger.warning("Piper voice preload failed", exc_info=True)
 
     def is_available(self) -> bool:
         model_exists = bool(self.model_path) and os.path.exists(self.model_path)
