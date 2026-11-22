@@ -47,7 +47,8 @@
     "wake_phrase_required": "先に「{phrase}」と言ってから、質問してください。"
   },
   "greeting": {
-    "welcome": "こんにちは、Daqiaoスマートアシスタントです。"
+    "welcome": "こんにちは、Daqiaoスマートアシスタントです。",
+    "setup_welcome": "こんにちは{name}さん、ホームアシスタントシステムへようこそ。"
   },
   "gui": {
     "tab_assistant": "アシスタント",

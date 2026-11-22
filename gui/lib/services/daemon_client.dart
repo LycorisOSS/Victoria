@@ -39,9 +39,6 @@ class DaemonService {
   final _audioLevelController = StreamController<AudioLevel>.broadcast();
   Stream<AudioLevel> get audioLevels => _audioLevelController.stream;
 
-  final _testToneController = StreamController<bool>.broadcast();
-  Stream<bool> get testToneResults => _testToneController.stream;
-
   final _timerController = StreamController<List<ActiveTimer>>.broadcast();
   Stream<List<ActiveTimer>> get timerEvents => _timerController.stream;
 
@@ -191,7 +188,6 @@ class DaemonService {
     _deviceController.close();
     _languageController.close();
     _audioLevelController.close();
-    _testToneController.close();
     _timerController.close();
     _configResponseController.close();
     _oauthPromptController.close();
@@ -351,10 +347,6 @@ class DaemonService {
           );
           break;
 
-        case 'test_tone_result':
-          _testToneController.add(json['success'] as bool? ?? false);
-          break;
-
         case 'timer_update':
           final rawTimers = json['timers'];
           if (rawTimers is List) {
@@ -503,9 +495,14 @@ class DaemonService {
     }
   }
 
-  void playTestTone() {
+  void testSpeaker(String name) {
     if (_socket != null && _isConnected) {
-      _socket!.writeln(jsonEncode({'type': 'play_test_tone'}));
+      final cmd = jsonEncode({
+        'type': 'speak_test',
+        'name': name,
+        'language': _language,
+      });
+      _socket!.writeln(cmd);
     }
   }
 
