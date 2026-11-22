@@ -146,6 +146,38 @@ void main() {
     daemonService.dispose();
   });
 
+  testWidgets('Settings uses two panes on a wide window',
+      (WidgetTester tester) async {
+    tester.view.physicalSize = const Size(1280, 800);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+
+    final daemonService = _TestDaemonService();
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: SetupWizardWidget(
+            daemonService: daemonService,
+            settingsMode: true,
+            onFinish: () {},
+          ),
+        ),
+      ),
+    );
+
+    // The list and the first section are both visible, with no drill-down.
+    expect(find.text('Settings'), findsOneWidget);
+    expect(find.text('Wi-Fi'), findsWidgets);
+    expect(find.text('Choose Assistant Language'), findsOneWidget);
+
+    await tester.tap(find.text('AI Engine'));
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(find.text('AI Assistant Engine'), findsOneWidget);
+
+    daemonService.dispose();
+  });
+
   testWidgets('SpotifyHomeWidget renders track info and triggers tap callback',
       (WidgetTester tester) async {
     final daemonService = DaemonService();
