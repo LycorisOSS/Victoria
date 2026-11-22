@@ -650,7 +650,17 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
           thickness: 1,
           color: scheme.outlineVariant.withValues(alpha: 0.4),
         ),
-        Expanded(child: _buildSettingsSection(open)),
+        Expanded(
+          // A 1920 panel leaves ~1500 px here; unconstrained form fields
+          // stretch into one wide line each and read badly.
+          child: Align(
+            alignment: Alignment.topLeft,
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 860),
+              child: _buildSettingsSection(open),
+            ),
+          ),
+        ),
       ],
     );
   }
