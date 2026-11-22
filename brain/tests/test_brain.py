@@ -516,6 +516,47 @@ class TestDaqiaoBrain(unittest.TestCase):
         client.tts_engine = None
         client._handle_message(IPCMessage("speak_test", {"name": "Alex"}))
 
+    def test_local_llm_service_follows_the_provider(self):
+        from daqiao_brain.client import DaemonClient
+
+        cfg = AppConfig()
+        cfg.brain.default_provider = "gemini"
+        engine = AssistantEngine(db=self.db)
+        client = DaemonClient(engine=engine, config=cfg)
+
+        with patch("subprocess.run") as run:
+            run.return_value = MagicMock(returncode=0, stderr=b"")
+
+            # Nothing to do when the provider did not change.
+            client._sync_local_llm("gemini")
+            run.assert_not_called()
+
+            cfg.brain.default_provider = "local"
+            client._sync_local_llm("gemini")
+            self.assertEqual(
+                run.call_args.args[0],
+                [
+                    "sudo",
+                    "-n",
+                    "systemctl",
+                    "--no-block",
+                    "start",
+                    "daqiao-llm.service",
+                ],
+            )
+
+            cfg.brain.default_provider = "gemini"
+            client._sync_local_llm("local")
+            self.assertEqual(
+                run.call_args.args[0],
+                ["sudo", "-n", "systemctl", "--no-block", "stop", "daqiao-llm.service"],
+            )
+
+            # A failed switch is logged, not raised.
+            run.return_value = MagicMock(returncode=1, stderr=b"denied")
+            cfg.brain.default_provider = "local"
+            client._sync_local_llm("gemini")
+
     def test_daemon_client_wake_phrase_gate(self):
         from daqiao_brain.client import DaemonClient
 

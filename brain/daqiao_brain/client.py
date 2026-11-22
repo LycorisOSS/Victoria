@@ -9,6 +9,7 @@ import logging
 import os
 import secrets
 import socket
+import subprocess
 import threading
 import time
 import urllib.parse
@@ -539,6 +540,7 @@ class DaemonClient:
                 self._send_message(IPCMessage("utterance_rejected", {}))
         elif msg.msg_type == "config_update":
             if self.config:
+                previous_provider = self.config.brain.default_provider
                 self.config.apply_update(msg.payload)
                 if "user_name" in msg.payload and self.engine.db:
                     self.engine.db.set_setting(
@@ -549,6 +551,7 @@ class DaemonClient:
 
                 reload_engine_providers(self.engine, self.config)
                 self._restart_ha_live()
+                self._sync_local_llm(previous_provider)
                 self._send_message(
                     IPCMessage(
                         "config_response",
@@ -573,6 +576,34 @@ class DaemonClient:
             self._handle_documents_import()
         elif msg.msg_type == "documents_list":
             self._send_documents_list()
+
+    def _sync_local_llm(self, previous_provider: str) -> None:
+        """Start or stop the bundled LLM server when the provider changes."""
+        if not self.config:
+            return
+        provider = self.config.brain.default_provider
+        if provider == previous_provider:
+            return
+        action = "start" if provider == "local" else "stop"
+        try:
+            # --no-block: loading the model takes long enough to stall the IPC loop.
+            result = subprocess.run(
+                ["sudo", "-n", "systemctl", "--no-block", action, "daqiao-llm.service"],
+                capture_output=True,
+                timeout=15,
+                check=False,
+            )
+        except Exception:
+            logger.warning("Could not %s the local LLM service", action, exc_info=True)
+            return
+        if result.returncode != 0:
+            logger.warning(
+                "systemctl %s daqiao-llm failed: %s",
+                action,
+                result.stderr.decode("utf-8", "replace").strip(),
+            )
+            return
+        logger.info("Local LLM service %s for provider %s", action, provider)
 
     def _speak_test(self, payload: Dict[str, Any]) -> None:
         name = str(payload.get("name") or "").strip()
