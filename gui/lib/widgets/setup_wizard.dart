@@ -359,6 +359,7 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
   }
 
   void _testSpeaker() {
+    if (_isTestingSpeaker) return;
     if (!widget.daemonService.isConnected) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Daemon not connected')),
