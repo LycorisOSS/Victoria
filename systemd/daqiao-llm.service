@@ -15,6 +15,9 @@ Group=daqiao
 WorkingDirectory=/opt/daqiao
 Environment=HOME=/home/daqiao
 Environment=LD_LIBRARY_PATH=/opt/daqiao/llm/lib
+# The server holds roughly 1.5 GB resident, and the default provider is a
+# cloud one, so leave it down unless the config asks for it.
+ExecCondition=/bin/grep -q -x 'default_provider = "local"' /etc/daqiao/daqiao.toml
 ExecStart=/opt/daqiao/llm/bin/llama-server -m /opt/daqiao/models/llm/qwen2.5-1.5b-instruct-q4_k_m.gguf --alias qwen2.5:1.5b --host 127.0.0.1 --port 11434 --ctx-size 4096 --threads 2 --n-predict 512
 Nice=5
 Restart=always
