@@ -569,8 +569,6 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
   }
 
   Widget _buildSettingsShell(ThemeData theme, ColorScheme scheme) {
-    final open = _settingsSection;
-
     return Container(
       decoration: BoxDecoration(
         color: scheme.surfaceContainerLow.withValues(alpha: 0.97),
@@ -582,51 +580,16 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
         children: [
           Column(
             children: [
-              Row(
-                children: [
-                  if (open == null)
-                    Container(
-                      width: 36,
-                      height: 36,
-                      decoration: BoxDecoration(
-                        shape: BoxShape.circle,
-                        color: scheme.primaryContainer,
-                      ),
-                      child: Icon(
-                        Icons.settings_outlined,
-                        size: 18,
-                        color: scheme.onPrimaryContainer,
-                      ),
-                    )
-                  else
-                    IconButton(
-                      tooltip: 'Back',
-                      onPressed: () => setState(() => _settingsSection = null),
-                      icon: const Icon(Icons.arrow_back),
-                    ),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: Text(
-                      open == null
-                          ? 'Settings'
-                          : _settingsSections[open].title,
-                      style: theme.textTheme.titleMedium?.copyWith(
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                  ),
-                  IconButton(
-                    tooltip: 'Close',
-                    onPressed: widget.onFinish,
-                    icon: const Icon(Icons.close),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 8),
               Expanded(
-                child: open == null
-                    ? _buildSettingsMenu(theme, scheme)
-                    : _buildSettingsSection(open),
+                child: LayoutBuilder(
+                  builder: (context, constraints) {
+                    // Foldable-style two-pane once the window is wide enough
+                    // for a list beside its detail; drill down below that.
+                    return constraints.maxWidth >= 840
+                        ? _buildWideSettings(theme, scheme)
+                        : _buildNarrowSettings(theme, scheme);
+                  },
+                ),
               ),
               const SizedBox(height: 12),
               Row(
@@ -657,48 +620,161 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
     );
   }
 
-  Widget _buildSettingsMenu(ThemeData theme, ColorScheme scheme) {
+  Widget _buildWideSettings(ThemeData theme, ColorScheme scheme) {
+    final open = _settingsSection ?? 0;
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        SizedBox(
+          width: 320,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Padding(
+                padding: const EdgeInsets.only(left: 4, bottom: 12),
+                child: Text(
+                  'Settings',
+                  style: theme.textTheme.headlineSmall?.copyWith(
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ),
+              Expanded(
+                child: _buildSettingsList(theme, scheme, open, compact: false),
+              ),
+            ],
+          ),
+        ),
+        VerticalDivider(
+          width: 25,
+          thickness: 1,
+          color: scheme.outlineVariant.withValues(alpha: 0.4),
+        ),
+        Expanded(child: _buildSettingsSection(open)),
+      ],
+    );
+  }
+
+  Widget _buildNarrowSettings(ThemeData theme, ColorScheme scheme) {
+    final open = _settingsSection;
+    return Column(
+      children: [
+        Row(
+          children: [
+            if (open == null)
+              Container(
+                width: 36,
+                height: 36,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: scheme.primaryContainer,
+                ),
+                child: Icon(
+                  Icons.settings_outlined,
+                  size: 18,
+                  color: scheme.onPrimaryContainer,
+                ),
+              )
+            else
+              IconButton(
+                tooltip: 'Back',
+                onPressed: () => setState(() => _settingsSection = null),
+                icon: const Icon(Icons.arrow_back),
+              ),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Text(
+                open == null ? 'Settings' : _settingsSections[open].title,
+                style: theme.textTheme.titleMedium?.copyWith(
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 8),
+        Expanded(
+          child: open == null
+              ? _buildSettingsList(theme, scheme, -1, compact: true)
+              : _buildSettingsSection(open),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildSettingsList(
+    ThemeData theme,
+    ColorScheme scheme,
+    int selected, {
+    required bool compact,
+  }) {
     return ListView.builder(
       padding: EdgeInsets.zero,
       itemCount: _settingsSections.length,
       itemBuilder: (context, index) {
         final section = _settingsSections[index];
+        final active = !compact && index == selected;
+        final tint =
+            DaqiaoTheme.googleColors[index % DaqiaoTheme.googleColors.length];
         return Padding(
           padding: const EdgeInsets.only(bottom: 8),
           child: Material(
-            color: scheme.surfaceContainerHighest.withValues(alpha: 0.4),
-            borderRadius: BorderRadius.circular(16),
+            color: active
+                ? scheme.secondaryContainer
+                : scheme.surfaceContainerHighest.withValues(alpha: 0.35),
+            borderRadius: BorderRadius.circular(20),
             clipBehavior: Clip.antiAlias,
             child: InkWell(
               onTap: () => setState(() => _settingsSection = index),
               child: Padding(
                 padding: const EdgeInsets.symmetric(
-                  horizontal: 16,
-                  vertical: 14,
+                  horizontal: 14,
+                  vertical: 12,
                 ),
                 child: Row(
                   children: [
-                    Icon(section.icon, size: 20, color: scheme.primary),
+                    Container(
+                      width: 38,
+                      height: 38,
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        color: tint.withValues(alpha: 0.18),
+                      ),
+                      child: Icon(section.icon, size: 20, color: tint),
+                    ),
                     const SizedBox(width: 14),
                     Expanded(
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text(section.title, style: theme.textTheme.labelLarge),
+                          Text(
+                            section.title,
+                            style: theme.textTheme.labelLarge?.copyWith(
+                              color: active
+                                  ? scheme.onSecondaryContainer
+                                  : null,
+                            ),
+                          ),
                           Text(
                             section.subtitle,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
                             style: theme.textTheme.bodySmall?.copyWith(
-                              color: scheme.onSurfaceVariant,
+                              color: active
+                                  ? scheme.onSecondaryContainer
+                                      .withValues(alpha: 0.75)
+                                  : scheme.onSurfaceVariant,
                             ),
                           ),
                         ],
                       ),
                     ),
-                    Icon(
-                      Icons.chevron_right,
-                      size: 20,
-                      color: scheme.onSurfaceVariant,
-                    ),
+                    if (compact)
+                      Icon(
+                        Icons.chevron_right,
+                        size: 20,
+                        color: scheme.onSurfaceVariant,
+                      ),
                   ],
                 ),
               ),
