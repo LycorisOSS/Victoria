@@ -42,6 +42,7 @@ class _AssistantScreenState extends State<AssistantScreen> {
   String? _response;
   bool _showDebugPanel = false;
   bool _showSetupWizard = false;
+  bool _showSettings = false;
   bool _setupRequired = false;
   bool _enableFroggy = true;
   bool _dimmed = false;
@@ -189,7 +190,7 @@ class _AssistantScreenState extends State<AssistantScreen> {
           onConfigure: () {
             Navigator.of(context).pop();
             if (mounted) {
-              setState(() => _showSetupWizard = true);
+              setState(() => _showSettings = true);
             }
           },
         ),
@@ -240,7 +241,7 @@ class _AssistantScreenState extends State<AssistantScreen> {
       _openSpotifyActivity(startInPlayer: true);
     } else if (event.logicalKey == LogicalKeyboardKey.digit8 ||
         event.logicalKey == LogicalKeyboardKey.keyW) {
-      setState(() => _showSetupWizard = !_showSetupWizard);
+      setState(() => _showSettings = !_showSettings);
     } else if (event.logicalKey == LogicalKeyboardKey.keyF) {
       _toggleFroggy();
     } else if (event.logicalKey == LogicalKeyboardKey.keyM) {
@@ -304,7 +305,9 @@ class _AssistantScreenState extends State<AssistantScreen> {
                                 borderRadius: BorderRadius.circular(32),
                                 child: _showSetupWizard
                                     ? _buildSetupWizard()
-                                    : PageView(
+                                    : _showSettings
+                                        ? _buildSettings()
+                                        : PageView(
                                         controller: _pageController,
                                         onPageChanged: (page) => setState(
                                           () => _currentPage = page,
@@ -351,7 +354,8 @@ class _AssistantScreenState extends State<AssistantScreen> {
                             ),
                           ),
                         ),
-                        _buildTopBar(scheme),
+                        // Settings has its own header and close button.
+                        if (!_showSettings) _buildTopBar(scheme),
                         if (_showDebugPanel && _debugKeys)
                           Positioned(
                             bottom: 24,
@@ -405,9 +409,9 @@ class _AssistantScreenState extends State<AssistantScreen> {
         const SizedBox(width: 4),
         _topIconButton(
           icon: Icons.settings_outlined,
-          tooltip: 'Setup (8)',
-          color: _showSetupWizard ? scheme.primary : null,
-          onPressed: () => setState(() => _showSetupWizard = !_showSetupWizard),
+          tooltip: 'Settings (8)',
+          color: _showSettings ? scheme.primary : null,
+          onPressed: () => setState(() => _showSettings = !_showSettings),
         ),
       ],
     );
@@ -437,7 +441,7 @@ class _AssistantScreenState extends State<AssistantScreen> {
                   ],
                 ),
               ),
-              if (!_showSetupWizard)
+              if (!_showSetupWizard && !_showSettings)
                 SegmentedButton<int>(
                   segments: [
                     ButtonSegment(
@@ -524,6 +528,22 @@ class _AssistantScreenState extends State<AssistantScreen> {
       _setupRequired = false;
       _showSetupWizard = false;
     });
+  }
+
+  Widget _buildSettings() {
+    return ColoredBox(
+      color: Theme.of(context).colorScheme.surfaceContainerLowest,
+      child: SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(20, 48, 20, 20),
+          child: SetupWizardWidget(
+            daemonService: widget.daemonService,
+            settingsMode: true,
+            onFinish: () => setState(() => _showSettings = false),
+          ),
+        ),
+      ),
+    );
   }
 
   Widget _buildSetupWizard() {
@@ -868,8 +888,8 @@ class _AssistantScreenState extends State<AssistantScreen> {
                 () => _openSpotifyActivity(startInPlayer: true),
               ),
               _debugBtn(
-                'Setup (8)',
-                () => setState(() => _showSetupWizard = !_showSetupWizard),
+                'Settings (8)',
+                () => setState(() => _showSettings = !_showSettings),
               ),
               _debugBtn('Ambient (F)', _toggleFroggy),
               _debugBtn(

@@ -21,11 +21,15 @@ class SetupWizardWidget extends StatefulWidget {
   final VoidCallback onFinish;
   final VoidCallback? onCancel;
 
+  // Settings reuses the same sections, stacked instead of stepped.
+  final bool settingsMode;
+
   const SetupWizardWidget({
     super.key,
     required this.daemonService,
     required this.onFinish,
     this.onCancel,
+    this.settingsMode = false,
   });
 
   @override
@@ -35,6 +39,38 @@ class SetupWizardWidget extends StatefulWidget {
 class _SetupWizardWidgetState extends State<SetupWizardWidget> {
   int _currentStep = 0;
   static const int _totalSteps = 6;
+
+  // Settings mode: null shows the category menu, otherwise the open section.
+  int? _settingsSection;
+
+  static const List<({String title, String subtitle, IconData icon})>
+      _settingsSections = [
+    (
+      title: 'Assistant',
+      subtitle: 'Language, voice, and your name',
+      icon: Icons.person_outline,
+    ),
+    (
+      title: 'Wi-Fi',
+      subtitle: 'Connect the appliance to a network',
+      icon: Icons.wifi,
+    ),
+    (
+      title: 'Audio',
+      subtitle: 'Microphone and speaker',
+      icon: Icons.graphic_eq,
+    ),
+    (
+      title: 'AI Engine',
+      subtitle: 'Provider and API keys',
+      icon: Icons.auto_awesome_outlined,
+    ),
+    (
+      title: 'Services',
+      subtitle: 'Spotify and smart home',
+      icon: Icons.hub_outlined,
+    ),
+  ];
 
   static const List<({String code, String locale, String title, String subtitle})>
       _languageOptions = [
@@ -169,8 +205,13 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
           _saveTimer?.cancel();
           setState(() {
             _isSaving = false;
-            _currentStep = _totalSteps - 1;
+            if (!widget.settingsMode) _currentStep = _totalSteps - 1;
           });
+        }
+        if (widget.settingsMode) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text('Settings saved.')),
+          );
         }
         return;
       }
@@ -500,6 +541,8 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
 
+    if (widget.settingsMode) return _buildSettingsShell(theme, scheme);
+
     return Container(
       decoration: BoxDecoration(
         color: scheme.surfaceContainerLow.withValues(alpha: 0.97),
@@ -523,6 +566,172 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
         ],
       ),
     );
+  }
+
+  Widget _buildSettingsShell(ThemeData theme, ColorScheme scheme) {
+    final open = _settingsSection;
+
+    return Container(
+      decoration: BoxDecoration(
+        color: scheme.surfaceContainerLow.withValues(alpha: 0.97),
+        borderRadius: BorderRadius.circular(28),
+        border: Border.all(color: scheme.outlineVariant.withValues(alpha: 0.5)),
+      ),
+      padding: const EdgeInsets.fromLTRB(20, 16, 20, 14),
+      child: Stack(
+        children: [
+          Column(
+            children: [
+              Row(
+                children: [
+                  if (open == null)
+                    Container(
+                      width: 36,
+                      height: 36,
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        color: scheme.primaryContainer,
+                      ),
+                      child: Icon(
+                        Icons.settings_outlined,
+                        size: 18,
+                        color: scheme.onPrimaryContainer,
+                      ),
+                    )
+                  else
+                    IconButton(
+                      tooltip: 'Back',
+                      onPressed: () => setState(() => _settingsSection = null),
+                      icon: const Icon(Icons.arrow_back),
+                    ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      open == null
+                          ? 'Settings'
+                          : _settingsSections[open].title,
+                      style: theme.textTheme.titleMedium?.copyWith(
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ),
+                  IconButton(
+                    tooltip: 'Close',
+                    onPressed: widget.onFinish,
+                    icon: const Icon(Icons.close),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 8),
+              Expanded(
+                child: open == null
+                    ? _buildSettingsMenu(theme, scheme)
+                    : _buildSettingsSection(open),
+              ),
+              const SizedBox(height: 12),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  TextButton(
+                    onPressed: _isSaving ? null : widget.onFinish,
+                    child: const Text('Close'),
+                  ),
+                  FilledButton(
+                    onPressed: _isSaving ? null : _saveSettings,
+                    child: _isSaving
+                        ? const SizedBox(
+                            width: 16,
+                            height: 16,
+                            child: CircularProgressIndicator(strokeWidth: 2),
+                          )
+                        : const Text('Save'),
+                  ),
+                ],
+              ),
+            ],
+          ),
+          if (_oauthPromptData != null) _buildOAuthOverlay(theme, scheme),
+          if (_oauthSuccessMessage != null) _buildSuccessBanner(theme, scheme),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildSettingsMenu(ThemeData theme, ColorScheme scheme) {
+    return ListView.builder(
+      padding: EdgeInsets.zero,
+      itemCount: _settingsSections.length,
+      itemBuilder: (context, index) {
+        final section = _settingsSections[index];
+        return Padding(
+          padding: const EdgeInsets.only(bottom: 8),
+          child: Material(
+            color: scheme.surfaceContainerHighest.withValues(alpha: 0.4),
+            borderRadius: BorderRadius.circular(16),
+            clipBehavior: Clip.antiAlias,
+            child: InkWell(
+              onTap: () => setState(() => _settingsSection = index),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 16,
+                  vertical: 14,
+                ),
+                child: Row(
+                  children: [
+                    Icon(section.icon, size: 20, color: scheme.primary),
+                    const SizedBox(width: 14),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(section.title, style: theme.textTheme.labelLarge),
+                          Text(
+                            section.subtitle,
+                            style: theme.textTheme.bodySmall?.copyWith(
+                              color: scheme.onSurfaceVariant,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    Icon(
+                      Icons.chevron_right,
+                      size: 20,
+                      color: scheme.onSurfaceVariant,
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        );
+      },
+    );
+  }
+
+  Widget _buildSettingsSection(int index) {
+    switch (index) {
+      case 0:
+        return _buildLanguageStep();
+      case 1:
+        return _buildWifiStep();
+      case 2:
+        return _buildAudioCalibrationStep();
+      case 3:
+        return _buildEngineStep();
+      default:
+        return _buildServicesStep();
+    }
+  }
+
+  void _saveSettings() {
+    if (_nameController.text.trim().isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Enter your name to continue.')),
+      );
+      return;
+    }
+    _saveConfiguration();
   }
 
   Widget _buildHeader(ThemeData theme, ColorScheme scheme) {
