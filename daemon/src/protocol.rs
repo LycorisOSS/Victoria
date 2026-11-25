@@ -49,6 +49,48 @@ pub struct MediaTrackInfo {
     pub uri: String,
 }
 
+#[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq)]
+pub struct ConfigUpdatePayload {
+    #[serde(default)]
+    pub user_name: Option<String>,
+    #[serde(default)]
+    pub language: Option<String>,
+    #[serde(default)]
+    pub llm_provider: Option<String>,
+    #[serde(default)]
+    pub gemini_api_key: Option<String>,
+    #[serde(default)]
+    pub google_client_id: Option<String>,
+    #[serde(default)]
+    pub google_client_secret: Option<String>,
+    #[serde(default)]
+    pub openai_api_key: Option<String>,
+    #[serde(default)]
+    pub openai_base_url: Option<String>,
+    #[serde(default)]
+    pub openai_model: Option<String>,
+    #[serde(default)]
+    pub groq_api_key: Option<String>,
+    #[serde(default)]
+    pub groq_model: Option<String>,
+    #[serde(default)]
+    pub ollama_endpoint: Option<String>,
+    #[serde(default)]
+    pub ollama_model: Option<String>,
+    #[serde(default)]
+    pub smarthome_provider: Option<String>,
+    #[serde(default)]
+    pub ha_url: Option<String>,
+    #[serde(default)]
+    pub ha_token: Option<String>,
+    #[serde(default)]
+    pub spotify_client_id: Option<String>,
+    #[serde(default)]
+    pub spotify_client_secret: Option<String>,
+    #[serde(default)]
+    pub spotify_refresh_token: Option<String>,
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 #[serde(tag = "type")]
 pub enum DaemonEvent {
@@ -164,46 +206,7 @@ pub enum DaemonEvent {
         seconds: Option<u64>,
     },
     #[serde(rename = "config_update")]
-    ConfigUpdate {
-        #[serde(default)]
-        user_name: Option<String>,
-        #[serde(default)]
-        language: Option<String>,
-        #[serde(default)]
-        llm_provider: Option<String>,
-        #[serde(default)]
-        gemini_api_key: Option<String>,
-        #[serde(default)]
-        google_client_id: Option<String>,
-        #[serde(default)]
-        google_client_secret: Option<String>,
-        #[serde(default)]
-        openai_api_key: Option<String>,
-        #[serde(default)]
-        openai_base_url: Option<String>,
-        #[serde(default)]
-        openai_model: Option<String>,
-        #[serde(default)]
-        groq_api_key: Option<String>,
-        #[serde(default)]
-        groq_model: Option<String>,
-        #[serde(default)]
-        ollama_endpoint: Option<String>,
-        #[serde(default)]
-        ollama_model: Option<String>,
-        #[serde(default)]
-        smarthome_provider: Option<String>,
-        #[serde(default)]
-        ha_url: Option<String>,
-        #[serde(default)]
-        ha_token: Option<String>,
-        #[serde(default)]
-        spotify_client_id: Option<String>,
-        #[serde(default)]
-        spotify_client_secret: Option<String>,
-        #[serde(default)]
-        spotify_refresh_token: Option<String>,
-    },
+    ConfigUpdate(Box<ConfigUpdatePayload>),
     #[serde(rename = "start_oauth")]
     StartOAuth { provider: String },
     #[serde(rename = "oauth_callback")]
@@ -218,6 +221,8 @@ pub enum DaemonEvent {
         provider: String,
         user_code: String,
         verification_url: String,
+        #[serde(default)]
+        companion_url: String,
         #[serde(default)]
         redirect_uri: String,
         #[serde(default)]
@@ -340,46 +345,7 @@ pub enum BrainCommand {
     #[serde(rename = "stop_audio")]
     StopAudio,
     #[serde(rename = "config_update")]
-    ConfigUpdate {
-        #[serde(default)]
-        user_name: Option<String>,
-        #[serde(default)]
-        language: Option<String>,
-        #[serde(default)]
-        llm_provider: Option<String>,
-        #[serde(default)]
-        gemini_api_key: Option<String>,
-        #[serde(default)]
-        google_client_id: Option<String>,
-        #[serde(default)]
-        google_client_secret: Option<String>,
-        #[serde(default)]
-        openai_api_key: Option<String>,
-        #[serde(default)]
-        openai_base_url: Option<String>,
-        #[serde(default)]
-        openai_model: Option<String>,
-        #[serde(default)]
-        groq_api_key: Option<String>,
-        #[serde(default)]
-        groq_model: Option<String>,
-        #[serde(default)]
-        ollama_endpoint: Option<String>,
-        #[serde(default)]
-        ollama_model: Option<String>,
-        #[serde(default)]
-        smarthome_provider: Option<String>,
-        #[serde(default)]
-        ha_url: Option<String>,
-        #[serde(default)]
-        ha_token: Option<String>,
-        #[serde(default)]
-        spotify_client_id: Option<String>,
-        #[serde(default)]
-        spotify_client_secret: Option<String>,
-        #[serde(default)]
-        spotify_refresh_token: Option<String>,
-    },
+    ConfigUpdate(Box<ConfigUpdatePayload>),
     #[serde(rename = "start_oauth")]
     StartOAuth { provider: String },
     #[serde(rename = "oauth_callback")]
@@ -394,6 +360,8 @@ pub enum BrainCommand {
         provider: String,
         user_code: String,
         verification_url: String,
+        #[serde(default)]
+        companion_url: String,
         #[serde(default)]
         redirect_uri: String,
         #[serde(default)]
@@ -752,17 +720,11 @@ mod tests {
         let line = "{\"type\":\"config_update\",\"llm_provider\":\"groq\",\"gemini_api_key\":\"testkey\",\"groq_api_key\":\"gsk_test\",\"groq_model\":\"llama-test\"}\n";
         let cmd = BrainCommand::from_line(line).unwrap();
         match cmd {
-            BrainCommand::ConfigUpdate {
-                llm_provider,
-                gemini_api_key,
-                groq_api_key,
-                groq_model,
-                ..
-            } => {
-                assert_eq!(llm_provider.as_deref(), Some("groq"));
-                assert_eq!(gemini_api_key.as_deref(), Some("testkey"));
-                assert_eq!(groq_api_key.as_deref(), Some("gsk_test"));
-                assert_eq!(groq_model.as_deref(), Some("llama-test"));
+            BrainCommand::ConfigUpdate(payload) => {
+                assert_eq!(payload.llm_provider.as_deref(), Some("groq"));
+                assert_eq!(payload.gemini_api_key.as_deref(), Some("testkey"));
+                assert_eq!(payload.groq_api_key.as_deref(), Some("gsk_test"));
+                assert_eq!(payload.groq_model.as_deref(), Some("llama-test"));
             }
             _ => panic!("Unexpected command variant"),
         }

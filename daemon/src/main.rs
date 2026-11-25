@@ -101,12 +101,11 @@ async fn main() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
 
     if (host == "0.0.0.0" || host == "::") && auth_token.is_none() {
         if !cli.allow_insecure {
-            eprintln!("[ERROR] Refusing to bind IPC server to {} without authentication. Set auth_token in daqiao.toml, pass --auth-token, or pass --allow-insecure.", host);
+            eprintln!("[ERROR] Refusing to bind IPC server to {host} without authentication. Set auth_token in daqiao.toml, pass --auth-token, or pass --allow-insecure.");
             std::process::exit(1);
         } else {
             eprintln!(
-                "[WARN] Binding daemon IPC to {} without authentication (--allow-insecure passed).",
-                host
+                "[WARN] Binding daemon IPC to {host} without authentication (--allow-insecure passed)."
             );
         }
     }
@@ -120,7 +119,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
     let device_hints = audio_cfg.device_hints.clone();
     let playback_device =
         audio::detect_best_playback_device(&audio_cfg.playback_device, &device_hints);
-    println!("[INFO] Playback device: {}", playback_device);
+    println!("[INFO] Playback device: {playback_device}");
 
     let preamble_frames = if audio_cfg.preamble_ms > 0 {
         ((audio_cfg.preamble_ms as u32 * sample_rate) / (512 * 1000)).max(1) as usize
@@ -128,7 +127,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
         preroll_frames
     };
 
-    let addr: SocketAddr = format!("{}:{}", host, port).parse()?;
+    let addr: SocketAddr = format!("{host}:{port}").parse()?;
     let server = IpcServer::new(addr, auth_token, playback_device);
     let event_tx = server.event_sender();
     let is_playing = server.playback_state();
@@ -165,12 +164,11 @@ async fn main() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
             let active_device = audio::detect_best_capture_device(&capture_device, &device_hints);
             let mut driver = AlsaAudioDriver::new(&active_device, sample_rate, 1, 512);
             if driver.is_alive() {
-                println!("[INFO] Capturing from ALSA device: {}", active_device);
+                println!("[INFO] Capturing from ALSA device: {active_device}");
                 Some(driver)
             } else {
                 eprintln!(
-                    "[ERROR] ALSA capture on '{}' is unavailable; audio input disabled",
-                    active_device
+                    "[ERROR] ALSA capture on '{active_device}' is unavailable; audio input disabled"
                 );
                 None
             }
@@ -180,8 +178,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
 
         if use_virtual {
             println!(
-                "[INFO] Using virtual audio driver (pulse_interval={})",
-                pulse_interval
+                "[INFO] Using virtual audio driver (pulse_interval={pulse_interval})"
             );
         } else if capture_disabled {
             println!("[INFO] Audio capture disabled by configuration");
