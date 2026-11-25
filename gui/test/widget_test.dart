@@ -72,10 +72,20 @@ void main() {
     await tester.pump(const Duration(milliseconds: 100));
     expect(find.text('AI Assistant Engine'), findsOneWidget);
 
+    // Step to Voice Match
+    await tester.tap(find.text('Next'));
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(find.text('Voice Match'), findsOneWidget);
+
     // Step to services
     await tester.tap(find.text('Next'));
     await tester.pump(const Duration(milliseconds: 100));
     expect(find.text('Media'), findsOneWidget);
+
+    // Step to Backdrop
+    await tester.tap(find.text('Next'));
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(find.text('Backdrop'), findsOneWidget);
 
     // Save, then the finish screen completes the wizard
     await tester.tap(find.text('Next'));
