@@ -12,17 +12,19 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../models/assistant_state.dart';
+import '../services/backdrop_service.dart';
 import '../services/daemon_client.dart';
 import '../services/daemon_config.dart';
 import '../theme.dart';
+import 'backdrop_ambient_view.dart';
 import 'froggy_ambient_view.dart';
 import 'glowing_border.dart';
 import 'setup_wizard.dart';
 import 'smarthome_grid.dart';
 import 'spotify_car_thing.dart';
+import 'wifi_picker.dart';
 
 part 'assistant_components.dart';
-import 'wifi_picker.dart';
 
 class AssistantScreen extends StatefulWidget {
   final DaemonService daemonService;
@@ -46,7 +48,8 @@ class _AssistantScreenState extends State<AssistantScreen> {
   bool _showSetupWizard = false;
   bool _showSettings = false;
   bool _setupRequired = false;
-  bool _enableFroggy = true;
+  BackdropMode _backdropMode = BackdropMode.froggy;
+  bool get _enableFroggy => _backdropMode != BackdropMode.minimalDark;
   bool _dimmed = false;
   bool _blanked = false;
   // Simulation and debug hotkeys stay off on a shipped appliance; pass
@@ -72,6 +75,7 @@ class _AssistantScreenState extends State<AssistantScreen> {
   void initState() {
     super.initState();
     _checkFirstBoot();
+    _backdropMode = loadBackdropMode();
     _pageController = PageController(initialPage: 1);
     _shortcutFocus = FocusNode(debugLabel: 'AssistantShortcuts');
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -168,7 +172,20 @@ class _AssistantScreenState extends State<AssistantScreen> {
   }
 
   void _toggleFroggy() {
-    setState(() => _enableFroggy = !_enableFroggy);
+    setState(() {
+      switch (_backdropMode) {
+        case BackdropMode.froggy:
+          _backdropMode = BackdropMode.googleBackdrop;
+          break;
+        case BackdropMode.googleBackdrop:
+          _backdropMode = BackdropMode.minimalDark;
+          break;
+        case BackdropMode.minimalDark:
+          _backdropMode = BackdropMode.froggy;
+          break;
+      }
+    });
+    saveBackdropMode(_backdropMode);
     if (_enableFroggy) _goToPage(0);
   }
 
@@ -529,6 +546,7 @@ class _AssistantScreenState extends State<AssistantScreen> {
     setState(() {
       _setupRequired = false;
       _showSetupWizard = false;
+      _backdropMode = loadBackdropMode();
     });
   }
 
@@ -541,7 +559,10 @@ class _AssistantScreenState extends State<AssistantScreen> {
           child: SetupWizardWidget(
             daemonService: widget.daemonService,
             settingsMode: true,
-            onFinish: () => setState(() => _showSettings = false),
+            onFinish: () => setState(() {
+              _showSettings = false;
+              _backdropMode = loadBackdropMode();
+            }),
           ),
         ),
       ),
@@ -572,21 +593,24 @@ class _AssistantScreenState extends State<AssistantScreen> {
       child: _buildCenterContent(),
     );
 
-    if (!_enableFroggy) {
-      final scheme = Theme.of(context).colorScheme;
-      return DecoratedBox(
-        decoration: BoxDecoration(
-          gradient: LinearGradient(
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-            colors: [scheme.surfaceContainerLow, scheme.surfaceContainerLowest],
+    switch (_backdropMode) {
+      case BackdropMode.minimalDark:
+        final scheme = Theme.of(context).colorScheme;
+        return DecoratedBox(
+          decoration: BoxDecoration(
+            gradient: LinearGradient(
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+              colors: [scheme.surfaceContainerLow, scheme.surfaceContainerLowest],
+            ),
           ),
-        ),
-        child: Center(child: content),
-      );
+          child: Center(child: content),
+        );
+      case BackdropMode.googleBackdrop:
+        return BackdropAmbientView(overlayContent: Center(child: content));
+      case BackdropMode.froggy:
+        return FroggyAmbientView(overlayContent: Center(child: content));
     }
-
-    return FroggyAmbientView(overlayContent: Center(child: content));
   }
 
   Widget _buildCenterContent() {
