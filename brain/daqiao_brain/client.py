@@ -32,7 +32,12 @@ from .spotify.auth import (
     parse_callback_url,
 )
 from .timers import AlarmScheduler, format_duration
-from .wake import WakePhraseMatcher, WakeWordListener, WakeWordUnavailable
+from .wake import (
+    WakePhraseMatcher,
+    WakeWordListener,
+    WakeWordUnavailable,
+    enrollment_prompts_for,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -71,6 +76,8 @@ class DaemonClient:
         self._wake_pending = False
         self._wake_pending_at = 0.0
         self._followup_until = 0.0
+        self._enroll_prompts: list[tuple[str, str]] = []
+        self._enroll_step = 0
 
         self._running = False
         self._thread: Optional[threading.Thread] = None
@@ -424,8 +431,83 @@ class DaemonClient:
         self._wake_pending = False
         self._wake_pending_at = 0.0
         self._followup_until = 0.0
+        self._enroll_prompts = []
+        self._enroll_step = 0
         if send_disable and self._sock is not None:
             self._send_message(IPCMessage("wake_monitor", {"enabled": False}))
+
+    def _start_wake_enroll(self, phrase: str) -> None:
+        clean = phrase.strip()
+        if clean and self.config:
+            self.config.wake.phrase = clean
+            self._save_config_file()
+            self._start_wake_word()
+        target = clean or (self.config.wake.phrase if self.config else "hey daqiao")
+        self._enroll_prompts = enrollment_prompts_for(target)
+        self._enroll_step = 0
+        self._send_message(
+            IPCMessage(
+                "wake_enroll_status",
+                {
+                    "step": 0,
+                    "total": len(self._enroll_prompts),
+                    "prompt": self._enroll_prompts[0][0],
+                    "heard": "",
+                    "learned_alias": "",
+                    "done": False,
+                },
+            )
+        )
+
+    def _stop_wake_enroll(self) -> None:
+        self._enroll_prompts = []
+        self._enroll_step = 0
+
+    def _handle_wake_enroll_sample(self, transcribed: str) -> None:
+        if not self._enroll_prompts or self._enroll_step >= len(self._enroll_prompts):
+            self._stop_wake_enroll()
+            return
+        total = len(self._enroll_prompts)
+        prompt, suffix = self._enroll_prompts[self._enroll_step]
+        learned = ""
+        if transcribed and self._phrase_matcher is not None:
+            alias = self._phrase_matcher.learn_alias_from_sample(
+                transcribed, expected_suffix=suffix
+            )
+            if alias:
+                learned = alias
+                db = getattr(self.engine, "db", None)
+                if db is not None:
+                    existing: list[str] = []
+                    raw = db.get_setting("wake_aliases")
+                    if raw:
+                        try:
+                            parsed = json.loads(raw)
+                            if isinstance(parsed, list):
+                                existing = [str(a) for a in parsed if a]
+                        except json.JSONDecodeError:
+                            pass
+                    if alias not in existing:
+                        existing.append(alias)
+                        db.set_setting("wake_aliases", json.dumps(existing))
+        self._enroll_step += 1
+        done = self._enroll_step >= total
+        next_prompt = "" if done else self._enroll_prompts[self._enroll_step][0]
+        if done:
+            self._enroll_prompts = []
+        self._send_message(
+            IPCMessage(
+                "wake_enroll_status",
+                {
+                    "step": self._enroll_step,
+                    "total": total,
+                    "prompt": next_prompt if not done else prompt,
+                    "heard": transcribed,
+                    "learned_alias": learned,
+                    "done": done,
+                },
+            )
+        )
 
     def _on_wake_word(self, confidence: float) -> None:
         self._wake_pending = True
@@ -579,7 +661,9 @@ class DaemonClient:
                     transcribed = self.stt_engine.transcribe_bytes(audio_bytes)
                 except Exception:
                     logger.warning("Failed to transcribe utterance", exc_info=True)
-            if transcribed:
+            if self._enroll_prompts:
+                self._handle_wake_enroll_sample(transcribed)
+            elif transcribed:
                 self._handle_voice_query(transcribed, wake_triggered=wake_triggered)
             else:
                 self._send_message(IPCMessage("utterance_rejected", {}))
@@ -628,6 +712,10 @@ class DaemonClient:
             self._start_setup_portal()
         elif msg.msg_type == "stop_setup_portal":
             self._stop_setup_portal()
+        elif msg.msg_type == "wake_enroll_start":
+            self._start_wake_enroll(str(msg.payload.get("phrase", "")))
+        elif msg.msg_type == "wake_enroll_stop":
+            self._stop_wake_enroll()
 
     def _sync_local_llm(self, previous_provider: str) -> None:
         """Start or stop the bundled LLM server when the provider changes."""

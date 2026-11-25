@@ -41,7 +41,7 @@ class SetupWizardWidget extends StatefulWidget {
 
 class _SetupWizardWidgetState extends State<SetupWizardWidget> {
   int _currentStep = 0;
-  static const int _totalSteps = 7;
+  static const int _totalSteps = 8;
 
   // Settings mode: null shows the category menu, otherwise the open section.
   int? _settingsSection;
@@ -67,6 +67,11 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
       title: 'AI Engine',
       subtitle: 'Provider and API keys',
       icon: Icons.auto_awesome_outlined,
+    ),
+    (
+      title: 'Voice Match',
+      subtitle: 'Wake name and 3-step training',
+      icon: Icons.record_voice_over_outlined,
     ),
     (
       title: 'Services',
@@ -129,6 +134,15 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
   final _spotifyClientSecretController = TextEditingController();
   final _spotifyRefreshTokenController = TextEditingController();
   final _oauthCallbackController = TextEditingController();
+  final _wakePhraseController = TextEditingController();
+
+  bool _wakeEnrolling = false;
+  int _enrollStep = 0;
+  int _enrollTotal = 3;
+  String _enrollPrompt = '';
+  String _enrollHeard = '';
+  String _enrollLearned = '';
+  bool _enrollDone = false;
 
   Map<String, dynamic>? _oauthPromptData;
   String? _setupPortalUrl;
@@ -142,6 +156,7 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
   StreamSubscription<String>? _oauthSuccessSub;
   StreamSubscription<Map<String, dynamic>>? _configResponseSub;
   StreamSubscription<Map<String, dynamic>>? _setupPortalSub;
+  StreamSubscription<Map<String, dynamic>>? _wakeEnrollSub;
 
   @override
   void initState() {
@@ -149,6 +164,7 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
     _savedSettings = loadAssistantSettings();
     _backdropMode = loadBackdropMode();
     _wakePhrase = loadDisplaySettings().wakePhrase;
+    _wakePhraseController.text = _wakePhrase;
     _selectedLanguage = widget.daemonService.language;
     if (_savedSettings.language.isNotEmpty) {
       _selectedLanguage = _savedSettings.guiLanguage;
@@ -196,6 +212,19 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
       final url = event['url'] as String? ?? '';
       setState(() {
         _setupPortalUrl = (active && url.isNotEmpty) ? url : null;
+      });
+    });
+
+    _wakeEnrollSub = widget.daemonService.wakeEnrollEvents.listen((event) {
+      if (!mounted) return;
+      setState(() {
+        _enrollStep = (event['step'] as num?)?.toInt() ?? 0;
+        _enrollTotal = (event['total'] as num?)?.toInt() ?? 3;
+        _enrollPrompt = event['prompt'] as String? ?? '';
+        _enrollHeard = event['heard'] as String? ?? '';
+        _enrollLearned = event['learned_alias'] as String? ?? '';
+        _enrollDone = event['done'] as bool? ?? false;
+        _wakeEnrolling = !_enrollDone;
       });
     });
 
@@ -262,11 +291,16 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
     _oauthSuccessSub?.cancel();
     _configResponseSub?.cancel();
     _setupPortalSub?.cancel();
+    _wakeEnrollSub?.cancel();
+    if (_wakeEnrolling) {
+      widget.daemonService.stopWakeEnroll();
+    }
     if (_setupPortalUrl != null) {
       widget.daemonService.stopSetupPortal();
     }
 
     _nameController.dispose();
+    _wakePhraseController.dispose();
     _geminiKeyController.dispose();
     _googleClientIdController.dispose();
     _googleClientSecretController.dispose();
@@ -358,6 +392,9 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
           : null,
       language: _selectedLanguage,
       llmProvider: _selectedEngine,
+      wakePhrase: _wakePhraseController.text.trim().isNotEmpty
+          ? _wakePhraseController.text.trim()
+          : null,
       geminiApiKey: _geminiKeyController.text.trim().isNotEmpty
           ? _geminiKeyController.text.trim()
           : null,
@@ -833,6 +870,8 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
       case 3:
         return _buildEngineStep();
       case 4:
+        return _buildVoiceMatchStep();
+      case 5:
         return _buildServicesStep();
       default:
         return _buildBackdropStep();
@@ -948,14 +987,169 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
       case 3:
         return _buildEngineStep();
       case 4:
-        return _buildServicesStep();
+        return _buildVoiceMatchStep();
       case 5:
-        return _buildBackdropStep();
+        return _buildServicesStep();
       case 6:
+        return _buildBackdropStep();
+      case 7:
         return _buildFinishStep();
       default:
         return const SizedBox.shrink();
     }
+  }
+
+  Widget _buildVoiceMatchStep() {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final phraseText = _wakePhraseController.text.trim().isEmpty
+        ? _wakePhrase
+        : _wakePhraseController.text.trim();
+
+    return SingleChildScrollView(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            'Voice Match',
+            style: theme.textTheme.titleMedium?.copyWith(
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            'Set your assistant wake name, then say it twice and once in a '
+            'longer sentence so Daqiao learns how you pronounce it.',
+            style: theme.textTheme.bodySmall?.copyWith(
+              color: scheme.onSurfaceVariant,
+            ),
+          ),
+          const SizedBox(height: 12),
+          _buildInputField(
+            controller: _wakePhraseController,
+            label: 'Wake Phrase (Assistant Name)',
+            hint: 'hey daqiao',
+          ),
+          const SizedBox(height: 12),
+          _buildSurfaceCard(
+            scheme,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    for (var i = 0; i < _enrollTotal; i++) ...[
+                      Expanded(
+                        child: Container(
+                          height: 5,
+                          margin: EdgeInsets.only(right: i < _enrollTotal - 1 ? 6 : 0),
+                          decoration: BoxDecoration(
+                            borderRadius: BorderRadius.circular(3),
+                            color: i < _enrollStep
+                                ? DaqiaoTheme.googleGreen
+                                : (_wakeEnrolling && i == _enrollStep
+                                    ? scheme.primary
+                                    : scheme.surfaceContainerHighest),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
+                const SizedBox(height: 12),
+                if (_enrollDone) ...[
+                  Row(
+                    children: [
+                      const Icon(
+                        Icons.check_circle_rounded,
+                        size: 20,
+                        color: DaqiaoTheme.googleGreen,
+                      ),
+                      const SizedBox(width: 8),
+                      Text(
+                        'Voice Match complete for "$phraseText"',
+                        style: theme.textTheme.labelLarge,
+                      ),
+                    ],
+                  ),
+                ] else if (_wakeEnrolling && _enrollPrompt.isNotEmpty) ...[
+                  Text(
+                    'Step ${_enrollStep + 1} of $_enrollTotal — Say:',
+                    style: theme.textTheme.labelSmall?.copyWith(
+                      color: scheme.primary,
+                    ),
+                  ),
+                  const SizedBox(height: 6),
+                  Text(
+                    '"$_enrollPrompt"',
+                    style: theme.textTheme.titleSmall?.copyWith(
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ] else ...[
+                  Text(
+                    'Tap below to train "$phraseText" (3 short phrases).',
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: scheme.onSurfaceVariant,
+                    ),
+                  ),
+                ],
+                if (_enrollHeard.isNotEmpty) ...[
+                  const SizedBox(height: 8),
+                  Text(
+                    _enrollLearned.isNotEmpty
+                        ? 'Heard: "$_enrollHeard" (learned "$_enrollLearned")'
+                        : 'Heard: "$_enrollHeard"',
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: scheme.onSurfaceVariant,
+                    ),
+                  ),
+                ],
+                const SizedBox(height: 12),
+                Row(
+                  children: [
+                    FilledButton.tonalIcon(
+                      onPressed: () {
+                        if (!widget.daemonService.isConnected) {
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            const SnackBar(
+                              content: Text('Connect to the daemon first.'),
+                            ),
+                          );
+                          return;
+                        }
+                        if (_wakeEnrolling) {
+                          widget.daemonService.stopWakeEnroll();
+                          setState(() => _wakeEnrolling = false);
+                        } else {
+                          setState(() {
+                            _wakeEnrolling = true;
+                            _enrollDone = false;
+                            _enrollStep = 0;
+                            _enrollHeard = '';
+                            _enrollLearned = '';
+                          });
+                          widget.daemonService.startWakeEnroll(phraseText);
+                        }
+                      },
+                      icon: Icon(
+                        _wakeEnrolling ? Icons.stop_rounded : Icons.mic_rounded,
+                        size: 18,
+                      ),
+                      label: Text(
+                        _wakeEnrolling
+                            ? 'Stop'
+                            : (_enrollDone ? 'Retrain' : 'Start Voice Match'),
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
   }
 
   Widget _buildBackdropStep() {

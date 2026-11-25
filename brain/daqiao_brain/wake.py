@@ -132,7 +132,7 @@ def enrollment_prompts_for(phrase: str) -> List[Tuple[str, str]]:
     display = " ".join(w.capitalize() for w in clean.split())
     return [
         (display, ""),
-        (f"{display}, pick up the phone", "pick up the phone"),
+        (display, ""),
         (
             f"{display}, remind me to buy clothes in 2 hours",
             "remind me to buy clothes in 2 hours",
