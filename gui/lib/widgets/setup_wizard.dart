@@ -9,6 +9,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 
 import '../models/assistant_state.dart';
+import '../services/backdrop_service.dart';
 import '../services/daemon_client.dart';
 import '../services/daemon_config.dart';
 import '../services/wifi_service.dart';
@@ -40,7 +41,7 @@ class SetupWizardWidget extends StatefulWidget {
 
 class _SetupWizardWidgetState extends State<SetupWizardWidget> {
   int _currentStep = 0;
-  static const int _totalSteps = 6;
+  static const int _totalSteps = 7;
 
   // Settings mode: null shows the category menu, otherwise the open section.
   int? _settingsSection;
@@ -72,6 +73,11 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
       subtitle: 'Spotify and smart home',
       icon: Icons.hub_outlined,
     ),
+    (
+      title: 'Backdrop',
+      subtitle: 'Ambient home screen style',
+      icon: Icons.wallpaper_outlined,
+    ),
   ];
 
   static const List<({String code, String locale, String title, String subtitle})>
@@ -85,6 +91,7 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
   String _selectedEngine = 'gemini';
   String _selectedSmartHome = 'homeassistant';
   bool _enableSpotify = true;
+  BackdropMode _backdropMode = BackdropMode.froggy;
   late final AssistantSettings _savedSettings;
   late final String _wakePhrase;
 
@@ -140,6 +147,7 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
   void initState() {
     super.initState();
     _savedSettings = loadAssistantSettings();
+    _backdropMode = loadBackdropMode();
     _wakePhrase = loadDisplaySettings().wakePhrase;
     _selectedLanguage = widget.daemonService.language;
     if (_savedSettings.language.isNotEmpty) {
@@ -824,8 +832,10 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
         return _buildAudioCalibrationStep();
       case 3:
         return _buildEngineStep();
-      default:
+      case 4:
         return _buildServicesStep();
+      default:
+        return _buildBackdropStep();
     }
   }
 
@@ -940,10 +950,131 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
       case 4:
         return _buildServicesStep();
       case 5:
+        return _buildBackdropStep();
+      case 6:
         return _buildFinishStep();
       default:
         return const SizedBox.shrink();
     }
+  }
+
+  Widget _buildBackdropStep() {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    const options = [
+      (
+        mode: BackdropMode.froggy,
+        title: 'Froggy Weather',
+        subtitle: 'Animated weather frog synced to local conditions',
+        icon: Icons.park_outlined,
+      ),
+      (
+        mode: BackdropMode.googleBackdrop,
+        title: 'Google Backdrop',
+        subtitle: 'Curated photography from Chromecast Backdrop',
+        icon: Icons.photo_library_outlined,
+      ),
+      (
+        mode: BackdropMode.minimalDark,
+        title: 'Minimal Dark',
+        subtitle: 'Clean OLED gradient with clock and status pills',
+        icon: Icons.contrast_outlined,
+      ),
+    ];
+
+    return SingleChildScrollView(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            'Backdrop',
+            style: theme.textTheme.titleMedium?.copyWith(
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            'Choose what appears behind the clock on the home screen.',
+            style: theme.textTheme.bodySmall?.copyWith(
+              color: scheme.onSurfaceVariant,
+            ),
+          ),
+          const SizedBox(height: 12),
+          for (final opt in options) ...[
+            Padding(
+              padding: const EdgeInsets.only(bottom: 10),
+              child: Material(
+                color: _backdropMode == opt.mode
+                    ? scheme.secondaryContainer
+                    : scheme.surfaceContainerHigh,
+                borderRadius: BorderRadius.circular(20),
+                clipBehavior: Clip.antiAlias,
+                child: InkWell(
+                  onTap: () {
+                    setState(() => _backdropMode = opt.mode);
+                    saveBackdropMode(opt.mode);
+                  },
+                  child: Container(
+                    padding: const EdgeInsets.all(14),
+                    decoration: BoxDecoration(
+                      borderRadius: BorderRadius.circular(20),
+                      border: Border.all(
+                        color: _backdropMode == opt.mode
+                            ? scheme.primary
+                            : scheme.outlineVariant.withValues(alpha: 0.4),
+                      ),
+                    ),
+                    child: Row(
+                      children: [
+                        Icon(
+                          opt.icon,
+                          size: 22,
+                          color: _backdropMode == opt.mode
+                              ? scheme.onSecondaryContainer
+                              : scheme.onSurfaceVariant,
+                        ),
+                        const SizedBox(width: 14),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                opt.title,
+                                style: theme.textTheme.labelLarge?.copyWith(
+                                  color: _backdropMode == opt.mode
+                                      ? scheme.onSecondaryContainer
+                                      : null,
+                                ),
+                              ),
+                              const SizedBox(height: 2),
+                              Text(
+                                opt.subtitle,
+                                style: theme.textTheme.bodySmall?.copyWith(
+                                  color: _backdropMode == opt.mode
+                                      ? scheme.onSecondaryContainer
+                                          .withValues(alpha: 0.8)
+                                      : scheme.onSurfaceVariant,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        if (_backdropMode == opt.mode)
+                          Icon(
+                            Icons.check_circle_rounded,
+                            size: 20,
+                            color: scheme.primary,
+                          ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
   }
 
   Widget _buildFinishStep() {
