@@ -55,6 +55,11 @@ class DaemonService {
   final _oauthSuccessController = StreamController<String>.broadcast();
   Stream<String> get oauthSuccesses => _oauthSuccessController.stream;
 
+  final _setupPortalController =
+      StreamController<Map<String, dynamic>>.broadcast();
+  Stream<Map<String, dynamic>> get setupPortalEvents =>
+      _setupPortalController.stream;
+
   bool get isConnected => _isConnected;
 
   String? lastQuery;
@@ -177,6 +182,18 @@ class DaemonService {
     }
   }
 
+  void startSetupPortal() {
+    if (_socket != null && _isConnected) {
+      _socket!.writeln(jsonEncode({'type': 'start_setup_portal'}));
+    }
+  }
+
+  void stopSetupPortal() {
+    if (_socket != null && _isConnected) {
+      _socket!.writeln(jsonEncode({'type': 'stop_setup_portal'}));
+    }
+  }
+
   void dispose() {
     _disposed = true;
     _reconnectTimer?.cancel();
@@ -192,6 +209,7 @@ class DaemonService {
     _configResponseController.close();
     _oauthPromptController.close();
     _oauthSuccessController.close();
+    _setupPortalController.close();
   }
 
   void _connect() async {
@@ -394,6 +412,10 @@ class DaemonService {
         case 'oauth_success':
           final provider = json['provider'] as String? ?? 'auth';
           _oauthSuccessController.add(provider);
+          break;
+
+        case 'setup_portal_status':
+          _setupPortalController.add(json);
           break;
       }
     } catch (_) {

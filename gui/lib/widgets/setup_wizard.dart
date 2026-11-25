@@ -124,6 +124,7 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
   final _oauthCallbackController = TextEditingController();
 
   Map<String, dynamic>? _oauthPromptData;
+  String? _setupPortalUrl;
   String? _oauthSuccessMessage;
   bool _oauthSubmitting = false;
   bool _isSaving = false;
@@ -133,6 +134,7 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
   StreamSubscription<Map<String, dynamic>>? _oauthPromptSub;
   StreamSubscription<String>? _oauthSuccessSub;
   StreamSubscription<Map<String, dynamic>>? _configResponseSub;
+  StreamSubscription<Map<String, dynamic>>? _setupPortalSub;
 
   @override
   void initState() {
@@ -178,6 +180,15 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
           _oauthPromptData = prompt;
         });
       }
+    });
+
+    _setupPortalSub = widget.daemonService.setupPortalEvents.listen((event) {
+      if (!mounted) return;
+      final active = event['active'] as bool? ?? false;
+      final url = event['url'] as String? ?? '';
+      setState(() {
+        _setupPortalUrl = (active && url.isNotEmpty) ? url : null;
+      });
     });
 
     _oauthSuccessSub = widget.daemonService.oauthSuccesses.listen((provider) {
@@ -242,6 +253,10 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
     _oauthPromptSub?.cancel();
     _oauthSuccessSub?.cancel();
     _configResponseSub?.cancel();
+    _setupPortalSub?.cancel();
+    if (_setupPortalUrl != null) {
+      widget.daemonService.stopSetupPortal();
+    }
 
     _nameController.dispose();
     _geminiKeyController.dispose();
@@ -563,6 +578,7 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
               _buildFooterNavigation(scheme),
             ],
           ),
+          if (_setupPortalUrl != null) _buildSetupPortalOverlay(theme, scheme),
           if (_oauthPromptData != null) _buildOAuthOverlay(theme, scheme),
           if (_oauthSuccessMessage != null) _buildSuccessBanner(theme, scheme),
         ],
@@ -615,6 +631,7 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
               ),
             ],
           ),
+          if (_setupPortalUrl != null) _buildSetupPortalOverlay(theme, scheme),
           if (_oauthPromptData != null) _buildOAuthOverlay(theme, scheme),
           if (_oauthSuccessMessage != null) _buildSuccessBanner(theme, scheme),
         ],
@@ -861,6 +878,23 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
               ),
             ),
             _buildBrandDots(),
+            const SizedBox(width: 6),
+            IconButton(
+              onPressed: () {
+                if (!widget.daemonService.isConnected) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    const SnackBar(
+                      content: Text('Connect to the daemon to open Phone Setup.'),
+                    ),
+                  );
+                  return;
+                }
+                widget.daemonService.startSetupPortal();
+              },
+              icon: const Icon(Icons.qr_code_2, size: 20),
+              tooltip: 'Phone Setup Portal',
+              visualDensity: VisualDensity.compact,
+            ),
           ],
         ),
         const SizedBox(height: 12),

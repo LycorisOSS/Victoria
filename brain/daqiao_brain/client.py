@@ -22,6 +22,7 @@ from .config import AppConfig
 from .engine import AssistantEngine
 from .i18n import t
 from .protocol import IPCMessage
+from .setup_portal import SetupPortalServer
 from .smarthome.live import HomeAssistantLiveClient, device_payload
 from .speech import BaseSTTEngine, BaseTTSEngine
 from .spotify.auth import (
@@ -63,6 +64,7 @@ class DaemonClient:
         self._spotify_oauth: Optional[Dict[str, Any]] = None
         self._spotify_callback_server: Optional[ThreadingHTTPServer] = None
         self._spotify_callback_timer: Optional[threading.Timer] = None
+        self._setup_portal: Optional[SetupPortalServer] = None
         self._wake_listener: Optional[WakeWordListener] = None
         self._phrase_matcher: Optional[WakePhraseMatcher] = None
         self._phrase_gate = False
@@ -110,6 +112,7 @@ class DaemonClient:
     def stop(self) -> None:
         self._running = False
         self._stop_spotify_callback_server()
+        self._stop_setup_portal()
         self._stop_wake_word()
         if self._alarm_scheduler:
             self._alarm_scheduler.stop()
@@ -577,6 +580,10 @@ class DaemonClient:
             self._handle_documents_import()
         elif msg.msg_type == "documents_list":
             self._send_documents_list()
+        elif msg.msg_type == "start_setup_portal":
+            self._start_setup_portal()
+        elif msg.msg_type == "stop_setup_portal":
+            self._stop_setup_portal()
 
     def _sync_local_llm(self, previous_provider: str) -> None:
         """Start or stop the bundled LLM server when the provider changes."""
@@ -657,6 +664,109 @@ class DaemonClient:
         docs = self.engine.db.list_documents(limit=20)
         self._send_message(IPCMessage("documents", {"documents": docs}))
 
+    def _portal_snapshot(self) -> Dict[str, Any]:
+        cfg = self.config
+        if not cfg:
+            return {}
+        return {
+            "user_name": cfg.user.name,
+            "language": cfg.speech.language,
+            "llm_provider": cfg.brain.default_provider,
+            "ollama_endpoint": cfg.providers.ollama.base_url,
+            "ollama_model": cfg.providers.ollama.model,
+            "openai_model": cfg.providers.openai.model,
+            "groq_model": cfg.providers.groq.model,
+            "ha_url": cfg.smarthome.ha_url,
+            "spotify_client_id": cfg.spotify.client_id,
+            "has_gemini_api_key": bool(cfg.providers.gemini.api_key),
+            "has_openai_api_key": bool(cfg.providers.openai.api_key),
+            "has_groq_api_key": bool(cfg.providers.groq.api_key),
+            "has_ha_token": bool(cfg.smarthome.ha_token),
+            "has_spotify_client_secret": bool(cfg.spotify.client_secret),
+            "has_spotify_refresh_token": bool(cfg.spotify.refresh_token),
+        }
+
+    def _portal_save(self, payload: Dict[str, Any]) -> tuple[bool, str]:
+        if not self.config:
+            return False, "No configuration loaded."
+        self._handle_message(IPCMessage("config_update", payload))
+        return True, "Configuration saved and applied."
+
+    def _portal_spotify_start(
+        self, client_id: Optional[str], client_secret: Optional[str]
+    ) -> Dict[str, Any]:
+        if not self.config:
+            return {"ok": False, "message": "No configuration loaded."}
+        if client_id:
+            self.config.spotify.client_id = client_id.strip()
+        if client_secret:
+            self.config.spotify.client_secret = client_secret.strip()
+        if not self.config.spotify.client_id:
+            return {"ok": False, "message": "Enter Spotify Client ID first."}
+
+        verifier, challenge = generate_pkce_pair()
+        state = secrets.token_urlsafe(16)
+        self._spotify_oauth = {
+            "verifier": verifier,
+            "state": state,
+            "created_at": time.time(),
+        }
+        redirect_uri = self.config.spotify.redirect_uri
+        url = build_authorize_url(
+            self.config.spotify.client_id,
+            redirect_uri,
+            challenge,
+            state,
+        )
+        return {"ok": True, "authorize_url": url, "redirect_uri": redirect_uri}
+
+    def _portal_spotify_finish(self, callback_url: str) -> tuple[bool, str]:
+        self._handle_spotify_oauth_callback(callback_url)
+        if self.config and self.config.spotify.refresh_token:
+            return True, "Spotify connected! Refresh token saved."
+        return False, "Could not complete Spotify authorization."
+
+    def _start_setup_portal(self) -> None:
+        self._stop_spotify_callback_server()
+        self._stop_setup_portal()
+        port = 8888
+        cb_path = "/callback"
+        if self.config and self.config.spotify.redirect_uri:
+            parsed = urllib.parse.urlparse(self.config.spotify.redirect_uri)
+            if parsed.port:
+                port = parsed.port
+            if parsed.path:
+                cb_path = parsed.path
+
+        portal = SetupPortalServer(
+            port=port,
+            get_snapshot=self._portal_snapshot,
+            on_save=self._portal_save,
+            on_spotify_start=self._portal_spotify_start,
+            on_spotify_finish=self._portal_spotify_finish,
+            callback_path=cb_path,
+        )
+        try:
+            url = portal.start()
+        except OSError as exc:
+            logger.warning(
+                "Could not start phone setup portal on port %d: %s", port, exc
+            )
+            self._send_message(
+                IPCMessage("setup_portal_status", {"active": False, "url": ""})
+            )
+            return
+        self._setup_portal = portal
+        logger.info("Phone setup portal listening at %s", url)
+        self._send_message(
+            IPCMessage("setup_portal_status", {"active": True, "url": url})
+        )
+
+    def _stop_setup_portal(self) -> None:
+        if self._setup_portal:
+            self._setup_portal.stop()
+            self._setup_portal = None
+
     def _start_spotify_oauth(self) -> None:
         if not self.config or not self.config.spotify.client_id:
             self._send_message(
@@ -716,6 +826,7 @@ class DaemonClient:
         self, redirect_uri: str, auth_url: str = ""
     ) -> str:
         self._stop_spotify_callback_server()
+        self._stop_setup_portal()
         parsed = urllib.parse.urlparse(redirect_uri)
         if (parsed.hostname or "") not in ("localhost", "127.0.0.1", "::1"):
             return ""

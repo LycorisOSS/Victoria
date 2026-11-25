@@ -7,6 +7,45 @@ part of 'setup_wizard.dart';
 
 extension _SetupWizardOAuth on _SetupWizardWidgetState {
 
+  Widget _buildSetupPortalOverlay(ThemeData theme, ColorScheme scheme) {
+    final portalUrl = _setupPortalUrl ?? '';
+    return _buildOAuthSurface(scheme, [
+      Icon(Icons.devices_rounded, size: 40, color: scheme.primary),
+      const SizedBox(height: 8),
+      Text(
+        'Phone Setup Portal',
+        style: theme.textTheme.titleMedium?.copyWith(
+          fontWeight: FontWeight.w600,
+        ),
+      ),
+      const SizedBox(height: 6),
+      Text(
+        'Scan with your phone on the same Wi-Fi to configure your name, '
+        'language, AI keys, Home Assistant, and Spotify.',
+        textAlign: TextAlign.center,
+        style: theme.textTheme.bodySmall?.copyWith(
+          color: scheme.onSurfaceVariant,
+          height: 1.3,
+        ),
+      ),
+      const SizedBox(height: 12),
+      LinkSharePanel(
+        url: portalUrl,
+        title: 'Daqiao Setup',
+        hint: 'Open in your phone browser',
+        size: 132,
+      ),
+      const SizedBox(height: 12),
+      TextButton(
+        onPressed: () {
+          widget.daemonService.stopSetupPortal();
+          _refresh(() => _setupPortalUrl = null);
+        },
+        child: const Text('Close'),
+      ),
+    ]);
+  }
+
   Widget _buildOAuthOverlay(ThemeData theme, ColorScheme scheme) {
     final provider = _oauthPromptData!['provider'] as String? ?? 'google';
     if (provider == 'spotify') {
