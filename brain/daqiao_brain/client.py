@@ -70,6 +70,7 @@ class DaemonClient:
         self._phrase_gate = False
         self._wake_pending = False
         self._wake_pending_at = 0.0
+        self._followup_until = 0.0
 
         self._running = False
         self._thread: Optional[threading.Thread] = None
@@ -360,7 +361,20 @@ class DaemonClient:
         wake = self.config.wake
         phrase = (wake.phrase or "").strip()
         if phrase:
-            self._phrase_matcher = WakePhraseMatcher(phrase)
+            extra_aliases: list[str] = []
+            db = getattr(self.engine, "db", None)
+            if db is not None:
+                raw_aliases = db.get_setting("wake_aliases")
+                if raw_aliases:
+                    try:
+                        parsed_aliases = json.loads(raw_aliases)
+                        if isinstance(parsed_aliases, list):
+                            extra_aliases = [str(a) for a in parsed_aliases if a]
+                    except json.JSONDecodeError:
+                        pass
+            self._phrase_matcher = WakePhraseMatcher(
+                phrase, extra_aliases=extra_aliases
+            )
 
         if wake.engine == "openwakeword":
             if self.config.audio.sample_rate != 16000:
@@ -409,6 +423,7 @@ class DaemonClient:
         self._phrase_gate = False
         self._wake_pending = False
         self._wake_pending_at = 0.0
+        self._followup_until = 0.0
         if send_disable and self._sock is not None:
             self._send_message(IPCMessage("wake_monitor", {"enabled": False}))
 
@@ -425,10 +440,36 @@ class DaemonClient:
         return "en"
 
     def _handle_voice_query(self, text: str, wake_triggered: bool = False) -> None:
+        in_followup = time.monotonic() <= self._followup_until
+        if in_followup:
+            wake_triggered = True
+            self._followup_until = 0.0
+
         if self._phrase_matcher is not None:
             remainder = self._phrase_matcher.extract(text)
             if remainder is not None:
                 text = remainder
+                if not text.strip():
+                    self._followup_until = time.monotonic() + 10.0
+                    ack = "Tôi đang nghe." if self._language() == "vi" else "Listening."
+                    self._send_message(
+                        IPCMessage(
+                            "assistant_response",
+                            {
+                                "query": self._phrase_matcher.phrase or "hey",
+                                "response": ack,
+                                "source": "wake_prompt",
+                                "latency_ms": 0.0,
+                            },
+                        )
+                    )
+                    if self.tts_engine:
+                        threading.Thread(
+                            target=self._synthesize_and_play,
+                            args=(ack,),
+                            daemon=True,
+                        ).start()
+                    return
             elif self._phrase_gate and not wake_triggered:
                 # Staying silent here looked like the assistant was dead, so
                 # say what it heard and what it needs to hear.
@@ -545,7 +586,10 @@ class DaemonClient:
         elif msg.msg_type == "config_update":
             if self.config:
                 previous_provider = self.config.brain.default_provider
+                previous_wake_phrase = self.config.wake.phrase
                 self.config.apply_update(msg.payload)
+                if self.config.wake.phrase != previous_wake_phrase:
+                    self._start_wake_word()
                 if "user_name" in msg.payload and self.engine.db:
                     self.engine.db.set_setting(
                         "user_name", str(msg.payload["user_name"]).strip()
@@ -670,6 +714,7 @@ class DaemonClient:
             return {}
         return {
             "user_name": cfg.user.name,
+            "wake_phrase": cfg.wake.phrase,
             "language": cfg.speech.language,
             "llm_provider": cfg.brain.default_provider,
             "ollama_endpoint": cfg.providers.ollama.base_url,

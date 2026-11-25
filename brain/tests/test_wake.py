@@ -5,7 +5,12 @@
 
 import unittest
 
-from daqiao_brain.wake import WakePhraseMatcher, WakeWordListener, WakeWordUnavailable
+from daqiao_brain.wake import (
+    WakePhraseMatcher,
+    WakeWordListener,
+    WakeWordUnavailable,
+    enrollment_prompts_for,
+)
 
 
 class TestWakePhraseMatcher(unittest.TestCase):
@@ -25,23 +30,40 @@ class TestWakePhraseMatcher(unittest.TestCase):
         )
         self.assertEqual(matcher.extract("hey daqiao"), "")
 
-    def test_accepts_greeting_variants(self):
+    def test_accepts_greeting_and_phonetic_variants(self):
         matcher = WakePhraseMatcher("hey daqiao")
         self.assertEqual(matcher.extract("okay daqiao set a timer"), "set a timer")
         self.assertEqual(matcher.extract("chào daqiao bật đèn"), "bật đèn")
         self.assertEqual(matcher.extract("alo daqiao"), "")
         self.assertEqual(matcher.extract("hey da qiao turn it up"), "turn it up")
+        self.assertEqual(matcher.extract("hey da chao bật đèn"), "bật đèn")
+        self.assertEqual(matcher.extract("hey da kiao play music"), "play music")
 
     def test_rejects_other_speech(self):
         matcher = WakePhraseMatcher("hey daqiao")
         self.assertIsNone(matcher.extract("turn on the lights"))
         self.assertIsNone(matcher.extract(""))
 
-    def test_custom_phrase(self):
-        matcher = WakePhraseMatcher("hey computer")
-        self.assertEqual(matcher.extract("hey computer play music"), "play music")
-        self.assertEqual(matcher.extract("computer play music"), "play music")
+    def test_custom_phrase_and_enrollment_learning(self):
+        matcher = WakePhraseMatcher("hey luna")
+        self.assertEqual(matcher.extract("hey luna play music"), "play music")
+        self.assertEqual(matcher.extract("luna play music"), "play music")
         self.assertIsNone(matcher.extract("hey daqiao play music"))
+
+        prompts = enrollment_prompts_for("hey luna")
+        self.assertEqual(len(prompts), 3)
+        self.assertEqual(prompts[0], ("Hey Luna", ""))
+        self.assertEqual(prompts[1][1], "pick up the phone")
+
+        # Simulate Whisper hearing "hey loona" during guided enrollment.
+        learned = matcher.learn_alias_from_sample(
+            "Hey Loona, pick up the phone",
+            expected_suffix=prompts[1][1],
+        )
+        self.assertEqual(learned, "hey loona")
+        self.assertEqual(
+            matcher.extract("Hey Loona, turn on the light"), "turn on the light"
+        )
 
     def test_empty_phrase_is_not_configured(self):
         matcher = WakePhraseMatcher("")
