@@ -9,13 +9,28 @@ import queue
 import re
 import threading
 import time
-from typing import Callable, Optional
+from typing import Callable, Iterable, List, Optional, Tuple
 
 from .db import normalize_query
 
 logger = logging.getLogger(__name__)
 
 _GREETINGS = ("hey", "hi", "hello", "ok", "okay", "chao", "alo")
+
+_BUILTIN_PHONETIC_ALIASES = {
+    "daqiao": (
+        "da qiao",
+        "da chao",
+        "da chiao",
+        "da kiao",
+        "da giao",
+        "da jiao",
+        "da kieu",
+        "dajiao",
+        "dachao",
+        "da tiao",
+    ),
+}
 
 _SAMPLE_RATE = 16000
 _FRAME_SAMPLES = 1280  # 80 ms at 16 kHz
@@ -28,7 +43,11 @@ class WakeWordUnavailable(RuntimeError):
 class WakePhraseMatcher:
     """Matches a spoken wake phrase and strips it from the command."""
 
-    def __init__(self, phrase: str) -> None:
+    def __init__(
+        self,
+        phrase: str,
+        extra_aliases: Optional[Iterable[str]] = None,
+    ) -> None:
         self.phrase = (phrase or "").strip()
         normalized = normalize_query(phrase, strip_diacritics=True)
         words = normalized.split()
@@ -42,15 +61,83 @@ class WakePhraseMatcher:
             if " " not in core and len(core) > 4:
                 cores.add(f"{core[:2]} {core[2:]}")
                 cores.add(f"{core[:3]} {core[3:]}")
+            cores.update(_BUILTIN_PHONETIC_ALIASES.get(core, ()))
             for split_core in cores:
                 variants.add(split_core)
                 for greeting in _GREETINGS:
                     variants.add(f"{greeting} {split_core}")
+        for alias in extra_aliases or ():
+            norm_alias = normalize_query(alias, strip_diacritics=True)
+            if norm_alias:
+                variants.add(norm_alias)
         self._variants = sorted(
             (variant for variant in variants if variant),
             key=len,
             reverse=True,
         )
+
+    def add_alias(self, alias: str) -> Optional[str]:
+        norm = normalize_query(alias, strip_diacritics=True)
+        if not norm or norm in self._variants:
+            return None
+        self._variants.append(norm)
+        self._variants.sort(key=len, reverse=True)
+        return norm
+
+    def learn_alias_from_sample(
+        self, transcript: str, expected_suffix: str = ""
+    ) -> Optional[str]:
+        """Extract what Whisper heard for the wake prefix and learn it."""
+        norm_tx = normalize_query(transcript, strip_diacritics=True)
+        if not norm_tx:
+            return None
+        norm_suffix = normalize_query(expected_suffix, strip_diacritics=True)
+        learned: Optional[str] = None
+        if not norm_suffix:
+            learned = norm_tx
+        else:
+            idx = norm_tx.find(norm_suffix)
+            if idx > 0:
+                learned = norm_tx[:idx].strip()
+            else:
+                suffix_words = norm_suffix.split()
+                tx_words = norm_tx.split()
+                if len(tx_words) > len(suffix_words):
+                    learned = " ".join(tx_words[: len(tx_words) - len(suffix_words)])
+        if not learned or len(learned.split()) > 5:
+            return None
+        return self.add_alias(learned) or learned
+
+    @property
+    def is_configured(self) -> bool:
+        return bool(self._variants)
+
+    def extract(self, text: str) -> Optional[str]:
+        """Return the text after the wake phrase, or None when it is absent."""
+        normalized = normalize_query(text, strip_diacritics=True)
+        for variant in self._variants:
+            if normalized == variant:
+                return ""
+            if normalized.startswith(variant + " "):
+                original_words = re.sub(r"[^\w\s]", "", text).split()
+                phrase_words = len(variant.split())
+                if len(original_words) < phrase_words:
+                    return None
+                return " ".join(original_words[phrase_words:]).strip()
+        return None
+
+
+def enrollment_prompts_for(phrase: str) -> List[Tuple[str, str]]:
+    clean = (phrase or "hey daqiao").strip() or "hey daqiao"
+    display = " ".join(w.capitalize() for w in clean.split())
+    return [
+        (display, ""),
+        (f"{display}, pick up the phone", "pick up the phone"),
+        (
+            f"{display}, remind me to buy clothes in 2 hours",
+            "remind me to buy clothes in 2 hours",
+        ),
+    ]
 
     @property
     def is_configured(self) -> bool:

@@ -31,6 +31,9 @@ def get_lan_ip() -> str:
 def render_portal_html(snapshot: Dict[str, Any]) -> str:
     """Render the Material Design 3 dark mobile setup portal."""
     user_name = html.escape(str(snapshot.get("user_name", "")), quote=True)
+    wake_phrase = html.escape(
+        str(snapshot.get("wake_phrase", "hey daqiao")), quote=True
+    )
     language = str(snapshot.get("language", "vi-VN"))
     llm_provider = str(snapshot.get("llm_provider", "gemini"))
     ollama_endpoint = html.escape(
@@ -212,6 +215,10 @@ def render_portal_html(snapshot: Dict[str, Any]) -> str:
         <label>Your Name</label>
         <input id="user_name" name="user_name" value="{user_name}" placeholder="Enter your name">
       </div>
+      <div class="field">
+        <label>Wake Phrase (Assistant Name)</label>
+        <input id="wake_phrase" name="wake_phrase" value="{wake_phrase}" placeholder="hey daqiao">
+      </div>
       <label>Language</label>
       <div class="chips">
         {chip("language", "vi-VN", "Tiếng Việt", language)}
@@ -356,6 +363,7 @@ updatePanes();
 function collectPayload() {{
   const out = {{
     user_name: document.getElementById('user_name').value.trim(),
+    wake_phrase: document.getElementById('wake_phrase').value.trim(),
     language: document.getElementById('language').value,
     llm_provider: document.getElementById('llm_provider').value,
     ollama_endpoint: document.getElementById('ollama_endpoint').value.trim(),

@@ -436,6 +436,8 @@ class AppConfig:
     def apply_update(self, update: Dict[str, Any]) -> None:
         if "user_name" in update and update["user_name"] is not None:
             self.user.name = str(update["user_name"]).strip()
+        if "wake_phrase" in update and update["wake_phrase"]:
+            self.wake.phrase = str(update["wake_phrase"]).strip()
         if "language" in update and update["language"]:
             self.i18n.default_language = update["language"]
             self.speech.language = update["language"]
