@@ -60,6 +60,11 @@ class DaemonService {
   Stream<Map<String, dynamic>> get setupPortalEvents =>
       _setupPortalController.stream;
 
+  final _wakeEnrollController =
+      StreamController<Map<String, dynamic>>.broadcast();
+  Stream<Map<String, dynamic>> get wakeEnrollEvents =>
+      _wakeEnrollController.stream;
+
   bool get isConnected => _isConnected;
 
   String? lastQuery;
@@ -103,6 +108,7 @@ class DaemonService {
 
   void updateConfig({
     String? userName,
+    String? wakePhrase,
     String? language,
     String? llmProvider,
     String? geminiApiKey,
@@ -129,6 +135,7 @@ class DaemonService {
       final payload = <String, dynamic>{
         'type': 'config_update',
         if (userName != null) 'user_name': userName,
+        if (wakePhrase != null) 'wake_phrase': wakePhrase,
         if (language != null) 'language': language,
         if (llmProvider != null) 'llm_provider': llmProvider,
         if (geminiApiKey != null) 'gemini_api_key': geminiApiKey,
@@ -194,6 +201,21 @@ class DaemonService {
     }
   }
 
+  void startWakeEnroll(String phrase) {
+    if (_socket != null && _isConnected) {
+      _socket!.writeln(jsonEncode({
+        'type': 'wake_enroll_start',
+        'phrase': phrase,
+      }));
+    }
+  }
+
+  void stopWakeEnroll() {
+    if (_socket != null && _isConnected) {
+      _socket!.writeln(jsonEncode({'type': 'wake_enroll_stop'}));
+    }
+  }
+
   void dispose() {
     _disposed = true;
     _reconnectTimer?.cancel();
@@ -210,6 +232,7 @@ class DaemonService {
     _oauthPromptController.close();
     _oauthSuccessController.close();
     _setupPortalController.close();
+    _wakeEnrollController.close();
   }
 
   void _connect() async {
@@ -416,6 +439,10 @@ class DaemonService {
 
         case 'setup_portal_status':
           _setupPortalController.add(json);
+          break;
+
+        case 'wake_enroll_status':
+          _wakeEnrollController.add(json);
           break;
       }
     } catch (_) {

@@ -432,6 +432,29 @@ impl IpcServer {
                             BrainCommand::SetupPortalStatus { active, url } => {
                                 let _ = tx_events.send(DaemonEvent::SetupPortalStatus { active, url });
                             }
+                            BrainCommand::WakeEnrollStart { phrase } => {
+                                let _ = tx_events.send(DaemonEvent::WakeEnrollStart { phrase });
+                            }
+                            BrainCommand::WakeEnrollStop => {
+                                let _ = tx_events.send(DaemonEvent::WakeEnrollStop);
+                            }
+                            BrainCommand::WakeEnrollStatus {
+                                step,
+                                total,
+                                prompt,
+                                heard,
+                                learned_alias,
+                                done,
+                            } => {
+                                let _ = tx_events.send(DaemonEvent::WakeEnrollStatus {
+                                    step,
+                                    total,
+                                    prompt,
+                                    heard,
+                                    learned_alias,
+                                    done,
+                                });
+                            }
                         }
                     }
                 }

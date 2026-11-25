@@ -53,12 +53,13 @@ class TestWakePhraseMatcher(unittest.TestCase):
         prompts = enrollment_prompts_for("hey luna")
         self.assertEqual(len(prompts), 3)
         self.assertEqual(prompts[0], ("Hey Luna", ""))
-        self.assertEqual(prompts[1][1], "pick up the phone")
+        self.assertEqual(prompts[1], ("Hey Luna", ""))
+        self.assertEqual(prompts[2][1], "remind me to buy clothes in 2 hours")
 
         # Simulate Whisper hearing "hey loona" during guided enrollment.
         learned = matcher.learn_alias_from_sample(
-            "Hey Loona, pick up the phone",
-            expected_suffix=prompts[1][1],
+            "Hey Loona, remind me to buy clothes in 2 hours",
+            expected_suffix=prompts[2][1],
         )
         self.assertEqual(learned, "hey loona")
         self.assertEqual(

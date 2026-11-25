@@ -54,6 +54,8 @@ pub struct ConfigUpdatePayload {
     #[serde(default)]
     pub user_name: Option<String>,
     #[serde(default)]
+    pub wake_phrase: Option<String>,
+    #[serde(default)]
     pub language: Option<String>,
     #[serde(default)]
     pub llm_provider: Option<String>,
@@ -236,6 +238,23 @@ pub enum DaemonEvent {
     StopSetupPortal,
     #[serde(rename = "setup_portal_status")]
     SetupPortalStatus { active: bool, url: String },
+    #[serde(rename = "wake_enroll_start")]
+    WakeEnrollStart { phrase: String },
+    #[serde(rename = "wake_enroll_stop")]
+    WakeEnrollStop,
+    #[serde(rename = "wake_enroll_status")]
+    WakeEnrollStatus {
+        step: u8,
+        total: u8,
+        #[serde(default)]
+        prompt: String,
+        #[serde(default)]
+        heard: String,
+        #[serde(default)]
+        learned_alias: String,
+        #[serde(default)]
+        done: bool,
+    },
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
@@ -381,6 +400,23 @@ pub enum BrainCommand {
     StopSetupPortal,
     #[serde(rename = "setup_portal_status")]
     SetupPortalStatus { active: bool, url: String },
+    #[serde(rename = "wake_enroll_start")]
+    WakeEnrollStart { phrase: String },
+    #[serde(rename = "wake_enroll_stop")]
+    WakeEnrollStop,
+    #[serde(rename = "wake_enroll_status")]
+    WakeEnrollStatus {
+        step: u8,
+        total: u8,
+        #[serde(default)]
+        prompt: String,
+        #[serde(default)]
+        heard: String,
+        #[serde(default)]
+        learned_alias: String,
+        #[serde(default)]
+        done: bool,
+    },
 }
 
 impl DaemonEvent {
