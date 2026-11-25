@@ -314,6 +314,47 @@ class TestSpotifyIntegration(unittest.TestCase):
         eng_unconf = build_engine(":memory:", cfg_unconf)
         self.assertIsInstance(eng_unconf.spotify_client, UnconfiguredSpotifyClient)
 
+    def test_spotify_companion_server_serves_helper_and_submits(self):
+        import socket
+
+        from daqiao_brain.client import DaemonClient
+
+        with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
+            s.bind(("127.0.0.1", 0))
+            port = s.getsockname()[1]
+
+        router = MultiProviderRouter([OllamaProvider()])
+        engine = AssistantEngine(db=AssistantDB(":memory:"), router=router)
+        client = DaemonClient(engine=engine)
+        received = []
+        client._handle_spotify_oauth_callback = received.append
+
+        redirect_uri = f"http://127.0.0.1:{port}/callback"
+        auth_url = "https://accounts.spotify.com/authorize?client_id=cid"
+        try:
+            client._start_spotify_callback_server(redirect_uri, auth_url)
+            with urllib.request.urlopen(f"http://127.0.0.1:{port}/", timeout=3) as r:
+                page = r.read().decode("utf-8")
+                self.assertEqual(r.status, 200)
+                self.assertIn("Open Spotify Login", page)
+                self.assertIn(auth_url, page)
+
+            req = urllib.request.Request(
+                f"http://127.0.0.1:{port}/finish",
+                data=urllib.parse.urlencode(
+                    {"callback_url": f"{redirect_uri}?code=abc&state=xyz"}
+                ).encode("utf-8"),
+                method="POST",
+            )
+            with urllib.request.urlopen(req, timeout=3) as r:
+                done_page = r.read().decode("utf-8")
+                self.assertEqual(r.status, 200)
+                self.assertIn("Spotify connected!", done_page)
+        finally:
+            client._stop_spotify_callback_server()
+
+        self.assertEqual(received, [f"{redirect_uri}?code=abc&state=xyz"])
+
 
 if __name__ == "__main__":
     unittest.main()

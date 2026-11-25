@@ -220,10 +220,12 @@ mod tests {
 
     #[test]
     fn test_impulse_rejection() {
-        let mut config = SoundTriggerConfig::default();
-        config.energy_threshold = 500.0;
-        config.min_speech_frames = 3;
-        config.adaptive_noise = false;
+        let config = SoundTriggerConfig {
+            energy_threshold: 500.0,
+            min_speech_frames: 3,
+            adaptive_noise: false,
+            ..Default::default()
+        };
 
         let mut trigger = SoundTrigger::with_config(config);
         let loud_frame = vec![1000i16; 256];
@@ -248,12 +250,14 @@ mod tests {
 
     #[test]
     fn test_hysteresis() {
-        let mut config = SoundTriggerConfig::default();
-        config.energy_threshold = 1000.0;
-        config.hysteresis_ratio = 0.5; // stop threshold is 500.0
-        config.silence_timeout_frames = 2;
-        config.min_speech_frames = 1;
-        config.adaptive_noise = false;
+        let config = SoundTriggerConfig {
+            energy_threshold: 1000.0,
+            hysteresis_ratio: 0.5, // stop threshold is 500.0
+            silence_timeout_frames: 2,
+            min_speech_frames: 1,
+            adaptive_noise: false,
+            ..Default::default()
+        };
 
         let mut trigger = SoundTrigger::with_config(config);
         let loud_frame = vec![1200i16; 256];
@@ -277,11 +281,13 @@ mod tests {
 
     #[test]
     fn test_max_utterance_timeout() {
-        let mut config = SoundTriggerConfig::default();
-        config.energy_threshold = 500.0;
-        config.min_speech_frames = 1;
-        config.max_utterance_frames = 3;
-        config.adaptive_noise = false;
+        let config = SoundTriggerConfig {
+            energy_threshold: 500.0,
+            min_speech_frames: 1,
+            max_utterance_frames: 3,
+            adaptive_noise: false,
+            ..Default::default()
+        };
 
         let mut trigger = SoundTrigger::with_config(config);
         let loud_frame = vec![800i16; 256];
@@ -302,10 +308,12 @@ mod tests {
 
     #[test]
     fn test_adaptive_noise_floor() {
-        let mut config = SoundTriggerConfig::default();
-        config.energy_threshold = 1000.0;
-        config.adaptive_noise = true;
-        config.noise_adapt_rate = 0.5;
+        let config = SoundTriggerConfig {
+            energy_threshold: 1000.0,
+            adaptive_noise: true,
+            noise_adapt_rate: 0.5,
+            ..Default::default()
+        };
 
         let mut trigger = SoundTrigger::with_config(config);
         let initial_noise = trigger.noise_floor();

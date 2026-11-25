@@ -17,6 +17,17 @@ use tokio::task::JoinHandle;
 
 pub const MAX_IPC_MESSAGE_BYTES: usize = 5 * 1024 * 1024;
 
+struct ServerState {
+    tx_events: broadcast::Sender<DaemonEvent>,
+    is_playing: Arc<AtomicBool>,
+    auth_token: Option<String>,
+    audio_monitor: Arc<AtomicBool>,
+    wake_monitor: Arc<AtomicBool>,
+    wake_detected: Arc<AtomicBool>,
+    playback_task: Arc<Mutex<Option<JoinHandle<()>>>>,
+    playback_device: String,
+}
+
 pub struct IpcServer {
     addr: SocketAddr,
     auth_token: Option<String>,
@@ -115,37 +126,28 @@ impl IpcServer {
             println!("[WARN] IPC Server running without auth token requirement");
         }
 
+        let state = Arc::new(ServerState {
+            tx_events: self.tx_events.clone(),
+            is_playing: self.is_playing.clone(),
+            auth_token: self.auth_token.clone(),
+            audio_monitor: self.audio_monitor.clone(),
+            wake_monitor: self.wake_monitor.clone(),
+            wake_detected: self.wake_detected.clone(),
+            playback_task: self.playback_task.clone(),
+            playback_device: self.playback_device.clone(),
+        });
+
         loop {
             let (stream, peer) = listener.accept().await?;
-            println!("[INFO] Connection accepted from {}", peer);
+            println!("[INFO] Connection accepted from {peer}");
             let mut rx_events = self.tx_events.subscribe();
-            let tx_events = self.tx_events.clone();
-            let is_playing = self.is_playing.clone();
-            let auth_token = self.auth_token.clone();
-            let audio_monitor = self.audio_monitor.clone();
-            let wake_monitor = self.wake_monitor.clone();
-            let wake_detected = self.wake_detected.clone();
-            let playback_task = self.playback_task.clone();
-            let playback_device = self.playback_device.clone();
+            let client_state = Arc::clone(&state);
 
             tokio::spawn(async move {
-                if let Err(e) = Self::handle_client(
-                    stream,
-                    &mut rx_events,
-                    tx_events,
-                    is_playing,
-                    auth_token,
-                    audio_monitor,
-                    wake_monitor,
-                    wake_detected,
-                    playback_task,
-                    playback_device,
-                )
-                .await
-                {
-                    eprintln!("[ERROR] Error handling client {}: {}", peer, e);
+                if let Err(e) = Self::handle_client(stream, &mut rx_events, client_state).await {
+                    eprintln!("[ERROR] Error handling client {peer}: {e}");
                 }
-                println!("[INFO] Connection closed for {}", peer);
+                println!("[INFO] Connection closed for {peer}");
             });
         }
     }
@@ -153,15 +155,18 @@ impl IpcServer {
     async fn handle_client(
         stream: TcpStream,
         rx_events: &mut broadcast::Receiver<DaemonEvent>,
-        tx_events: broadcast::Sender<DaemonEvent>,
-        is_playing: Arc<AtomicBool>,
-        auth_token: Option<String>,
-        audio_monitor: Arc<AtomicBool>,
-        wake_monitor: Arc<AtomicBool>,
-        wake_detected: Arc<AtomicBool>,
-        playback_task: Arc<Mutex<Option<JoinHandle<()>>>>,
-        playback_device: String,
+        state: Arc<ServerState>,
     ) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
+        let ServerState {
+            tx_events,
+            is_playing,
+            auth_token,
+            audio_monitor,
+            wake_monitor,
+            wake_detected,
+            playback_task,
+            playback_device,
+        } = &*state;
         let (read_half, mut write_half) = stream.into_split();
         let mut reader = BufReader::new(read_half);
         let mut line_buf = String::new();
@@ -185,7 +190,7 @@ impl IpcServer {
                     let bytes_read = match read_res {
                         Ok(n) => n,
                         Err(e) => {
-                            eprintln!("[WARN] Closing client connection due to IPC read error: {}", e);
+                            eprintln!("[WARN] Closing client connection due to IPC read error: {e}");
                             break;
                         }
                     };
@@ -199,9 +204,9 @@ impl IpcServer {
                                     if client_token.as_deref() == auth_token.as_deref() {
                                         authenticated = true;
                                         is_brain = client == "daqiao-brain";
-                                        println!("[INFO] Authenticated and registered client: {}", client);
+                                        println!("[INFO] Authenticated and registered client: {client}");
                                     } else {
-                                        println!("[WARN] Unauthorized client connection attempt: {}", client);
+                                        println!("[WARN] Unauthorized client connection attempt: {client}");
                                         let auth_err = DaemonEvent::AuthError {
                                             message: "Invalid or missing auth_token".to_string(),
                                         }
@@ -224,12 +229,11 @@ impl IpcServer {
                             match cmd {
                                 BrainCommand::ClientHello { client, .. } => {
                                     is_brain = client == "daqiao-brain";
-                                    println!("[INFO] Registered client: {}", client);
+                                    println!("[INFO] Registered client: {client}");
                                 }
                                 BrainCommand::AssistantResponse { query, response, source, latency_ms } => {
                                     println!(
-                                        "[INFO] Assistant response for '{}' [{}] ({:.1}ms): {}",
-                                        query, source, latency_ms, response
+                                        "[INFO] Assistant response for '{query}' [{source}] ({latency_ms:.1}ms): {response}"
                                     );
                                     let _ = tx_events.send(DaemonEvent::AssistantResponse {
                                         query,
@@ -244,9 +248,9 @@ impl IpcServer {
                                 }
                                 BrainCommand::PlayAudio { stream_id, format, data_base64 } => {
                                     if is_playing.compare_exchange(false, true, Ordering::SeqCst, Ordering::SeqCst).is_err() {
-                                        println!("[WARN] Audio stream {} dropped: playback already active", stream_id);
+                                        println!("[WARN] Audio stream {stream_id} dropped: playback already active");
                                     } else {
-                                        println!("[INFO] Received audio stream {} ({})", stream_id, format);
+                                        println!("[INFO] Received audio stream {stream_id} ({format})");
                                         let tx_done = tx_events.clone();
                                         let is_playing_done = is_playing.clone();
                                         let output_device = playback_device.clone();
@@ -296,11 +300,11 @@ impl IpcServer {
                                 });
                             }
                             BrainCommand::MediaCommand { action } => {
-                                println!("[INFO] Media command received: {}", action);
+                                println!("[INFO] Media command received: {action}");
                                 let _ = tx_events.send(DaemonEvent::MediaCommand { action });
                             }
                             BrainCommand::DeviceCommand { device_id, state, brightness } => {
-                                println!("[INFO] SmartHome device command: {} -> {}", device_id, state);
+                                println!("[INFO] SmartHome device command: {device_id} -> {state}");
                                 let _ = tx_events.send(DaemonEvent::DeviceCommand {
                                     device_id,
                                     state,
@@ -349,8 +353,7 @@ impl IpcServer {
                             }
                             BrainCommand::WakeDetected { confidence } => {
                                 println!(
-                                    "[INFO] Wake word detected (confidence: {:.2})",
-                                    confidence
+                                    "[INFO] Wake word detected (confidence: {confidence:.2})"
                                 );
                                 wake_detected.store(true, Ordering::SeqCst);
                             }
@@ -368,7 +371,7 @@ impl IpcServer {
                                 let device = playback_device.clone();
                                 let is_playing = is_playing.clone();
                                 let tx_events = tx_events.clone();
-                                let _ = tokio::task::spawn_blocking(move || {
+                                tokio::task::spawn_blocking(move || {
                                     is_playing.store(true, Ordering::SeqCst);
                                     let success = audio::play_test_tone(&device);
                                     is_playing.store(false, Ordering::SeqCst);
@@ -379,52 +382,12 @@ impl IpcServer {
                             BrainCommand::SpeakTest { name, language } => {
                                 let _ = tx_events.send(DaemonEvent::SpeakTest { name, language });
                             }
-                            BrainCommand::ConfigUpdate {
-                                user_name,
-                                language,
-                                llm_provider,
-                                gemini_api_key,
-                                google_client_id,
-                                google_client_secret,
-                                openai_api_key,
-                                openai_base_url,
-                                openai_model,
-                                groq_api_key,
-                                groq_model,
-                                ollama_endpoint,
-                                ollama_model,
-                                smarthome_provider,
-                                ha_url,
-                                ha_token,
-                                spotify_client_id,
-                                spotify_client_secret,
-                                spotify_refresh_token,
-                            } => {
+                            BrainCommand::ConfigUpdate(payload) => {
                                 println!("[INFO] Config update forwarded to brain");
-                                let _ = tx_events.send(DaemonEvent::ConfigUpdate {
-                                    user_name,
-                                    language,
-                                    llm_provider,
-                                    gemini_api_key,
-                                    google_client_id,
-                                    google_client_secret,
-                                    openai_api_key,
-                                    openai_base_url,
-                                    openai_model,
-                                    groq_api_key,
-                                    groq_model,
-                                    ollama_endpoint,
-                                    ollama_model,
-                                    smarthome_provider,
-                                    ha_url,
-                                    ha_token,
-                                    spotify_client_id,
-                                    spotify_client_secret,
-                                    spotify_refresh_token,
-                                });
+                                let _ = tx_events.send(DaemonEvent::ConfigUpdate(payload));
                             }
                             BrainCommand::StartOAuth { provider } => {
-                                println!("[INFO] Start OAuth request for {}", provider);
+                                println!("[INFO] Start OAuth request for {provider}");
                                 let _ = tx_events.send(DaemonEvent::StartOAuth { provider });
                             }
                             BrainCommand::ConfigResponse { success, message } => {
@@ -434,6 +397,7 @@ impl IpcServer {
                                 provider,
                                 user_code,
                                 verification_url,
+                                companion_url,
                                 redirect_uri,
                                 expires_in,
                             } => {
@@ -441,6 +405,7 @@ impl IpcServer {
                                     provider,
                                     user_code,
                                     verification_url,
+                                    companion_url,
                                     redirect_uri,
                                     expires_in,
                                 });
@@ -455,7 +420,7 @@ impl IpcServer {
                                 });
                             }
                             BrainCommand::OAuthSuccess { provider } => {
-                                println!("[INFO] OAuth succeeded for {}", provider);
+                                println!("[INFO] OAuth succeeded for {provider}");
                                 let _ = tx_events.send(DaemonEvent::OAuthSuccess { provider });
                             }
                         }

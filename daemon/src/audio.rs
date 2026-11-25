@@ -214,7 +214,7 @@ pub fn play_test_tone(device: &str) -> bool {
             wrote && success
         }
         Err(e) => {
-            println!("[WARN] Failed to play test tone on {}: {}", device, e);
+            println!("[WARN] Failed to play test tone on {device}: {e}");
             false
         }
     }
@@ -256,7 +256,7 @@ pub fn parse_asound_cards(content: &str, hints: &[String]) -> Option<String> {
             if lower.contains(&hint_lower) {
                 if let Some(card_num) = line.split_whitespace().next() {
                     if card_num.parse::<u32>().is_ok() {
-                        return Some(format!("plughw:{},0", card_num));
+                        return Some(format!("plughw:{card_num},0"));
                     }
                 }
             }
@@ -272,7 +272,7 @@ pub fn parse_asound_cards(content: &str, hints: &[String]) -> Option<String> {
         {
             if let Some(card_num) = line.split_whitespace().next() {
                 if card_num.parse::<u32>().is_ok() {
-                    return Some(format!("plughw:{},0", card_num));
+                    return Some(format!("plughw:{card_num},0"));
                 }
             }
         }
