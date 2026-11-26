@@ -102,6 +102,7 @@ trap cleanup EXIT INT TERM
 
 if [[ "$GUI_ONLY" == true ]]; then
     echo "[INFO] Launching GUI in standalone simulation mode (DAQIAO_SIMULATE=1)..."
+    vblank_mode=0 \
     DAQIAO_DEBUG_KEYS=1 \
     DAQIAO_SIMULATE=1 \
     "$GUI_BIN" --config "$CONFIG_PATH"
@@ -130,5 +131,6 @@ python3 -m daqiao_brain.cli --config "$CONFIG_PATH" connect --port "$PORT" &
 BRAIN_PID=$!
 
 echo "[INFO] Launching daqiao_gui (Debug keys enabled: 1-4 voice, D panel, F backdrop, 8 settings)..."
+vblank_mode=0 \
 DAQIAO_DEBUG_KEYS=1 \
 "$GUI_BIN" --config "$CONFIG_PATH" --host 127.0.0.1 --port "$PORT"
