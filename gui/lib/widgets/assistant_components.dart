@@ -341,30 +341,31 @@ class _AmbientClockState extends State<_AmbientClock> {
   Widget build(BuildContext context) {
     return Column(
       mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
           _formatTime(_now),
           style: const TextStyle(
             color: Colors.white,
-            fontSize: 64,
+            fontSize: 72,
             fontWeight: FontWeight.w300,
-            letterSpacing: -2.0,
-            height: 1.0,
+            letterSpacing: -2.5,
+            height: 0.95,
             shadows: [
-              Shadow(color: Colors.black54, blurRadius: 14),
+              Shadow(color: Colors.black87, blurRadius: 16),
             ],
           ),
         ),
-        const SizedBox(height: 8),
+        const SizedBox(height: 6),
         Text(
           _formatDate(_now),
           style: TextStyle(
-            color: Colors.white.withValues(alpha: 0.85),
-            fontSize: 14,
+            color: Colors.white.withValues(alpha: 0.9),
+            fontSize: 15,
             fontWeight: FontWeight.w500,
             letterSpacing: 0.2,
             shadows: const [
-              Shadow(color: Colors.black54, blurRadius: 10),
+              Shadow(color: Colors.black87, blurRadius: 10),
             ],
           ),
         ),
