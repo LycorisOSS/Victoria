@@ -102,6 +102,7 @@ class _SpotifyCarThingActivityState extends State<SpotifyCarThingActivity> {
   void initState() {
     super.initState();
     _media = widget.daemonService.currentMedia;
+    debugPrint('[INFO] SpotifyCarThing initState configured=${_media.isConfigured} startInPlayer=${widget.startInPlayer}');
     _activePlaylists = [];
 
     widget.daemonService.requestMediaStatus();
@@ -189,7 +190,8 @@ class _SpotifyCarThingActivityState extends State<SpotifyCarThingActivity> {
   }
 
   Future<void> _loadSpotifyPlaylists(String token) async {
-    if (token.isEmpty) return;
+    if (token.isEmpty || _isLoadingPlaylists) return;
+    debugPrint('[INFO] SpotifyCarThing loading playlists');
     setState(() => _isLoadingPlaylists = true);
     try {
       final rawPlaylists = await _api.getMyPlaylists(token);
@@ -219,13 +221,15 @@ class _SpotifyCarThingActivityState extends State<SpotifyCarThingActivity> {
         );
       }
 
+      debugPrint('[INFO] SpotifyCarThing playlists loaded count=${loaded.length}');
       if (mounted) {
         setState(() {
           _activePlaylists = loaded;
           _isLoadingPlaylists = false;
         });
       }
-    } catch (_) {
+    } catch (e) {
+      debugPrint('[WARN] SpotifyCarThing playlist load failed: $e');
       if (mounted) setState(() => _isLoadingPlaylists = false);
     }
   }
@@ -424,10 +428,7 @@ class _SpotifyCarThingActivityState extends State<SpotifyCarThingActivity> {
     return Scaffold(
       backgroundColor: Colors.black,
       body: SafeArea(
-        child: AnimatedSwitcher(
-          duration: const Duration(milliseconds: 200),
-          child: _buildCurrentView(),
-        ),
+        child: _buildCurrentView(),
       ),
     );
   }
@@ -490,7 +491,10 @@ class _SpotifyCarThingActivityState extends State<SpotifyCarThingActivity> {
               top: 8,
               right: 8,
               child: IconButton(
-                onPressed: () => Navigator.of(context).pop(),
+                onPressed: () {
+                  debugPrint('[INFO] SpotifyCarThing close tapped');
+                  Navigator.of(context).pop();
+                },
                 icon: const Icon(Icons.close, color: Colors.white),
                 tooltip: 'Close',
               ),
@@ -651,8 +655,13 @@ class _SpotifyCarThingActivityState extends State<SpotifyCarThingActivity> {
       case 0:
         if (_isLoadingPlaylists) {
           return const Center(
-            child: CircularProgressIndicator(
-              valueColor: AlwaysStoppedAnimation<Color>(Color(0xFF15803D)),
+            child: Text(
+              'Loading playlists...',
+              style: TextStyle(
+                color: Color(0xFF9CA3AF),
+                fontSize: 18,
+                fontWeight: FontWeight.w500,
+              ),
             ),
           );
         }
@@ -1071,9 +1080,13 @@ class _SpotifyCarThingActivityState extends State<SpotifyCarThingActivity> {
           Expanded(
             child: _isLoadingTracks
                 ? const Center(
-                    child: CircularProgressIndicator(
-                      valueColor:
-                          AlwaysStoppedAnimation<Color>(Color(0xFF16A34A)),
+                    child: Text(
+                      'Loading tracks...',
+                      style: TextStyle(
+                        color: Color(0xFF9CA3AF),
+                        fontSize: 18,
+                        fontWeight: FontWeight.w500,
+                      ),
                     ),
                   )
                 : ListView.builder(
@@ -1167,13 +1180,6 @@ class _SpotifyCarThingActivityState extends State<SpotifyCarThingActivity> {
                     margin: const EdgeInsets.only(right: 24),
                     decoration: BoxDecoration(
                       borderRadius: BorderRadius.circular(8),
-                      boxShadow: [
-                        BoxShadow(
-                          color: Colors.black.withValues(alpha: 0.4),
-                          offset: const Offset(0, 8),
-                          blurRadius: 11.14,
-                        ),
-                      ],
                     ),
                     child: ClipRRect(
                       borderRadius: BorderRadius.circular(8),

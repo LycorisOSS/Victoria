@@ -57,8 +57,7 @@ class _SpotifyHomeWidgetState extends State<SpotifyHomeWidget> {
 
     return GestureDetector(
       onTap: widget.onTap,
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 250),
+      child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
         decoration: BoxDecoration(
           color: const Color(0xFF121212).withValues(alpha: 0.85),
@@ -69,13 +68,6 @@ class _SpotifyHomeWidgetState extends State<SpotifyHomeWidget> {
                 : Colors.white.withValues(alpha: 0.12),
             width: 1.2,
           ),
-          boxShadow: [
-            BoxShadow(
-              color: Colors.black.withValues(alpha: 0.35),
-              blurRadius: 10,
-              offset: const Offset(0, 4),
-            ),
-          ],
         ),
         child: Row(
           mainAxisSize: MainAxisSize.min,
@@ -86,7 +78,8 @@ class _SpotifyHomeWidgetState extends State<SpotifyHomeWidget> {
                 width: 36,
                 height: 36,
                 color: const Color(0xFF1F2937),
-                child: _media.albumArtUrl != null
+                child: _media.albumArtUrl != null &&
+                        _media.albumArtUrl!.isNotEmpty
                     ? Image.network(
                         _media.albumArtUrl!,
                         fit: BoxFit.cover,
