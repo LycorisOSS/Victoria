@@ -228,11 +228,6 @@ class _AssistantScreenState extends State<AssistantScreen> {
     );
   }
 
-  void _toggleLanguage() {
-    final next = widget.daemonService.language == 'vi-VN' ? 'en-US' : 'vi-VN';
-    widget.daemonService.setLanguage(next);
-  }
-
   void _handleShortcut(KeyEvent event) {
     if (event is! KeyDownEvent) return;
     // A focused text field owns the keyboard; otherwise typing "2" in a Wi-Fi
@@ -422,8 +417,6 @@ class _AssistantScreenState extends State<AssistantScreen> {
     final rightActions = Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        _languageButton(),
-        const SizedBox(width: 4),
         _topIconButton(
           icon: _enableFroggy ? Icons.park : Icons.park_outlined,
           tooltip: 'Toggle ambient scene (F)',
@@ -494,29 +487,6 @@ class _AssistantScreenState extends State<AssistantScreen> {
             ],
           ),
         ),
-      ),
-    );
-  }
-
-  Widget _languageButton() {
-    final scheme = Theme.of(context).colorScheme;
-    return TextButton(
-      onPressed: _toggleLanguage,
-      style: TextButton.styleFrom(
-        foregroundColor: scheme.onSurfaceVariant,
-        backgroundColor: scheme.surfaceContainerHigh,
-        minimumSize: const Size(40, 40),
-        padding: const EdgeInsets.symmetric(horizontal: 10),
-        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-        shape: const StadiumBorder(),
-        textStyle: const TextStyle(
-          fontSize: 11,
-          fontWeight: FontWeight.w600,
-          letterSpacing: 0.4,
-        ),
-      ),
-      child: Text(
-        widget.daemonService.language == 'vi-VN' ? 'VI' : 'EN',
       ),
     );
   }
