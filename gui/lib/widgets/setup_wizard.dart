@@ -160,6 +160,7 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
 
   @override
   void initState() {
+    final sw = Stopwatch()..start();
     super.initState();
     _savedSettings = loadAssistantSettings();
     _backdropMode = loadBackdropMode();
@@ -277,6 +278,8 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
         SnackBar(content: Text(message)),
       );
     });
+    sw.stop();
+    debugPrint('[PERF] SetupWizard initState (${widget.settingsMode ? "settings" : "wizard"}) took ${sw.elapsedMilliseconds}ms');
   }
 
   @override

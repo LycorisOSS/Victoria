@@ -6,6 +6,7 @@
 import 'dart:io';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/scheduler.dart';
 
 import 'services/daemon_client.dart';
 import 'services/daemon_config.dart';
@@ -51,6 +52,21 @@ void main(List<String> args) {
     simulate: simulateMode,
   );
   daemonService.start();
+
+  if (Platform.environment['DAQIAO_DEBUG_KEYS'] == '1' ||
+      Platform.environment['DAQIAO_PERF_LOG'] == '1') {
+    SchedulerBinding.instance.addTimingsCallback((timings) {
+      for (final t in timings) {
+        final totalMs = t.totalSpan.inMilliseconds;
+        if (totalMs > 24) {
+          debugPrint(
+            '[WARN] Slow frame: build=${t.buildDuration.inMilliseconds}ms '
+            'raster=${t.rasterDuration.inMilliseconds}ms total=${totalMs}ms',
+          );
+        }
+      }
+    });
+  }
 
   runApp(
     DaqiaoApp(
