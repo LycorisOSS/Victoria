@@ -185,42 +185,65 @@ class _FroggyAmbientViewState extends State<FroggyAmbientView>
       child: Stack(
         fit: StackFit.expand,
         children: [
-          RepaintBoundary(
-            child: AnimatedSwitcher(
-              duration: const Duration(milliseconds: 500),
-              switchInCurve: Curves.easeInOut,
-              switchOutCurve: Curves.easeInOut,
-              child: Image.asset(
-                assets.background,
-                key: ValueKey(assets.background),
-                // The art is square. cover crops it to fill a non-square
-                // window and cuts the scene edges, so show all of it and let
-                // the frog layer, which uses the same fit, stay registered.
-                fit: BoxFit.contain,
-                cacheWidth: cacheExtent,
-                cacheHeight: cacheExtent,
-                filterQuality: FilterQuality.low,
-                gaplessPlayback: true,
-                errorBuilder: (_, __, ___) =>
-                    const ColoredBox(color: Colors.black),
+          Positioned.fill(
+            child: RepaintBoundary(
+              child: AnimatedSwitcher(
+                duration: const Duration(milliseconds: 500),
+                switchInCurve: Curves.easeInOut,
+                switchOutCurve: Curves.easeInOut,
+                layoutBuilder: (currentChild, previousChildren) {
+                  return Stack(
+                    fit: StackFit.expand,
+                    children: [
+                      ...previousChildren,
+                      if (currentChild != null) currentChild,
+                    ],
+                  );
+                },
+                child: SizedBox.expand(
+                  key: ValueKey(assets.background),
+                  child: Image.asset(
+                    assets.background,
+                    fit: BoxFit.cover,
+                    cacheWidth: cacheExtent,
+                    cacheHeight: cacheExtent,
+                    filterQuality: FilterQuality.low,
+                    gaplessPlayback: true,
+                    errorBuilder: (_, __, ___) =>
+                        const ColoredBox(color: Colors.black),
+                  ),
+                ),
               ),
             ),
           ),
-          RepaintBoundary(
-            child: AnimatedSwitcher(
-              duration: const Duration(milliseconds: 300),
-              child: ScaleTransition(
-                key: ValueKey(assets.frog),
-                scale: _bounceAnimation,
-                child: _LoopingFrog(
-                  asset: assets.frog,
-                  animationName: animName,
-                  playToken: _playToken,
-                  onCompleted: () {
-                    if (_animationIndex != 0 && mounted) {
-                      setState(() => _animationIndex = 0);
-                    }
-                  },
+          Positioned.fill(
+            child: RepaintBoundary(
+              child: AnimatedSwitcher(
+                duration: const Duration(milliseconds: 300),
+                layoutBuilder: (currentChild, previousChildren) {
+                  return Stack(
+                    fit: StackFit.expand,
+                    children: [
+                      ...previousChildren,
+                      if (currentChild != null) currentChild,
+                    ],
+                  );
+                },
+                child: SizedBox.expand(
+                  key: ValueKey(assets.frog),
+                  child: ScaleTransition(
+                    scale: _bounceAnimation,
+                    child: _LoopingFrog(
+                      asset: assets.frog,
+                      animationName: animName,
+                      playToken: _playToken,
+                      onCompleted: () {
+                        if (_animationIndex != 0 && mounted) {
+                          setState(() => _animationIndex = 0);
+                        }
+                      },
+                    ),
+                  ),
                 ),
               ),
             ),
@@ -383,8 +406,8 @@ class _LoopingFrogState extends State<_LoopingFrog> {
     return FlareActor(
       widget.asset,
       alignment: Alignment.center,
-      // Must match the background, or the frog drifts off the scene.
-      fit: BoxFit.contain,
+      // Match the background BoxFit.cover so the frog stays registered.
+      fit: BoxFit.cover,
       animation: _currentAnim,
       callback: _onAnimationCompleted,
       shouldClip: false,

@@ -429,13 +429,6 @@ class _AssistantScreenState extends State<AssistantScreen> {
       mainAxisSize: MainAxisSize.min,
       children: [
         _topIconButton(
-          icon: _enableFroggy ? Icons.park : Icons.park_outlined,
-          tooltip: 'Toggle ambient scene (F)',
-          color: _enableFroggy ? DaqiaoTheme.googleGreen : null,
-          onPressed: _toggleFroggy,
-        ),
-        const SizedBox(width: 4),
-        _topIconButton(
           icon: Icons.settings_outlined,
           tooltip: 'Settings (8)',
           color: _showSettings ? scheme.primary : null,
@@ -690,12 +683,6 @@ class _AssistantScreenState extends State<AssistantScreen> {
                         icon: Icons.add_alarm,
                         tooltip: 'Timers',
                         onPressed: _openTimerSheet,
-                      ),
-                      _topIconButton(
-                        icon: _enableFroggy ? Icons.park : Icons.park_outlined,
-                        tooltip: 'Cycle Backdrop (F)',
-                        color: _enableFroggy ? DaqiaoTheme.googleGreen : null,
-                        onPressed: _toggleFroggy,
                       ),
                       _topIconButton(
                         icon: Icons.wifi,
