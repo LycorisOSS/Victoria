@@ -221,10 +221,13 @@ class _AssistantScreenState extends State<AssistantScreen> {
   }
 
   Future<void> _openSpotifyActivity({bool startInPlayer = false}) async {
+    debugPrint('[INFO] _openSpotifyActivity(startInPlayer=$startInPlayer)');
     if (mounted) setState(() => _spotifyOpen = true);
     try {
       await Navigator.of(context).push(
         PageRouteBuilder(
+          transitionDuration: Duration.zero,
+          reverseTransitionDuration: Duration.zero,
           pageBuilder: (context, animation, secondaryAnimation) =>
               SpotifyCarThingActivity(
             daemonService: widget.daemonService,
@@ -236,17 +239,6 @@ class _AssistantScreenState extends State<AssistantScreen> {
               }
             },
           ),
-          transitionsBuilder: (context, animation, secondaryAnimation, child) {
-            const begin = Offset(0.0, 1.0);
-            const end = Offset.zero;
-            const curve = Curves.easeOutCubic;
-            final tween =
-                Tween(begin: begin, end: end).chain(CurveTween(curve: curve));
-            return SlideTransition(
-              position: animation.drive(tween),
-              child: child,
-            );
-          },
         ),
       );
     } finally {
