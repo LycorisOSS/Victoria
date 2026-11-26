@@ -133,7 +133,8 @@ class _BackdropAmbientViewState extends State<BackdropAmbientView> {
               ),
             ),
           ),
-          if (widget.overlayContent != null) widget.overlayContent!,
+          if (widget.overlayContent != null)
+            RepaintBoundary(child: widget.overlayContent!),
         ],
       ),
     );
