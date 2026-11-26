@@ -5,6 +5,9 @@
 
 import 'dart:convert';
 import 'dart:io';
+import 'dart:isolate';
+
+import 'package:flutter/foundation.dart';
 
 enum BackdropMode {
   froggy,
@@ -101,30 +104,40 @@ class BackdropService {
       );
       final response = await request.close().timeout(_timeout);
       if (response.statusCode < 200 || response.statusCode >= 300) {
+        debugPrint('[WARN] Backdrop HTTP ${response.statusCode}');
         return const [];
       }
       final html = await response
           .transform(utf8.decoder)
           .join()
           .timeout(_timeout);
-      return parseBackdropHtml(html);
-    } catch (_) {
+      final photos = await Isolate.run(() => parseBackdropHtml(html));
+      debugPrint('[INFO] Backdrop fetched ${photos.length} photos');
+      return photos;
+    } catch (e) {
+      debugPrint('[WARN] Backdrop fetch failed: $e');
       return const [];
     }
   }
 
   static List<BackdropPhoto> parseBackdropHtml(String html) {
-    // Chromecast Backdrop embeds an escaped JSON array in JSON.parse('...')
-    // or directly includes lh*.googleusercontent.com URLs.
     final normalized = html
         .replaceAll(r'\x22', '"')
         .replaceAll(r'\x27', "'")
-        .replaceAll(r'\/', '/')
+        .replaceAll(r'\\u002F', '/')
+        .replaceAll(r'\\u002f', '/')
         .replaceAll(r'\u002F', '/')
-        .replaceAll(r'\u002f', '/');
+        .replaceAll(r'\u002f', '/')
+        .replaceAll(r'\\u003d', '=')
+        .replaceAll(r'\\u003D', '=')
+        .replaceAll(r'\u003d', '=')
+        .replaceAll(r'\u003D', '=')
+        .replaceAll(r'\\u0026', '&')
+        .replaceAll(r'\u0026', '&')
+        .replaceAll(r'\/', '/');
 
     final urlRegex = RegExp(
-      r'https://lh[0-9]+\.googleusercontent\.com/[A-Za-z0-9_\-/=%.]+',
+      r'https://[a-z0-9-]+\.googleusercontent\.com/[A-Za-z0-9_\-/=%.]+',
     );
 
     final seen = <String>{};
@@ -132,10 +145,9 @@ class BackdropService {
     for (final match in urlRegex.allMatches(normalized)) {
       var url = match.group(0) ?? '';
       if (url.isEmpty) continue;
-      // Request a Pi-friendly resolution instead of huge 4K payloads.
-      final eqIdx = url.indexOf('=s');
+      final eqIdx = url.indexOf('=');
       if (eqIdx > 0) {
-        url = '${url.substring(0, eqIdx)}=w1024-h600-no';
+        url = '${url.substring(0, eqIdx)}=w1024-h600-p-k-no-nd-mv';
       }
       if (seen.add(url)) {
         results.add(BackdropPhoto(url: url));

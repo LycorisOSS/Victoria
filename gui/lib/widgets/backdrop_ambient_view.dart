@@ -7,7 +7,6 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 
 import '../services/backdrop_service.dart';
-import 'froggy_ambient_view.dart';
 
 class BackdropAmbientView extends StatefulWidget {
   final Widget? overlayContent;
@@ -66,7 +65,23 @@ class _BackdropAmbientViewState extends State<BackdropAmbientView> {
   @override
   Widget build(BuildContext context) {
     if (_photos.isEmpty) {
-      return FroggyAmbientView(overlayContent: widget.overlayContent);
+      final scheme = Theme.of(context).colorScheme;
+      return DecoratedBox(
+        decoration: BoxDecoration(
+          gradient: LinearGradient(
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+            colors: [scheme.surfaceContainerLow, scheme.surfaceContainerLowest],
+          ),
+        ),
+        child: Stack(
+          fit: StackFit.expand,
+          children: [
+            if (widget.overlayContent != null)
+              RepaintBoundary(child: widget.overlayContent!),
+          ],
+        ),
+      );
     }
 
     final photo = _photos[_index % _photos.length];
