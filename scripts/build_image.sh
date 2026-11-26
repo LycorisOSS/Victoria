@@ -30,6 +30,11 @@ EXPAND_MB=3500
 EXTRA_DEBS_DIR=""
 SPEECH_BUNDLE_DIR=""
 LLM_BUNDLE_DIR=""
+SPOTIFY_CLIENT_ID="${SPOTIFY_CLIENT_ID:-}"
+SPOTIFY_CLIENT_SECRET="${SPOTIFY_CLIENT_SECRET:-}"
+SPOTIFY_REFRESH_TOKEN="${SPOTIFY_REFRESH_TOKEN:-}"
+SPOTIFY_REDIRECT_URI="${SPOTIFY_REDIRECT_URI:-}"
+SPOTIFY_DEVICE_NAME="${SPOTIFY_DEVICE_NAME:-}"
 CACHE_DIR="${DAQIAO_CACHE_DIR:-${HOME}/.cache/daqiao-build}"
 WORK_DIR=""
 LOOP_DEV=""
@@ -141,6 +146,26 @@ while [[ $# -gt 0 ]]; do
             ;;
         --llm-bundle)
             LLM_BUNDLE_DIR="$2"
+            shift 2
+            ;;
+        --spotify-client-id)
+            SPOTIFY_CLIENT_ID="$2"
+            shift 2
+            ;;
+        --spotify-client-secret)
+            SPOTIFY_CLIENT_SECRET="$2"
+            shift 2
+            ;;
+        --spotify-refresh-token)
+            SPOTIFY_REFRESH_TOKEN="$2"
+            shift 2
+            ;;
+        --spotify-redirect-uri)
+            SPOTIFY_REDIRECT_URI="$2"
+            shift 2
+            ;;
+        --spotify-device-name)
+            SPOTIFY_DEVICE_NAME="$2"
             shift 2
             ;;
         --expand)
@@ -722,6 +747,70 @@ fi
 # Auto-generate cryptographically secure random token for daemon IPC authentication
 IPC_AUTH_TOKEN=$(openssl rand -hex 16 2>/dev/null || tr -dc 'a-f0-9' < /dev/urandom | head -c 32)
 sed -i "s/auth_token = \"\"/auth_token = \"${IPC_AUTH_TOKEN}\"/g" "$CONFIG_DEST"
+
+# Inject build-time Spotify configuration if provided
+if [[ -n "$SPOTIFY_CLIENT_ID" || -n "$SPOTIFY_CLIENT_SECRET" || -n "$SPOTIFY_REFRESH_TOKEN" || -n "$SPOTIFY_REDIRECT_URI" || -n "$SPOTIFY_DEVICE_NAME" ]]; then
+    echo "[INFO] Applying build-time Spotify configuration..."
+    SPOTIFY_CLIENT_ID="$SPOTIFY_CLIENT_ID" \
+    SPOTIFY_CLIENT_SECRET="$SPOTIFY_CLIENT_SECRET" \
+    SPOTIFY_REFRESH_TOKEN="$SPOTIFY_REFRESH_TOKEN" \
+    SPOTIFY_REDIRECT_URI="$SPOTIFY_REDIRECT_URI" \
+    SPOTIFY_DEVICE_NAME="$SPOTIFY_DEVICE_NAME" \
+    python3 - "$CONFIG_DEST" <<'PY'
+import os
+import re
+import sys
+
+path = sys.argv[1]
+updates = {
+    "client_id": os.environ.get("SPOTIFY_CLIENT_ID", "").strip(),
+    "client_secret": os.environ.get("SPOTIFY_CLIENT_SECRET", "").strip(),
+    "refresh_token": os.environ.get("SPOTIFY_REFRESH_TOKEN", "").strip(),
+    "redirect_uri": os.environ.get("SPOTIFY_REDIRECT_URI", "").strip(),
+    "device_name": os.environ.get("SPOTIFY_DEVICE_NAME", "").strip(),
+}
+updates = {k: v for k, v in updates.items() if v}
+
+def toml_quote(val: str) -> str:
+    return '"' + val.replace("\\", "\\\\").replace('"', '\\"') + '"'
+
+with open(path, "r", encoding="utf-8") as f:
+    lines = f.readlines()
+
+out = []
+in_spotify = False
+seen = set()
+for line in lines:
+    stripped = line.strip()
+    if stripped.startswith("[") and stripped.endswith("]"):
+        if in_spotify:
+            for k, v in updates.items():
+                if k not in seen:
+                    out.append(f"{k} = {toml_quote(v)}\n")
+        in_spotify = stripped == "[spotify]"
+        out.append(line)
+        continue
+    if in_spotify:
+        matched = False
+        for k, v in updates.items():
+            if re.match(rf"^{re.escape(k)}\s*=", stripped):
+                out.append(f"{k} = {toml_quote(v)}\n")
+                seen.add(k)
+                matched = True
+                break
+        if matched:
+            continue
+    out.append(line)
+
+if in_spotify:
+    for k, v in updates.items():
+        if k not in seen:
+            out.append(f"{k} = {toml_quote(v)}\n")
+
+with open(path, "w", encoding="utf-8") as f:
+    f.writelines(out)
+PY
+fi
 
 # Secure config file permissions
 chmod 700 "${ROOT_MNT}/etc/daqiao"

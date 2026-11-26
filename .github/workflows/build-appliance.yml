@@ -54,6 +54,12 @@ on:
       llama_cpp_ref:
         description: 'llama.cpp release tag (default: latest)'
         required: false
+      spotify_client_id:
+        description: 'Spotify Client ID (optional; falls back to SPOTIFY_CLIENT_ID secret)'
+        required: false
+      spotify_device_name:
+        description: 'Spotify Connect device name (optional)'
+        required: false
         default: ''
       expand_mb:
         description: 'Megabytes to expand root partition'
@@ -256,7 +262,13 @@ jobs:
             BUILD_ARGS+=(--ssh-key /tmp/workflow_ssh_key.pub)
           fi
 
-          sudo --preserve-env=DAQIAO_CACHE_DIR,DAQIAO_FLUTTER_VERSION,DAQIAO_FLUTTER_ENGINE ./scripts/build_image.sh "${BUILD_ARGS[@]}"
+          SPOTIFY_CLIENT_ID="${{ inputs.spotify_client_id || secrets.SPOTIFY_CLIENT_ID }}"
+          SPOTIFY_CLIENT_SECRET="${{ secrets.SPOTIFY_CLIENT_SECRET }}"
+          SPOTIFY_REFRESH_TOKEN="${{ secrets.SPOTIFY_REFRESH_TOKEN }}"
+          SPOTIFY_DEVICE_NAME="${{ inputs.spotify_device_name }}"
+          export SPOTIFY_CLIENT_ID SPOTIFY_CLIENT_SECRET SPOTIFY_REFRESH_TOKEN SPOTIFY_DEVICE_NAME
+
+          sudo --preserve-env=DAQIAO_CACHE_DIR,DAQIAO_FLUTTER_VERSION,DAQIAO_FLUTTER_ENGINE,SPOTIFY_CLIENT_ID,SPOTIFY_CLIENT_SECRET,SPOTIFY_REFRESH_TOKEN,SPOTIFY_DEVICE_NAME ./scripts/build_image.sh "${BUILD_ARGS[@]}"
 
           if compgen -G "${DAQIAO_CACHE_DIR}/debs/*.deb" > /dev/null; then
             echo "[INFO] Packaging ARM64 deb bundle into dist/daqiao-debs-arm64.tar.xz..."
