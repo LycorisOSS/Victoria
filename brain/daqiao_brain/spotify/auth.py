@@ -10,6 +10,7 @@ import urllib.parse
 from typing import Dict, Optional, Tuple
 
 SPOTIFY_SCOPES = (
+    "streaming "
     "user-read-playback-state "
     "user-modify-playback-state "
     "user-library-read "

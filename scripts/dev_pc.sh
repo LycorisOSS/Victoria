@@ -140,7 +140,26 @@ if [[ ! -x "$LIBRESPOT_BIN" ]] && command -v librespot >/dev/null 2>&1; then
 fi
 if [[ -x "$LIBRESPOT_BIN" ]]; then
     echo "[INFO] Starting librespot (Daqiao Speaker)..."
-    "$LIBRESPOT_BIN" --name "Daqiao Speaker" --backend pulseaudio --cache "${REPO_ROOT}/target/librespot-cache" &
+    LIBRESPOT_TOKEN="$(PYTHONPATH="${REPO_ROOT}/brain" python3 - "$CONFIG_PATH" <<'PY' 2>/dev/null || true
+import sys, tomllib
+from daqiao_brain.spotify.client import SpotifyWebClient
+with open(sys.argv[1], "rb") as f:
+    sp = tomllib.load(f).get("spotify", {})
+if sp.get("client_id") and sp.get("refresh_token"):
+    c = SpotifyWebClient(
+        client_id=sp["client_id"],
+        client_secret=sp.get("client_secret", ""),
+        refresh_token=sp["refresh_token"],
+    )
+    if c._ensure_access_token():
+        print(c.access_token)
+PY
+)"
+    if [[ -n "$LIBRESPOT_TOKEN" ]]; then
+        "$LIBRESPOT_BIN" --name "Daqiao Speaker" --backend pulseaudio --cache "${REPO_ROOT}/target/librespot-cache" -k "$LIBRESPOT_TOKEN" &
+    else
+        "$LIBRESPOT_BIN" --name "Daqiao Speaker" --backend pulseaudio --cache "${REPO_ROOT}/target/librespot-cache" &
+    fi
     LIBRESPOT_PID=$!
 fi
 
