@@ -162,6 +162,7 @@ class _AssistantScreenState extends State<AssistantScreen> {
   }
 
   void _goToPage(int page) {
+    debugPrint('[INFO] _goToPage($page) hasClients=${_pageController.hasClients}');
     if (_pageController.hasClients) {
       _pageController.animateToPage(
         page,
