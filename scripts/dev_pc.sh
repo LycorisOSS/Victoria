@@ -88,9 +88,13 @@ fi
 
 DAEMON_PID=""
 BRAIN_PID=""
+LIBRESPOT_PID=""
 
 cleanup() {
     echo "[INFO] Stopping Daqiao PC dev stack..."
+    if [[ -n "$LIBRESPOT_PID" ]] && kill -0 "$LIBRESPOT_PID" 2>/dev/null; then
+        kill "$LIBRESPOT_PID" 2>/dev/null || true
+    fi
     if [[ -n "$BRAIN_PID" ]] && kill -0 "$BRAIN_PID" 2>/dev/null; then
         kill "$BRAIN_PID" 2>/dev/null || true
     fi
@@ -129,6 +133,16 @@ echo "[INFO] Starting daqiao-brain..."
 PYTHONPATH="${REPO_ROOT}/brain" \
 python3 -m daqiao_brain.cli --config "$CONFIG_PATH" connect --port "$PORT" &
 BRAIN_PID=$!
+
+LIBRESPOT_BIN="${REPO_ROOT}/target/bin/librespot"
+if [[ ! -x "$LIBRESPOT_BIN" ]] && command -v librespot >/dev/null 2>&1; then
+    LIBRESPOT_BIN="$(command -v librespot)"
+fi
+if [[ -x "$LIBRESPOT_BIN" ]]; then
+    echo "[INFO] Starting librespot (Daqiao Speaker)..."
+    "$LIBRESPOT_BIN" --name "Daqiao Speaker" --backend pulseaudio --cache "${REPO_ROOT}/target/librespot-cache" &
+    LIBRESPOT_PID=$!
+fi
 
 echo "[INFO] Launching daqiao_gui (Debug keys enabled: 1-4 voice, D panel, F backdrop, 8 settings)..."
 vblank_mode=0 \
