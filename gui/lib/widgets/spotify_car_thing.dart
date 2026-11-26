@@ -272,27 +272,42 @@ class _SpotifyCarThingActivityState extends State<SpotifyCarThingActivity> {
         }).toList();
       } else {
         final res = await _api.getPlaylist(playlist.id, token);
-        if (res != null && res['tracks'] is Map) {
-          final items = (res['tracks'] as Map)['items'] as List? ?? [];
-          tracks = items.map((item) {
-            final t = (item['track'] as Map<String, dynamic>?) ?? item;
+        final rawContainer =
+            (res?['items'] as Map?) ?? (res?['tracks'] as Map?);
+        if (rawContainer != null) {
+          final items = rawContainer['items'] as List? ?? [];
+          for (final rawEntry in items) {
+            if (rawEntry is! Map<String, dynamic>) continue;
+            final t = (rawEntry['item'] as Map<String, dynamic>?) ??
+                (rawEntry['track'] as Map<String, dynamic>?) ??
+                (rawEntry.containsKey('uri') ? rawEntry : null);
+            if (t == null) continue;
+            final uri = t['uri'] as String? ?? '';
+            if (uri.isEmpty) continue;
             final images = (t['album'] as Map?)?['images'] as List?;
-            return _CarThingTrack(
-              id: t['id'] as String? ?? '',
-              uri: t['uri'] as String? ?? '',
-              name: t['name'] as String? ?? 'Unknown',
-              artist:
-                  (t['artists'] as List?)?.map((a) => a['name']).join(', ') ??
-                      '',
-              album: (t['album'] as Map?)?['name'] as String? ?? '',
-              albumArtUrl: (images != null && images.isNotEmpty)
-                  ? images[0]['url'] as String?
-                  : null,
-              durationMs: t['duration_ms'] as int? ?? 180000,
+            final artUrl = (images != null && images.isNotEmpty)
+                ? images[0]['url'] as String?
+                : null;
+            tracks.add(
+              _CarThingTrack(
+                id: t['id'] as String? ?? '',
+                uri: uri,
+                name: t['name'] as String? ?? 'Unknown',
+                artist: (t['artists'] as List?)
+                        ?.map((a) => a['name'])
+                        .join(', ') ??
+                    '',
+                album: (t['album'] as Map?)?['name'] as String? ?? '',
+                albumArtUrl: (artUrl != null && artUrl.isNotEmpty) ? artUrl : null,
+                durationMs: t['duration_ms'] as int? ?? 180000,
+              ),
             );
-          }).toList();
+          }
         }
       }
+      debugPrint(
+        '[INFO] SpotifyCarThing playlist tracks loaded id=${playlist.id} count=${tracks.length}',
+      );
 
       if (mounted) {
         setState(() {
