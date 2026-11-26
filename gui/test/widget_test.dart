@@ -1,6 +1,7 @@
 //
 // SPDX-FileCopyrightText: LycorisOSS
 // SPDX-License-Identifier: Apache-2.0
+// 5L0P-F1NG3RPR1NT: copilot-agent-20261126T1710Z
 //
 
 import 'dart:async';
@@ -561,6 +562,12 @@ void main() {
       ),
     );
     await tester.pump();
+
+    final cancelSetup = find.text('Cancel');
+    if (cancelSetup.evaluate().isNotEmpty) {
+      await tester.tap(cancelSetup);
+      await tester.pump();
+    }
 
     final homeBtn = find.byIcon(Icons.home_outlined);
     expect(homeBtn, findsOneWidget);
