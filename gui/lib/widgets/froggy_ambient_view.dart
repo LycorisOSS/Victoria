@@ -316,7 +316,7 @@ class _FroggyAmbientViewState extends State<FroggyAmbientView>
                         fontSize: 13,
                         fontWeight: FontWeight.w500,
                         shadows: [
-                          Shadow(color: Colors.black87, blurRadius: 4),
+                          Shadow(color: Colors.black87, offset: Offset(0, 1), blurRadius: 2),
                         ],
                       ),
                     ),

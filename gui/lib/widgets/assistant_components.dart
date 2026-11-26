@@ -352,7 +352,7 @@ class _AmbientClockState extends State<_AmbientClock> {
             letterSpacing: -2.5,
             height: 0.95,
             shadows: [
-              Shadow(color: Colors.black87, blurRadius: 16),
+              Shadow(color: Colors.black87, offset: Offset(0, 1), blurRadius: 2),
             ],
           ),
         ),
@@ -365,7 +365,7 @@ class _AmbientClockState extends State<_AmbientClock> {
             fontWeight: FontWeight.w500,
             letterSpacing: 0.2,
             shadows: const [
-              Shadow(color: Colors.black87, blurRadius: 10),
+              Shadow(color: Colors.black87, offset: Offset(0, 1), blurRadius: 2),
             ],
           ),
         ),
