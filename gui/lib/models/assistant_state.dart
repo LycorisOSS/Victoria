@@ -105,13 +105,14 @@ class MediaState {
 
   factory MediaState.fromJson(Map<String, dynamic> json) {
     final track = json['current_track'] as Map<String, dynamic>?;
+    final rawArtUrl = track?['album_art_url'] as String?;
     return MediaState(
       isConfigured: json['is_configured'] as bool? ?? true,
       isPlaying: json['is_playing'] as bool? ?? false,
       title: track?['title'] as String? ?? 'No Media Playing',
       artist: track?['artist'] as String? ?? 'Spotify',
       album: track?['album'] as String? ?? '',
-      albumArtUrl: track?['album_art_url'] as String?,
+      albumArtUrl: (rawArtUrl != null && rawArtUrl.isNotEmpty) ? rawArtUrl : null,
       trackId: track?['id'] as String?,
       progressMs: json['progress_ms'] as int? ?? 0,
       durationMs: track?['duration_ms'] as int? ?? 180000,
