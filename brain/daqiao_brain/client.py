@@ -81,6 +81,10 @@ class DaemonClient:
 
         self._running = False
         self._thread: Optional[threading.Thread] = None
+        self._media_poll_stop = threading.Event()
+        self._media_poll_thread: Optional[threading.Thread] = None
+        self._last_media_sig: Optional[tuple] = None
+        self._last_media_sent_at: float = 0.0
 
         db = getattr(self.engine, "db", None)
         self._alarm_scheduler: Optional[AlarmScheduler] = (
@@ -119,6 +123,7 @@ class DaemonClient:
 
     def stop(self) -> None:
         self._running = False
+        self._stop_media_poller()
         self._stop_spotify_callback_server()
         self._stop_setup_portal()
         self._stop_wake_word()
@@ -148,12 +153,14 @@ class DaemonClient:
                     self._alarm_scheduler.start()
                 if self._ha_live:
                     self._ha_live.start()
+                self._start_media_poller()
                 self._read_stream(self._sock)
             except (ConnectionRefusedError, OSError):
                 if not auto_reconnect or not self._running:
                     break
                 time.sleep(1.0)
             finally:
+                self._stop_media_poller()
                 self._stop_wake_word()
                 if self._sock:
                     try:
@@ -358,7 +365,63 @@ class DaemonClient:
         except Exception:
             logger.warning("Failed to read Spotify playback state", exc_info=True)
             return
+        self._emit_media_state(state)
+
+    def _emit_media_state(self, state: Any) -> None:
+        track = getattr(state, "current_track", None)
+        self._last_media_sig = (
+            state.is_configured,
+            state.is_playing,
+            track.id if track else None,
+            track.title if track else None,
+            state.device_id,
+            state.volume_percent,
+        )
+        self._last_media_sent_at = time.monotonic()
         self._send_message(IPCMessage("media_status", state.to_dict()))
+
+    def _start_media_poller(self) -> None:
+        self._stop_media_poller()
+        self._media_poll_stop.clear()
+        self._last_media_sig = None
+        self._media_poll_thread = threading.Thread(
+            target=self._poll_media_loop, daemon=True
+        )
+        self._media_poll_thread.start()
+
+    def _stop_media_poller(self) -> None:
+        self._media_poll_stop.set()
+        thread = self._media_poll_thread
+        if thread and thread.is_alive() and thread is not threading.current_thread():
+            thread.join(timeout=1.0)
+        self._media_poll_thread = None
+
+    def _poll_media_loop(self) -> None:
+        while self._running and not self._media_poll_stop.is_set():
+            client = getattr(self.engine, "spotify_client", None)
+            if client is not None and getattr(client, "is_configured", False):
+                try:
+                    state = client.get_playback_state()
+                    track = getattr(state, "current_track", None)
+                    sig = (
+                        state.is_configured,
+                        state.is_playing,
+                        track.id if track else None,
+                        track.title if track else None,
+                        state.device_id,
+                        state.volume_percent,
+                    )
+                    now = time.monotonic()
+                    elapsed = now - self._last_media_sent_at
+                    if (
+                        sig != self._last_media_sig
+                        or (state.is_playing and elapsed >= 15.0)
+                        or elapsed >= 60.0
+                    ):
+                        self._emit_media_state(state)
+                except Exception:
+                    logger.debug("Spotify background poll failed", exc_info=True)
+            self._media_poll_stop.wait(5.0)
 
     def _start_wake_word(self) -> None:
         self._stop_wake_word(send_disable=False)
