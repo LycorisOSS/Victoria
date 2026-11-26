@@ -31,11 +31,13 @@ part 'assistant_components.dart';
 class AssistantScreen extends StatefulWidget {
   final DaemonService daemonService;
   final DisplaySettings displaySettings;
+  final bool skipFirstRunSetup;
 
   const AssistantScreen({
     super.key,
     required this.daemonService,
     this.displaySettings = const DisplaySettings(),
+    this.skipFirstRunSetup = false,
   });
 
   @override
@@ -72,7 +74,7 @@ class _AssistantScreenState extends State<AssistantScreen> {
   StreamSubscription<String>? _languageSubscription;
 
   void _checkFirstBoot() {
-    final complete = SetupState.isComplete();
+    final complete = widget.skipFirstRunSetup || SetupState.isComplete();
     _setupRequired = !complete;
     _showSetupWizard = !complete;
   }

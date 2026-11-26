@@ -557,7 +557,10 @@ void main() {
 
     await tester.pumpWidget(
       MaterialApp(
-        home: AssistantScreen(daemonService: svc),
+        home: AssistantScreen(
+          daemonService: svc,
+          skipFirstRunSetup: true,
+        ),
       ),
     );
     await tester.pump();
@@ -566,8 +569,9 @@ void main() {
     final homeBtn = find.byIcon(Icons.home_outlined);
     expect(homeBtn, findsOneWidget);
     await tester.tap(homeBtn);
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 450));
+    for (var i = 0; i < 10; i++) {
+      await tester.pump(const Duration(milliseconds: 50));
+    }
 
     expect(find.text('Living Room Light'), findsOneWidget);
     svc.dispose();
