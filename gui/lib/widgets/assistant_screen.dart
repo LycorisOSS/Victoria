@@ -317,58 +317,72 @@ class _AssistantScreenState extends State<AssistantScreen> {
                               cornerRadius: 32,
                               child: ClipRRect(
                                 borderRadius: BorderRadius.circular(32),
-                                child: _showSetupWizard
-                                    ? _buildSetupWizard()
-                                    : _showSettings
-                                        ? _buildSettings()
-                                        : PageView(
-                                        controller: _pageController,
-                                        onPageChanged: (page) => setState(
-                                          () => _currentPage = page,
-                                        ),
-                                        children: [
-                                          _KeepAlivePage(
-                                            child: TickerMode(
-                                              enabled: _currentPage == 0,
-                                              child: _buildAssistantPage(),
-                                            ),
+                                child: Stack(
+                                  fit: StackFit.expand,
+                                  children: [
+                                    Offstage(
+                                      offstage:
+                                          _showSetupWizard || _showSettings,
+                                      child: TickerMode(
+                                        enabled:
+                                            !_showSetupWizard && !_showSettings,
+                                        child: PageView(
+                                          controller: _pageController,
+                                          onPageChanged: (page) => setState(
+                                            () => _currentPage = page,
                                           ),
-                                          _KeepAlivePage(
-                                            child: TickerMode(
-                                              enabled: _currentPage == 1,
-                                              child: DecoratedBox(
-                                                decoration: BoxDecoration(
-                                                  gradient: LinearGradient(
-                                                    begin: Alignment.topLeft,
-                                                    end: Alignment.bottomRight,
-                                                    colors: [
-                                                      scheme
-                                                          .surfaceContainerLow,
-                                                      scheme
-                                                          .surfaceContainerLowest,
-                                                    ],
+                                          children: [
+                                            _KeepAlivePage(
+                                              child: TickerMode(
+                                                enabled: _currentPage == 0,
+                                                child: _buildAssistantPage(),
+                                              ),
+                                            ),
+                                            _KeepAlivePage(
+                                              child: TickerMode(
+                                                enabled: _currentPage == 1,
+                                                child: DecoratedBox(
+                                                  decoration: BoxDecoration(
+                                                    gradient: LinearGradient(
+                                                      begin: Alignment.topLeft,
+                                                      end:
+                                                          Alignment.bottomRight,
+                                                      colors: [
+                                                        scheme
+                                                            .surfaceContainerLow,
+                                                        scheme
+                                                            .surfaceContainerLowest,
+                                                      ],
+                                                    ),
                                                   ),
-                                                ),
-                                                child: Padding(
-                                                  padding:
-                                                      const EdgeInsets.fromLTRB(
-                                                    0,
-                                                    52,
-                                                    0,
-                                                    12,
-                                                  ),
-                                                  child: SmartHomeGridWidget(
-                                                    daemonService:
-                                                        widget.daemonService,
-                                                    onOpenSpotify: () =>
-                                                        _openSpotifyActivity(),
+                                                  child: Padding(
+                                                    padding:
+                                                        const EdgeInsets
+                                                            .fromLTRB(
+                                                      0,
+                                                      52,
+                                                      0,
+                                                      12,
+                                                    ),
+                                                    child: SmartHomeGridWidget(
+                                                      daemonService:
+                                                          widget.daemonService,
+                                                      onOpenSpotify: () =>
+                                                          _openSpotifyActivity(),
+                                                    ),
                                                   ),
                                                 ),
                                               ),
                                             ),
-                                          ),
-                                        ],
+                                          ],
+                                        ),
                                       ),
+                                    ),
+                                    if (_showSetupWizard) _buildSetupWizard(),
+                                    if (!_showSetupWizard && _showSettings)
+                                      _buildSettings(),
+                                  ],
+                                ),
                               ),
                             ),
                           ),
