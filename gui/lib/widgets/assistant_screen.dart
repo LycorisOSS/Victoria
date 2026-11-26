@@ -842,7 +842,7 @@ class _AssistantScreenState extends State<AssistantScreen> {
               color: Colors.white.withValues(alpha: 0.72),
               fontSize: 13,
               shadows: const [
-                Shadow(color: Colors.black87, blurRadius: 8),
+                Shadow(color: Colors.black87, offset: Offset(0, 1), blurRadius: 2),
               ],
             ),
           ),

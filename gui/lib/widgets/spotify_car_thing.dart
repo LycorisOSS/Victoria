@@ -215,7 +215,7 @@ class _SpotifyCarThingActivityState extends State<SpotifyCarThingActivity> {
             name: item['name'] as String? ?? 'Untitled',
             owner: (item['owner'] as Map?)?['display_name'] as String? ??
                 'Spotify',
-            imageUrl: imgUrl,
+            imageUrl: (imgUrl != null && imgUrl.isNotEmpty) ? imgUrl : null,
             uri: item['uri'] as String?,
           ),
         );
@@ -410,6 +410,9 @@ class _SpotifyCarThingActivityState extends State<SpotifyCarThingActivity> {
       _currentModal = _CarThingModal.player;
     });
     _syncProgressTimer();
+    if (started) {
+      widget.daemonService.requestMediaStatus();
+    }
   }
 
   Future<void> _playPlaylist(_CarThingPlaylist playlist) async {
@@ -422,6 +425,8 @@ class _SpotifyCarThingActivityState extends State<SpotifyCarThingActivity> {
       );
       if (!started) {
         widget.daemonService.sendMediaCommand('play');
+      } else {
+        widget.daemonService.requestMediaStatus();
       }
       if (!mounted) return;
       setState(() {
@@ -894,6 +899,7 @@ class _SpotifyCarThingActivityState extends State<SpotifyCarThingActivity> {
                           fit: BoxFit.cover,
                           cacheWidth: 112,
                           filterQuality: FilterQuality.low,
+                          errorBuilder: (_, __, ___) => _buildFallbackArt(),
                         )
                       : _buildFallbackArt()),
             ),
