@@ -80,16 +80,79 @@ class DaemonService {
 
   Timer? _reconnectTimer;
   Timer? _speechTimeoutTimer;
+  Timer? _simEnrollTimer;
+  int _simTimerSeq = 1;
+  final bool simulate;
 
   DaemonService({
     this.host = '127.0.0.1',
     this.port = 48123,
     this.authToken,
     String initialLanguage = 'vi-VN',
+    this.simulate = false,
   }) : _language = initialLanguage;
 
   void start() {
+    if (simulate) {
+      _startSimulation();
+      return;
+    }
     _connect();
+  }
+
+  void _startSimulation() {
+    _isConnected = true;
+    connection.value = true;
+    devices = [
+      const SmartHomeDeviceState(
+        id: 'light.living_room',
+        name: 'Living Room Light',
+        deviceType: 'light',
+        state: 'on',
+        room: 'Living Room',
+        attributes: {'brightness': 200},
+      ),
+      const SmartHomeDeviceState(
+        id: 'climate.bedroom_ac',
+        name: 'Bedroom AC',
+        deviceType: 'climate',
+        state: 'on',
+        room: 'Bedroom',
+        attributes: {'temperature': 24},
+      ),
+      const SmartHomeDeviceState(
+        id: 'lock.front_door',
+        name: 'Front Door',
+        deviceType: 'lock',
+        state: 'locked',
+        room: 'Entry',
+      ),
+      const SmartHomeDeviceState(
+        id: 'sensor.temperature',
+        name: 'Room Temp',
+        deviceType: 'sensor',
+        state: '26.5',
+        room: 'Living Room',
+        attributes: {
+          'device_class': 'temperature',
+          'unit_of_measurement': '°C',
+        },
+      ),
+    ];
+    currentMedia = MediaState(
+      isConfigured: true,
+      isPlaying: false,
+      title: 'Midnight Rain (Lo-Fi)',
+      artist: 'Daqiao Radio',
+      album: 'Pi 4B Sessions',
+      durationMs: 210000,
+      progressMs: 42000,
+      volumePercent: 75,
+      deviceName: 'Daqiao Speaker',
+      receivedAt: DateTime.now(),
+    );
+    _deviceController.add(List.from(devices));
+    _mediaController.add(currentMedia);
   }
 
   void setLanguage(String lang) {
@@ -130,6 +193,17 @@ class DaemonService {
   }) {
     if (userName != null) {
       this.userName = userName;
+    }
+    if (simulate) {
+      Timer.run(() {
+        if (!_disposed) {
+          _configResponseController.add({
+            'success': true,
+            'message': 'Configuration saved (simulated).',
+          });
+        }
+      });
+      return;
     }
     if (_socket != null && _isConnected) {
       final payload = <String, dynamic>{
@@ -190,18 +264,68 @@ class DaemonService {
   }
 
   void startSetupPortal() {
+    if (simulate) {
+      _setupPortalController.add({
+        'active': true,
+        'url': 'http://127.0.0.1:8888/',
+      });
+      return;
+    }
     if (_socket != null && _isConnected) {
       _socket!.writeln(jsonEncode({'type': 'start_setup_portal'}));
     }
   }
 
   void stopSetupPortal() {
+    if (simulate) {
+      _setupPortalController.add({'active': false, 'url': ''});
+      return;
+    }
     if (_socket != null && _isConnected) {
       _socket!.writeln(jsonEncode({'type': 'stop_setup_portal'}));
     }
   }
 
   void startWakeEnroll(String phrase) {
+    if (simulate) {
+      _simEnrollTimer?.cancel();
+      final clean = phrase.trim().isEmpty ? 'Hey Daqiao' : phrase.trim();
+      final prompts = <String>[
+        clean,
+        clean,
+        '$clean, remind me to buy clothes in 2 hours',
+      ];
+      var step = 0;
+      _wakeEnrollController.add({
+        'step': 0,
+        'total': prompts.length,
+        'prompt': prompts[0],
+        'heard': '',
+        'learned_alias': '',
+        'done': false,
+      });
+      _simEnrollTimer = Timer.periodic(const Duration(seconds: 2), (t) {
+        if (_disposed) {
+          t.cancel();
+          return;
+        }
+        final heard = prompts[step];
+        step += 1;
+        final done = step >= prompts.length;
+        if (done) {
+          t.cancel();
+        }
+        _wakeEnrollController.add({
+          'step': step,
+          'total': prompts.length,
+          'prompt': done ? prompts.last : prompts[step],
+          'heard': heard,
+          'learned_alias': clean.toLowerCase(),
+          'done': done,
+        });
+      });
+      return;
+    }
     if (_socket != null && _isConnected) {
       _socket!.writeln(jsonEncode({
         'type': 'wake_enroll_start',
@@ -211,6 +335,9 @@ class DaemonService {
   }
 
   void stopWakeEnroll() {
+    _simEnrollTimer?.cancel();
+    _simEnrollTimer = null;
+    if (simulate) return;
     if (_socket != null && _isConnected) {
       _socket!.writeln(jsonEncode({'type': 'wake_enroll_stop'}));
     }
@@ -220,6 +347,7 @@ class DaemonService {
     _disposed = true;
     _reconnectTimer?.cancel();
     _speechTimeoutTimer?.cancel();
+    _simEnrollTimer?.cancel();
     _socket?.destroy();
     connection.dispose();
     _eventController.close();
@@ -562,6 +690,18 @@ class DaemonService {
   }
 
   void setTimer(int seconds) {
+    if (simulate && seconds > 0) {
+      timers.add(
+        ActiveTimer(
+          id: _simTimerSeq++,
+          label: 'Timer',
+          triggerAtEpoch:
+              (DateTime.now().millisecondsSinceEpoch / 1000.0) + seconds,
+        ),
+      );
+      _timerController.add(List.from(timers));
+      return;
+    }
     if (_socket != null && _isConnected && seconds > 0) {
       final cmd = jsonEncode({
         'type': 'timer_command',
@@ -573,6 +713,11 @@ class DaemonService {
   }
 
   void cancelTimer(int id) {
+    if (simulate) {
+      timers.removeWhere((t) => t.id == id);
+      _timerController.add(List.from(timers));
+      return;
+    }
     if (_socket != null && _isConnected) {
       final cmd = jsonEncode({
         'type': 'timer_command',
