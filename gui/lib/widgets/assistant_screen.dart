@@ -332,37 +332,42 @@ class _AssistantScreenState extends State<AssistantScreen> {
                                           () => _currentPage = page,
                                         ),
                                         children: [
-                                          TickerMode(
-                                            enabled: _currentPage == 0,
-                                            child: _buildAssistantPage(),
+                                          _KeepAlivePage(
+                                            child: TickerMode(
+                                              enabled: _currentPage == 0,
+                                              child: _buildAssistantPage(),
+                                            ),
                                           ),
-                                          TickerMode(
-                                            enabled: _currentPage == 1,
-                                            child: DecoratedBox(
-                                              decoration: BoxDecoration(
-                                                gradient: LinearGradient(
-                                                  begin: Alignment.topLeft,
-                                                  end: Alignment.bottomRight,
-                                                  colors: [
-                                                    scheme.surfaceContainerLow,
-                                                    scheme
-                                                        .surfaceContainerLowest,
-                                                  ],
+                                          _KeepAlivePage(
+                                            child: TickerMode(
+                                              enabled: _currentPage == 1,
+                                              child: DecoratedBox(
+                                                decoration: BoxDecoration(
+                                                  gradient: LinearGradient(
+                                                    begin: Alignment.topLeft,
+                                                    end: Alignment.bottomRight,
+                                                    colors: [
+                                                      scheme
+                                                          .surfaceContainerLow,
+                                                      scheme
+                                                          .surfaceContainerLowest,
+                                                    ],
+                                                  ),
                                                 ),
-                                              ),
-                                              child: Padding(
-                                                padding:
-                                                    const EdgeInsets.fromLTRB(
-                                                  0,
-                                                  52,
-                                                  0,
-                                                  12,
-                                                ),
-                                                child: SmartHomeGridWidget(
-                                                  daemonService:
-                                                      widget.daemonService,
-                                                  onOpenSpotify: () =>
-                                                      _openSpotifyActivity(),
+                                                child: Padding(
+                                                  padding:
+                                                      const EdgeInsets.fromLTRB(
+                                                    0,
+                                                    52,
+                                                    0,
+                                                    12,
+                                                  ),
+                                                  child: SmartHomeGridWidget(
+                                                    daemonService:
+                                                        widget.daemonService,
+                                                    onOpenSpotify: () =>
+                                                        _openSpotifyActivity(),
+                                                  ),
                                                 ),
                                               ),
                                             ),
@@ -935,5 +940,26 @@ class _AssistantScreenState extends State<AssistantScreen> {
       onPressed: onPressed,
       visualDensity: VisualDensity.compact,
     );
+  }
+}
+
+class _KeepAlivePage extends StatefulWidget {
+  final Widget child;
+
+  const _KeepAlivePage({required this.child});
+
+  @override
+  State<_KeepAlivePage> createState() => _KeepAlivePageState();
+}
+
+class _KeepAlivePageState extends State<_KeepAlivePage>
+    with AutomaticKeepAliveClientMixin {
+  @override
+  bool get wantKeepAlive => true;
+
+  @override
+  Widget build(BuildContext context) {
+    super.build(context);
+    return widget.child;
   }
 }

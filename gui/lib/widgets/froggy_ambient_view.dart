@@ -301,7 +301,8 @@ class _FroggyAmbientViewState extends State<FroggyAmbientView>
                 ),
               ),
             ),
-          if (widget.overlayContent != null) widget.overlayContent!,
+          if (widget.overlayContent != null)
+            RepaintBoundary(child: widget.overlayContent!),
         ],
       ),
     );
