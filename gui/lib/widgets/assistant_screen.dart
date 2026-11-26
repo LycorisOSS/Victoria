@@ -54,6 +54,7 @@ class _AssistantScreenState extends State<AssistantScreen> {
   bool get _enableFroggy => _backdropMode != BackdropMode.minimalDark;
   bool _dimmed = false;
   bool _blanked = false;
+  bool _spotifyOpen = false;
   // Simulation and debug hotkeys stay off on a shipped appliance; pass
   // DAQIAO_DEBUG_KEYS=1 to flutter-pi to get the development bindings back.
   final bool _debugKeys = Platform.environment['DAQIAO_DEBUG_KEYS'] == '1';
@@ -219,33 +220,38 @@ class _AssistantScreenState extends State<AssistantScreen> {
     );
   }
 
-  void _openSpotifyActivity({bool startInPlayer = false}) {
-    Navigator.of(context).push(
-      PageRouteBuilder(
-        pageBuilder: (context, animation, secondaryAnimation) =>
-            SpotifyCarThingActivity(
-          daemonService: widget.daemonService,
-          startInPlayer: startInPlayer,
-          onConfigure: () {
-            Navigator.of(context).pop();
-            if (mounted) {
-              setState(() => _showSettings = true);
-            }
+  Future<void> _openSpotifyActivity({bool startInPlayer = false}) async {
+    if (mounted) setState(() => _spotifyOpen = true);
+    try {
+      await Navigator.of(context).push(
+        PageRouteBuilder(
+          pageBuilder: (context, animation, secondaryAnimation) =>
+              SpotifyCarThingActivity(
+            daemonService: widget.daemonService,
+            startInPlayer: startInPlayer || widget.daemonService.simulate,
+            onConfigure: () {
+              Navigator.of(context).pop();
+              if (mounted) {
+                setState(() => _showSettings = true);
+              }
+            },
+          ),
+          transitionsBuilder: (context, animation, secondaryAnimation, child) {
+            const begin = Offset(0.0, 1.0);
+            const end = Offset.zero;
+            const curve = Curves.easeOutCubic;
+            final tween =
+                Tween(begin: begin, end: end).chain(CurveTween(curve: curve));
+            return SlideTransition(
+              position: animation.drive(tween),
+              child: child,
+            );
           },
         ),
-        transitionsBuilder: (context, animation, secondaryAnimation, child) {
-          const begin = Offset(0.0, 1.0);
-          const end = Offset.zero;
-          const curve = Curves.easeOutCubic;
-          final tween =
-              Tween(begin: begin, end: end).chain(CurveTween(curve: curve));
-          return SlideTransition(
-            position: animation.drive(tween),
-            child: child,
-          );
-        },
-      ),
-    );
+      );
+    } finally {
+      if (mounted) setState(() => _spotifyOpen = false);
+    }
   }
 
   void _handleShortcut(KeyEvent event) {
@@ -326,7 +332,7 @@ class _AssistantScreenState extends State<AssistantScreen> {
                   // Stop every ticker (border glow, waveform, Flare actor)
                   // while the screen is dimmed or blanked.
                   child: TickerMode(
-                    enabled: !_blanked && !_dimmed,
+                    enabled: !_blanked && !_dimmed && !_spotifyOpen,
                     child: Stack(
                       children: [
                         Positioned.fill(
