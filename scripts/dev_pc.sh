@@ -104,11 +104,14 @@ cleanup() {
 }
 trap cleanup EXIT INT TERM
 
+GUI_ENV=(DAQIAO_DEBUG_KEYS=1)
+if [[ -S /tmp/.X11-unix/X0 ]]; then
+    GUI_ENV+=(DISPLAY=:0 GDK_BACKEND=x11)
+fi
+
 if [[ "$GUI_ONLY" == true ]]; then
     echo "[INFO] Launching GUI in standalone simulation mode (DAQIAO_SIMULATE=1)..."
-    vblank_mode=0 \
-    DAQIAO_DEBUG_KEYS=1 \
-    DAQIAO_SIMULATE=1 \
+    env "${GUI_ENV[@]}" DAQIAO_SIMULATE=1 \
     "$GUI_BIN" --config "$CONFIG_PATH"
     exit 0
 fi
@@ -164,6 +167,5 @@ PY
 fi
 
 echo "[INFO] Launching daqiao_gui (Debug keys enabled: 1-4 voice, D panel, F backdrop, 8 settings)..."
-vblank_mode=0 \
-DAQIAO_DEBUG_KEYS=1 \
+env "${GUI_ENV[@]}" \
 "$GUI_BIN" --config "$CONFIG_PATH" --host 127.0.0.1 --port "$PORT"
