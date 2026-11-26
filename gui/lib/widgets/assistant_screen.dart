@@ -61,7 +61,7 @@ class _AssistantScreenState extends State<AssistantScreen> {
 
   late final FocusNode _shortcutFocus;
   late PageController _pageController;
-  int _currentPage = 1;
+  int _currentPage = 0;
   StreamSubscription<AssistantEvent>? _eventsSubscription;
   StreamSubscription<String>? _languageSubscription;
 
@@ -76,7 +76,7 @@ class _AssistantScreenState extends State<AssistantScreen> {
     super.initState();
     _checkFirstBoot();
     _backdropMode = loadBackdropMode();
-    _pageController = PageController(initialPage: 1);
+    _pageController = PageController(initialPage: 0);
     _shortcutFocus = FocusNode(debugLabel: 'AssistantShortcuts');
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) {
@@ -310,16 +310,12 @@ class _AssistantScreenState extends State<AssistantScreen> {
                     child: Stack(
                       children: [
                         Positioned.fill(
-                          child: Padding(
-                            padding: const EdgeInsets.all(12),
-                            child: GlowingAssistantBorder(
-                              state: _state,
-                              cornerRadius: 32,
-                              child: ClipRRect(
-                                borderRadius: BorderRadius.circular(32),
-                                child: Stack(
-                                  fit: StackFit.expand,
-                                  children: [
+                          child: GlowingAssistantBorder(
+                            state: _state,
+                            cornerRadius: 0,
+                            child: Stack(
+                              fit: StackFit.expand,
+                              children: [
                                     Offstage(
                                       offstage:
                                           _showSetupWizard || _showSettings,
@@ -385,10 +381,11 @@ class _AssistantScreenState extends State<AssistantScreen> {
                                 ),
                               ),
                             ),
-                          ),
-                        ),
-                        // Settings has its own header and close button.
-                        if (!_showSettings) _buildTopBar(scheme),
+                        // Top bar only on Smart Home page (ambient page is edge-to-edge Nest Hub style).
+                        if (!_showSettings &&
+                            !_showSetupWizard &&
+                            _currentPage == 1)
+                          _buildTopBar(scheme),
                         if (_showDebugPanel && _debugKeys)
                           Positioned(
                             bottom: 24,
@@ -577,10 +574,14 @@ class _AssistantScreenState extends State<AssistantScreen> {
   }
 
   Widget _buildAssistantPage() {
-    final content = Padding(
-      padding: const EdgeInsets.all(28),
-      child: _buildCenterContent(),
-    );
+    final content = _state == AssistantState.idle
+        ? _buildAmbientIdleScreen()
+        : Center(
+            child: Padding(
+              padding: const EdgeInsets.all(28),
+              child: _buildCenterContent(),
+            ),
+          );
 
     switch (_backdropMode) {
       case BackdropMode.minimalDark:
@@ -593,12 +594,12 @@ class _AssistantScreenState extends State<AssistantScreen> {
               colors: [scheme.surfaceContainerLow, scheme.surfaceContainerLowest],
             ),
           ),
-          child: Center(child: content),
+          child: content,
         );
       case BackdropMode.googleBackdrop:
-        return BackdropAmbientView(overlayContent: Center(child: content));
+        return BackdropAmbientView(overlayContent: content);
       case BackdropMode.froggy:
-        return FroggyAmbientView(overlayContent: Center(child: content));
+        return FroggyAmbientView(overlayContent: content);
     }
   }
 
@@ -616,58 +617,104 @@ class _AssistantScreenState extends State<AssistantScreen> {
   }
 
   Widget _buildAmbientIdleScreen() {
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        RepaintBoundary(
-          child: _AmbientClock(language: widget.daemonService.language),
-        ),
-        const SizedBox(height: 10),
-        Wrap(
-          alignment: WrapAlignment.center,
-          spacing: 8,
-          runSpacing: 6,
-          children: [
-            _buildTemperaturePill(),
-            _TimerPill(
-              daemonService: widget.daemonService,
-              onTap: _openTimerSheet,
-            ),
-            _GlassPill(
-              icon: Icons.mic_none_rounded,
-              iconColor: DaqiaoTheme.googleRed,
-              child: Text(
-                '"${widget.displaySettings.wakePhrase}"',
-                style: TextStyle(
-                  color: Colors.white.withValues(alpha: 0.85),
-                  fontSize: 12,
-                  fontWeight: FontWeight.w500,
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(32, 24, 32, 28),
+      child: Column(
+        children: [
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              _ConnectionPill(daemonService: widget.daemonService),
+              _GlassPill(
+                icon: Icons.mic_none_rounded,
+                iconColor: DaqiaoTheme.googleRed,
+                child: Text(
+                  '"${widget.displaySettings.wakePhrase}"',
+                  style: TextStyle(
+                    color: Colors.white.withValues(alpha: 0.85),
+                    fontSize: 12,
+                    fontWeight: FontWeight.w500,
+                  ),
                 ),
               ),
-            ),
-            _GlassPill(
-              icon: Icons.add_alarm,
-              iconColor: DaqiaoTheme.googleYellow,
-              onTap: _openTimerSheet,
-              child: Text(
-                'Timer',
-                style: TextStyle(
-                  color: Colors.white.withValues(alpha: 0.85),
-                  fontSize: 12,
-                  fontWeight: FontWeight.w500,
+            ],
+          ),
+          const Spacer(),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.end,
+            children: [
+              Expanded(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    RepaintBoundary(
+                      child: _AmbientClock(
+                        language: widget.daemonService.language,
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 6,
+                      children: [
+                        _buildTemperaturePill(),
+                        _TimerPill(
+                          daemonService: widget.daemonService,
+                          onTap: _openTimerSheet,
+                        ),
+                      ],
+                    ),
+                  ],
                 ),
               ),
-            ),
-          ],
-        ),
-        const SizedBox(height: 16),
-        SpotifyHomeWidget(
-          daemonService: widget.daemonService,
-          onTap: () => _openSpotifyActivity(),
-        ),
-        const SizedBox(height: 16),
-        _buildGoogleDots(),
-      ],
+              const SizedBox(width: 16),
+              Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.end,
+                children: [
+                  SpotifyHomeWidget(
+                    daemonService: widget.daemonService,
+                    onTap: () => _openSpotifyActivity(),
+                  ),
+                  const SizedBox(height: 10),
+                  Wrap(
+                    spacing: 8,
+                    children: [
+                      _topIconButton(
+                        icon: Icons.home_outlined,
+                        tooltip: 'Home Controls',
+                        onPressed: () => _goToPage(1),
+                      ),
+                      _topIconButton(
+                        icon: Icons.add_alarm,
+                        tooltip: 'Timers',
+                        onPressed: _openTimerSheet,
+                      ),
+                      _topIconButton(
+                        icon: _enableFroggy ? Icons.park : Icons.park_outlined,
+                        tooltip: 'Cycle Backdrop (F)',
+                        color: _enableFroggy ? DaqiaoTheme.googleGreen : null,
+                        onPressed: _toggleFroggy,
+                      ),
+                      _topIconButton(
+                        icon: Icons.wifi,
+                        tooltip: 'Wi-Fi',
+                        onPressed: () => WifiPickerSheet.show(context),
+                      ),
+                      _topIconButton(
+                        icon: Icons.settings_outlined,
+                        tooltip: 'Settings (8)',
+                        onPressed: () => setState(() => _showSettings = true),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ],
+      ),
     );
   }
 

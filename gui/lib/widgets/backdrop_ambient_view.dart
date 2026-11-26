@@ -92,19 +92,32 @@ class _BackdropAmbientViewState extends State<BackdropAmbientView> {
       child: Stack(
         fit: StackFit.expand,
         children: [
-          RepaintBoundary(
-            child: AnimatedSwitcher(
-              duration: const Duration(milliseconds: 900),
-              switchInCurve: Curves.easeInOut,
-              switchOutCurve: Curves.easeInOut,
-              child: Image.network(
-                photo.url,
-                key: ValueKey(photo.url),
-                fit: BoxFit.cover,
-                cacheWidth: 1024,
-                filterQuality: FilterQuality.low,
-                errorBuilder: (_, __, ___) =>
-                    const ColoredBox(color: Colors.black),
+          Positioned.fill(
+            child: RepaintBoundary(
+              child: AnimatedSwitcher(
+                duration: const Duration(milliseconds: 900),
+                switchInCurve: Curves.easeInOut,
+                switchOutCurve: Curves.easeInOut,
+                layoutBuilder: (currentChild, previousChildren) {
+                  return Stack(
+                    fit: StackFit.expand,
+                    children: [
+                      ...previousChildren,
+                      if (currentChild != null) currentChild,
+                    ],
+                  );
+                },
+                child: SizedBox.expand(
+                  key: ValueKey(photo.url),
+                  child: Image.network(
+                    photo.url,
+                    fit: BoxFit.cover,
+                    cacheWidth: 1024,
+                    filterQuality: FilterQuality.low,
+                    errorBuilder: (_, __, ___) =>
+                        const ColoredBox(color: Colors.black),
+                  ),
+                ),
               ),
             ),
           ),
