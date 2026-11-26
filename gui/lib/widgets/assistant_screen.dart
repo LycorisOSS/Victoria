@@ -12,9 +12,11 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../models/assistant_state.dart';
+import '../models/weather_data.dart';
 import '../services/backdrop_service.dart';
 import '../services/daemon_client.dart';
 import '../services/daemon_config.dart';
+import '../services/weather_service.dart';
 import '../theme.dart';
 import 'backdrop_ambient_view.dart';
 import 'froggy_ambient_view.dart';
@@ -58,6 +60,9 @@ class _AssistantScreenState extends State<AssistantScreen> {
 
   Timer? _dimTimer;
   Timer? _blankTimer;
+  Timer? _weatherPollTimer;
+  late final WeatherService _weatherService;
+  WeatherData? _outdoorWeather;
 
   late final FocusNode _shortcutFocus;
   late PageController _pageController;
@@ -76,6 +81,12 @@ class _AssistantScreenState extends State<AssistantScreen> {
     super.initState();
     _checkFirstBoot();
     _backdropMode = loadBackdropMode();
+    _weatherService = WeatherService.fromConfig();
+    _loadOutdoorWeather();
+    _weatherPollTimer = Timer.periodic(
+      const Duration(minutes: 30),
+      (_) => _loadOutdoorWeather(),
+    );
     _pageController = PageController(initialPage: 0);
     _shortcutFocus = FocusNode(debugLabel: 'AssistantShortcuts');
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -115,6 +126,8 @@ class _AssistantScreenState extends State<AssistantScreen> {
     HardwareKeyboard.instance.removeHandler(_handleGlobalKey);
     _dimTimer?.cancel();
     _blankTimer?.cancel();
+    _weatherPollTimer?.cancel();
+    _weatherService.dispose();
     _shortcutFocus.dispose();
     _pageController.dispose();
     _eventsSubscription?.cancel();
@@ -159,6 +172,12 @@ class _AssistantScreenState extends State<AssistantScreen> {
         });
       });
     }
+  }
+
+  Future<void> _loadOutdoorWeather() async {
+    final w = await _weatherService.fetchWeather();
+    if (!mounted || w == null) return;
+    setState(() => _outdoorWeather = w);
   }
 
   void _goToPage(int page) {
@@ -652,6 +671,21 @@ class _AssistantScreenState extends State<AssistantScreen> {
                       spacing: 8,
                       runSpacing: 6,
                       children: [
+                        if (_outdoorWeather != null)
+                          _GlassPill(
+                            icon: Icons.wb_sunny_outlined,
+                            iconColor: DaqiaoTheme.googleYellow,
+                            child: Text(
+                              _weatherService.cityName != null
+                                  ? '${_outdoorWeather!.temperatureC.round()}${_weatherService.temperatureUnit} · ${_weatherService.cityName}'
+                                  : '${_outdoorWeather!.temperatureC.round()}${_weatherService.temperatureUnit} · ${_outdoorWeather!.description}',
+                              style: TextStyle(
+                                color: Colors.white.withValues(alpha: 0.85),
+                                fontSize: 12,
+                                fontWeight: FontWeight.w500,
+                              ),
+                            ),
+                          ),
                         _buildTemperaturePill(),
                         _TimerPill(
                           daemonService: widget.daemonService,

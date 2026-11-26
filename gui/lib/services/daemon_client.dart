@@ -127,17 +127,6 @@ class DaemonService {
         state: 'locked',
         room: 'Entry',
       ),
-      const SmartHomeDeviceState(
-        id: 'sensor.temperature',
-        name: 'Room Temp',
-        deviceType: 'sensor',
-        state: '26.5',
-        room: 'Living Room',
-        attributes: {
-          'device_class': 'temperature',
-          'unit_of_measurement': '°C',
-        },
-      ),
     ];
     currentMedia = MediaState(
       isConfigured: true,

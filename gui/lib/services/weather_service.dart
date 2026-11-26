@@ -2,6 +2,8 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:flutter/foundation.dart';
+
 import '../models/weather_data.dart';
 import 'daemon_config.dart';
 
@@ -10,6 +12,11 @@ class WeatherService {
   final double latitude;
   final double longitude;
   final String units;
+  final bool useIpLocation;
+  double? _resolvedLat;
+  double? _resolvedLon;
+  String? _resolvedCity;
+  bool _ipLookedUp = false;
   WeatherData? _cachedWeather;
 
   WeatherService({
@@ -17,29 +24,63 @@ class WeatherService {
     this.latitude = 21.0285,
     this.longitude = 105.8542,
     this.units = 'metric',
+    this.useIpLocation = true,
   }) : _httpClient = client ?? HttpClient() {
     _httpClient.connectionTimeout = const Duration(seconds: 10);
   }
 
   factory WeatherService.fromConfig() {
     final settings = loadWeatherSettings();
+    final isDefaultCoords =
+        (settings.latitude - 21.0285).abs() < 0.001 &&
+        (settings.longitude - 105.8542).abs() < 0.001;
     return WeatherService(
       latitude: settings.latitude,
       longitude: settings.longitude,
       units: settings.units,
+      useIpLocation: isDefaultCoords,
     );
   }
 
   String get temperatureUnit => units == 'imperial' ? '°F' : '°C';
+  String? get cityName => _resolvedCity;
 
   WeatherData? get cachedWeather => _cachedWeather;
 
+  Future<void> _resolveLocationFromIp() async {
+    if (!useIpLocation || _ipLookedUp) return;
+    _ipLookedUp = true;
+    try {
+      final req = await _httpClient
+          .getUrl(Uri.parse('https://ipwho.is/'))
+          .timeout(const Duration(seconds: 5));
+      final resp = await req.close().timeout(const Duration(seconds: 5));
+      if (resp.statusCode != 200) return;
+      final body = await resp.transform(utf8.decoder).join();
+      final json = jsonDecode(body);
+      if (json is Map<String, dynamic> && json['success'] == true) {
+        final lat = (json['latitude'] as num?)?.toDouble();
+        final lon = (json['longitude'] as num?)?.toDouble();
+        final city = json['city'] as String?;
+        if (lat != null && lon != null) {
+          _resolvedLat = lat;
+          _resolvedLon = lon;
+          _resolvedCity = (city != null && city.isNotEmpty) ? city : null;
+          debugPrint('[INFO] IP weather location: ${_resolvedCity ?? "unknown"} ($lat, $lon)');
+        }
+      }
+    } catch (_) {}
+  }
+
   Future<WeatherData?> fetchWeather() async {
     try {
+      await _resolveLocationFromIp();
+      final lat = _resolvedLat ?? latitude;
+      final lon = _resolvedLon ?? longitude;
       final uri = Uri.parse('https://api.open-meteo.com/v1/forecast').replace(
         queryParameters: {
-          'latitude': latitude.toStringAsFixed(4),
-          'longitude': longitude.toStringAsFixed(4),
+          'latitude': lat.toStringAsFixed(4),
+          'longitude': lon.toStringAsFixed(4),
           'current': 'weather_code,temperature_2m',
           'daily': 'weather_code,temperature_2m_max,temperature_2m_min,sunrise,sunset',
           'timezone': 'auto',
