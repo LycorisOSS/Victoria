@@ -561,11 +561,13 @@ void main() {
       ),
     );
     await tester.pump();
+    await tester.pump(const Duration(milliseconds: 100));
 
     final homeBtn = find.byIcon(Icons.home_outlined);
     expect(homeBtn, findsOneWidget);
     await tester.tap(homeBtn);
-    await tester.pumpAndSettle();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 450));
 
     expect(find.text('Living Room Light'), findsOneWidget);
     svc.dispose();
