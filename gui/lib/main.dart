@@ -3,6 +3,8 @@
 // SPDX-License-Identifier: Apache-2.0
 //
 
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 
 import 'services/daemon_client.dart';
@@ -21,6 +23,7 @@ void main(List<String> args) {
   int? portOverride;
   String? authTokenOverride;
   String? configPath;
+  bool simulateMode = Platform.environment['DAQIAO_SIMULATE'] == '1';
 
   for (int i = 0; i < args.length; i++) {
     if (args[i] == '--host' && i + 1 < args.length) {
@@ -31,6 +34,8 @@ void main(List<String> args) {
       authTokenOverride = args[++i];
     } else if (args[i] == '--config' && i + 1 < args.length) {
       configPath = args[++i];
+    } else if (args[i] == '--simulate') {
+      simulateMode = true;
     }
   }
 
@@ -43,6 +48,7 @@ void main(List<String> args) {
     port: portOverride ?? settings.port,
     authToken: authTokenOverride ?? settings.authToken,
     initialLanguage: assistantSettings.guiLanguage,
+    simulate: simulateMode,
   );
   daemonService.start();
 

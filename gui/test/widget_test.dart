@@ -527,6 +527,27 @@ void main() {
     final night = dayPartFor(DateTime(2026, 10, 23, 23, 0), null, null);
     expect(night, DayPart.night);
   });
+
+  test('DaemonService simulate mode seeds devices, media, and config save',
+      () async {
+    final svc = DaemonService(simulate: true);
+    svc.start();
+    expect(svc.isConnected, isTrue);
+    expect(svc.devices, isNotEmpty);
+    expect(svc.currentMedia.isConfigured, isTrue);
+
+    final respFuture = svc.configResponses.first;
+    svc.updateConfig(userName: 'Tester');
+    final resp = await respFuture;
+    expect(resp['success'], isTrue);
+
+    svc.setTimer(120);
+    expect(svc.timers.length, 1);
+    svc.cancelTimer(svc.timers.first.id);
+    expect(svc.timers, isEmpty);
+
+    svc.dispose();
+  });
 }
 
 class _TestDaemonService extends DaemonService {
