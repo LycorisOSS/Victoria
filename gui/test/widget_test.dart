@@ -14,6 +14,7 @@ import 'package:daqiao_gui/models/weather_data.dart';
 import 'package:daqiao_gui/services/daemon_client.dart';
 import 'package:daqiao_gui/services/daemon_config.dart';
 import 'package:daqiao_gui/services/froggy_catalog.dart';
+import 'package:daqiao_gui/widgets/assistant_screen.dart';
 import 'package:daqiao_gui/widgets/glowing_border.dart';
 import 'package:daqiao_gui/widgets/setup_wizard.dart';
 import 'package:daqiao_gui/widgets/spotify_car_thing.dart';
@@ -546,6 +547,27 @@ void main() {
     svc.cancelTimer(svc.timers.first.id);
     expect(svc.timers, isEmpty);
 
+    svc.dispose();
+  });
+
+  testWidgets('Home button on ambient screen switches to Smart Home page',
+      (WidgetTester tester) async {
+    final svc = DaemonService(simulate: true);
+    svc.start();
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: AssistantScreen(daemonService: svc),
+      ),
+    );
+    await tester.pump();
+
+    final homeBtn = find.byIcon(Icons.home_outlined);
+    expect(homeBtn, findsOneWidget);
+    await tester.tap(homeBtn);
+    await tester.pumpAndSettle();
+
+    expect(find.text('Living Room Light'), findsOneWidget);
     svc.dispose();
   });
 }
