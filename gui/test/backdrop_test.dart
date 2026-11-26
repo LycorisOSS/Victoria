@@ -9,9 +9,9 @@ import 'package:daqiao_gui/services/backdrop_service.dart';
 
 void main() {
   test('parseBackdropHtml extracts googleusercontent URLs and bounds size', () {
-    const sample = '''
+    const sample = r'''
       <script>
-        var data = JSON.parse('["https:\\/\\/lh3.googleusercontent.com\\/abc123=s1920","https:\\/\\/lh5.googleusercontent.com\\/xyz789"]');
+        var data = JSON.parse('["https:\/\/ccp-lh.googleusercontent.com\/proxy\/abc123\u003dw1920-h1080-p-k-no-nd-mv","https:\/\/lh5.googleusercontent.com\/xyz789"]');
       </script>
     ''';
 
@@ -19,7 +19,7 @@ void main() {
     expect(photos.length, 2);
     expect(
       photos[0].url,
-      'https://lh3.googleusercontent.com/abc123=w1024-h600-no',
+      'https://ccp-lh.googleusercontent.com/proxy/abc123=w1024-h600-p-k-no-nd-mv',
     );
     expect(photos[1].url, 'https://lh5.googleusercontent.com/xyz789');
   });
