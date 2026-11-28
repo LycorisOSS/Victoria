@@ -1527,105 +1527,127 @@ class _SpotifyCarThingActivityState extends State<SpotifyCarThingActivity> {
             ),
           const SizedBox(height: 16),
           Expanded(
-            child: LayoutBuilder(
-              builder: (context, constraints) {
-                final cols =
-                    ((constraints.maxWidth / 155).floor()).clamp(2, 5);
-                return GridView.builder(
-                  physics: const BouncingScrollPhysics(
-                    parent: AlwaysScrollableScrollPhysics(),
-                  ),
-                  gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-                    crossAxisCount: cols,
-                    mainAxisSpacing: 14,
-                    crossAxisSpacing: 14,
-                    childAspectRatio: 1.0,
-                  ),
-                  itemCount: playlistsToDisplay.length,
-                  itemBuilder: (context, index) {
-                    final item = playlistsToDisplay[index];
-                    return _BouncyPress(
-                      onTap: () {
-                        if (item.tracks.isNotEmpty &&
-                            item.id.startsWith('search-')) {
-                          _playTrack(item.tracks.first);
-                        } else {
-                          _loadPlaylistTracks(item);
-                        }
-                      },
-                      child: ClipRRect(
-                        borderRadius: BorderRadius.circular(12),
-                        child: Stack(
-                          fit: StackFit.expand,
-                          children: [
-                            if (item.isLikedSongs)
-                              Container(
-                                decoration: const BoxDecoration(
-                                  gradient: LinearGradient(
-                                    colors: [
-                                      Color(0xFF450AF5),
-                                      Color(0xFF8E8EE5),
-                                    ],
-                                    begin: Alignment.topLeft,
-                                    end: Alignment.bottomRight,
-                                  ),
-                                ),
-                                child: const Center(
-                                  child: Icon(
-                                    Icons.favorite,
-                                    color: Colors.white,
-                                    size: 42,
-                                  ),
-                                ),
-                              )
-                            else if (item.imageUrl != null)
-                              Image.network(
-                                item.imageUrl!,
-                                fit: BoxFit.cover,
-                                cacheWidth: 320,
-                                filterQuality: FilterQuality.low,
-                                errorBuilder: (_, __, ___) =>
-                                    _buildFallbackArt(),
-                              )
-                            else
-                              _buildFallbackArt(),
-                            Positioned(
-                              left: 0,
-                              right: 0,
-                              bottom: 0,
-                              child: Container(
-                                padding: const EdgeInsets.fromLTRB(10, 20, 10, 10),
-                                decoration: BoxDecoration(
-                                  gradient: LinearGradient(
-                                    begin: Alignment.topCenter,
-                                    end: Alignment.bottomCenter,
-                                    colors: [
-                                      Colors.transparent,
-                                      Colors.black.withValues(alpha: 0.86),
-                                    ],
-                                  ),
-                                ),
-                                child: Text(
-                                  item.name,
-                                  maxLines: 2,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: const TextStyle(
-                                    color: Colors.white,
-                                    fontSize: 13,
-                                    fontWeight: FontWeight.w700,
-                                    height: 1.15,
-                                  ),
+            child: playlistsToDisplay.isEmpty
+                ? Center(
+                    child: Text(
+                      query.isEmpty
+                          ? 'Type to search Spotify'
+                          : 'No results found for "$_searchQuery"',
+                      style: TextStyle(
+                        color: Colors.white.withValues(alpha: 0.55),
+                        fontSize: 16,
+                      ),
+                    ),
+                  )
+                : ListView.builder(
+                    physics: const BouncingScrollPhysics(
+                      parent: AlwaysScrollableScrollPhysics(),
+                    ),
+                    itemCount: playlistsToDisplay.length,
+                    itemBuilder: (context, index) {
+                      final item = playlistsToDisplay[index];
+                      final subtitle = item.tracks.isNotEmpty &&
+                              item.id.startsWith('search-')
+                          ? item.tracks.first.artist
+                          : item.owner;
+                      return _BouncyPress(
+                        onTap: () {
+                          if (item.tracks.isNotEmpty &&
+                              item.id.startsWith('search-')) {
+                            _playTrack(item.tracks.first);
+                          } else {
+                            _loadPlaylistTracks(item);
+                          }
+                        },
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(
+                            vertical: 8,
+                            horizontal: 4,
+                          ),
+                          child: Row(
+                            children: [
+                              ClipRRect(
+                                borderRadius: BorderRadius.circular(8),
+                                child: Container(
+                                  width: 56,
+                                  height: 56,
+                                  color: const Color(0xFF1F2937),
+                                  child: item.isLikedSongs
+                                      ? Container(
+                                          decoration: const BoxDecoration(
+                                            gradient: LinearGradient(
+                                              colors: [
+                                                Color(0xFF450AF5),
+                                                Color(0xFF8E8EE5),
+                                              ],
+                                              begin: Alignment.topLeft,
+                                              end: Alignment.bottomRight,
+                                            ),
+                                          ),
+                                          child: const Center(
+                                            child: Icon(
+                                              Icons.favorite,
+                                              color: Colors.white,
+                                              size: 26,
+                                            ),
+                                          ),
+                                        )
+                                      : (item.imageUrl != null
+                                          ? Image.network(
+                                              item.imageUrl!,
+                                              fit: BoxFit.cover,
+                                              cacheWidth: 160,
+                                              filterQuality: FilterQuality.low,
+                                              errorBuilder: (_, __, ___) =>
+                                                  _buildFallbackArt(),
+                                            )
+                                          : _buildFallbackArt()),
                                 ),
                               ),
-                            ),
-                          ],
+                              const SizedBox(width: 14),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      item.name,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: const TextStyle(
+                                        color: Colors.white,
+                                        fontSize: 17,
+                                        fontWeight: FontWeight.w600,
+                                      ),
+                                    ),
+                                    if (subtitle.isNotEmpty) ...[
+                                      const SizedBox(height: 2),
+                                      Text(
+                                        subtitle,
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: TextStyle(
+                                          color: Colors.white
+                                              .withValues(alpha: 0.65),
+                                          fontSize: 14,
+                                        ),
+                                      ),
+                                    ],
+                                  ],
+                                ),
+                              ),
+                              Icon(
+                                item.id.startsWith('search-')
+                                    ? Icons.play_arrow_rounded
+                                    : Icons.chevron_right_rounded,
+                                color: Colors.white54,
+                                size: 24,
+                              ),
+                            ],
+                          ),
                         ),
-                      ),
-                    );
-                  },
-                );
-              },
-            ),
+                      );
+                    },
+                  ),
           ),
         ],
       ),
