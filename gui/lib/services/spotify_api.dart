@@ -186,6 +186,45 @@ class SpotifyApiClient {
     return res != null;
   }
 
+  Future<List<Map<String, dynamic>>> getDevices(String token) async {
+    final res = await _request('GET', '/me/player/devices', token);
+    if (res is Map<String, dynamic> && res['devices'] is List) {
+      return List<Map<String, dynamic>>.from(res['devices']);
+    }
+    return [];
+  }
+
+  Future<bool> transferPlayback(
+    String token,
+    String deviceId, {
+    bool play = true,
+  }) async {
+    final res = await _request(
+      'PUT',
+      '/me/player',
+      token,
+      body: {
+        'device_ids': [deviceId],
+        'play': play,
+      },
+    );
+    return res != null;
+  }
+
+  Future<bool> seek(
+    String token,
+    int positionMs, {
+    String? deviceId,
+  }) async {
+    final pos = positionMs < 0 ? 0 : positionMs;
+    final res = await _request(
+      'PUT',
+      _withDevice('/me/player/seek?position_ms=$pos', deviceId),
+      token,
+    );
+    return res != null;
+  }
+
   Future<bool> followPlaylist(String playlistId, String token) async {
     final res = await _request('PUT', '/playlists/$playlistId/followers', token);
     return res != null;
@@ -215,8 +254,8 @@ class SpotifyApiClient {
   }
 
   Future<bool> checkIsTrackLiked(String trackId, String token) async {
-    final res =
-        await _request('GET', '/me/tracks/contains?ids=$trackId', token);
+    final uri = Uri.encodeQueryComponent('spotify:track:$trackId');
+    final res = await _request('GET', '/me/library/contains?uris=$uri', token);
     if (res is List && res.isNotEmpty) {
       return res[0] == true;
     }
@@ -224,12 +263,14 @@ class SpotifyApiClient {
   }
 
   Future<bool> likeTrack(String trackId, String token) async {
-    final res = await _request('PUT', '/me/tracks?ids=$trackId', token);
+    final uri = Uri.encodeQueryComponent('spotify:track:$trackId');
+    final res = await _request('PUT', '/me/library?uris=$uri', token);
     return res != null;
   }
 
   Future<bool> unlikeTrack(String trackId, String token) async {
-    final res = await _request('DELETE', '/me/tracks?ids=$trackId', token);
+    final uri = Uri.encodeQueryComponent('spotify:track:$trackId');
+    final res = await _request('DELETE', '/me/library?uris=$uri', token);
     return res != null;
   }
 }

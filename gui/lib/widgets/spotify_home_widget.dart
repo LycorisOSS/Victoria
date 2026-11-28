@@ -50,10 +50,10 @@ class _SpotifyHomeWidgetState extends State<SpotifyHomeWidget> {
         _media.title.isNotEmpty;
     final title = !configured
         ? 'Spotify'
-        : (hasActiveTrack ? _media.title : 'Spotify Car Thing');
+        : (hasActiveTrack ? _media.title : 'Spotify');
     final subtitle = !configured
         ? 'Tap to configure'
-        : (hasActiveTrack ? _media.artist : 'Tap to open player');
+        : (hasActiveTrack ? _media.artist : 'Tap to browse');
 
     return GestureDetector(
       onTap: widget.onTap,
