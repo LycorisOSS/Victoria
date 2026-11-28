@@ -2345,7 +2345,7 @@ class _SpotifyCarThingActivityState extends State<SpotifyCarThingActivity> {
             }
 
             final artWidth = (constraints.maxWidth * 0.52).clamp(320.0, 680.0);
-            final cardWidth = (artWidth - 64).clamp(320.0, 440.0);
+            final cardWidth = (artWidth * 0.84).clamp(280.0, 500.0);
 
             return Stack(
               children: [
@@ -2418,9 +2418,15 @@ class _SpotifyCarThingActivityState extends State<SpotifyCarThingActivity> {
                   child: buildTopPill(),
                 ),
                 Positioned(
-                  left: 24,
+                  left: 0,
+                  width: artWidth,
                   bottom: 20,
-                  child: buildFloatingPlaybackCard(width: cardWidth),
+                  child: Center(
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: buildFloatingPlaybackCard(width: cardWidth),
+                    ),
+                  ),
                 ),
                 Positioned(
                   right: 28,
