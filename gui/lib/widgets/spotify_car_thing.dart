@@ -791,7 +791,24 @@ class _SpotifyCarThingActivityState extends State<SpotifyCarThingActivity> {
     return Scaffold(
       backgroundColor: Colors.black,
       body: SafeArea(
-        child: _buildCurrentView(),
+        child: AnimatedSwitcher(
+          duration: const Duration(milliseconds: 260),
+          switchInCurve: const Cubic(0.05, 0.7, 0.1, 1.0),
+          switchOutCurve: Curves.easeIn,
+          transitionBuilder: (child, animation) {
+            return FadeTransition(
+              opacity: animation,
+              child: ScaleTransition(
+                scale: Tween<double>(begin: 0.96, end: 1.0).animate(animation),
+                child: child,
+              ),
+            );
+          },
+          child: KeyedSubtree(
+            key: ValueKey(_currentModal),
+            child: _buildCurrentView(),
+          ),
+        ),
       ),
     );
   }
