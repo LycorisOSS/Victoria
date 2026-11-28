@@ -106,6 +106,8 @@ class _SpotifyCarThingActivityState extends State<SpotifyCarThingActivity> {
   List<_CarThingPlaylist> _recentItems = [];
   List<_CarThingPlaylist> _trendingItems = [];
   List<_CarThingPlaylist> _searchResults = [];
+  List<_CarThingTrack> _queueTracks = [];
+  String _queueTrackKey = '';
   _CarThingPlaylist? _focusedHomeItem;
   String? _heroArtUrl;
   Color _playlistAccentColor = const Color(0xFF162238);
@@ -136,6 +138,7 @@ class _SpotifyCarThingActivityState extends State<SpotifyCarThingActivity> {
     final initialToken = _media.accessToken;
     if (initialToken != null && initialToken.isNotEmpty) {
       _loadSpotifyPlaylists(initialToken);
+      _loadPlayerQueue(initialToken);
     }
     if (_media.albumArtUrl != null) {
       _updatePlayerAccentColor(_media.albumArtUrl);
@@ -157,10 +160,14 @@ class _SpotifyCarThingActivityState extends State<SpotifyCarThingActivity> {
       }
       if (tokenChanged && media.accessToken!.isNotEmpty) {
         _loadSpotifyPlaylists(media.accessToken!);
+        _loadPlayerQueue(media.accessToken!);
       }
       if (trackChanged) {
         final trackId = media.trackId;
         final token = media.accessToken;
+        if (token != null && token.isNotEmpty) {
+          _loadPlayerQueue(token);
+        }
         if (trackId != null &&
             trackId.isNotEmpty &&
             token != null &&
@@ -468,6 +475,47 @@ class _SpotifyCarThingActivityState extends State<SpotifyCarThingActivity> {
     if (color != null && mounted && _playerColorKey == url) {
       setState(() => _playerAccentColor = color);
     }
+  }
+
+  Future<void> _loadPlayerQueue(String token) async {
+    if (token.isEmpty) return;
+    final key = '${_media.trackId ?? ''}|$token';
+    if (key == _queueTrackKey && _queueTracks.isNotEmpty) return;
+    _queueTrackKey = key;
+    try {
+      final raw = await _api.getQueue(token);
+      final parsed = <_CarThingTrack>[];
+      for (final item in raw) {
+        final name = item['name'] as String?;
+        final uri = item['uri'] as String?;
+        final id = item['id'] as String?;
+        if (name == null || uri == null || id == null) continue;
+        final artists = (item['artists'] as List?)
+                ?.map((a) => (a as Map<String, dynamic>)['name'] as String?)
+                .whereType<String>()
+                .join(', ') ??
+            '';
+        final albumObj = item['album'] as Map<String, dynamic>?;
+        final albumName = (albumObj?['name'] as String?) ?? '';
+        final albumImages = albumObj?['images'] as List?;
+        final imgUrl = (albumImages != null && albumImages.isNotEmpty)
+            ? (albumImages[0] as Map<String, dynamic>)['url'] as String?
+            : null;
+        parsed.add(
+          _CarThingTrack(
+            id: id,
+            name: name,
+            artist: artists,
+            album: albumName,
+            uri: uri,
+            albumArtUrl: (imgUrl != null && imgUrl.isNotEmpty) ? imgUrl : null,
+          ),
+        );
+      }
+      if (mounted) {
+        setState(() => _queueTracks = parsed);
+      }
+    } catch (_) {}
   }
 
   Future<void> _loadPlaylistTracks(_CarThingPlaylist playlist) async {
@@ -2307,10 +2355,35 @@ class _SpotifyCarThingActivityState extends State<SpotifyCarThingActivity> {
             }
 
             final artWidth = (constraints.maxWidth * 0.45).clamp(260.0, 560.0);
-            final cardWidth = (artWidth - 40).clamp(240.0, 360.0);
+            final cardWidth = (artWidth - 48).clamp(300.0, 460.0);
+            final cardLeft = ((artWidth - cardWidth) / 2).clamp(16.0, 48.0);
 
             return Stack(
               children: [
+                if (_media.albumArtUrl != null)
+                  Positioned.fill(
+                    child: Image.network(
+                      _media.albumArtUrl!,
+                      fit: BoxFit.cover,
+                      cacheWidth: 32,
+                      filterQuality: FilterQuality.medium,
+                      errorBuilder: (_, __, ___) => const SizedBox.shrink(),
+                    ),
+                  ),
+                Positioned.fill(
+                  child: Container(
+                    decoration: BoxDecoration(
+                      gradient: LinearGradient(
+                        begin: Alignment.topLeft,
+                        end: Alignment.bottomRight,
+                        colors: [
+                          topColor.withValues(alpha: 0.72),
+                          bottomColor.withValues(alpha: 0.64),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
                 Positioned(
                   left: 0,
                   top: 0,
@@ -2321,7 +2394,7 @@ class _SpotifyCarThingActivityState extends State<SpotifyCarThingActivity> {
                       return const LinearGradient(
                         begin: Alignment.centerLeft,
                         end: Alignment.centerRight,
-                        stops: [0.0, 0.72, 1.0],
+                        stops: [0.0, 0.45, 1.0],
                         colors: [
                           Colors.black,
                           Colors.black,
@@ -2356,7 +2429,7 @@ class _SpotifyCarThingActivityState extends State<SpotifyCarThingActivity> {
                   child: buildTopPill(),
                 ),
                 Positioned(
-                  left: 20,
+                  left: cardLeft,
                   bottom: 20,
                   child: buildFloatingPlaybackCard(width: cardWidth),
                 ),
@@ -2374,13 +2447,21 @@ class _SpotifyCarThingActivityState extends State<SpotifyCarThingActivity> {
   }
 
   Widget _buildQueuePanel() {
-    final queueTracks = _selectedPlaylist?.tracks ?? const <_CarThingTrack>[];
-    final currentIdx = queueTracks.indexWhere(
-      (t) => t.id == _media.trackId || t.name == _media.title,
-    );
-    final nextTracks = currentIdx >= 0
-        ? queueTracks.skip(currentIdx + 1).toList()
-        : queueTracks;
+    List<_CarThingTrack> nextTracks;
+    if (_queueTracks.isNotEmpty) {
+      nextTracks = _queueTracks
+          .where((t) => t.id != _media.trackId)
+          .toList();
+    } else {
+      final playlistTracks =
+          _selectedPlaylist?.tracks ?? const <_CarThingTrack>[];
+      final currentIdx = playlistTracks.indexWhere(
+        (t) => t.id == _media.trackId || t.name == _media.title,
+      );
+      nextTracks = currentIdx >= 0
+          ? playlistTracks.skip(currentIdx + 1).toList()
+          : playlistTracks;
+    }
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -2567,7 +2648,11 @@ class _SpotifyCarThingActivityState extends State<SpotifyCarThingActivity> {
       return const Center(
         child: Text(
           'Loading lyrics...',
-          style: TextStyle(color: Colors.white70, fontSize: 20),
+          style: TextStyle(
+            fontFamily: 'GoogleSansFlex',
+            color: Colors.white70,
+            fontSize: 24,
+          ),
         ),
       );
     }
@@ -2579,7 +2664,11 @@ class _SpotifyCarThingActivityState extends State<SpotifyCarThingActivity> {
           child: Text(
             'No lyrics found for ${_media.title}',
             textAlign: TextAlign.center,
-            style: const TextStyle(color: Colors.white70, fontSize: 20),
+            style: const TextStyle(
+              fontFamily: 'GoogleSansFlex',
+              color: Colors.white70,
+              fontSize: 24,
+            ),
           ),
         ),
       );
@@ -2598,7 +2687,7 @@ class _SpotifyCarThingActivityState extends State<SpotifyCarThingActivity> {
           WidgetsBinding.instance.addPostFrameCallback((_) {
             if (!mounted || !_lyricsScrollController.hasClients) return;
             final posState = _lyricsScrollController.position;
-            final target = (activeIdx * 58.0 - posState.viewportDimension * 0.38)
+            final target = (activeIdx * 72.0 - posState.viewportDimension * 0.36)
                 .clamp(0.0, posState.maxScrollExtent);
             _lyricsScrollController.animateTo(
               target,
@@ -2631,19 +2720,20 @@ class _SpotifyCarThingActivityState extends State<SpotifyCarThingActivity> {
                     }
                   : null,
               child: ConstrainedBox(
-                constraints: const BoxConstraints(minHeight: 58),
+                constraints: const BoxConstraints(minHeight: 72),
                 child: Padding(
                   padding: const EdgeInsets.symmetric(
                     horizontal: 4,
-                    vertical: 8,
+                    vertical: 10,
                   ),
                   child: Align(
                     alignment: Alignment.centerLeft,
                     child: AnimatedDefaultTextStyle(
                       duration: const Duration(milliseconds: 180),
                       style: TextStyle(
-                        fontSize: isActive ? 26 : 20,
-                        height: 1.3,
+                        fontFamily: 'GoogleSansFlex',
+                        fontSize: isActive ? 34 : 26,
+                        height: 1.28,
                         color: isActive
                             ? Colors.white
                             : Colors.white.withValues(alpha: 0.36),
