@@ -232,9 +232,8 @@ class _AssistantScreenState extends State<AssistantScreen> {
           reverseTransitionDuration: const Duration(milliseconds: 220),
           pageBuilder: (context, animation, secondaryAnimation) =>
               _MetroAppLaunchWrapper(
-            accentColor: const Color(0xFF1DB954),
-            icon: Icons.music_note_rounded,
-            label: 'Spotify',
+            backgroundColor: Colors.black,
+            logo: CustomPaint(painter: _SpotifyLogoPainter()),
             child: SpotifyCarThingActivity(
               daemonService: widget.daemonService,
               startInPlayer: startInPlayer || widget.daemonService.simulate,
@@ -434,7 +433,19 @@ class _AssistantScreenState extends State<AssistantScreen> {
                                       child: (!_showSetupWizard && _showSettings)
                                           ? KeyedSubtree(
                                               key: const ValueKey('settings'),
-                                              child: _buildSettings(),
+                                              child: _MetroAppLaunchWrapper(
+                                                backgroundColor: Theme.of(context)
+                                                    .colorScheme
+                                                    .surfaceContainerLowest,
+                                                logo: CustomPaint(
+                                                  painter: _SettingsGearPainter(
+                                                    color: Theme.of(context)
+                                                        .colorScheme
+                                                        .onSurface,
+                                                  ),
+                                                ),
+                                                child: _buildSettings(),
+                                              ),
                                             )
                                           : const SizedBox.shrink(
                                               key: ValueKey('no-settings'),
@@ -1061,15 +1072,13 @@ class _KeepAlivePageState extends State<_KeepAlivePage>
 }
 
 class _MetroAppLaunchWrapper extends StatefulWidget {
-  final Color accentColor;
-  final IconData icon;
-  final String label;
+  final Color backgroundColor;
+  final Widget logo;
   final Widget child;
 
   const _MetroAppLaunchWrapper({
-    required this.accentColor,
-    required this.icon,
-    required this.label,
+    required this.backgroundColor,
+    required this.logo,
     required this.child,
   });
 
@@ -1121,14 +1130,12 @@ class _MetroAppLaunchWrapperState extends State<_MetroAppLaunchWrapper> {
                 duration: const Duration(milliseconds: 220),
                 curve: Curves.easeOutCubic,
                 child: Container(
-                  color: Colors.black,
+                  color: widget.backgroundColor,
                   child: Center(
                     child: SizedBox(
                       width: 112,
                       height: 112,
-                      child: CustomPaint(
-                        painter: _SpotifyLogoPainter(),
-                      ),
+                      child: widget.logo,
                     ),
                   ),
                 ),
@@ -1138,6 +1145,69 @@ class _MetroAppLaunchWrapperState extends State<_MetroAppLaunchWrapper> {
       ],
     );
   }
+}
+
+class _SettingsGearPainter extends CustomPainter {
+  final Color color;
+
+  const _SettingsGearPainter({required this.color});
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    canvas.save();
+    canvas.scale(size.width / 24.0, size.height / 24.0);
+
+    final path = Path()
+      ..fillType = PathFillType.evenOdd
+      ..moveTo(19.14, 12.94)
+      ..relativeCubicTo(0.04, -0.3, 0.06, -0.61, 0.06, -0.94)
+      ..relativeCubicTo(0, -0.32, -0.02, -0.64, -0.07, -0.94)
+      ..relativeLineTo(2.03, -1.58)
+      ..relativeCubicTo(0.18, -0.14, 0.23, -0.41, 0.12, -0.61)
+      ..relativeLineTo(-1.92, -3.32)
+      ..relativeCubicTo(-0.12, -0.22, -0.37, -0.29, -0.59, -0.22)
+      ..relativeLineTo(-2.39, 0.96)
+      ..relativeCubicTo(-0.5, -0.38, -1.03, -0.7, -1.62, -0.94)
+      ..lineTo(14.4, 2.81)
+      ..relativeCubicTo(-0.04, -0.24, -0.24, -0.41, -0.48, -0.41)
+      ..relativeLineTo(-3.84, 0)
+      ..relativeCubicTo(-0.24, 0, -0.43, 0.17, -0.47, 0.41)
+      ..lineTo(9.25, 5.35)
+      ..cubicTo(8.66, 5.59, 8.12, 5.92, 7.63, 6.29)
+      ..lineTo(5.24, 5.33)
+      ..relativeCubicTo(-0.22, -0.08, -0.47, 0, -0.59, 0.22)
+      ..lineTo(2.74, 8.87)
+      ..cubicTo(2.62, 9.08, 2.66, 9.34, 2.86, 9.48)
+      ..relativeLineTo(2.03, 1.58)
+      ..cubicTo(4.84, 11.36, 4.8, 11.69, 4.8, 12.0)
+      ..relativeCubicTo(0, 0.31, 0.02, 0.64, 0.07, 0.94)
+      ..relativeLineTo(-2.03, 1.58)
+      ..relativeCubicTo(-0.18, 0.14, -0.23, 0.41, -0.12, 0.61)
+      ..relativeLineTo(1.92, 3.32)
+      ..relativeCubicTo(0.12, 0.22, 0.37, 0.29, 0.59, 0.22)
+      ..relativeLineTo(2.39, -0.96)
+      ..relativeCubicTo(0.5, 0.38, 1.03, 0.7, 1.62, 0.94)
+      ..relativeLineTo(0.36, 2.54)
+      ..relativeCubicTo(0.05, 0.24, 0.24, 0.41, 0.48, 0.41)
+      ..relativeLineTo(3.84, 0)
+      ..relativeCubicTo(0.24, 0, 0.44, -0.17, 0.47, -0.41)
+      ..relativeLineTo(0.36, -2.54)
+      ..relativeCubicTo(0.59, -0.24, 1.13, -0.56, 1.62, -0.94)
+      ..relativeLineTo(2.39, 0.96)
+      ..relativeCubicTo(0.22, 0.08, 0.47, 0, 0.59, -0.22)
+      ..relativeLineTo(1.92, -3.32)
+      ..relativeCubicTo(0.12, -0.22, 0.07, -0.47, -0.12, -0.61)
+      ..lineTo(19.14, 12.94)
+      ..close()
+      ..addOval(Rect.fromCircle(center: const Offset(12, 12), radius: 3.6));
+
+    canvas.drawPath(path, Paint()..color = color);
+    canvas.restore();
+  }
+
+  @override
+  bool shouldRepaint(_SettingsGearPainter oldDelegate) =>
+      oldDelegate.color != color;
 }
 
 class _SpotifyLogoPainter extends CustomPainter {
