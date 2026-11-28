@@ -845,14 +845,14 @@ class _SpotifyCarThingActivityState extends State<SpotifyCarThingActivity> {
 
   Widget _buildTvRail() {
     return Container(
-      width: 68,
+      width: 84,
       color: const Color(0xFF0A0C0F),
-      padding: const EdgeInsets.symmetric(vertical: 16),
+      padding: const EdgeInsets.symmetric(vertical: 24),
       child: Column(
         children: [
           IconButton(
             icon: const Icon(Icons.close_rounded, color: Color(0xFF9CA3AF)),
-            iconSize: 28,
+            iconSize: 32,
             tooltip: 'Close Spotify',
             onPressed: () => Navigator.of(context).pop(),
           ),
@@ -862,7 +862,7 @@ class _SpotifyCarThingActivityState extends State<SpotifyCarThingActivity> {
             icon: Icons.home_rounded,
             tooltip: 'Home',
           ),
-          const SizedBox(height: 12),
+          const SizedBox(height: 18),
           _buildRailButton(
             index: 1,
             icon: Icons.search_rounded,
@@ -874,7 +874,7 @@ class _SpotifyCarThingActivityState extends State<SpotifyCarThingActivity> {
               });
             },
           ),
-          const SizedBox(height: 12),
+          const SizedBox(height: 18),
           _buildRailButton(
             index: 2,
             icon: Icons.library_music_rounded,
@@ -888,7 +888,7 @@ class _SpotifyCarThingActivityState extends State<SpotifyCarThingActivity> {
                   ? const Color(0xFF1DB954)
                   : const Color(0xFF6B7280),
             ),
-            iconSize: 30,
+            iconSize: 34,
             tooltip: 'Now Playing',
             onPressed: () {
               if (!_hasActiveTrack) {
@@ -917,6 +917,8 @@ class _SpotifyCarThingActivityState extends State<SpotifyCarThingActivity> {
   }) {
     final isActive = _currentTab == index;
     return Container(
+      width: 56,
+      height: 56,
       decoration: BoxDecoration(
         color: isActive ? const Color(0xFF1F2937) : Colors.transparent,
         borderRadius: BorderRadius.circular(14),
@@ -926,7 +928,7 @@ class _SpotifyCarThingActivityState extends State<SpotifyCarThingActivity> {
           icon,
           color: isActive ? Colors.white : const Color(0xFF9CA3AF),
         ),
-        iconSize: 28,
+        iconSize: 34,
         tooltip: tooltip,
         onPressed: onTap ?? () => setState(() => _currentTab = index),
       ),
@@ -1035,9 +1037,9 @@ class _SpotifyCarThingActivityState extends State<SpotifyCarThingActivity> {
                 top: 0,
                 left: 0,
                 right: 0,
-                height: 240,
+                height: 320,
                 child: Opacity(
-                  opacity: 0.34,
+                  opacity: 0.36,
                   child: Image.network(
                     heroImg,
                     fit: BoxFit.cover,
@@ -1051,14 +1053,14 @@ class _SpotifyCarThingActivityState extends State<SpotifyCarThingActivity> {
               top: 0,
               left: 0,
               right: 0,
-              height: 245,
+              height: 325,
               child: DecoratedBox(
                 decoration: BoxDecoration(
                   gradient: LinearGradient(
                     begin: Alignment.topCenter,
                     end: Alignment.bottomCenter,
                     colors: [
-                      Colors.black.withValues(alpha: 0.25),
+                      Colors.black.withValues(alpha: 0.2),
                       Colors.black.withValues(alpha: 0.78),
                       Colors.black,
                     ],
@@ -1067,46 +1069,46 @@ class _SpotifyCarThingActivityState extends State<SpotifyCarThingActivity> {
               ),
             ),
             ListView(
-              padding: const EdgeInsets.fromLTRB(20, 12, 20, 24),
+              padding: const EdgeInsets.fromLTRB(40, 44, 40, 32),
               children: [
                 Text(
                   'Made for You',
                   style: TextStyle(
-                    color: Colors.white.withValues(alpha: 0.78),
-                    fontSize: 13,
+                    color: Colors.white.withValues(alpha: 0.82),
+                    fontSize: 15,
                     fontWeight: FontWeight.w600,
                   ),
                 ),
-                const SizedBox(height: 4),
+                const SizedBox(height: 6),
                 Text(
                   focused.name,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: const TextStyle(
                     color: Colors.white,
-                    fontSize: 28,
+                    fontSize: 34,
                     fontWeight: FontWeight.w800,
                     height: 1.1,
                   ),
                 ),
-                const SizedBox(height: 4),
+                const SizedBox(height: 6),
                 Text(
                   focused.owner,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
-                    color: Colors.white.withValues(alpha: 0.75),
-                    fontSize: 13,
+                    color: Colors.white.withValues(alpha: 0.78),
+                    fontSize: 14,
                   ),
                 ),
-                const SizedBox(height: 16),
+                const SizedBox(height: 24),
                 _buildTvGridSection('Your Playlists', playlists, cols),
                 if (_recentItems.isNotEmpty) ...[
-                  const SizedBox(height: 20),
+                  const SizedBox(height: 28),
                   _buildTvGridSection('Recently Played', _recentItems, cols),
                 ],
                 if (_trendingItems.isNotEmpty) ...[
-                  const SizedBox(height: 20),
+                  const SizedBox(height: 28),
                   _buildTvGridSection('Trending & Mixes', _trendingItems, cols),
                 ],
               ],
