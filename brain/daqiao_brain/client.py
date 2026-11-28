@@ -757,13 +757,13 @@ class DaemonClient:
                     )
                 )
                 self._send_device_list()
-                self._send_media_status()
+                threading.Thread(target=self._send_media_status, daemon=True).start()
         elif msg.msg_type == "start_oauth":
             provider = msg.payload.get("provider", "google")
             if provider == "google":
-                self._start_google_oauth()
+                threading.Thread(target=self._start_google_oauth, daemon=True).start()
             elif provider == "spotify":
-                self._start_spotify_oauth()
+                threading.Thread(target=self._start_spotify_oauth, daemon=True).start()
         elif msg.msg_type == "oauth_callback":
             if msg.payload.get("provider", "spotify") == "spotify":
                 self._handle_spotify_oauth_callback(msg.payload.get("callback_url", ""))
