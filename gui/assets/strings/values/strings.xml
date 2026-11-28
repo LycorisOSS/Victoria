@@ -1,0 +1,173 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="settings_title">Settings</string>
+    <string name="search_settings">Search settings</string>
+    <string name="close">Close</string>
+    <string name="save">Save</string>
+    <string name="cancel">Cancel</string>
+    <string name="ok">OK</string>
+    <string name="back">Back</string>
+    <string name="refresh">Refresh</string>
+    <string name="scan">Scan</string>
+    <string name="scanning">Scanning</string>
+    <string name="not_set">Not set</string>
+
+    <string name="sec_assistant_title">Assistant</string>
+    <string name="sec_assistant_sub">Language, voice, and your name</string>
+    <string name="sec_connectivity_title">Connectivity</string>
+    <string name="sec_connectivity_sub">Wi-Fi, Bluetooth, Airplane mode</string>
+    <string name="sec_audio_title">Audio</string>
+    <string name="sec_audio_sub">Microphone and speaker</string>
+    <string name="sec_engine_title">AI Engine</string>
+    <string name="sec_engine_sub">Provider and API keys</string>
+    <string name="sec_voice_match_title">Voice match</string>
+    <string name="sec_voice_match_sub">Wake name and 3-step training</string>
+    <string name="sec_services_title">Services</string>
+    <string name="sec_services_sub">Spotify and smart home</string>
+    <string name="sec_backdrop_title">Backdrop</string>
+    <string name="sec_backdrop_sub">Ambient home screen style</string>
+    <string name="sec_about_title">About device</string>
+    <string name="sec_about_sub">Daqiao, OS, RAM, CPU, audio &amp; USB</string>
+
+    <string name="choose_language">Choose assistant language</string>
+    <string name="choose_language_sub">Sets the speech recognition and voice model.</string>
+    <string name="your_name">Your name *</string>
+    <string name="enter_your_name">Enter your name</string>
+
+    <string name="wifi">Wi-Fi</string>
+    <string name="use_wifi">Use Wi-Fi</string>
+    <string name="bluetooth">Bluetooth</string>
+    <string name="use_bluetooth">Use Bluetooth</string>
+    <string name="airplane_mode">Airplane mode</string>
+    <string name="nearby_networks">Nearby networks</string>
+    <string name="tap_scan_networks">Tap Scan to list nearby networks.</string>
+    <string name="scanning_networks">Scanning for networks...</string>
+    <string name="no_networks">No networks</string>
+    <string name="network_open">Open</string>
+    <string name="network_secured">Secured</string>
+    <string name="wifi_password">Wi-Fi password</string>
+    <string name="disabled_by_airplane">Disabled by Airplane mode</string>
+    <string name="turn_off_airplane_wifi">Turn off Airplane mode to use Wi-Fi</string>
+    <string name="turn_on_wifi_hint">Turn on Wi-Fi to see available networks</string>
+    <string name="turn_off_airplane_bt">Turn off Airplane mode to use Bluetooth</string>
+    <string name="turn_on_bt_hint">Turn on Bluetooth to manage devices</string>
+    <string name="scanning_bt">Scanning Bluetooth devices...</string>
+    <string name="no_bt_devices">No paired Bluetooth devices found</string>
+    <string name="airplane_on_sub">On • Wi-Fi &amp; Bluetooth disabled</string>
+    <string name="on_tap_configure">On • Tap to configure</string>
+    <string name="on_tap_manage">On • Tap to manage devices</string>
+    <string name="state_on">On</string>
+    <string name="state_off">Off</string>
+
+    <string name="audio_calibration">Audio calibration</string>
+    <string name="audio_calibration_sub">Check microphone input and test speaker playback.</string>
+    <string name="microphone_level">Microphone level</string>
+    <string name="test_speaker">Test speaker</string>
+    <string name="speaking">Speaking...</string>
+    <string name="test_speaker_sub">Play a sample phrase on the audio output</string>
+
+    <string name="ai_engine_header">AI assistant engine</string>
+    <string name="ai_engine_sub">Select the speech and reasoning provider.</string>
+    <string name="gemini_sub">Gemini Live &amp; cloud reasoning</string>
+    <string name="ollama_sub">Local on-device or LAN LLM</string>
+    <string name="openai_sub">OpenAI API models</string>
+    <string name="groq_sub">Fast Groq inference</string>
+    <string name="gemini_api_key">Gemini API Key</string>
+    <string name="ollama_endpoint">Ollama endpoint</string>
+    <string name="ollama_model">Ollama model</string>
+    <string name="openai_api_key">OpenAI API Key</string>
+    <string name="groq_api_key">Groq API Key</string>
+
+    <string name="voice_match_sub">Set your assistant wake name, then say it twice and once in a longer sentence so Daqiao learns how you pronounce it.</string>
+    <string name="wake_phrase_label">Wake phrase (assistant name)</string>
+    <string name="start_voice_match">Start voice match</string>
+    <string name="retrain">Retrain</string>
+
+    <string name="smart_home_provider">Smart home provider</string>
+    <string name="ha_url">Home Assistant URL</string>
+    <string name="access_token">Access token</string>
+    <string name="spotify">Spotify</string>
+    <string name="playback_control">Playback control</string>
+    <string name="spotify_client_id">Spotify Client ID</string>
+    <string name="spotify_client_secret">Spotify Client Secret</string>
+    <string name="sign_in_spotify">Sign in with Spotify</string>
+    <string name="sign_in_spotify_sub">Authorize playback &amp; library access</string>
+    <string name="refresh_token">Refresh token</string>
+    <string name="import_usb">Import from USB</string>
+    <string name="import_usb_sub">Import PDF, DOCX, or text files from a USB drive</string>
+
+    <string name="backdrop_sub">Choose the ambient screen shown while Daqiao is idle.</string>
+    <string name="froggy_weather">Froggy weather</string>
+    <string name="froggy_weather_sub">Animated weather frog landscape</string>
+    <string name="google_backdrop">Google Backdrop</string>
+    <string name="google_backdrop_sub">Rotating ambient photography</string>
+    <string name="minimal_dark">Minimal dark</string>
+    <string name="minimal_dark_sub">Clean OLED gradient with clock and status pills</string>
+
+    <string name="daqiao_status">Daqiao status</string>
+    <string name="running_processes">Running processes</string>
+    <string name="spotify_integration">Spotify integration</string>
+    <string name="device_model">Device model</string>
+    <string name="os_version">OS version</string>
+    <string name="kernel_version">Kernel version</string>
+    <string name="cpu">CPU</string>
+    <string name="memory_ram">Memory (RAM)</string>
+    <string name="root_storage">Root storage</string>
+    <string name="connected_audio">Connected audio devices</string>
+    <string name="connected_usb">Connected USB devices</string>
+
+    <string name="nav_assistant">Assistant</string>
+    <string name="nav_home">Home</string>
+    <string name="stop">Stop</string>
+    <string name="home_controls">Home controls</string>
+
+    <string name="room_all">All</string>
+    <string name="light_label">Light</string>
+    <string name="no_devices">No devices</string>
+    <string name="no_devices_room">No devices in this room</string>
+    <string name="pick_other_room">Pick another room or All.</string>
+    <string name="connect_provider_setup">Connect a provider in Setup.</string>
+
+    <string name="spotify_home">Home</string>
+    <string name="spotify_search">Search</string>
+    <string name="spotify_library">Your Library</string>
+    <string name="spotify_now_playing">Now Playing</string>
+    <string name="spotify_playing_next">Playing Next</string>
+    <string name="spotify_queue">Queue</string>
+    <string name="spotify_lyrics">Lyrics</string>
+    <string name="spotify_made_for_you">Made for You</string>
+    <string name="spotify_your_playlists">Your Playlists</string>
+    <string name="spotify_recently_played">Recently Played</string>
+    <string name="spotify_trending">Trending &amp; Mixes</string>
+    <string name="spotify_search_hint">Search songs, albums, playlists...</string>
+    <string name="spotify_loading_tracks">Loading tracks...</string>
+    <string name="spotify_loading_lyrics">Loading lyrics...</string>
+    <string name="spotify_no_playlists">No playlists</string>
+    <string name="spotify_session_unavailable">Spotify session unavailable</string>
+    <string name="spotify_play_first">Play a song first to open Now Playing.</string>
+    <string name="spotify_no_devices">No active Spotify Connect devices found.</string>
+    <string name="spotify_retry">Retry</string>
+    <string name="spotify_configure">Configure</string>
+    <string name="spotify_browse_library">Browse library</string>
+    <string name="spotify_previous">Previous</string>
+    <string name="spotify_next">Next</string>
+    <string name="spotify_play">Play</string>
+    <string name="spotify_pause">Pause</string>
+    <string name="spotify_clear_search">Clear search</string>
+
+    <string name="voice_match_tap">Tap below to train "{phrase}" (3 short phrases).</string>
+    <string name="voice_match_complete">Voice match complete for "{phrase}"</string>
+    <string name="voice_match_step">Step {step} of {total} — Say:</string>
+    <string name="voice_match_heard">Heard: "{heard}"</string>
+    <string name="voice_match_learned">Heard: "{heard}" (learned "{learned}")</string>
+    <string name="configured_keep">Configured; leave blank to keep</string>
+    <string name="optional_pkce">Optional for PKCE sign-in</string>
+    <string name="filled_after_signin">Filled automatically after sign-in</string>
+    <string name="from_google_ai_studio">From Google AI Studio</string>
+    <string name="or_google_oauth">Or sign in with a Google OAuth client:</string>
+    <string name="google_oauth_client_id">Google OAuth Client ID</string>
+    <string name="google_oauth_client_secret">Google OAuth Client Secret</string>
+    <string name="sign_in_google">Sign in with Google</string>
+    <string name="model_label">Model</string>
+    <string name="backdrop_choose_home">Choose what appears behind the clock on the home screen.</string>
+</resources>

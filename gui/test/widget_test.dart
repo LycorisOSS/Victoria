@@ -223,7 +223,7 @@ void main() {
   testWidgets(
       'SpotifyCarThingActivity renders Car Thing UI tabs and player controls',
       (WidgetTester tester) async {
-    final daemonService = DaemonService();
+    final daemonService = DaemonService(initialLanguage: 'en-US');
     daemonService.currentMedia = const MediaState(
       isConfigured: true,
       isPlaying: true,
@@ -259,7 +259,7 @@ void main() {
 
   testWidgets('Spotify shows a configure prompt when unconfigured',
       (WidgetTester tester) async {
-    final daemonService = DaemonService();
+    final daemonService = DaemonService(initialLanguage: 'en-US');
     daemonService.connection.value = true;
 
     await tester.pumpWidget(
@@ -579,6 +579,8 @@ void main() {
 }
 
 class _TestDaemonService extends DaemonService {
+  _TestDaemonService() : super(initialLanguage: 'en-US');
+
   final responses = StreamController<Map<String, dynamic>>.broadcast();
 
   @override

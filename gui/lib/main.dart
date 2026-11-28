@@ -8,13 +8,15 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
 
+import 'services/app_strings.dart';
 import 'services/daemon_client.dart';
 import 'services/daemon_config.dart';
 import 'theme.dart';
 import 'widgets/assistant_screen.dart';
 
-void main(List<String> args) {
+Future<void> main(List<String> args) async {
   WidgetsFlutterBinding.ensureInitialized();
+  await AppStrings.preload();
 
   // Bound decoded image cache to 40 MB to prevent heap pressure on embedded systems
   PaintingBinding.instance.imageCache.maximumSizeBytes = 40 * 1024 * 1024;

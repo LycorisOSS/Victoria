@@ -9,6 +9,7 @@ import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
 
 import '../models/assistant_state.dart';
+import '../services/app_strings.dart';
 import '../services/daemon_client.dart';
 import '../services/lyrics_service.dart';
 import '../services/spotify_api.dart';
@@ -861,7 +862,7 @@ class _SpotifyCarThingActivityState extends State<SpotifyCarThingActivity> {
                         foregroundColor: Colors.black,
                       ),
                       icon: const Icon(Icons.settings_outlined, size: 18),
-                      label: const Text('Configure'),
+                      label: Text(_s('spotify_configure', 'Configure')),
                     ),
                   ],
                 ),
@@ -882,6 +883,14 @@ class _SpotifyCarThingActivityState extends State<SpotifyCarThingActivity> {
           ],
         );
       },
+    );
+  }
+
+  String _s(String key, String fallback) {
+    return AppStrings.get(
+      widget.daemonService.language,
+      key,
+      fallback: fallback,
     );
   }
 
@@ -924,7 +933,8 @@ class _SpotifyCarThingActivityState extends State<SpotifyCarThingActivity> {
                 Padding(
                   padding: const EdgeInsets.symmetric(vertical: 16),
                   child: Text(
-                    'No active Spotify Connect devices found.',
+                    _s('spotify_no_devices',
+                        'No active Spotify Connect devices found.'),
                     style: theme.textTheme.bodyMedium?.copyWith(
                       color: scheme.onSurfaceVariant,
                     ),
@@ -1017,13 +1027,13 @@ class _SpotifyCarThingActivityState extends State<SpotifyCarThingActivity> {
           _buildRailButton(
             index: 0,
             icon: Icons.home_rounded,
-            tooltip: 'Home',
+            tooltip: _s('spotify_home', 'Home'),
           ),
           const SizedBox(height: 18),
           _buildRailButton(
             index: 1,
             icon: Icons.search_rounded,
-            tooltip: 'Search',
+            tooltip: _s('spotify_search', 'Search'),
             onTap: () {
               setState(() {
                 _currentTab = 1;
@@ -1035,7 +1045,7 @@ class _SpotifyCarThingActivityState extends State<SpotifyCarThingActivity> {
           _buildRailButton(
             index: 2,
             icon: Icons.library_music_rounded,
-            tooltip: 'Your Library',
+            tooltip: _s('spotify_library', 'Your Library'),
           ),
           const Spacer(),
           IconButton(
@@ -1046,12 +1056,15 @@ class _SpotifyCarThingActivityState extends State<SpotifyCarThingActivity> {
                   : const Color(0xFF6B7280),
             ),
             iconSize: 34,
-            tooltip: 'Now Playing',
+            tooltip: _s('spotify_now_playing', 'Now Playing'),
             onPressed: () {
               if (!_hasActiveTrack) {
                 ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(
-                    content: Text('Play a song first to open Now Playing.'),
+                  SnackBar(
+                    content: Text(
+                      _s('spotify_play_first',
+                          'Play a song first to open Now Playing.'),
+                    ),
                   ),
                 );
                 return;
@@ -1141,7 +1154,10 @@ class _SpotifyCarThingActivityState extends State<SpotifyCarThingActivity> {
             ),
             const SizedBox(height: 12),
             Text(
-              token.isEmpty ? 'Spotify session unavailable' : 'No playlists',
+              token.isEmpty
+                  ? _s('spotify_session_unavailable',
+                      'Spotify session unavailable')
+                  : _s('spotify_no_playlists', 'No playlists'),
               style: theme.textTheme.titleMedium?.copyWith(
                 fontWeight: FontWeight.w600,
               ),
@@ -1252,7 +1268,7 @@ class _SpotifyCarThingActivityState extends State<SpotifyCarThingActivity> {
               padding: const EdgeInsets.fromLTRB(40, 44, 40, 32),
               children: [
                 Text(
-                  'Made for You',
+                  _s('spotify_made_for_you', 'Made for You'),
                   style: TextStyle(
                     color: Colors.white.withValues(alpha: 0.82),
                     fontSize: 15,
@@ -1282,14 +1298,26 @@ class _SpotifyCarThingActivityState extends State<SpotifyCarThingActivity> {
                   ),
                 ),
                 const SizedBox(height: 24),
-                _buildTvGridSection('Your Playlists', playlists, cols),
+                _buildTvGridSection(
+                  _s('spotify_your_playlists', 'Your Playlists'),
+                  playlists,
+                  cols,
+                ),
                 if (_recentItems.isNotEmpty) ...[
                   const SizedBox(height: 28),
-                  _buildTvGridSection('Recently Played', _recentItems, cols),
+                  _buildTvGridSection(
+                    _s('spotify_recently_played', 'Recently Played'),
+                    _recentItems,
+                    cols,
+                  ),
                 ],
                 if (_trendingItems.isNotEmpty) ...[
                   const SizedBox(height: 28),
-                  _buildTvGridSection('Trending & Mixes', _trendingItems, cols),
+                  _buildTvGridSection(
+                    _s('spotify_trending', 'Trending & Mixes'),
+                    _trendingItems,
+                    cols,
+                  ),
                 ],
               ],
             ),
@@ -1470,7 +1498,8 @@ class _SpotifyCarThingActivityState extends State<SpotifyCarThingActivity> {
                     cursorColor: Colors.white,
                     decoration: InputDecoration(
                       border: InputBorder.none,
-                      hintText: 'Search songs, albums, playlists...',
+                      hintText: _s('spotify_search_hint',
+                          'Search songs, albums, playlists...'),
                       hintStyle: TextStyle(
                         color: Colors.white.withValues(alpha: 0.45),
                         fontSize: 16,
@@ -1986,7 +2015,7 @@ class _SpotifyCarThingActivityState extends State<SpotifyCarThingActivity> {
       if (_isLoadingTracks) {
         return Center(
           child: Text(
-            'Loading tracks...',
+            _s('spotify_loading_tracks', 'Loading tracks...'),
             style: TextStyle(
               color: Colors.white.withValues(alpha: 0.72),
               fontSize: 16,
@@ -2547,7 +2576,7 @@ class _SpotifyCarThingActivityState extends State<SpotifyCarThingActivity> {
                 ),
               ),
               icon: const Icon(Icons.queue_music_rounded, size: 20),
-              tooltip: 'Queue',
+              tooltip: _s('spotify_queue', 'Queue'),
               onPressed: () => setState(() => _showLyrics = false),
             ),
             const SizedBox(width: 4),
@@ -2562,7 +2591,7 @@ class _SpotifyCarThingActivityState extends State<SpotifyCarThingActivity> {
                 ),
               ),
               icon: const Icon(Icons.lyrics_rounded, size: 20),
-              tooltip: 'Lyrics',
+              tooltip: _s('spotify_lyrics', 'Lyrics'),
               onPressed: () {
                 setState(() => _showLyrics = true);
                 _loadLyricsForCurrentTrack();
@@ -2737,8 +2766,8 @@ class _SpotifyCarThingActivityState extends State<SpotifyCarThingActivity> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const Text(
-          'Now Playing',
+        Text(
+          _s('spotify_now_playing', 'Now Playing'),
           style: TextStyle(
             color: Colors.white,
             fontSize: 15,
@@ -2803,8 +2832,8 @@ class _SpotifyCarThingActivityState extends State<SpotifyCarThingActivity> {
           ),
         ),
         const SizedBox(height: 22),
-        const Text(
-          'Playing Next',
+        Text(
+          _s('spotify_playing_next', 'Playing Next'),
           style: TextStyle(
             color: Colors.white,
             fontSize: 17,
@@ -2921,9 +2950,9 @@ class _SpotifyCarThingActivityState extends State<SpotifyCarThingActivity> {
 
   Widget _buildLyricsPanel(ThemeData theme, String token) {
     if (_isLoadingLyrics) {
-      return const Center(
+      return Center(
         child: Text(
-          'Loading lyrics...',
+          _s('spotify_loading_lyrics', 'Loading lyrics...'),
           style: TextStyle(
             fontFamily: 'GoogleSansFlex',
             color: Colors.white70,

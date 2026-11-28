@@ -8,6 +8,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 
 import '../models/assistant_state.dart';
+import '../services/app_strings.dart';
 import '../services/daemon_client.dart';
 import 'spotify_car_thing.dart';
 
@@ -321,7 +322,15 @@ class _SmartHomeGridWidgetState extends State<SmartHomeGridWidget> {
                 itemBuilder: (context, index) {
                   final room = index == 0 ? 'all' : rooms[index - 1];
                   return ChoiceChip(
-                    label: Text(room == 'all' ? 'All' : _roomLabel(room)),
+                    label: Text(
+                      room == 'all'
+                          ? AppStrings.get(
+                              widget.daemonService.language,
+                              'room_all',
+                              fallback: 'All',
+                            )
+                          : _roomLabel(room),
+                    ),
                     selected: _selectedRoom == room,
                     onSelected: (_) =>
                         setState(() => _selectedRoom = room),
@@ -394,14 +403,34 @@ class _SmartHomeGridWidgetState extends State<SmartHomeGridWidget> {
           ),
           const SizedBox(height: 12),
           Text(
-            filtered ? 'No devices in this room' : 'No devices',
+            filtered
+                ? AppStrings.get(
+                    widget.daemonService.language,
+                    'no_devices_room',
+                    fallback: 'No devices in this room',
+                  )
+                : AppStrings.get(
+                    widget.daemonService.language,
+                    'no_devices',
+                    fallback: 'No devices',
+                  ),
             style: theme.textTheme.titleMedium?.copyWith(
               color: scheme.onSurfaceVariant,
             ),
           ),
           const SizedBox(height: 4),
           Text(
-            filtered ? 'Pick another room or All.' : 'Connect a provider in Setup.',
+            filtered
+                ? AppStrings.get(
+                    widget.daemonService.language,
+                    'pick_other_room',
+                    fallback: 'Pick another room or All.',
+                  )
+                : AppStrings.get(
+                    widget.daemonService.language,
+                    'connect_provider_setup',
+                    fallback: 'Connect a provider in Setup.',
+                  ),
             style: theme.textTheme.bodySmall?.copyWith(
               color: scheme.onSurfaceVariant.withValues(alpha: 0.7),
             ),
