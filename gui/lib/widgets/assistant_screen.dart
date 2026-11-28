@@ -1121,36 +1121,14 @@ class _MetroAppLaunchWrapperState extends State<_MetroAppLaunchWrapper> {
                 duration: const Duration(milliseconds: 220),
                 curve: Curves.easeOutCubic,
                 child: Container(
-                  color: widget.accentColor,
+                  color: Colors.black,
                   child: Center(
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Container(
-                          width: 96,
-                          height: 96,
-                          decoration: BoxDecoration(
-                            color: Colors.black.withValues(alpha: 0.16),
-                            borderRadius: BorderRadius.circular(24),
-                          ),
-                          child: Icon(
-                            widget.icon,
-                            color: Colors.white,
-                            size: 54,
-                          ),
-                        ),
-                        const SizedBox(height: 18),
-                        Text(
-                          widget.label,
-                          style: const TextStyle(
-                            color: Colors.white,
-                            fontSize: 28,
-                            fontWeight: FontWeight.w700,
-                            letterSpacing: 0.5,
-                            decoration: TextDecoration.none,
-                          ),
-                        ),
-                      ],
+                    child: SizedBox(
+                      width: 112,
+                      height: 112,
+                      child: CustomPaint(
+                        painter: _SpotifyLogoPainter(),
+                      ),
                     ),
                   ),
                 ),
@@ -1160,4 +1138,53 @@ class _MetroAppLaunchWrapperState extends State<_MetroAppLaunchWrapper> {
       ],
     );
   }
+}
+
+class _SpotifyLogoPainter extends CustomPainter {
+  @override
+  void paint(Canvas canvas, Size size) {
+    canvas.save();
+    canvas.scale(size.width / 512.0, size.height / 512.0);
+
+    canvas.drawCircle(
+      const Offset(256, 256),
+      192,
+      Paint()..color = const Color(0xFF1ED760),
+    );
+
+    void drawWave(Path path, double strokeWidth) {
+      canvas.drawPath(
+        path,
+        Paint()
+          ..color = Colors.white
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = strokeWidth
+          ..strokeCap = StrokeCap.round,
+      );
+    }
+
+    drawWave(
+      Path()
+        ..moveTo(141, 195)
+        ..relativeCubicTo(75, -20, 164, -15, 238, 24),
+      36,
+    );
+    drawWave(
+      Path()
+        ..moveTo(152, 257)
+        ..relativeCubicTo(61, -17, 144, -13, 203, 24),
+      31,
+    );
+    drawWave(
+      Path()
+        ..moveTo(156, 315)
+        ..relativeCubicTo(54, -12, 116, -17, 178, 20),
+      24,
+    );
+
+    canvas.restore();
+  }
+
+  @override
+  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
 }
