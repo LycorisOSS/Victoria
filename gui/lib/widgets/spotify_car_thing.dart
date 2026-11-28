@@ -4,6 +4,7 @@
 //
 
 import 'dart:async';
+import 'dart:math' as math;
 import 'package:flutter/material.dart';
 
 import '../models/assistant_state.dart';
@@ -1939,60 +1940,46 @@ class _SpotifyCarThingActivityState extends State<SpotifyCarThingActivity> {
             return Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                SliderTheme(
-                  data: theme.sliderTheme.copyWith(
-                    trackHeight: 4,
-                    activeTrackColor: Colors.white,
-                    inactiveTrackColor: Colors.white.withValues(alpha: 0.24),
-                    thumbColor: Colors.white,
-                    overlayColor: Colors.white.withValues(alpha: 0.14),
-                    thumbShape: const RoundSliderThumbShape(
-                      enabledThumbRadius: 5,
-                    ),
-                    overlayShape: const RoundSliderOverlayShape(
-                      overlayRadius: 12,
-                    ),
-                  ),
-                  child: Slider(
-                    value: progress.clamp(0.0, 1.0),
-                    onChanged: token.isEmpty
-                        ? null
-                        : (v) {
-                            _progress.value = v;
-                          },
-                    onChangeEnd: token.isEmpty
-                        ? null
-                        : (v) async {
-                            final posMs = (v * durationMs).round();
-                            final ok = await _api.seek(
-                              token,
-                              posMs,
-                              deviceId: _media.deviceId,
-                            );
-                            if (ok && mounted) {
-                              widget.daemonService.requestMediaStatus();
-                            }
-                          },
-                  ),
+                _SquigglySeekBar(
+                  value: progress.clamp(0.0, 1.0),
+                  isPlaying: _media.isPlaying,
+                  onChanged: token.isEmpty
+                      ? null
+                      : (v) {
+                          _progress.value = v;
+                        },
+                  onChangeEnd: token.isEmpty
+                      ? null
+                      : (v) async {
+                          final posMs = (v * durationMs).round();
+                          final ok = await _api.seek(
+                            token,
+                            posMs,
+                            deviceId: _media.deviceId,
+                          );
+                          if (ok && mounted) {
+                            widget.daemonService.requestMediaStatus();
+                          }
+                        },
                 ),
                 Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 10),
+                  padding: const EdgeInsets.symmetric(horizontal: 6),
                   child: Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
                       Text(
                         _formatDuration(currentMs),
                         style: TextStyle(
-                          color: Colors.white.withValues(alpha: 0.78),
-                          fontSize: 11,
+                          color: Colors.white.withValues(alpha: 0.82),
+                          fontSize: 13,
                           fontWeight: FontWeight.w500,
                         ),
                       ),
                       Text(
                         '-${_formatDuration(remainingMs)}',
                         style: TextStyle(
-                          color: Colors.white.withValues(alpha: 0.78),
-                          fontSize: 11,
+                          color: Colors.white.withValues(alpha: 0.82),
+                          fontSize: 13,
                           fontWeight: FontWeight.w500,
                         ),
                       ),
@@ -2008,40 +1995,45 @@ class _SpotifyCarThingActivityState extends State<SpotifyCarThingActivity> {
 
     Widget buildTransportRow() {
       final tonalStyle = IconButton.styleFrom(
-        minimumSize: const Size(40, 40),
-        backgroundColor: Colors.white.withValues(alpha: 0.14),
+        minimumSize: const Size(52, 52),
+        backgroundColor: Colors.white.withValues(alpha: 0.16),
         foregroundColor: Colors.white,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(16),
+        ),
       );
       return Row(
-        mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+        mainAxisAlignment: MainAxisAlignment.center,
         children: [
           IconButton.filledTonal(
             style: tonalStyle,
             icon: const Icon(Icons.skip_previous_rounded),
-            iconSize: 24,
+            iconSize: 28,
             tooltip: 'Previous',
             onPressed: handlePrev,
           ),
+          const SizedBox(width: 12),
           IconButton.filled(
             style: IconButton.styleFrom(
-              minimumSize: const Size(52, 52),
+              minimumSize: const Size(84, 56),
               backgroundColor: Colors.white,
               foregroundColor: Colors.black,
               shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(18),
+                borderRadius: BorderRadius.circular(_media.isPlaying ? 18 : 28),
               ),
             ),
             icon: Icon(
               _media.isPlaying ? Icons.pause_rounded : Icons.play_arrow_rounded,
             ),
-            iconSize: 28,
+            iconSize: 34,
             tooltip: _media.isPlaying ? 'Pause' : 'Play',
             onPressed: handlePlayPause,
           ),
+          const SizedBox(width: 12),
           IconButton.filledTonal(
             style: tonalStyle,
             icon: const Icon(Icons.skip_next_rounded),
-            iconSize: 24,
+            iconSize: 28,
             tooltip: 'Next',
             onPressed: handleNext,
           ),
@@ -2055,8 +2047,7 @@ class _SpotifyCarThingActivityState extends State<SpotifyCarThingActivity> {
           IconButton(
             icon: const Icon(Icons.volume_down_rounded),
             color: Colors.white70,
-            iconSize: 20,
-            visualDensity: VisualDensity.compact,
+            iconSize: 24,
             onPressed: token.isEmpty
                 ? null
                 : () => _applySpotifyVolume(
@@ -2067,15 +2058,15 @@ class _SpotifyCarThingActivityState extends State<SpotifyCarThingActivity> {
           Expanded(
             child: SliderTheme(
               data: theme.sliderTheme.copyWith(
-                trackHeight: 3,
+                trackHeight: 5,
                 activeTrackColor: Colors.white,
                 inactiveTrackColor: Colors.white.withValues(alpha: 0.24),
                 thumbColor: Colors.white,
                 thumbShape: const RoundSliderThumbShape(
-                  enabledThumbRadius: 5,
+                  enabledThumbRadius: 6,
                 ),
                 overlayShape: const RoundSliderOverlayShape(
-                  overlayRadius: 11,
+                  overlayRadius: 13,
                 ),
               ),
               child: Slider(
@@ -2103,8 +2094,7 @@ class _SpotifyCarThingActivityState extends State<SpotifyCarThingActivity> {
           IconButton(
             icon: const Icon(Icons.volume_up_rounded),
             color: Colors.white70,
-            iconSize: 20,
-            visualDensity: VisualDensity.compact,
+            iconSize: 24,
             onPressed: token.isEmpty
                 ? null
                 : () => _applySpotifyVolume(
@@ -2120,17 +2110,17 @@ class _SpotifyCarThingActivityState extends State<SpotifyCarThingActivity> {
       return Material(
         color: cardColor,
         elevation: 8,
-        borderRadius: BorderRadius.circular(20),
+        borderRadius: BorderRadius.circular(24),
         clipBehavior: Clip.antiAlias,
         child: Container(
           width: width,
           decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(20),
+            borderRadius: BorderRadius.circular(24),
             border: Border.all(
               color: Colors.white.withValues(alpha: 0.14),
             ),
           ),
-          padding: const EdgeInsets.fromLTRB(16, 12, 12, 12),
+          padding: const EdgeInsets.fromLTRB(18, 14, 14, 14),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -2153,7 +2143,7 @@ class _SpotifyCarThingActivityState extends State<SpotifyCarThingActivity> {
                             overflow: TextOverflow.ellipsis,
                             style: const TextStyle(
                               color: Colors.white,
-                              fontSize: 16,
+                              fontSize: 18,
                               fontWeight: FontWeight.w700,
                             ),
                           ),
@@ -2163,8 +2153,8 @@ class _SpotifyCarThingActivityState extends State<SpotifyCarThingActivity> {
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: TextStyle(
-                              color: Colors.white.withValues(alpha: 0.78),
-                              fontSize: 13,
+                              color: Colors.white.withValues(alpha: 0.8),
+                              fontSize: 14,
                               fontWeight: FontWeight.w500,
                             ),
                           ),
@@ -2354,9 +2344,8 @@ class _SpotifyCarThingActivityState extends State<SpotifyCarThingActivity> {
               );
             }
 
-            final artWidth = (constraints.maxWidth * 0.45).clamp(260.0, 560.0);
-            final cardWidth = (artWidth - 48).clamp(300.0, 460.0);
-            final cardLeft = ((artWidth - cardWidth) / 2).clamp(16.0, 48.0);
+            final artWidth = (constraints.maxWidth * 0.52).clamp(320.0, 680.0);
+            final cardWidth = (artWidth - 64).clamp(320.0, 440.0);
 
             return Stack(
               children: [
@@ -2415,7 +2404,7 @@ class _SpotifyCarThingActivityState extends State<SpotifyCarThingActivity> {
                   ),
                 ),
                 Positioned.fill(
-                  left: artWidth * 0.88,
+                  left: artWidth * 0.86,
                   child: Padding(
                     padding: const EdgeInsets.fromLTRB(24, 36, 40, 84),
                     child: _showLyrics
@@ -2424,12 +2413,12 @@ class _SpotifyCarThingActivityState extends State<SpotifyCarThingActivity> {
                   ),
                 ),
                 Positioned(
-                  left: 20,
-                  top: 18,
+                  left: 24,
+                  top: 20,
                   child: buildTopPill(),
                 ),
                 Positioned(
-                  left: cardLeft,
+                  left: 24,
                   bottom: 20,
                   child: buildFloatingPlaybackCard(width: cardWidth),
                 ),
@@ -2484,21 +2473,21 @@ class _SpotifyCarThingActivityState extends State<SpotifyCarThingActivity> {
           child: Row(
             children: [
               ClipRRect(
-                borderRadius: BorderRadius.circular(4),
+                borderRadius: BorderRadius.circular(8),
                 child: SizedBox(
-                  width: 40,
-                  height: 40,
+                  width: 56,
+                  height: 56,
                   child: _media.albumArtUrl != null
                       ? Image.network(
                           _media.albumArtUrl!,
                           fit: BoxFit.cover,
-                          cacheWidth: 120,
+                          cacheWidth: 160,
                           errorBuilder: (_, __, ___) => _buildFallbackArt(),
                         )
                       : _buildFallbackArt(),
                 ),
               ),
-              const SizedBox(width: 12),
+              const SizedBox(width: 14),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -2509,10 +2498,11 @@ class _SpotifyCarThingActivityState extends State<SpotifyCarThingActivity> {
                       overflow: TextOverflow.ellipsis,
                       style: const TextStyle(
                         color: Colors.white,
-                        fontSize: 14,
-                        fontWeight: FontWeight.w600,
+                        fontSize: 18,
+                        fontWeight: FontWeight.w700,
                       ),
                     ),
+                    const SizedBox(height: 2),
                     Text(
                       _media.album.isNotEmpty
                           ? '${_media.artist} — ${_media.album}'
@@ -2520,8 +2510,8 @@ class _SpotifyCarThingActivityState extends State<SpotifyCarThingActivity> {
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(
-                        color: Colors.white.withValues(alpha: 0.68),
-                        fontSize: 12,
+                        color: Colors.white.withValues(alpha: 0.72),
+                        fontSize: 14,
                       ),
                     ),
                   ],
@@ -2530,12 +2520,12 @@ class _SpotifyCarThingActivityState extends State<SpotifyCarThingActivity> {
             ],
           ),
         ),
-        const SizedBox(height: 20),
+        const SizedBox(height: 22),
         const Text(
           'Playing Next',
           style: TextStyle(
             color: Colors.white,
-            fontSize: 15,
+            fontSize: 17,
             fontWeight: FontWeight.w700,
           ),
         ),
@@ -2546,20 +2536,20 @@ class _SpotifyCarThingActivityState extends State<SpotifyCarThingActivity> {
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
             style: TextStyle(
-              color: Colors.white.withValues(alpha: 0.62),
-              fontSize: 12,
+              color: Colors.white.withValues(alpha: 0.66),
+              fontSize: 14,
             ),
           ),
         ],
-        const SizedBox(height: 10),
+        const SizedBox(height: 12),
         Expanded(
           child: nextTracks.isEmpty
               ? Center(
                   child: Text(
                     'Select a playlist or switch to Lyrics',
                     style: TextStyle(
-                      color: Colors.white.withValues(alpha: 0.55),
-                      fontSize: 14,
+                      color: Colors.white.withValues(alpha: 0.58),
+                      fontSize: 16,
                     ),
                   ),
                 )
@@ -2568,43 +2558,43 @@ class _SpotifyCarThingActivityState extends State<SpotifyCarThingActivity> {
                   itemBuilder: (context, idx) {
                     final track = nextTracks[idx];
                     return InkWell(
-                      borderRadius: BorderRadius.circular(8),
+                      borderRadius: BorderRadius.circular(10),
                       onTap: () => _playTrack(track),
                       child: Padding(
                         padding: const EdgeInsets.symmetric(
-                          vertical: 7,
-                          horizontal: 6,
+                          vertical: 10,
+                          horizontal: 8,
                         ),
                         child: Row(
                           children: [
                             SizedBox(
-                              width: 24,
+                              width: 28,
                               child: Text(
                                 '${idx + 1}',
                                 style: TextStyle(
-                                  color: Colors.white.withValues(alpha: 0.45),
-                                  fontSize: 12,
+                                  color: Colors.white.withValues(alpha: 0.5),
+                                  fontSize: 14,
                                   fontWeight: FontWeight.w600,
                                 ),
                               ),
                             ),
                             ClipRRect(
-                              borderRadius: BorderRadius.circular(4),
+                              borderRadius: BorderRadius.circular(8),
                               child: SizedBox(
-                                width: 38,
-                                height: 38,
+                                width: 52,
+                                height: 52,
                                 child: track.albumArtUrl != null
                                     ? Image.network(
                                         track.albumArtUrl!,
                                         fit: BoxFit.cover,
-                                        cacheWidth: 120,
+                                        cacheWidth: 160,
                                         errorBuilder: (_, __, ___) =>
                                             _buildFallbackArt(),
                                       )
                                     : _buildFallbackArt(),
                               ),
                             ),
-                            const SizedBox(width: 12),
+                            const SizedBox(width: 14),
                             Expanded(
                               child: Column(
                                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -2615,18 +2605,19 @@ class _SpotifyCarThingActivityState extends State<SpotifyCarThingActivity> {
                                     overflow: TextOverflow.ellipsis,
                                     style: const TextStyle(
                                       color: Colors.white,
-                                      fontSize: 14,
+                                      fontSize: 17,
                                       fontWeight: FontWeight.w600,
                                     ),
                                   ),
+                                  const SizedBox(height: 2),
                                   Text(
                                     track.artist,
                                     maxLines: 1,
                                     overflow: TextOverflow.ellipsis,
                                     style: TextStyle(
                                       color:
-                                          Colors.white.withValues(alpha: 0.62),
-                                      fontSize: 12,
+                                          Colors.white.withValues(alpha: 0.68),
+                                      fontSize: 14,
                                     ),
                                   ),
                                 ],
@@ -2763,5 +2754,199 @@ class _SpotifyCarThingActivityState extends State<SpotifyCarThingActivity> {
         ),
       ),
     );
+  }
+}
+
+class _SquigglySeekBar extends StatefulWidget {
+  final double value;
+  final bool isPlaying;
+  final ValueChanged<double>? onChanged;
+  final ValueChanged<double>? onChangeEnd;
+
+  const _SquigglySeekBar({
+    required this.value,
+    required this.isPlaying,
+    this.onChanged,
+    this.onChangeEnd,
+  });
+
+  @override
+  State<_SquigglySeekBar> createState() => _SquigglySeekBarState();
+}
+
+class _SquigglySeekBarState extends State<_SquigglySeekBar>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _phaseController;
+  double? _dragValue;
+
+  @override
+  void initState() {
+    super.initState();
+    _phaseController = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 1400),
+    );
+    if (widget.isPlaying) {
+      _phaseController.repeat();
+    }
+  }
+
+  @override
+  void didUpdateWidget(_SquigglySeekBar oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.isPlaying != oldWidget.isPlaying) {
+      if (widget.isPlaying) {
+        _phaseController.repeat();
+      } else {
+        _phaseController.stop();
+      }
+    }
+  }
+
+  @override
+  void dispose() {
+    _phaseController.dispose();
+    super.dispose();
+  }
+
+  double _fractionForLocalDx(double dx, double width) {
+    const pad = 8.0;
+    final usable = (width - pad * 2).clamp(1.0, double.infinity);
+    return ((dx - pad) / usable).clamp(0.0, 1.0);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final enabled = widget.onChanged != null;
+    final shown = (_dragValue ?? widget.value).clamp(0.0, 1.0);
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final width = constraints.maxWidth;
+        return GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTapDown: !enabled
+              ? null
+              : (details) {
+                  final v = _fractionForLocalDx(details.localPosition.dx, width);
+                  widget.onChanged?.call(v);
+                  widget.onChangeEnd?.call(v);
+                },
+          onHorizontalDragStart: !enabled
+              ? null
+              : (details) {
+                  final v = _fractionForLocalDx(details.localPosition.dx, width);
+                  setState(() => _dragValue = v);
+                  widget.onChanged?.call(v);
+                },
+          onHorizontalDragUpdate: !enabled
+              ? null
+              : (details) {
+                  final v = _fractionForLocalDx(details.localPosition.dx, width);
+                  setState(() => _dragValue = v);
+                  widget.onChanged?.call(v);
+                },
+          onHorizontalDragEnd: !enabled
+              ? null
+              : (_) {
+                  final v = _dragValue ?? shown;
+                  setState(() => _dragValue = null);
+                  widget.onChangeEnd?.call(v);
+                },
+          child: SizedBox(
+            height: 28,
+            child: AnimatedBuilder(
+              animation: _phaseController,
+              builder: (context, _) {
+                return CustomPaint(
+                  size: Size(width, 28),
+                  painter: _SquigglySeekBarPainter(
+                    value: shown,
+                    phase: _phaseController.value * 2 * math.pi,
+                    amplitude: widget.isPlaying ? 3.2 : 0.0,
+                  ),
+                );
+              },
+            ),
+          ),
+        );
+      },
+    );
+  }
+}
+
+class _SquigglySeekBarPainter extends CustomPainter {
+  final double value;
+  final double phase;
+  final double amplitude;
+
+  _SquigglySeekBarPainter({
+    required this.value,
+    required this.phase,
+    required this.amplitude,
+  });
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    const pad = 8.0;
+    final startX = pad;
+    final endX = size.width - pad;
+    final trackWidth = (endX - startX).clamp(1.0, double.infinity);
+    final thumbX = startX + trackWidth * value;
+    final centerY = size.height / 2;
+
+    final inactivePaint = Paint()
+      ..color = Colors.white.withValues(alpha: 0.28)
+      ..strokeWidth = 3.5
+      ..strokeCap = StrokeCap.round
+      ..style = PaintingStyle.stroke;
+
+    if (thumbX < endX - 6) {
+      canvas.drawLine(
+        Offset(thumbX + 6, centerY),
+        Offset(endX, centerY),
+        inactivePaint,
+      );
+    }
+
+    final activePaint = Paint()
+      ..color = Colors.white
+      ..strokeWidth = 3.5
+      ..strokeCap = StrokeCap.round
+      ..style = PaintingStyle.stroke;
+
+    if (thumbX > startX + 2) {
+      final path = Path();
+      final activeEnd = (thumbX - 5).clamp(startX, endX);
+      const wavelength = 24.0;
+      for (double x = startX; x <= activeEnd; x += 2.0) {
+        final y = centerY +
+            amplitude *
+                math.sin(((x - startX) / wavelength) * 2 * math.pi - phase);
+        if (x == startX) {
+          path.moveTo(x, y);
+        } else {
+          path.lineTo(x, y);
+        }
+      }
+      canvas.drawPath(path, activePaint);
+    }
+
+    final thumbPaint = Paint()
+      ..color = Colors.white
+      ..style = PaintingStyle.fill;
+    canvas.drawRRect(
+      RRect.fromRectAndRadius(
+        Rect.fromCenter(center: Offset(thumbX, centerY), width: 5, height: 18),
+        const Radius.circular(3),
+      ),
+      thumbPaint,
+    );
+  }
+
+  @override
+  bool shouldRepaint(_SquigglySeekBarPainter oldDelegate) {
+    return oldDelegate.value != value ||
+        oldDelegate.phase != phase ||
+        oldDelegate.amplitude != amplitude;
   }
 }
