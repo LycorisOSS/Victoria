@@ -943,29 +943,28 @@ class _SpotifyCarThingActivityState extends State<SpotifyCarThingActivity> {
   }
 
   Widget _buildHomePlaylistsCarousel(List<_CarThingPlaylist> playlists) {
-    return ListView.builder(
-      padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
-      scrollDirection: Axis.horizontal,
-      physics: const BouncingScrollPhysics(),
+    return GridView.builder(
+      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+      gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
+        maxCrossAxisExtent: 190,
+        mainAxisSpacing: 16,
+        crossAxisSpacing: 16,
+        childAspectRatio: 0.76,
+      ),
       itemCount: playlists.length,
       itemBuilder: (context, index) {
         final playlist = playlists[index];
-        final isLast = index == playlists.length - 1;
 
         return GestureDetector(
           onTap: () => _loadPlaylistTracks(playlist),
-          child: Container(
-            width: 176,
-            margin: EdgeInsets.only(right: isLast ? 80 : 32),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                ClipRRect(
-                  borderRadius: BorderRadius.circular(8),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(12),
                   child: Container(
-                    width: 176,
-                    height: 176,
+                    width: double.infinity,
                     color: const Color(0xFF1F2937),
                     child: playlist.isLikedSongs
                         ? Container(
@@ -980,7 +979,7 @@ class _SpotifyCarThingActivityState extends State<SpotifyCarThingActivity> {
                               child: Icon(
                                 Icons.favorite,
                                 color: Colors.white,
-                                size: 64,
+                                size: 48,
                               ),
                             ),
                           )
@@ -996,31 +995,30 @@ class _SpotifyCarThingActivityState extends State<SpotifyCarThingActivity> {
                             : _buildFallbackArt()),
                   ),
                 ),
-                const SizedBox(height: 12),
-                Text(
-                  playlist.name,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                    color: Colors.white,
-                    fontSize: 20,
-                    fontWeight: FontWeight.w600,
-                    letterSpacing: 0.2,
-                  ),
+              ),
+              const SizedBox(height: 8),
+              Text(
+                playlist.name,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(
+                  color: Colors.white,
+                  fontSize: 16,
+                  fontWeight: FontWeight.w600,
                 ),
-                const SizedBox(height: 2),
-                Text(
-                  playlist.owner,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                    color: Color(0xFF6B7280),
-                    fontSize: 16,
-                    fontWeight: FontWeight.w500,
-                  ),
+              ),
+              const SizedBox(height: 2),
+              Text(
+                playlist.owner,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(
+                  color: Color(0xFF6B7280),
+                  fontSize: 13,
+                  fontWeight: FontWeight.w500,
                 ),
-              ],
-            ),
+              ),
+            ],
           ),
         );
       },
