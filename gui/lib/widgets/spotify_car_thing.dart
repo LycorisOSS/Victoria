@@ -1486,39 +1486,47 @@ class _SpotifyCarThingActivityState extends State<SpotifyCarThingActivity> {
 
   Widget _buildPlaylistScreen(_CarThingPlaylist playlist) {
     final isFollowing = _followedPlaylistIds.contains(playlist.id);
-    final topColor = Color.lerp(_playlistAccentColor, Colors.black, 0.72)!;
-    final bottomColor = Color.lerp(_playlistAccentColor, Colors.black, 0.56)!;
+    final topColor = Color.lerp(_playlistAccentColor, Colors.black, 0.82)!;
+    final bottomColor = Color.lerp(_playlistAccentColor, Colors.black, 0.60)!;
 
     Widget buildCover(double size) {
-      return ClipRRect(
-        borderRadius: BorderRadius.circular(8),
-        child: Container(
-          width: size,
-          height: size,
+      return Container(
+        width: size,
+        height: size,
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(4),
           color: const Color(0xFF1F2937),
-          child: playlist.isLikedSongs
-              ? Container(
-                  decoration: const BoxDecoration(
-                    gradient: LinearGradient(
-                      colors: [Color(0xFF450AF5), Color(0xFF8E8EE5)],
-                      begin: Alignment.topLeft,
-                      end: Alignment.bottomRight,
-                    ),
-                  ),
-                  child: const Center(
-                    child: Icon(Icons.favorite, color: Colors.white, size: 64),
-                  ),
-                )
-              : (playlist.imageUrl != null
-                  ? Image.network(
-                      playlist.imageUrl!,
-                      fit: BoxFit.cover,
-                      cacheWidth: 400,
-                      filterQuality: FilterQuality.low,
-                      errorBuilder: (_, __, ___) => _buildFallbackArt(),
-                    )
-                  : _buildFallbackArt()),
+          boxShadow: [
+            BoxShadow(
+              color: Colors.black.withValues(alpha: 0.48),
+              blurRadius: 28,
+              offset: const Offset(0, 14),
+            ),
+          ],
         ),
+        clipBehavior: Clip.antiAlias,
+        child: playlist.isLikedSongs
+            ? Container(
+                decoration: const BoxDecoration(
+                  gradient: LinearGradient(
+                    colors: [Color(0xFF450AF5), Color(0xFF8E8EE5)],
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
+                  ),
+                ),
+                child: const Center(
+                  child: Icon(Icons.favorite, color: Colors.white, size: 72),
+                ),
+              )
+            : (playlist.imageUrl != null
+                ? Image.network(
+                    playlist.imageUrl!,
+                    fit: BoxFit.cover,
+                    cacheWidth: 640,
+                    filterQuality: FilterQuality.medium,
+                    errorBuilder: (_, __, ___) => _buildFallbackArt(),
+                  )
+                : _buildFallbackArt()),
       );
     }
 
@@ -1533,24 +1541,25 @@ class _SpotifyCarThingActivityState extends State<SpotifyCarThingActivity> {
             overflow: TextOverflow.ellipsis,
             style: const TextStyle(
               color: Colors.white,
-              fontSize: 30,
+              fontSize: 34,
               fontWeight: FontWeight.w800,
               height: 1.1,
+              letterSpacing: -0.3,
             ),
           ),
-          const SizedBox(height: 6),
+          const SizedBox(height: 8),
           Text(
             _isLoadingTracks
                 ? 'BY ${playlist.owner.toUpperCase()} • LOADING...'
                 : 'BY ${playlist.owner.toUpperCase()} • ${playlist.tracks.length} SONGS',
             style: TextStyle(
-              color: Colors.white.withValues(alpha: 0.75),
+              color: Colors.white.withValues(alpha: 0.72),
               fontSize: 12,
               fontWeight: FontWeight.w600,
-              letterSpacing: 0.8,
+              letterSpacing: 1.0,
             ),
           ),
-          const SizedBox(height: 18),
+          const SizedBox(height: 22),
           Row(
             mainAxisSize: MainAxisSize.min,
             children: [
@@ -1560,27 +1569,28 @@ class _SpotifyCarThingActivityState extends State<SpotifyCarThingActivity> {
                   backgroundColor: Colors.white,
                   foregroundColor: Colors.black,
                   padding: const EdgeInsets.symmetric(
-                    horizontal: 30,
-                    vertical: 12,
+                    horizontal: 36,
+                    vertical: 14,
                   ),
                   shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(24),
+                    borderRadius: BorderRadius.circular(26),
                   ),
                 ),
                 child: const Text(
                   'PLAY',
                   style: TextStyle(
                     fontWeight: FontWeight.w800,
-                    letterSpacing: 1.0,
+                    letterSpacing: 1.2,
                     fontSize: 13,
                   ),
                 ),
               ),
               if (!playlist.isLikedSongs) ...[
-                const SizedBox(width: 12),
+                const SizedBox(width: 14),
                 Container(
                   decoration: BoxDecoration(
                     shape: BoxShape.circle,
+                    color: Colors.white.withValues(alpha: 0.08),
                     border: Border.all(
                       color: Colors.white.withValues(alpha: 0.35),
                     ),
@@ -1634,7 +1644,7 @@ class _SpotifyCarThingActivityState extends State<SpotifyCarThingActivity> {
         );
       }
       return ListView.builder(
-        padding: const EdgeInsets.only(top: 8, bottom: 24),
+        padding: const EdgeInsets.only(top: 12, bottom: 32),
         itemCount: playlist.tracks.length,
         itemBuilder: (context, index) {
           final track = playlist.tracks[index];
@@ -1642,7 +1652,7 @@ class _SpotifyCarThingActivityState extends State<SpotifyCarThingActivity> {
             onTap: () => _playTrack(track),
             borderRadius: BorderRadius.circular(8),
             child: Padding(
-              padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 6),
+              padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 8),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
@@ -1656,13 +1666,13 @@ class _SpotifyCarThingActivityState extends State<SpotifyCarThingActivity> {
                       fontWeight: FontWeight.w600,
                     ),
                   ),
-                  const SizedBox(height: 2),
+                  const SizedBox(height: 3),
                   Text(
                     track.artist,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(
-                      color: Colors.white.withValues(alpha: 0.65),
+                      color: Colors.white.withValues(alpha: 0.62),
                       fontSize: 13,
                       fontWeight: FontWeight.w500,
                     ),
@@ -1680,13 +1690,15 @@ class _SpotifyCarThingActivityState extends State<SpotifyCarThingActivity> {
         gradient: LinearGradient(
           begin: Alignment.topCenter,
           end: Alignment.bottomCenter,
-          colors: [topColor, bottomColor],
+          stops: const [0.0, 0.36, 0.42, 1.0],
+          colors: [topColor, topColor, bottomColor, bottomColor],
         ),
       ),
-      padding: const EdgeInsets.fromLTRB(28, 16, 28, 12),
+      padding: const EdgeInsets.fromLTRB(48, 24, 48, 16),
       child: LayoutBuilder(
         builder: (context, constraints) {
           final wide = constraints.maxWidth >= 600;
+          final coverSize = wide ? 248.0 : 104.0;
           return Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -1694,7 +1706,7 @@ class _SpotifyCarThingActivityState extends State<SpotifyCarThingActivity> {
                 icon: const Icon(
                   Icons.arrow_back_rounded,
                   color: Colors.white,
-                  size: 28,
+                  size: 30,
                 ),
                 tooltip: 'Back',
                 onPressed: () {
@@ -1703,41 +1715,41 @@ class _SpotifyCarThingActivityState extends State<SpotifyCarThingActivity> {
                   });
                 },
               ),
-              const SizedBox(height: 8),
+              const SizedBox(height: 20),
               if (wide)
                 Expanded(
                   child: Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 16),
+                    padding: const EdgeInsets.symmetric(horizontal: 24),
                     child: Row(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         SizedBox(
-                          width: 220,
+                          width: coverSize,
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              buildCover(200),
-                              const SizedBox(height: 14),
+                              buildCover(coverSize),
+                              const SizedBox(height: 18),
                               Text(
                                 playlist.owner,
                                 maxLines: 2,
                                 overflow: TextOverflow.ellipsis,
                                 style: TextStyle(
-                                  color: Colors.white.withValues(alpha: 0.7),
-                                  fontSize: 13,
-                                  height: 1.35,
+                                  color: Colors.white.withValues(alpha: 0.72),
+                                  fontSize: 14,
+                                  height: 1.4,
                                 ),
                               ),
                             ],
                           ),
                         ),
-                        const SizedBox(width: 32),
+                        const SizedBox(width: 52),
                         Expanded(
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               buildHeaderMeta(),
-                              const SizedBox(height: 16),
+                              const SizedBox(height: 28),
                               Expanded(child: buildTrackList()),
                             ],
                           ),
@@ -1750,12 +1762,12 @@ class _SpotifyCarThingActivityState extends State<SpotifyCarThingActivity> {
                 Row(
                   crossAxisAlignment: CrossAxisAlignment.center,
                   children: [
-                    buildCover(96),
-                    const SizedBox(width: 16),
+                    buildCover(coverSize),
+                    const SizedBox(width: 20),
                     Expanded(child: buildHeaderMeta()),
                   ],
                 ),
-                const SizedBox(height: 12),
+                const SizedBox(height: 16),
                 Expanded(child: buildTrackList()),
               ],
             ],
