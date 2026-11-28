@@ -28,6 +28,9 @@ flutter:
 
   assets:
     - assets/froggy/
+    - assets/strings/values/
+    - assets/strings/values-vi/
+    - assets/strings/values-ja/
 
   fonts:
     - family: GoogleSansFlex

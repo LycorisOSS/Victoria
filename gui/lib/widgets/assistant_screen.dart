@@ -13,6 +13,7 @@ import 'package:flutter/services.dart';
 
 import '../models/assistant_state.dart';
 import '../models/weather_data.dart';
+import '../services/app_strings.dart';
 import '../services/backdrop_service.dart';
 import '../services/daemon_client.dart';
 import '../services/daemon_config.dart';
@@ -553,12 +554,28 @@ class _AssistantScreenState extends State<AssistantScreen> {
                     ButtonSegment(
                       value: 0,
                       icon: const Icon(Icons.mic_none_rounded, size: 18),
-                      label: showLabels ? const Text('Assistant') : null,
+                      label: showLabels
+                          ? Text(
+                              AppStrings.get(
+                                widget.daemonService.language,
+                                'nav_assistant',
+                                fallback: 'Assistant',
+                              ),
+                            )
+                          : null,
                     ),
                     ButtonSegment(
                       value: 1,
                       icon: const Icon(Icons.home_outlined, size: 18),
-                      label: showLabels ? const Text('Home') : null,
+                      label: showLabels
+                          ? Text(
+                              AppStrings.get(
+                                widget.daemonService.language,
+                                'nav_home',
+                                fallback: 'Home',
+                              ),
+                            )
+                          : null,
                     ),
                   ],
                   selected: {_currentPage},
@@ -757,7 +774,11 @@ class _AssistantScreenState extends State<AssistantScreen> {
                     children: [
                       _topIconButton(
                         icon: Icons.home_outlined,
-                        tooltip: 'Home Controls',
+                        tooltip: AppStrings.get(
+                          widget.daemonService.language,
+                          'home_controls',
+                          fallback: 'Home controls',
+                        ),
                         onPressed: () => _goToPage(1),
                       ),
                       _topIconButton(
@@ -919,7 +940,13 @@ class _AssistantScreenState extends State<AssistantScreen> {
         FilledButton.tonalIcon(
           onPressed: widget.daemonService.stopAudio,
           icon: const Icon(Icons.stop_rounded, size: 18),
-          label: const Text('Stop'),
+          label: Text(
+            AppStrings.get(
+              widget.daemonService.language,
+              'stop',
+              fallback: 'Stop',
+            ),
+          ),
         ),
       ],
     );

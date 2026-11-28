@@ -10,6 +10,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 
 import '../models/assistant_state.dart';
+import '../services/app_strings.dart';
 import '../services/backdrop_service.dart';
 import '../services/daemon_client.dart';
 import '../services/daemon_config.dart';
@@ -204,6 +205,9 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
   void initState() {
     final sw = Stopwatch()..start();
     super.initState();
+    AppStrings.preload().then((_) {
+      if (mounted) setState(() {});
+    });
     _savedSettings = loadAssistantSettings();
     _backdropMode = loadBackdropMode();
     _wakePhrase = loadDisplaySettings().wakePhrase;
@@ -515,6 +519,38 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
         usbDevices: usbList.isEmpty ? const ['No external USB devices'] : usbList,
       );
     });
+  }
+
+  String _s(String key, String fallback) {
+    return AppStrings.get(_selectedLanguage, key, fallback: fallback);
+  }
+
+  String _sectionTitle(int index) {
+    const keys = [
+      'sec_assistant_title',
+      'sec_connectivity_title',
+      'sec_audio_title',
+      'sec_engine_title',
+      'sec_voice_match_title',
+      'sec_services_title',
+      'sec_backdrop_title',
+      'sec_about_title',
+    ];
+    return _s(keys[index], _settingsSections[index].title);
+  }
+
+  String _sectionSubtitle(int index) {
+    const keys = [
+      'sec_assistant_sub',
+      'sec_connectivity_sub',
+      'sec_audio_sub',
+      'sec_engine_sub',
+      'sec_voice_match_sub',
+      'sec_services_sub',
+      'sec_backdrop_sub',
+      'sec_about_sub',
+    ];
+    return _s(keys[index], _settingsSections[index].subtitle);
   }
 
   void _setStep(int step) {
@@ -851,7 +887,7 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
                 children: [
                   TextButton(
                     onPressed: _isSaving ? null : widget.onFinish,
-                    child: const Text('Close'),
+                    child: Text(_s('close', 'Close')),
                   ),
                   FilledButton(
                     onPressed: _isSaving ? null : _saveSettings,
@@ -861,7 +897,7 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
                             height: 16,
                             child: CircularProgressIndicator(strokeWidth: 2),
                           )
-                        : const Text('Save'),
+                        : Text(_s('save', 'Save')),
                   ),
                 ],
               ),
@@ -888,7 +924,7 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
               Padding(
                 padding: const EdgeInsets.only(left: 6, bottom: 12),
                 child: Text(
-                  'Settings',
+                  _s('settings_title', 'Settings'),
                   style: theme.textTheme.headlineSmall?.copyWith(
                     fontWeight: FontWeight.w700,
                   ),
@@ -920,7 +956,7 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
                         decoration: InputDecoration(
                           border: InputBorder.none,
                           isDense: true,
-                          hintText: 'Search settings',
+                          hintText: _s('search_settings', 'Search settings'),
                           hintStyle: theme.textTheme.bodyMedium?.copyWith(
                             color: scheme.onSurfaceVariant,
                           ),
@@ -958,7 +994,7 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
                 children: [
                   if (open != 7) ...[
                     Text(
-                      _settingsSections[open].title,
+                      _sectionTitle(open),
                       style: theme.textTheme.headlineMedium?.copyWith(
                         fontWeight: FontWeight.w600,
                         color: Colors.white,
@@ -1116,7 +1152,7 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
-                            section.title,
+                            _sectionTitle(index),
                             style: theme.textTheme.labelLarge?.copyWith(
                               fontWeight: FontWeight.w600,
                               color: active
@@ -1125,7 +1161,7 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
                             ),
                           ),
                           Text(
-                            section.subtitle,
+                            _sectionSubtitle(index),
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: theme.textTheme.bodySmall?.copyWith(
@@ -1242,7 +1278,7 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
             Text(
-              'About device',
+              _s('sec_about_title', 'About device'),
               style: theme.textTheme.headlineMedium?.copyWith(
                 fontWeight: FontWeight.w600,
                 color: Colors.white,
@@ -1251,24 +1287,24 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
             IconButton.filledTonal(
               onPressed: _loadingDeviceInfo ? null : _loadDeviceInfo,
               icon: const Icon(Icons.refresh_rounded),
-              tooltip: 'Refresh device info',
+              tooltip: _s('refresh', 'Refresh'),
             ),
           ],
         ),
         const SizedBox(height: 16),
         buildGroup([
           (
-            label: 'Daqiao status',
+            label: _s('daqiao_status', 'Daqiao status'),
             value: widget.daemonService.connection.value
                 ? 'Daemon connected • ${widget.daemonService.language}'
                 : 'Daemon disconnected',
           ),
           (
-            label: 'Running processes',
+            label: _s('running_processes', 'Running processes'),
             value: info?.processes ?? (_loadingDeviceInfo ? 'Scanning...' : 'Unknown'),
           ),
           (
-            label: 'Spotify integration',
+            label: _s('spotify_integration', 'Spotify integration'),
             value: media.isConfigured
                 ? 'Connected${media.deviceName != null ? " (${media.deviceName})" : ""}'
                 : 'Not configured',
@@ -1277,40 +1313,40 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
         const SizedBox(height: 14),
         buildGroup([
           (
-            label: 'Device model',
+            label: _s('device_model', 'Device model'),
             value: info?.model ?? (_loadingDeviceInfo ? 'Reading...' : 'Unknown'),
           ),
           (
-            label: 'OS version',
+            label: _s('os_version', 'OS version'),
             value: info?.osVersion ?? (_loadingDeviceInfo ? 'Reading...' : 'Unknown'),
           ),
           (
-            label: 'Kernel version',
+            label: _s('kernel_version', 'Kernel version'),
             value: info?.kernel ?? (_loadingDeviceInfo ? 'Reading...' : 'Unknown'),
           ),
           (
-            label: 'CPU',
+            label: _s('cpu', 'CPU'),
             value: info?.cpu ?? (_loadingDeviceInfo ? 'Reading...' : 'Unknown'),
           ),
           (
-            label: 'Memory (RAM)',
+            label: _s('memory_ram', 'Memory (RAM)'),
             value: info?.ram ?? (_loadingDeviceInfo ? 'Reading...' : 'Unknown'),
           ),
           (
-            label: 'Root storage',
+            label: _s('root_storage', 'Root storage'),
             value: info?.storage ?? (_loadingDeviceInfo ? 'Reading...' : 'Unknown'),
           ),
         ]),
         const SizedBox(height: 14),
         buildGroup([
           (
-            label: 'Connected audio devices',
+            label: _s('connected_audio', 'Connected audio devices'),
             value: info != null
                 ? info.audioDevices.join('\n')
                 : (_loadingDeviceInfo ? 'Scanning ALSA...' : 'Unknown'),
           ),
           (
-            label: 'Connected USB devices',
+            label: _s('connected_usb', 'Connected USB devices'),
             value: info != null
                 ? info.usbDevices.join('\n')
                 : (_loadingDeviceInfo ? 'Scanning USB...' : 'Unknown'),
@@ -1383,7 +1419,7 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
                 widget.daemonService.startSetupPortal();
               },
               icon: const Icon(Icons.qr_code_2, size: 20),
-              tooltip: 'Phone Setup Portal',
+              tooltip: 'Phone setup portal',
               visualDensity: VisualDensity.compact,
             ),
           ],
@@ -1465,8 +1501,8 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
             const SizedBox(height: 4),
           ],
           Text(
-            'Set your assistant wake name, then say it twice and once in a '
-            'longer sentence so Daqiao learns how you pronounce it.',
+            _s('voice_match_sub',
+                'Set your assistant wake name, then say it twice and once in a longer sentence so Daqiao learns how you pronounce it.'),
             style: theme.textTheme.bodySmall?.copyWith(
               color: scheme.onSurfaceVariant,
             ),
@@ -1474,7 +1510,7 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
           const SizedBox(height: 12),
           _buildInputField(
             controller: _wakePhraseController,
-            label: 'Wake phrase (assistant name)',
+            label: _s('wake_phrase_label', 'Wake phrase (assistant name)'),
             hint: 'hey daqiao',
           ),
           const SizedBox(height: 12),
@@ -1514,14 +1550,18 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
                       ),
                       const SizedBox(width: 8),
                       Text(
-                        'Voice Match complete for "$phraseText"',
+                        _s('voice_match_complete',
+                                'Voice match complete for "{phrase}"')
+                            .replaceAll('{phrase}', phraseText),
                         style: theme.textTheme.labelLarge,
                       ),
                     ],
                   ),
                 ] else if (_wakeEnrolling && _enrollPrompt.isNotEmpty) ...[
                   Text(
-                    'Step ${_enrollStep + 1} of $_enrollTotal — Say:',
+                    _s('voice_match_step', 'Step {step} of {total} — Say:')
+                        .replaceAll('{step}', '${_enrollStep + 1}')
+                        .replaceAll('{total}', '$_enrollTotal'),
                     style: theme.textTheme.labelSmall?.copyWith(
                       color: scheme.primary,
                     ),
@@ -1535,7 +1575,9 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
                   ),
                 ] else ...[
                   Text(
-                    'Tap below to train "$phraseText" (3 short phrases).',
+                    _s('voice_match_tap',
+                            'Tap below to train "{phrase}" (3 short phrases).')
+                        .replaceAll('{phrase}', phraseText),
                     style: theme.textTheme.bodySmall?.copyWith(
                       color: scheme.onSurfaceVariant,
                     ),
@@ -1545,8 +1587,12 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
                   const SizedBox(height: 8),
                   Text(
                     _enrollLearned.isNotEmpty
-                        ? 'Heard: "$_enrollHeard" (learned "$_enrollLearned")'
-                        : 'Heard: "$_enrollHeard"',
+                        ? _s('voice_match_learned',
+                                'Heard: "{heard}" (learned "{learned}")')
+                            .replaceAll('{heard}', _enrollHeard)
+                            .replaceAll('{learned}', _enrollLearned)
+                        : _s('voice_match_heard', 'Heard: "{heard}"')
+                            .replaceAll('{heard}', _enrollHeard),
                     style: theme.textTheme.bodySmall?.copyWith(
                       color: scheme.onSurfaceVariant,
                     ),
@@ -1586,7 +1632,9 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
                       label: Text(
                         _wakeEnrolling
                             ? 'Stop'
-                            : (_enrollDone ? 'Retrain' : 'Start Voice Match'),
+                            : (_enrollDone
+                                ? _s('retrain', 'Retrain')
+                                : _s('start_voice_match', 'Start voice match')),
                       ),
                     ),
                   ],
@@ -1602,23 +1650,26 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
   Widget _buildBackdropStep() {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
-    const options = [
+    final options = [
       (
         mode: BackdropMode.froggy,
-        title: 'Froggy Weather',
-        subtitle: 'Animated weather frog synced to local conditions',
+        title: _s('froggy_weather', 'Froggy weather'),
+        subtitle: _s('froggy_weather_sub', 'Animated weather frog landscape'),
         icon: Icons.park_outlined,
       ),
       (
         mode: BackdropMode.googleBackdrop,
-        title: 'Google Backdrop',
-        subtitle: 'Curated photography from Chromecast Backdrop',
+        title: _s('google_backdrop', 'Google Backdrop'),
+        subtitle: _s('google_backdrop_sub', 'Rotating ambient photography'),
         icon: Icons.photo_library_outlined,
       ),
       (
         mode: BackdropMode.minimalDark,
-        title: 'Minimal Dark',
-        subtitle: 'Clean OLED gradient with clock and status pills',
+        title: _s('minimal_dark', 'Minimal dark'),
+        subtitle: _s(
+          'minimal_dark_sub',
+          'Clean OLED gradient with clock and status pills',
+        ),
         icon: Icons.contrast_outlined,
       ),
     ];
@@ -1630,15 +1681,20 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(
-            'Backdrop',
-            style: theme.textTheme.titleMedium?.copyWith(
-              fontWeight: FontWeight.w600,
+          if (!widget.settingsMode) ...[
+            Text(
+              _s('sec_backdrop_title', 'Backdrop'),
+              style: theme.textTheme.titleMedium?.copyWith(
+                fontWeight: FontWeight.w600,
+              ),
             ),
-          ),
-          const SizedBox(height: 4),
+            const SizedBox(height: 4),
+          ],
           Text(
-            'Choose what appears behind the clock on the home screen.',
+            _s(
+              'backdrop_choose_home',
+              'Choose what appears behind the clock on the home screen.',
+            ),
             style: theme.textTheme.bodySmall?.copyWith(
               color: scheme.onSurfaceVariant,
             ),
@@ -1762,20 +1818,19 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
   Widget _buildLanguageStep() {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
-    final isVi = _selectedLanguage.startsWith('vi');
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
-          'Choose assistant language',
+          _s('choose_language', 'Choose assistant language'),
           style: theme.textTheme.titleMedium?.copyWith(
             fontWeight: FontWeight.w600,
           ),
         ),
         const SizedBox(height: 4),
         Text(
-          'Sets the speech recognition and voice model.',
+          _s('choose_language_sub', 'Sets the speech recognition and voice model.'),
           style: theme.textTheme.bodySmall?.copyWith(
             color: scheme.onSurfaceVariant,
           ),
@@ -1794,16 +1849,19 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
               bottomRight:
                   Radius.circular(i == _languageOptions.length - 1 ? 20 : 6),
             ),
-            onTap: () =>
-                setState(() => _selectedLanguage = _languageOptions[i].locale),
+            onTap: () {
+              final loc = _languageOptions[i].locale;
+              setState(() => _selectedLanguage = loc);
+              widget.daemonService.setLanguage(loc);
+            },
           ),
           if (i < _languageOptions.length - 1) const SizedBox(height: 2),
         ],
         const SizedBox(height: 14),
         _buildInputField(
           controller: _nameController,
-          label: isVi ? 'Tên của bạn *' : 'Your name *',
-          hint: isVi ? 'Nhập tên của bạn' : 'Enter your name',
+          label: _s('your_name', 'Your name *'),
+          hint: _s('enter_your_name', 'Enter your name'),
         ),
       ],
     );
@@ -2083,7 +2141,8 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
           const SizedBox(height: 4),
         ],
         Text(
-          'Check microphone input and test speaker playback.',
+          _s('audio_calibration_sub',
+              'Check microphone input and test speaker playback.'),
           style: theme.textTheme.bodySmall?.copyWith(
             color: scheme.onSurfaceVariant,
           ),
@@ -2112,7 +2171,7 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
                   ),
                   const SizedBox(width: 10),
                   Text(
-                    'Microphone level',
+                    _s('microphone_level', 'Microphone level'),
                     style: theme.textTheme.titleSmall?.copyWith(
                       color: Colors.white,
                       fontWeight: FontWeight.w600,
@@ -2198,14 +2257,17 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          _isTestingSpeaker ? 'Speaking...' : 'Test speaker',
+                          _isTestingSpeaker
+                              ? _s('speaking', 'Speaking...')
+                              : _s('test_speaker', 'Test speaker'),
                           style: theme.textTheme.titleSmall?.copyWith(
                             color: Colors.white,
                             fontWeight: FontWeight.w600,
                           ),
                         ),
                         Text(
-                          'Play a sample phrase on the audio output',
+                          _s('test_speaker_sub',
+                              'Play a sample phrase on the audio output'),
                           style: theme.textTheme.bodySmall?.copyWith(
                             color: scheme.onSurfaceVariant,
                           ),
@@ -2659,12 +2721,13 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
       children: [
         buildToggleRow(
           icon: Icons.wifi_rounded,
-          title: 'Wi-Fi',
+          title: _s('wifi', 'Wi-Fi'),
           subtitle: _airplaneMode
-              ? 'Disabled by Airplane mode'
+              ? _s('disabled_by_airplane', 'Disabled by Airplane mode')
               : (_wifiEnabled
-                  ? (_selectedWifi?.ssid ?? 'On • Tap to configure')
-                  : 'Off'),
+                  ? (_selectedWifi?.ssid ??
+                      _s('on_tap_configure', 'On • Tap to configure'))
+                  : _s('state_off', 'Off')),
           value: _wifiEnabled && !_airplaneMode,
           onChanged: _airplaneMode ? null : _toggleWifi,
           onTapTitle: () {
@@ -2683,10 +2746,12 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
         const SizedBox(height: 2),
         buildToggleRow(
           icon: Icons.bluetooth_rounded,
-          title: 'Bluetooth',
+          title: _s('bluetooth', 'Bluetooth'),
           subtitle: _airplaneMode
-              ? 'Disabled by Airplane mode'
-              : (_bluetoothEnabled ? 'On • Tap to manage devices' : 'Off'),
+              ? _s('disabled_by_airplane', 'Disabled by Airplane mode')
+              : (_bluetoothEnabled
+                  ? _s('on_tap_manage', 'On • Tap to manage devices')
+                  : _s('state_off', 'Off')),
           value: _bluetoothEnabled && !_airplaneMode,
           onChanged: _airplaneMode ? null : _toggleBluetooth,
           onTapTitle: () {
@@ -2700,10 +2765,10 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
         const SizedBox(height: 2),
         buildToggleRow(
           icon: Icons.airplanemode_active_rounded,
-          title: 'Airplane mode',
+          title: _s('airplane_mode', 'Airplane mode'),
           subtitle: _airplaneMode
-              ? 'On • Wi-Fi & Bluetooth disabled'
-              : 'Off',
+              ? _s('airplane_on_sub', 'On • Wi-Fi & Bluetooth disabled')
+              : _s('state_off', 'Off'),
           value: _airplaneMode,
           onChanged: _toggleAirplaneMode,
           radius: const BorderRadius.only(
@@ -2729,14 +2794,14 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
-            'AI assistant engine',
+            _s('ai_engine_header', 'AI assistant engine'),
             style: theme.textTheme.titleMedium?.copyWith(
               fontWeight: FontWeight.w600,
             ),
           ),
           const SizedBox(height: 4),
           Text(
-            'Select the speech and reasoning provider.',
+            _s('ai_engine_sub', 'Select the speech and reasoning provider.'),
             style: theme.textTheme.bodySmall?.copyWith(
               color: scheme.onSurfaceVariant,
             ),
@@ -2747,15 +2812,15 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
           if (_selectedEngine == 'gemini') ...[
             _buildInputField(
               controller: _geminiKeyController,
-              label: 'Gemini API Key',
+              label: _s('gemini_api_key', 'Gemini API Key'),
               hint: _savedSettings.hasGeminiApiKey
-                  ? 'Configured; leave blank to keep'
-                  : 'From Google AI Studio',
+                  ? _s('configured_keep', 'Configured; leave blank to keep')
+                  : _s('from_google_ai_studio', 'From Google AI Studio'),
               obscureText: true,
             ),
             const SizedBox(height: 10),
             Text(
-              'Or sign in with a Google OAuth client:',
+              _s('or_google_oauth', 'Or sign in with a Google OAuth client:'),
               style: theme.textTheme.labelSmall?.copyWith(
                 color: scheme.onSurfaceVariant,
               ),
@@ -2763,15 +2828,16 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
             const SizedBox(height: 8),
             _buildInputField(
               controller: _googleClientIdController,
-              label: 'Google OAuth Client ID',
+              label: _s('google_oauth_client_id', 'Google OAuth Client ID'),
               hint: 'TV and Limited Input client',
             ),
             const SizedBox(height: 8),
             _buildInputField(
               controller: _googleClientSecretController,
-              label: 'Google OAuth Client Secret',
+              label: _s(
+                  'google_oauth_client_secret', 'Google OAuth Client Secret'),
               hint: _savedSettings.hasGoogleClientSecret
-                  ? 'Configured; leave blank to keep'
+                  ? _s('configured_keep', 'Configured; leave blank to keep')
                   : null,
               obscureText: true,
             ),
@@ -2779,48 +2845,48 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
             OutlinedButton.icon(
               onPressed: _startGoogleOAuth,
               icon: const Icon(Icons.login, size: 18),
-              label: const Text('Sign in with Google'),
+              label: Text(_s('sign_in_google', 'Sign in with Google')),
             ),
           ] else if (_selectedEngine == 'local') ...[
             _buildInputField(
               controller: _ollamaHostController,
-              label: 'Ollama Endpoint',
+              label: _s('ollama_endpoint', 'Ollama endpoint'),
               hint: 'http://localhost:11434/v1',
             ),
             const SizedBox(height: 8),
             _buildInputField(
               controller: _ollamaModelController,
-              label: 'Ollama Model',
+              label: _s('ollama_model', 'Ollama model'),
               hint: 'qwen2.5:1.5b',
             ),
           ] else if (_selectedEngine == 'openai') ...[
             _buildInputField(
               controller: _openaiKeyController,
-              label: 'OpenAI API Key',
+              label: _s('openai_api_key', 'OpenAI API Key'),
               hint: _savedSettings.hasOpenAiApiKey
-                  ? 'Configured; leave blank to keep'
+                  ? _s('configured_keep', 'Configured; leave blank to keep')
                   : 'sk-...',
               obscureText: true,
             ),
             const SizedBox(height: 8),
             _buildInputField(
               controller: _openaiModelController,
-              label: 'Model',
+              label: _s('model_label', 'Model'),
               hint: 'gpt-4o-mini',
             ),
           ] else if (_selectedEngine == 'groq') ...[
             _buildInputField(
               controller: _groqKeyController,
-              label: 'Groq API Key',
+              label: _s('groq_api_key', 'Groq API Key'),
               hint: _savedSettings.hasGroqApiKey
-                  ? 'Configured; leave blank to keep'
+                  ? _s('configured_keep', 'Configured; leave blank to keep')
                   : 'gsk_...',
               obscureText: true,
             ),
             const SizedBox(height: 8),
             _buildInputField(
               controller: _groqModelController,
-              label: 'Model',
+              label: _s('model_label', 'Model'),
               hint: 'llama-3.3-70b-versatile',
             ),
           ] else ...[
@@ -2838,29 +2904,29 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
   }
 
   Widget _buildEngineList(ThemeData theme, ColorScheme scheme) {
-    const engines = [
+    final engines = [
       (
         value: 'gemini',
         label: 'Google Gemini',
-        subtitle: 'Gemini Live & cloud reasoning',
+        subtitle: _s('gemini_sub', 'Gemini Live & cloud reasoning'),
         icon: Icons.auto_awesome,
       ),
       (
         value: 'local',
         label: 'Ollama',
-        subtitle: 'Local on-device or LAN LLM',
+        subtitle: _s('ollama_sub', 'Local on-device or LAN LLM'),
         icon: Icons.memory,
       ),
       (
         value: 'openai',
         label: 'OpenAI',
-        subtitle: 'OpenAI API models',
+        subtitle: _s('openai_sub', 'OpenAI API models'),
         icon: Icons.hub_outlined,
       ),
       (
         value: 'groq',
         label: 'Groq',
-        subtitle: 'Fast Groq inference',
+        subtitle: _s('groq_sub', 'Fast Groq inference'),
         icon: Icons.bolt_outlined,
       ),
     ];
@@ -2999,7 +3065,7 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        'Smart home provider',
+                        _s('smart_home_provider', 'Smart home provider'),
                         style: theme.textTheme.titleSmall?.copyWith(
                           color: Colors.white,
                           fontWeight: FontWeight.w600,
@@ -3023,16 +3089,16 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
             const SizedBox(height: 2),
             _buildInputField(
               controller: _haUrlController,
-              label: 'Home Assistant URL',
+              label: _s('ha_url', 'Home Assistant URL'),
               hint: 'http://localhost:8123',
               borderRadius: midRadius,
             ),
             const SizedBox(height: 2),
             _buildInputField(
               controller: _haTokenController,
-              label: 'Access token',
+              label: _s('access_token', 'Access token'),
               hint: _savedSettings.hasHaToken
-                  ? 'Configured; leave blank to keep'
+                  ? _s('configured_keep', 'Configured; leave blank to keep')
                   : null,
               obscureText: true,
               borderRadius: bottomRadius,
@@ -3051,24 +3117,24 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
                 size: 20,
                 color: DaqiaoTheme.googleGreen,
               ),
-              title: const Text('Spotify'),
-              subtitle: const Text('Playback control'),
+              title: Text(_s('spotify', 'Spotify')),
+              subtitle: Text(_s('playback_control', 'Playback control')),
             ),
           ),
           if (_enableSpotify) ...[
             const SizedBox(height: 2),
             _buildInputField(
               controller: _spotifyClientIdController,
-              label: 'Spotify Client ID',
+              label: _s('spotify_client_id', 'Spotify Client ID'),
               borderRadius: midRadius,
             ),
             const SizedBox(height: 2),
             _buildInputField(
               controller: _spotifyClientSecretController,
-              label: 'Spotify Client Secret',
+              label: _s('spotify_client_secret', 'Spotify Client Secret'),
               hint: _savedSettings.hasSpotifyClientSecret
-                  ? 'Configured; leave blank to keep'
-                  : 'Optional for PKCE sign-in',
+                  ? _s('configured_keep', 'Configured; leave blank to keep')
+                  : _s('optional_pkce', 'Optional for PKCE sign-in'),
               obscureText: true,
               borderRadius: midRadius,
             ),
@@ -3097,14 +3163,15 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text(
-                              'Sign in with Spotify',
+                              _s('sign_in_spotify', 'Sign in with Spotify'),
                               style: theme.textTheme.titleSmall?.copyWith(
                                 color: Colors.white,
                                 fontWeight: FontWeight.w600,
                               ),
                             ),
                             Text(
-                              'Authorize playback & library access',
+                              _s('sign_in_spotify_sub',
+                                  'Authorize playback & library access'),
                               style: theme.textTheme.bodySmall?.copyWith(
                                 color: scheme.onSurfaceVariant,
                               ),
@@ -3125,10 +3192,10 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
             const SizedBox(height: 2),
             _buildInputField(
               controller: _spotifyRefreshTokenController,
-              label: 'Refresh token',
+              label: _s('refresh_token', 'Refresh token'),
               hint: _savedSettings.hasSpotifyRefreshToken
-                  ? 'Configured; leave blank to keep'
-                  : 'Filled automatically after sign-in',
+                  ? _s('configured_keep', 'Configured; leave blank to keep')
+                  : _s('filled_after_signin', 'Filled automatically after sign-in'),
               obscureText: true,
               borderRadius: bottomRadius,
             ),
@@ -3158,14 +3225,15 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
-                            'Import from USB',
+                            _s('import_usb', 'Import from USB'),
                             style: theme.textTheme.titleSmall?.copyWith(
                               color: Colors.white,
                               fontWeight: FontWeight.w600,
                             ),
                           ),
                           Text(
-                            'Import PDF, DOCX, or text files from a USB drive',
+                            _s('import_usb_sub',
+                                'Import PDF, DOCX, or text files from a USB drive'),
                             style: theme.textTheme.bodySmall?.copyWith(
                               color: scheme.onSurfaceVariant,
                             ),
@@ -3356,11 +3424,11 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
               actions: [
                 TextButton(
                   onPressed: () => Navigator.of(dialogCtx).pop(),
-                  child: const Text('Cancel'),
+                  child: Text(_s('cancel', 'Cancel')),
                 ),
                 FilledButton(
                   onPressed: () => Navigator.of(dialogCtx).pop(draft.text),
-                  child: const Text('OK'),
+                  child: Text(_s('ok', 'OK')),
                 ),
               ],
             );

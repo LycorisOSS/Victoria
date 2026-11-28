@@ -1,0 +1,173 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="settings_title">設定</string>
+    <string name="search_settings">設定を検索</string>
+    <string name="close">閉じる</string>
+    <string name="save">保存</string>
+    <string name="cancel">キャンセル</string>
+    <string name="ok">OK</string>
+    <string name="back">戻る</string>
+    <string name="refresh">更新</string>
+    <string name="scan">スキャン</string>
+    <string name="scanning">スキャン中</string>
+    <string name="not_set">未設定</string>
+
+    <string name="sec_assistant_title">アシスタント</string>
+    <string name="sec_assistant_sub">言語、音声、お名前</string>
+    <string name="sec_connectivity_title">接続</string>
+    <string name="sec_connectivity_sub">Wi-Fi、Bluetooth、機内モード</string>
+    <string name="sec_audio_title">オーディオ</string>
+    <string name="sec_audio_sub">マイクとスピーカー</string>
+    <string name="sec_engine_title">AI エンジン</string>
+    <string name="sec_engine_sub">AI サービスと API キー</string>
+    <string name="sec_voice_match_title">音声認識</string>
+    <string name="sec_voice_match_sub">呼びかけ名と音声学習</string>
+    <string name="sec_services_title">サービス</string>
+    <string name="sec_services_sub">Spotify とスマートホーム</string>
+    <string name="sec_backdrop_title">背景</string>
+    <string name="sec_backdrop_sub">待機画面のスタイル</string>
+    <string name="sec_about_title">デバイス情報</string>
+    <string name="sec_about_sub">Daqiao、OS、RAM、CPU、オーディオ、USB</string>
+
+    <string name="choose_language">アシスタントの言語</string>
+    <string name="choose_language_sub">音声認識と画面表示に使用します。</string>
+    <string name="your_name">お名前 *</string>
+    <string name="enter_your_name">お名前を入力</string>
+
+    <string name="wifi">Wi-Fi</string>
+    <string name="use_wifi">Wi-Fi を使用</string>
+    <string name="bluetooth">Bluetooth</string>
+    <string name="use_bluetooth">Bluetooth を使用</string>
+    <string name="airplane_mode">機内モード</string>
+    <string name="nearby_networks">近くのネットワーク</string>
+    <string name="tap_scan_networks">スキャンを押して近くの Wi-Fi を探します。</string>
+    <string name="scanning_networks">ネットワークを検索中...</string>
+    <string name="no_networks">ネットワークが見つかりません</string>
+    <string name="network_open">オープン</string>
+    <string name="network_secured">保護済み</string>
+    <string name="wifi_password">Wi-Fi パスワード</string>
+    <string name="disabled_by_airplane">機内モードによりオフ</string>
+    <string name="turn_off_airplane_wifi">Wi-Fi を使うには機内モードをオフにしてください</string>
+    <string name="turn_on_wifi_hint">Wi-Fi をオンにするとネットワークが表示されます</string>
+    <string name="turn_off_airplane_bt">Bluetooth を使うには機内モードをオフにしてください</string>
+    <string name="turn_on_bt_hint">Bluetooth をオンにしてデバイスを管理</string>
+    <string name="scanning_bt">Bluetooth デバイスを検索中...</string>
+    <string name="no_bt_devices">ペアリング済みのデバイスはありません</string>
+    <string name="airplane_on_sub">オン • Wi-Fi・Bluetooth オフ</string>
+    <string name="on_tap_configure">オン • タップして設定</string>
+    <string name="on_tap_manage">オン • タップして管理</string>
+    <string name="state_on">オン</string>
+    <string name="state_off">オフ</string>
+
+    <string name="audio_calibration">オーディオチェック</string>
+    <string name="audio_calibration_sub">マイクとスピーカーの動作を確認します。</string>
+    <string name="microphone_level">マイク音量</string>
+    <string name="test_speaker">スピーカーテスト</string>
+    <string name="speaking">再生中...</string>
+    <string name="test_speaker_sub">サンプル音声を再生します</string>
+
+    <string name="ai_engine_header">AI エンジン</string>
+    <string name="ai_engine_sub">使用する AI サービスを選択してください。</string>
+    <string name="gemini_sub">Gemini Live とクラウド AI</string>
+    <string name="ollama_sub">ローカル / LAN の LLM</string>
+    <string name="openai_sub">OpenAI のモデル</string>
+    <string name="groq_sub">高速な Groq モデル</string>
+    <string name="gemini_api_key">Gemini API キー</string>
+    <string name="ollama_endpoint">Ollama エンドポイント</string>
+    <string name="ollama_model">Ollama モデル</string>
+    <string name="openai_api_key">OpenAI API キー</string>
+    <string name="groq_api_key">Groq API キー</string>
+
+    <string name="voice_match_sub">呼びかけ名を設定し、3回発声して Daqiao に声を覚えさせます。</string>
+    <string name="wake_phrase_label">呼びかけ名</string>
+    <string name="start_voice_match">音声学習を始める</string>
+    <string name="retrain">やり直す</string>
+
+    <string name="smart_home_provider">スマートホーム</string>
+    <string name="ha_url">Home Assistant URL</string>
+    <string name="access_token">アクセストークン</string>
+    <string name="spotify">Spotify</string>
+    <string name="playback_control">再生コントロール</string>
+    <string name="spotify_client_id">Spotify Client ID</string>
+    <string name="spotify_client_secret">Spotify Client Secret</string>
+    <string name="sign_in_spotify">Spotify でサインイン</string>
+    <string name="sign_in_spotify_sub">Spotify アカウントを連携</string>
+    <string name="refresh_token">リフレッシュトークン</string>
+    <string name="import_usb">USB から取り込む</string>
+    <string name="import_usb_sub">USB から PDF・DOCX・テキストを取り込みます</string>
+
+    <string name="backdrop_sub">待機画面のスタイルを選択します。</string>
+    <string name="froggy_weather">Froggy 天気</string>
+    <string name="froggy_weather_sub">天気で変わるカエルの風景</string>
+    <string name="google_backdrop">Google Backdrop</string>
+    <string name="google_backdrop_sub">自動で切り替わる写真</string>
+    <string name="minimal_dark">ミニマルダーク</string>
+    <string name="minimal_dark_sub">時計付きのシンプルな黒背景</string>
+
+    <string name="daqiao_status">Daqiao</string>
+    <string name="running_processes">実行中のサービス</string>
+    <string name="spotify_integration">Spotify</string>
+    <string name="device_model">デバイス</string>
+    <string name="os_version">OS</string>
+    <string name="kernel_version">カーネル</string>
+    <string name="cpu">CPU</string>
+    <string name="memory_ram">メモリ (RAM)</string>
+    <string name="root_storage">ストレージ</string>
+    <string name="connected_audio">オーディオデバイス</string>
+    <string name="connected_usb">USB デバイス</string>
+
+    <string name="nav_assistant">アシスタント</string>
+    <string name="nav_home">ホーム</string>
+    <string name="stop">停止</string>
+    <string name="home_controls">ホーム操作</string>
+
+    <string name="room_all">すべて</string>
+    <string name="light_label">ライト</string>
+    <string name="no_devices">デバイスがありません</string>
+    <string name="no_devices_room">この部屋にデバイスがありません</string>
+    <string name="pick_other_room">別の部屋または「すべて」を選択してください。</string>
+    <string name="connect_provider_setup">設定からスマートホームを接続してください。</string>
+
+    <string name="spotify_home">ホーム</string>
+    <string name="spotify_search">検索</string>
+    <string name="spotify_library">ライブラリ</string>
+    <string name="spotify_now_playing">再生中</string>
+    <string name="spotify_playing_next">次に再生</string>
+    <string name="spotify_queue">再生待ち</string>
+    <string name="spotify_lyrics">歌詞</string>
+    <string name="spotify_made_for_you">おすすめ</string>
+    <string name="spotify_your_playlists">プレイリスト</string>
+    <string name="spotify_recently_played">最近の再生</string>
+    <string name="spotify_trending">トレンド</string>
+    <string name="spotify_search_hint">曲、アルバム、プレイリストを検索...</string>
+    <string name="spotify_loading_tracks">読み込み中...</string>
+    <string name="spotify_loading_lyrics">歌詞を読み込み中...</string>
+    <string name="spotify_no_playlists">プレイリストがありません</string>
+    <string name="spotify_session_unavailable">Spotify に接続できません</string>
+    <string name="spotify_play_first">先に曲を再生してください。</string>
+    <string name="spotify_no_devices">再生可能な Spotify デバイスが見つかりません。</string>
+    <string name="spotify_retry">再試行</string>
+    <string name="spotify_configure">設定</string>
+    <string name="spotify_browse_library">戻る</string>
+    <string name="spotify_previous">前の曲</string>
+    <string name="spotify_next">次の曲</string>
+    <string name="spotify_play">再生</string>
+    <string name="spotify_pause">一時停止</string>
+    <string name="spotify_clear_search">クリア</string>
+
+    <string name="voice_match_tap">下をタップして「{phrase}」を学習（3回）。</string>
+    <string name="voice_match_complete">「{phrase}」の学習が完了しました</string>
+    <string name="voice_match_step">ステップ {step} / {total} — 発声:</string>
+    <string name="voice_match_heard">認識: 「{heard}」</string>
+    <string name="voice_match_learned">認識: 「{heard}」（学習: 「{learned}」）</string>
+    <string name="configured_keep">設定済み（空欄で維持）</string>
+    <string name="optional_pkce">PKCE の場合は任意</string>
+    <string name="filled_after_signin">サインイン後に自動入力</string>
+    <string name="from_google_ai_studio">Google AI Studio から取得</string>
+    <string name="or_google_oauth">または Google OAuth でサインイン:</string>
+    <string name="google_oauth_client_id">Google OAuth Client ID</string>
+    <string name="google_oauth_client_secret">Google OAuth Client Secret</string>
+    <string name="sign_in_google">Google でサインイン</string>
+    <string name="model_label">モデル</string>
+    <string name="backdrop_choose_home">時計の背後に表示する背景を選択します。</string>
+</resources>
