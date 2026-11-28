@@ -455,6 +455,22 @@ class _SpotifyCarThingActivityState extends State<SpotifyCarThingActivity> {
     }
   }
 
+  Future<void> _applySpotifyVolume(String token, int rawPercent) async {
+    final percent = rawPercent.clamp(0, 100);
+    setState(() => _volumeDraft = percent);
+    var ok = await _api.setVolume(
+      token,
+      percent,
+      deviceId: _media.deviceId,
+    );
+    if (!ok && _media.deviceId.isNotEmpty) {
+      ok = await _api.setVolume(token, percent);
+    }
+    if (ok && mounted) {
+      widget.daemonService.requestMediaStatus();
+    }
+  }
+
   Future<void> _playPlaylist(_CarThingPlaylist playlist) async {
     final token = _media.accessToken ?? '';
     if (token.isNotEmpty && playlist.uri != null) {
@@ -1320,19 +1336,35 @@ class _SpotifyCarThingActivityState extends State<SpotifyCarThingActivity> {
                         const SizedBox(height: 12),
                         Row(
                           children: [
-                            Icon(
-                              Icons.volume_up_rounded,
-                              size: 18,
-                              color: Colors.white.withValues(alpha: 0.7),
+                            IconButton(
+                              padding: EdgeInsets.zero,
+                              constraints: const BoxConstraints(
+                                minWidth: 36,
+                                minHeight: 36,
+                              ),
+                              icon: Icon(
+                                Icons.volume_down_rounded,
+                                size: 22,
+                                color: Colors.white.withValues(alpha: 0.8),
+                              ),
+                              onPressed: token.isEmpty
+                                  ? null
+                                  : () => _applySpotifyVolume(
+                                        token,
+                                        (_volumeDraft ?? _media.volumePercent) -
+                                            10,
+                                      ),
                             ),
                             Expanded(
                               child: SliderTheme(
                                 data: SliderTheme.of(context).copyWith(
-                                  trackHeight: 3,
+                                  trackHeight: 6,
                                   thumbShape: const RoundSliderThumbShape(
-                                    enabledThumbRadius: 7,
+                                    enabledThumbRadius: 10,
                                   ),
-                                  overlayShape: SliderComponentShape.noOverlay,
+                                  overlayShape: const RoundSliderOverlayShape(
+                                    overlayRadius: 18,
+                                  ),
                                 ),
                                 child: Slider(
                                   value: (_volumeDraft ?? _media.volumePercent)
@@ -1350,21 +1382,31 @@ class _SpotifyCarThingActivityState extends State<SpotifyCarThingActivity> {
                                           ),
                                   onChangeEnd: token.isEmpty
                                       ? null
-                                      : (value) async {
-                                          final percent = value.round();
-                                          setState(
-                                            () => _volumeDraft = percent,
-                                          );
-                                          await _api.setVolume(
+                                      : (value) => _applySpotifyVolume(
                                             token,
-                                            percent,
-                                            deviceId: _media.deviceId,
-                                          );
-                                          widget.daemonService
-                                              .requestMediaStatus();
-                                        },
+                                            value.round(),
+                                          ),
                                 ),
                               ),
+                            ),
+                            IconButton(
+                              padding: EdgeInsets.zero,
+                              constraints: const BoxConstraints(
+                                minWidth: 36,
+                                minHeight: 36,
+                              ),
+                              icon: Icon(
+                                Icons.volume_up_rounded,
+                                size: 22,
+                                color: Colors.white.withValues(alpha: 0.8),
+                              ),
+                              onPressed: token.isEmpty
+                                  ? null
+                                  : () => _applySpotifyVolume(
+                                        token,
+                                        (_volumeDraft ?? _media.volumePercent) +
+                                            10,
+                                      ),
                             ),
                           ],
                         ),
