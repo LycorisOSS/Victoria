@@ -153,6 +153,20 @@ class SpotifyWebClient(BaseSpotifyClient):
             "Content-Type": "application/json",
         }
 
+    @staticmethod
+    def _parse_response(resp: Any) -> Optional[Any]:
+        if resp.status == 204:
+            return {}
+        if resp.status in (200, 201):
+            content = resp.read().decode("utf-8", errors="replace").strip()
+            if not content:
+                return {}
+            try:
+                return json.loads(content)
+            except json.JSONDecodeError:
+                return {}
+        return None
+
     def _request(
         self, endpoint: str, method: str = "GET", data: Optional[Dict[str, Any]] = None
     ) -> Optional[Any]:
@@ -166,11 +180,7 @@ class SpotifyWebClient(BaseSpotifyClient):
         )
         try:
             with urllib.request.urlopen(req, timeout=4.0) as resp:
-                if resp.status in (200, 201):
-                    content = resp.read()
-                    return json.loads(content.decode("utf-8")) if content else {}
-                elif resp.status == 204:
-                    return {}
+                return self._parse_response(resp)
         except urllib.error.HTTPError as e:
             if e.code == 401 and self.refresh_token:
                 self.access_token = ""
@@ -180,15 +190,7 @@ class SpotifyWebClient(BaseSpotifyClient):
                     )
                     try:
                         with urllib.request.urlopen(req, timeout=4.0) as resp2:
-                            if resp2.status in (200, 201):
-                                content = resp2.read()
-                                return (
-                                    json.loads(content.decode("utf-8"))
-                                    if content
-                                    else {}
-                                )
-                            elif resp2.status == 204:
-                                return {}
+                            return self._parse_response(resp2)
                     except Exception:
                         pass
             logger.warning("Spotify Web API error on %s: %s", url, e)
