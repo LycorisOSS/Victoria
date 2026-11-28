@@ -1386,271 +1386,291 @@ class _SpotifyCarThingActivityState extends State<SpotifyCarThingActivity> {
               ],
             ),
             const Spacer(),
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.center,
-              children: [
-                ClipRRect(
-                  borderRadius: BorderRadius.circular(14),
-                  child: Container(
-                    width: 112,
-                    height: 112,
-                    color: scheme.surfaceContainerHighest,
-                    child: _media.albumArtUrl != null
-                        ? Image.network(
-                            _media.albumArtUrl!,
-                            fit: BoxFit.cover,
-                            cacheWidth: 320,
-                            filterQuality: FilterQuality.low,
-                            errorBuilder: (_, __, ___) => _buildFallbackArt(),
-                          )
-                        : _buildFallbackArt(),
-                  ),
-                ),
-                const SizedBox(width: 16),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Text(
-                        _media.title,
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        style: theme.textTheme.titleLarge?.copyWith(
-                          fontWeight: FontWeight.w700,
-                          height: 1.15,
+            Center(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 560),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.center,
+                      children: [
+                        ClipRRect(
+                          borderRadius: BorderRadius.circular(14),
+                          child: Container(
+                            width: 120,
+                            height: 120,
+                            color: scheme.surfaceContainerHighest,
+                            child: _media.albumArtUrl != null
+                                ? Image.network(
+                                    _media.albumArtUrl!,
+                                    fit: BoxFit.cover,
+                                    cacheWidth: 320,
+                                    filterQuality: FilterQuality.low,
+                                    errorBuilder: (_, __, ___) =>
+                                        _buildFallbackArt(),
+                                  )
+                                : _buildFallbackArt(),
+                          ),
                         ),
-                      ),
-                      const SizedBox(height: 4),
-                      Text(
-                        _media.artist,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: theme.textTheme.bodyLarge?.copyWith(
-                          color: scheme.onSurfaceVariant,
-                        ),
-                      ),
-                      if (_media.album.isNotEmpty) ...[
-                        const SizedBox(height: 2),
-                        Text(
-                          _media.album,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: theme.textTheme.bodySmall?.copyWith(
-                            color: scheme.onSurfaceVariant,
+                        const SizedBox(width: 16),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Text(
+                                _media.title,
+                                maxLines: 2,
+                                overflow: TextOverflow.ellipsis,
+                                style: theme.textTheme.titleLarge?.copyWith(
+                                  fontWeight: FontWeight.w700,
+                                  height: 1.15,
+                                ),
+                              ),
+                              const SizedBox(height: 4),
+                              Text(
+                                _media.artist,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: theme.textTheme.bodyLarge?.copyWith(
+                                  color: scheme.onSurfaceVariant,
+                                ),
+                              ),
+                              if (_media.album.isNotEmpty) ...[
+                                const SizedBox(height: 2),
+                                Text(
+                                  _media.album,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: theme.textTheme.bodySmall?.copyWith(
+                                    color: scheme.onSurfaceVariant,
+                                  ),
+                                ),
+                              ],
+                            ],
                           ),
                         ),
                       ],
-                    ],
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 18),
-            RepaintBoundary(
-              child: ValueListenableBuilder<double>(
-                valueListenable: _progress,
-                builder: (context, progress, _) {
-                  final durationMs =
-                      _media.durationMs > 0 ? _media.durationMs : 1;
-                  final currentMs = (progress * durationMs).round();
-                  return Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Slider(
-                        value: progress.clamp(0.0, 1.0),
-                        onChanged: token.isEmpty
-                            ? null
-                            : (v) {
-                                _progress.value = v;
-                              },
-                        onChangeEnd: token.isEmpty
-                            ? null
-                            : (v) async {
-                                final posMs = (v * durationMs).round();
-                                final ok = await _api.seek(
-                                  token,
-                                  posMs,
-                                  deviceId: _media.deviceId,
-                                );
-                                if (ok && mounted) {
-                                  widget.daemonService.requestMediaStatus();
+                    ),
+                    const SizedBox(height: 18),
+                    RepaintBoundary(
+                      child: ValueListenableBuilder<double>(
+                        valueListenable: _progress,
+                        builder: (context, progress, _) {
+                          final durationMs =
+                              _media.durationMs > 0 ? _media.durationMs : 1;
+                          final currentMs = (progress * durationMs).round();
+                          return Column(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Slider(
+                                value: progress.clamp(0.0, 1.0),
+                                onChanged: token.isEmpty
+                                    ? null
+                                    : (v) {
+                                        _progress.value = v;
+                                      },
+                                onChangeEnd: token.isEmpty
+                                    ? null
+                                    : (v) async {
+                                        final posMs = (v * durationMs).round();
+                                        final ok = await _api.seek(
+                                          token,
+                                          posMs,
+                                          deviceId: _media.deviceId,
+                                        );
+                                        if (ok && mounted) {
+                                          widget.daemonService
+                                              .requestMediaStatus();
+                                        }
+                                      },
+                              ),
+                              Padding(
+                                padding:
+                                    const EdgeInsets.symmetric(horizontal: 12),
+                                child: Row(
+                                  mainAxisAlignment:
+                                      MainAxisAlignment.spaceBetween,
+                                  children: [
+                                    Text(
+                                      _formatDuration(currentMs),
+                                      style:
+                                          theme.textTheme.labelSmall?.copyWith(
+                                        color: scheme.onSurfaceVariant,
+                                      ),
+                                    ),
+                                    Text(
+                                      _formatDuration(_media.durationMs),
+                                      style:
+                                          theme.textTheme.labelSmall?.copyWith(
+                                        color: scheme.onSurfaceVariant,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ],
+                          );
+                        },
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                      children: [
+                        IconButton(
+                          icon: Icon(
+                            _isLiked
+                                ? Icons.favorite_rounded
+                                : Icons.favorite_border_rounded,
+                            color: canLike
+                                ? (_isLiked ? scheme.primary : scheme.onSurface)
+                                : scheme.onSurface.withValues(alpha: 0.38),
+                          ),
+                          iconSize: 26,
+                          onPressed: canLike
+                              ? () async {
+                                  final nextLiked = !_isLiked;
+                                  setState(() => _isLiked = nextLiked);
+                                  if (nextLiked) {
+                                    await _api.likeTrack(trackId, token);
+                                  } else {
+                                    await _api.unlikeTrack(trackId, token);
+                                  }
                                 }
-                              },
-                      ),
-                      Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 12),
-                        child: Row(
-                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                          children: [
-                            Text(
-                              _formatDuration(currentMs),
-                              style: theme.textTheme.labelSmall?.copyWith(
-                                color: scheme.onSurfaceVariant,
-                              ),
-                            ),
-                            Text(
-                              _formatDuration(_media.durationMs),
-                              style: theme.textTheme.labelSmall?.copyWith(
-                                color: scheme.onSurfaceVariant,
-                              ),
-                            ),
-                          ],
+                              : null,
                         ),
-                      ),
-                    ],
-                  );
-                },
+                        IconButton(
+                          icon: const Icon(Icons.skip_previous_rounded),
+                          iconSize: 36,
+                          onPressed: () async {
+                            if (token.isNotEmpty) {
+                              final ok = await _api.previous(
+                                token,
+                                deviceId: _media.deviceId,
+                              );
+                              if (ok) {
+                                widget.daemonService.requestMediaStatus();
+                              } else {
+                                widget.daemonService.skipPrevious();
+                              }
+                            } else {
+                              widget.daemonService.skipPrevious();
+                            }
+                          },
+                        ),
+                        IconButton.filled(
+                          style: IconButton.styleFrom(
+                            minimumSize: const Size(56, 56),
+                            backgroundColor: scheme.primary,
+                            foregroundColor: scheme.onPrimary,
+                          ),
+                          icon: Icon(
+                            _media.isPlaying
+                                ? Icons.pause_rounded
+                                : Icons.play_arrow_rounded,
+                          ),
+                          iconSize: 32,
+                          onPressed: () async {
+                            if (token.isNotEmpty) {
+                              final ok = _media.isPlaying
+                                  ? await _api.pause(
+                                      token,
+                                      deviceId: _media.deviceId,
+                                    )
+                                  : await _api.resume(
+                                      token,
+                                      deviceId: _media.deviceId,
+                                    );
+                              if (ok) {
+                                widget.daemonService.requestMediaStatus();
+                              } else {
+                                widget.daemonService.togglePlayback();
+                              }
+                            } else {
+                              widget.daemonService.togglePlayback();
+                            }
+                          },
+                        ),
+                        IconButton(
+                          icon: const Icon(Icons.skip_next_rounded),
+                          iconSize: 36,
+                          onPressed: () async {
+                            if (token.isNotEmpty) {
+                              final ok = await _api.next(
+                                token,
+                                deviceId: _media.deviceId,
+                              );
+                              if (ok) {
+                                widget.daemonService.requestMediaStatus();
+                              } else {
+                                widget.daemonService.skipNext();
+                              }
+                            } else {
+                              widget.daemonService.skipNext();
+                            }
+                          },
+                        ),
+                        IconButton(
+                          icon: const Icon(Icons.devices_rounded),
+                          iconSize: 26,
+                          tooltip: 'Playback devices',
+                          onPressed: token.isEmpty
+                              ? null
+                              : () => _openDevicePicker(token),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 8),
+                    Row(
+                      children: [
+                        IconButton(
+                          icon: const Icon(Icons.volume_down_rounded),
+                          onPressed: token.isEmpty
+                              ? null
+                              : () => _applySpotifyVolume(
+                                    token,
+                                    (_volumeDraft ?? _media.volumePercent) - 10,
+                                  ),
+                        ),
+                        Expanded(
+                          child: Slider(
+                            value: (_volumeDraft ?? _media.volumePercent)
+                                .toDouble()
+                                .clamp(0, 100)
+                                .toDouble(),
+                            max: 100,
+                            divisions: 100,
+                            label: '${_volumeDraft ?? _media.volumePercent}%',
+                            onChanged: token.isEmpty
+                                ? null
+                                : (value) => setState(
+                                      () => _volumeDraft = value.round(),
+                                    ),
+                            onChangeEnd: token.isEmpty
+                                ? null
+                                : (value) => _applySpotifyVolume(
+                                      token,
+                                      value.round(),
+                                    ),
+                          ),
+                        ),
+                        IconButton(
+                          icon: const Icon(Icons.volume_up_rounded),
+                          onPressed: token.isEmpty
+                              ? null
+                              : () => _applySpotifyVolume(
+                                    token,
+                                    (_volumeDraft ?? _media.volumePercent) + 10,
+                                  ),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
               ),
-            ),
-            const SizedBox(height: 8),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-              children: [
-                IconButton(
-                  icon: Icon(
-                    _isLiked ? Icons.favorite_rounded : Icons.favorite_border_rounded,
-                    color: canLike
-                        ? (_isLiked ? scheme.primary : scheme.onSurface)
-                        : scheme.onSurface.withValues(alpha: 0.38),
-                  ),
-                  iconSize: 26,
-                  onPressed: canLike
-                      ? () async {
-                          final nextLiked = !_isLiked;
-                          setState(() => _isLiked = nextLiked);
-                          if (nextLiked) {
-                            await _api.likeTrack(trackId, token);
-                          } else {
-                            await _api.unlikeTrack(trackId, token);
-                          }
-                        }
-                      : null,
-                ),
-                IconButton(
-                  icon: const Icon(Icons.skip_previous_rounded),
-                  iconSize: 36,
-                  onPressed: () async {
-                    if (token.isNotEmpty) {
-                      final ok = await _api.previous(
-                        token,
-                        deviceId: _media.deviceId,
-                      );
-                      if (ok) {
-                        widget.daemonService.requestMediaStatus();
-                      } else {
-                        widget.daemonService.skipPrevious();
-                      }
-                    } else {
-                      widget.daemonService.skipPrevious();
-                    }
-                  },
-                ),
-                IconButton.filled(
-                  style: IconButton.styleFrom(
-                    minimumSize: const Size(56, 56),
-                    backgroundColor: scheme.primary,
-                    foregroundColor: scheme.onPrimary,
-                  ),
-                  icon: Icon(
-                    _media.isPlaying
-                        ? Icons.pause_rounded
-                        : Icons.play_arrow_rounded,
-                  ),
-                  iconSize: 32,
-                  onPressed: () async {
-                    if (token.isNotEmpty) {
-                      final ok = _media.isPlaying
-                          ? await _api.pause(
-                              token,
-                              deviceId: _media.deviceId,
-                            )
-                          : await _api.resume(
-                              token,
-                              deviceId: _media.deviceId,
-                            );
-                      if (ok) {
-                        widget.daemonService.requestMediaStatus();
-                      } else {
-                        widget.daemonService.togglePlayback();
-                      }
-                    } else {
-                      widget.daemonService.togglePlayback();
-                    }
-                  },
-                ),
-                IconButton(
-                  icon: const Icon(Icons.skip_next_rounded),
-                  iconSize: 36,
-                  onPressed: () async {
-                    if (token.isNotEmpty) {
-                      final ok = await _api.next(
-                        token,
-                        deviceId: _media.deviceId,
-                      );
-                      if (ok) {
-                        widget.daemonService.requestMediaStatus();
-                      } else {
-                        widget.daemonService.skipNext();
-                      }
-                    } else {
-                      widget.daemonService.skipNext();
-                    }
-                  },
-                ),
-                IconButton(
-                  icon: const Icon(Icons.devices_rounded),
-                  iconSize: 26,
-                  tooltip: 'Playback devices',
-                  onPressed:
-                      token.isEmpty ? null : () => _openDevicePicker(token),
-                ),
-              ],
-            ),
-            const SizedBox(height: 8),
-            Row(
-              children: [
-                IconButton(
-                  icon: const Icon(Icons.volume_down_rounded),
-                  onPressed: token.isEmpty
-                      ? null
-                      : () => _applySpotifyVolume(
-                            token,
-                            (_volumeDraft ?? _media.volumePercent) - 10,
-                          ),
-                ),
-                Expanded(
-                  child: Slider(
-                    value: (_volumeDraft ?? _media.volumePercent)
-                        .toDouble()
-                        .clamp(0, 100)
-                        .toDouble(),
-                    max: 100,
-                    divisions: 100,
-                    label: '${_volumeDraft ?? _media.volumePercent}%',
-                    onChanged: token.isEmpty
-                        ? null
-                        : (value) => setState(
-                              () => _volumeDraft = value.round(),
-                            ),
-                    onChangeEnd: token.isEmpty
-                        ? null
-                        : (value) => _applySpotifyVolume(
-                              token,
-                              value.round(),
-                            ),
-                  ),
-                ),
-                IconButton(
-                  icon: const Icon(Icons.volume_up_rounded),
-                  onPressed: token.isEmpty
-                      ? null
-                      : () => _applySpotifyVolume(
-                            token,
-                            (_volumeDraft ?? _media.volumePercent) + 10,
-                          ),
-                ),
-              ],
             ),
             const Spacer(),
           ],
