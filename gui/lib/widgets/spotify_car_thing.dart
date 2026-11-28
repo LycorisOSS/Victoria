@@ -2012,7 +2012,7 @@ class _SpotifyCarThingActivityState extends State<SpotifyCarThingActivity> {
             tooltip: 'Previous',
             onPressed: handlePrev,
           ),
-          const SizedBox(width: 12),
+          const SizedBox(width: 8),
           IconButton.filled(
             style: IconButton.styleFrom(
               minimumSize: const Size(84, 56),
@@ -2029,7 +2029,7 @@ class _SpotifyCarThingActivityState extends State<SpotifyCarThingActivity> {
             tooltip: _media.isPlaying ? 'Pause' : 'Play',
             onPressed: handlePlayPause,
           ),
-          const SizedBox(width: 12),
+          const SizedBox(width: 8),
           IconButton.filledTonal(
             style: tonalStyle,
             icon: const Icon(Icons.skip_next_rounded),
@@ -2346,9 +2346,8 @@ class _SpotifyCarThingActivityState extends State<SpotifyCarThingActivity> {
 
             final halfWidth = constraints.maxWidth * 0.5;
             final artWidth = (constraints.maxWidth * 0.56).clamp(340.0, 760.0);
-            const sideInset = 28.0;
-            final cardWidth = (halfWidth - sideInset * 2).clamp(280.0, 520.0);
-            final cardLeft = ((halfWidth - cardWidth) / 2).clamp(sideInset, 120.0);
+            final cardWidth = (halfWidth - 96).clamp(280.0, 440.0);
+            final cardLeft = ((halfWidth - cardWidth) / 2).clamp(24.0, 140.0);
 
             return Stack(
               children: [
@@ -2419,7 +2418,7 @@ class _SpotifyCarThingActivityState extends State<SpotifyCarThingActivity> {
                         ),
                 ),
                 Positioned(
-                  left: cardLeft,
+                  left: 28,
                   top: 24,
                   child: buildTopPill(),
                 ),
