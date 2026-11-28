@@ -4,6 +4,7 @@
 //
 
 import 'dart:async';
+import 'dart:io';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
@@ -18,6 +19,30 @@ import '../theme.dart';
 import 'link_share.dart';
 
 part 'setup_oauth_overlays.dart';
+
+class _DeviceAboutInfo {
+  final String model;
+  final String osVersion;
+  final String kernel;
+  final String cpu;
+  final String ram;
+  final String storage;
+  final String processes;
+  final List<String> audioDevices;
+  final List<String> usbDevices;
+
+  const _DeviceAboutInfo({
+    required this.model,
+    required this.osVersion,
+    required this.kernel,
+    required this.cpu,
+    required this.ram,
+    required this.storage,
+    required this.processes,
+    required this.audioDevices,
+    required this.usbDevices,
+  });
+}
 
 class SetupWizardWidget extends StatefulWidget {
   final DaemonService daemonService;
@@ -54,8 +79,8 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
       icon: Icons.person_outline,
     ),
     (
-      title: 'Wi-Fi',
-      subtitle: 'Connect the appliance to a network',
+      title: 'Connectivity',
+      subtitle: 'Wi-Fi, Bluetooth, Airplane mode',
       icon: Icons.wifi,
     ),
     (
@@ -69,7 +94,7 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
       icon: Icons.auto_awesome_outlined,
     ),
     (
-      title: 'Voice Match',
+      title: 'Voice match',
       subtitle: 'Wake name and 3-step training',
       icon: Icons.record_voice_over_outlined,
     ),
@@ -82,6 +107,11 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
       title: 'Backdrop',
       subtitle: 'Ambient home screen style',
       icon: Icons.wallpaper_outlined,
+    ),
+    (
+      title: 'About device',
+      subtitle: 'Daqiao, OS, RAM, CPU, audio & USB',
+      icon: Icons.perm_device_information_rounded,
     ),
   ];
 
@@ -151,6 +181,18 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
   bool _isSaving = false;
   Timer? _oauthSuccessTimer;
   Timer? _saveTimer;
+  final TextEditingController _settingsSearchController = TextEditingController();
+  String _settingsSearchQuery = '';
+  _DeviceAboutInfo? _deviceInfo;
+  bool _loadingDeviceInfo = false;
+  String? _connectivitySubmenu;
+  bool _wifiEnabled = true;
+  bool _bluetoothEnabled = true;
+  bool _airplaneMode = false;
+  bool _wifiEnabledBeforeAirplane = true;
+  bool _bluetoothEnabledBeforeAirplane = true;
+  bool _isScanningBt = false;
+  List<({String mac, String name, bool connected})> _btDevices = const [];
 
   StreamSubscription<Map<String, dynamic>>? _oauthPromptSub;
   StreamSubscription<String>? _oauthSuccessSub;
@@ -320,8 +362,159 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
     _spotifyRefreshTokenController.dispose();
     _oauthCallbackController.dispose();
     _wifiPasswordController.dispose();
+    _settingsSearchController.dispose();
 
     super.dispose();
+  }
+
+  Future<void> _loadDeviceInfo() async {
+    if (_loadingDeviceInfo) return;
+    setState(() => _loadingDeviceInfo = true);
+
+    String readFirstLine(String path) {
+      try {
+        final f = File(path);
+        if (!f.existsSync()) return '';
+        return f.readAsStringSync().replaceAll('\x00', '').trim().split('\n').first.trim();
+      } catch (_) {
+        return '';
+      }
+    }
+
+    Future<String> runCmd(String exe, List<String> args) async {
+      try {
+        final res = await Process.run(exe, args).timeout(const Duration(seconds: 2));
+        if (res.exitCode == 0) {
+          return (res.stdout as String).trim();
+        }
+      } catch (_) {}
+      return '';
+    }
+
+    var model = readFirstLine('/proc/device-tree/model');
+    if (model.isEmpty) {
+      model = readFirstLine('/sys/class/dmi/id/product_name');
+    }
+    if (model.isEmpty) {
+      model = '${Platform.operatingSystem} (${Platform.operatingSystemVersion})';
+    }
+
+    var osPretty = '';
+    try {
+      final osFile = File('/etc/os-release');
+      if (osFile.existsSync()) {
+        for (final line in osFile.readAsLinesSync()) {
+          if (line.startsWith('PRETTY_NAME=')) {
+            osPretty = line.substring('PRETTY_NAME='.length).replaceAll('"', '').trim();
+            break;
+          }
+        }
+      }
+    } catch (_) {}
+    if (osPretty.isEmpty) osPretty = Platform.operatingSystemVersion;
+
+    final kernel = await runCmd('uname', ['-sr']);
+
+    var cpuModel = '';
+    try {
+      final cpuFile = File('/proc/cpuinfo');
+      if (cpuFile.existsSync()) {
+        for (final line in cpuFile.readAsLinesSync()) {
+          if (line.startsWith('model name') || line.startsWith('Model') || line.startsWith('Hardware')) {
+            final parts = line.split(':');
+            if (parts.length > 1 && parts[1].trim().isNotEmpty) {
+              cpuModel = parts[1].trim();
+              break;
+            }
+          }
+        }
+      }
+    } catch (_) {}
+    var cpuTemp = '';
+    final rawTemp = readFirstLine('/sys/class/thermal/thermal_zone0/temp');
+    final milliC = int.tryParse(rawTemp);
+    if (milliC != null && milliC > 0) {
+      cpuTemp = ' • ${(milliC / 1000).toStringAsFixed(1)}°C';
+    }
+    final cpuSummary = '${cpuModel.isNotEmpty ? cpuModel : "CPU"} (${Platform.numberOfProcessors} cores)$cpuTemp';
+
+    var ramSummary = 'Unavailable';
+    try {
+      final memFile = File('/proc/meminfo');
+      if (memFile.existsSync()) {
+        int totalKb = 0;
+        int availKb = 0;
+        for (final line in memFile.readAsLinesSync()) {
+          if (line.startsWith('MemTotal:')) {
+            totalKb = int.tryParse(line.replaceAll(RegExp(r'[^0-9]'), '')) ?? 0;
+          } else if (line.startsWith('MemAvailable:')) {
+            availKb = int.tryParse(line.replaceAll(RegExp(r'[^0-9]'), '')) ?? 0;
+          }
+        }
+        if (totalKb > 0) {
+          final usedKb = (totalKb - availKb).clamp(0, totalKb);
+          final usedGb = (usedKb / 1048576).toStringAsFixed(1);
+          final totalGb = (totalKb / 1048576).toStringAsFixed(1);
+          final pct = ((usedKb / totalKb) * 100).round();
+          ramSummary = '$usedGb GB used / $totalGb GB total ($pct%)';
+        }
+      }
+    } catch (_) {}
+
+    var storageSummary = 'Unavailable';
+    final dfOut = await runCmd('df', ['-h', '/']);
+    if (dfOut.isNotEmpty) {
+      final lines = dfOut.split('\n');
+      if (lines.length >= 2) {
+        final cols = lines[1].trim().split(RegExp(r'\s+'));
+        if (cols.length >= 5) {
+          storageSummary = '${cols[2]} used / ${cols[1]} total (${cols[4]})';
+        }
+      }
+    }
+
+    final procOut = await runCmd('pgrep', ['-a', 'daqiao|librespot']);
+    final procs = <String>[];
+    if (procOut.contains('daqiao-daemon')) procs.add('daqiao-daemon');
+    if (procOut.contains('daqiao-brain')) procs.add('daqiao-brain');
+    if (procOut.contains('librespot')) procs.add('librespot');
+    final procSummary = procs.isEmpty ? 'None detected' : procs.join(', ');
+
+    final aplayOut = await runCmd('aplay', ['-l']);
+    final audioList = <String>[];
+    for (final line in aplayOut.split('\n')) {
+      if (line.startsWith('card ')) {
+        audioList.add(line.trim());
+      }
+    }
+
+    final lsusbOut = await runCmd('lsusb', []);
+    final usbList = <String>[];
+    for (final line in lsusbOut.split('\n')) {
+      final idIdx = line.indexOf('ID ');
+      if (idIdx >= 0 && idIdx + 13 < line.length) {
+        final name = line.substring(idIdx + 13).trim();
+        if (name.isNotEmpty && !name.toLowerCase().contains('root hub')) {
+          usbList.add(name);
+        }
+      }
+    }
+
+    if (!mounted) return;
+    setState(() {
+      _loadingDeviceInfo = false;
+      _deviceInfo = _DeviceAboutInfo(
+        model: model,
+        osVersion: osPretty,
+        kernel: kernel.isNotEmpty ? kernel : Platform.operatingSystemVersion,
+        cpu: cpuSummary,
+        ram: ramSummary,
+        storage: storageSummary,
+        processes: procSummary,
+        audioDevices: audioList.isEmpty ? const ['Default system output'] : audioList,
+        usbDevices: usbList.isEmpty ? const ['No external USB devices'] : usbList,
+      );
+    });
   }
 
   void _setStep(int step) {
@@ -636,12 +829,7 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
 
   Widget _buildSettingsShell(ThemeData theme, ColorScheme scheme) {
     return Container(
-      decoration: BoxDecoration(
-        color: scheme.surfaceContainerLow.withValues(alpha: 0.97),
-        borderRadius: BorderRadius.circular(28),
-        border: Border.all(color: scheme.outlineVariant.withValues(alpha: 0.5)),
-      ),
-      padding: const EdgeInsets.fromLTRB(20, 16, 20, 14),
+      padding: const EdgeInsets.fromLTRB(24, 18, 24, 16),
       child: Stack(
         children: [
           Column(
@@ -693,17 +881,64 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         SizedBox(
-          width: 320,
+          width: 340,
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Padding(
-                padding: const EdgeInsets.only(left: 4, bottom: 12),
+                padding: const EdgeInsets.only(left: 6, bottom: 12),
                 child: Text(
                   'Settings',
                   style: theme.textTheme.headlineSmall?.copyWith(
-                    fontWeight: FontWeight.w600,
+                    fontWeight: FontWeight.w700,
                   ),
+                ),
+              ),
+              Container(
+                height: 48,
+                margin: const EdgeInsets.only(bottom: 14),
+                decoration: BoxDecoration(
+                  color: const Color(0xFF0E0E12),
+                  borderRadius: BorderRadius.circular(24),
+                  border: Border.all(
+                    color: scheme.outlineVariant.withValues(alpha: 0.45),
+                  ),
+                ),
+                padding: const EdgeInsets.symmetric(horizontal: 16),
+                child: Row(
+                  children: [
+                    Icon(
+                      Icons.search_rounded,
+                      size: 20,
+                      color: scheme.onSurfaceVariant,
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: TextField(
+                        controller: _settingsSearchController,
+                        style: theme.textTheme.bodyMedium,
+                        decoration: InputDecoration(
+                          border: InputBorder.none,
+                          isDense: true,
+                          hintText: 'Search settings',
+                          hintStyle: theme.textTheme.bodyMedium?.copyWith(
+                            color: scheme.onSurfaceVariant,
+                          ),
+                        ),
+                        onChanged: (v) =>
+                            setState(() => _settingsSearchQuery = v),
+                      ),
+                    ),
+                    if (_settingsSearchQuery.isNotEmpty)
+                      IconButton(
+                        icon: const Icon(Icons.close_rounded, size: 18),
+                        visualDensity: VisualDensity.compact,
+                        onPressed: () {
+                          _settingsSearchController.clear();
+                          setState(() => _settingsSearchQuery = '');
+                        },
+                      ),
+                  ],
                 ),
               ),
               Expanded(
@@ -712,19 +947,28 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
             ],
           ),
         ),
-        VerticalDivider(
-          width: 25,
-          thickness: 1,
-          color: scheme.outlineVariant.withValues(alpha: 0.4),
-        ),
+        const SizedBox(width: 28),
         Expanded(
-          // A 1920 panel leaves ~1500 px here; unconstrained form fields
-          // stretch into one wide line each and read badly.
           child: Align(
             alignment: Alignment.topLeft,
             child: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 860),
-              child: _buildSettingsSection(open),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  if (open != 7) ...[
+                    Text(
+                      _settingsSections[open].title,
+                      style: theme.textTheme.headlineMedium?.copyWith(
+                        fontWeight: FontWeight.w600,
+                        color: Colors.white,
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+                  ],
+                  Expanded(child: _buildSettingsSection(open)),
+                ],
+              ),
             ),
           ),
         ),
@@ -785,24 +1029,67 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
     int selected, {
     required bool compact,
   }) {
+    const badgePalette = [
+      Color(0xFFF48FB1),
+      Color(0xFFFFB74D),
+      Color(0xFFFFD54F),
+      Color(0xFF81C784),
+      Color(0xFF64B5F6),
+      Color(0xFFBA68C8),
+      Color(0xFF4DD0E1),
+      Color(0xFFB0BEC5),
+    ];
+    final q = _settingsSearchQuery.trim().toLowerCase();
+    final visibleIndices = <int>[
+      for (var i = 0; i < _settingsSections.length; i++)
+        if (q.isEmpty ||
+            _settingsSections[i].title.toLowerCase().contains(q) ||
+            _settingsSections[i].subtitle.toLowerCase().contains(q))
+          i,
+    ];
+    const groupEnds = {3, 6, 7};
+
     return ListView.builder(
+      physics: const BouncingScrollPhysics(
+        parent: AlwaysScrollableScrollPhysics(),
+      ),
       padding: EdgeInsets.zero,
-      itemCount: _settingsSections.length,
-      itemBuilder: (context, index) {
+      itemCount: visibleIndices.length,
+      itemBuilder: (context, pos) {
+        final index = visibleIndices[pos];
         final section = _settingsSections[index];
         final active = !compact && index == selected;
-        final tint =
-            DaqiaoTheme.googleColors[index % DaqiaoTheme.googleColors.length];
+        final badgeColor = badgePalette[index % badgePalette.length];
+
+        final isFirstInGroup = pos == 0 ||
+            (q.isEmpty && groupEnds.contains(visibleIndices[pos - 1]));
+        final isLastInGroup = pos == visibleIndices.length - 1 ||
+            (q.isEmpty && groupEnds.contains(index));
+
+        final topRadius = Radius.circular(isFirstInGroup ? 22 : 6);
+        final bottomRadius = Radius.circular(isLastInGroup ? 22 : 6);
+        final radius = BorderRadius.only(
+          topLeft: topRadius,
+          topRight: topRadius,
+          bottomLeft: bottomRadius,
+          bottomRight: bottomRadius,
+        );
+
         return Padding(
-          padding: const EdgeInsets.only(bottom: 8),
+          padding: EdgeInsets.only(bottom: isLastInGroup ? 14 : 2),
           child: Material(
             color: active
                 ? scheme.secondaryContainer
-                : scheme.surfaceContainerHighest.withValues(alpha: 0.35),
-            borderRadius: BorderRadius.circular(20),
+                : const Color(0xFF1C1D21),
+            borderRadius: radius,
             clipBehavior: Clip.antiAlias,
             child: InkWell(
-              onTap: () => setState(() => _settingsSection = index),
+              onTap: () {
+                setState(() => _settingsSection = index);
+                if (index == 7 && _deviceInfo == null) {
+                  _loadDeviceInfo();
+                }
+              },
               child: Padding(
                 padding: const EdgeInsets.symmetric(
                   horizontal: 14,
@@ -811,13 +1098,17 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
                 child: Row(
                   children: [
                     Container(
-                      width: 38,
-                      height: 38,
+                      width: 40,
+                      height: 40,
                       decoration: BoxDecoration(
                         shape: BoxShape.circle,
-                        color: tint.withValues(alpha: 0.18),
+                        color: badgeColor,
                       ),
-                      child: Icon(section.icon, size: 20, color: tint),
+                      child: Icon(
+                        section.icon,
+                        size: 20,
+                        color: const Color(0xFF141418),
+                      ),
                     ),
                     const SizedBox(width: 14),
                     Expanded(
@@ -827,9 +1118,10 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
                           Text(
                             section.title,
                             style: theme.textTheme.labelLarge?.copyWith(
+                              fontWeight: FontWeight.w600,
                               color: active
                                   ? scheme.onSecondaryContainer
-                                  : null,
+                                  : Colors.white,
                             ),
                           ),
                           Text(
@@ -839,7 +1131,7 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
                             style: theme.textTheme.bodySmall?.copyWith(
                               color: active
                                   ? scheme.onSecondaryContainer
-                                      .withValues(alpha: 0.75)
+                                      .withValues(alpha: 0.78)
                                   : scheme.onSurfaceVariant,
                             ),
                           ),
@@ -867,7 +1159,7 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
       case 0:
         return _buildLanguageStep();
       case 1:
-        return _buildWifiStep();
+        return widget.settingsMode ? _buildConnectivityStep() : _buildWifiStep();
       case 2:
         return _buildAudioCalibrationStep();
       case 3:
@@ -876,9 +1168,156 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
         return _buildVoiceMatchStep();
       case 5:
         return _buildServicesStep();
+      case 6:
+        return _buildBackdropStep();
+      case 7:
+        return _buildAboutDeviceStep();
       default:
         return _buildBackdropStep();
     }
+  }
+
+  Widget _buildAboutDeviceStep() {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    if (_deviceInfo == null && !_loadingDeviceInfo) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && _deviceInfo == null && !_loadingDeviceInfo) {
+          _loadDeviceInfo();
+        }
+      });
+    }
+    final info = _deviceInfo;
+    final media = widget.daemonService.currentMedia;
+
+    Widget buildGroup(List<({String label, String value})> rows) {
+      return Column(
+        children: [
+          for (var i = 0; i < rows.length; i++) ...[
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
+              decoration: BoxDecoration(
+                color: const Color(0xFF1C1D21),
+                borderRadius: BorderRadius.only(
+                  topLeft: Radius.circular(i == 0 ? 20 : 6),
+                  topRight: Radius.circular(i == 0 ? 20 : 6),
+                  bottomLeft: Radius.circular(i == rows.length - 1 ? 20 : 6),
+                  bottomRight: Radius.circular(i == rows.length - 1 ? 20 : 6),
+                ),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    rows[i].label,
+                    style: theme.textTheme.titleSmall?.copyWith(
+                      color: Colors.white,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    rows[i].value,
+                    style: theme.textTheme.bodyMedium?.copyWith(
+                      color: scheme.onSurfaceVariant,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            if (i < rows.length - 1) const SizedBox(height: 2),
+          ],
+        ],
+      );
+    }
+
+    return ListView(
+      physics: const BouncingScrollPhysics(
+        parent: AlwaysScrollableScrollPhysics(),
+      ),
+      padding: const EdgeInsets.only(bottom: 24),
+      children: [
+        Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            Text(
+              'About device',
+              style: theme.textTheme.headlineMedium?.copyWith(
+                fontWeight: FontWeight.w600,
+                color: Colors.white,
+              ),
+            ),
+            IconButton.filledTonal(
+              onPressed: _loadingDeviceInfo ? null : _loadDeviceInfo,
+              icon: const Icon(Icons.refresh_rounded),
+              tooltip: 'Refresh device info',
+            ),
+          ],
+        ),
+        const SizedBox(height: 16),
+        buildGroup([
+          (
+            label: 'Daqiao status',
+            value: widget.daemonService.connection.value
+                ? 'Daemon connected • ${widget.daemonService.language}'
+                : 'Daemon disconnected',
+          ),
+          (
+            label: 'Running processes',
+            value: info?.processes ?? (_loadingDeviceInfo ? 'Scanning...' : 'Unknown'),
+          ),
+          (
+            label: 'Spotify integration',
+            value: media.isConfigured
+                ? 'Connected${media.deviceName != null ? " (${media.deviceName})" : ""}'
+                : 'Not configured',
+          ),
+        ]),
+        const SizedBox(height: 14),
+        buildGroup([
+          (
+            label: 'Device model',
+            value: info?.model ?? (_loadingDeviceInfo ? 'Reading...' : 'Unknown'),
+          ),
+          (
+            label: 'OS version',
+            value: info?.osVersion ?? (_loadingDeviceInfo ? 'Reading...' : 'Unknown'),
+          ),
+          (
+            label: 'Kernel version',
+            value: info?.kernel ?? (_loadingDeviceInfo ? 'Reading...' : 'Unknown'),
+          ),
+          (
+            label: 'CPU',
+            value: info?.cpu ?? (_loadingDeviceInfo ? 'Reading...' : 'Unknown'),
+          ),
+          (
+            label: 'Memory (RAM)',
+            value: info?.ram ?? (_loadingDeviceInfo ? 'Reading...' : 'Unknown'),
+          ),
+          (
+            label: 'Root storage',
+            value: info?.storage ?? (_loadingDeviceInfo ? 'Reading...' : 'Unknown'),
+          ),
+        ]),
+        const SizedBox(height: 14),
+        buildGroup([
+          (
+            label: 'Connected audio devices',
+            value: info != null
+                ? info.audioDevices.join('\n')
+                : (_loadingDeviceInfo ? 'Scanning ALSA...' : 'Unknown'),
+          ),
+          (
+            label: 'Connected USB devices',
+            value: info != null
+                ? info.usbDevices.join('\n')
+                : (_loadingDeviceInfo ? 'Scanning USB...' : 'Unknown'),
+          ),
+        ]),
+      ],
+    );
   }
 
   void _saveSettings() {
@@ -984,7 +1423,7 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
       case 0:
         return _buildLanguageStep();
       case 1:
-        return _buildWifiStep();
+        return widget.settingsMode ? _buildConnectivityStep() : _buildWifiStep();
       case 2:
         return _buildAudioCalibrationStep();
       case 3:
@@ -1010,16 +1449,21 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
         : _wakePhraseController.text.trim();
 
     return SingleChildScrollView(
+      physics: const BouncingScrollPhysics(
+        parent: AlwaysScrollableScrollPhysics(),
+      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(
-            'Voice Match',
-            style: theme.textTheme.titleMedium?.copyWith(
-              fontWeight: FontWeight.w600,
+          if (!widget.settingsMode) ...[
+            Text(
+              'Voice match',
+              style: theme.textTheme.titleMedium?.copyWith(
+                fontWeight: FontWeight.w600,
+              ),
             ),
-          ),
-          const SizedBox(height: 4),
+            const SizedBox(height: 4),
+          ],
           Text(
             'Set your assistant wake name, then say it twice and once in a '
             'longer sentence so Daqiao learns how you pronounce it.',
@@ -1030,7 +1474,7 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
           const SizedBox(height: 12),
           _buildInputField(
             controller: _wakePhraseController,
-            label: 'Wake Phrase (Assistant Name)',
+            label: 'Wake phrase (assistant name)',
             hint: 'hey daqiao',
           ),
           const SizedBox(height: 12),
@@ -1180,6 +1624,9 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
     ];
 
     return SingleChildScrollView(
+      physics: const BouncingScrollPhysics(
+        parent: AlwaysScrollableScrollPhysics(),
+      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -1197,77 +1644,85 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
             ),
           ),
           const SizedBox(height: 12),
-          for (final opt in options) ...[
-            Padding(
-              padding: const EdgeInsets.only(bottom: 10),
-              child: Material(
-                color: _backdropMode == opt.mode
-                    ? scheme.secondaryContainer
-                    : scheme.surfaceContainerHigh,
-                borderRadius: BorderRadius.circular(20),
-                clipBehavior: Clip.antiAlias,
-                child: InkWell(
-                  onTap: () {
-                    setState(() => _backdropMode = opt.mode);
-                    saveBackdropMode(opt.mode);
-                  },
-                  child: Container(
-                    padding: const EdgeInsets.all(14),
-                    decoration: BoxDecoration(
-                      borderRadius: BorderRadius.circular(20),
-                      border: Border.all(
-                        color: _backdropMode == opt.mode
-                            ? scheme.primary
-                            : scheme.outlineVariant.withValues(alpha: 0.4),
+          for (var i = 0; i < options.length; i++) ...[
+            Builder(
+              builder: (context) {
+                final opt = options[i];
+                final isSelected = _backdropMode == opt.mode;
+                final radius = BorderRadius.only(
+                  topLeft: Radius.circular(i == 0 ? 20 : 6),
+                  topRight: Radius.circular(i == 0 ? 20 : 6),
+                  bottomLeft:
+                      Radius.circular(i == options.length - 1 ? 20 : 6),
+                  bottomRight:
+                      Radius.circular(i == options.length - 1 ? 20 : 6),
+                );
+                return Material(
+                  color: isSelected
+                      ? scheme.secondaryContainer
+                      : const Color(0xFF1C1D21),
+                  borderRadius: radius,
+                  clipBehavior: Clip.antiAlias,
+                  child: InkWell(
+                    onTap: () {
+                      setState(() => _backdropMode = opt.mode);
+                      saveBackdropMode(opt.mode);
+                    },
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 18,
+                        vertical: 14,
+                      ),
+                      child: Row(
+                        children: [
+                          Icon(
+                            opt.icon,
+                            size: 22,
+                            color: isSelected
+                                ? scheme.onSecondaryContainer
+                                : scheme.onSurfaceVariant,
+                          ),
+                          const SizedBox(width: 14),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  opt.title,
+                                  style: theme.textTheme.labelLarge?.copyWith(
+                                    color: isSelected
+                                        ? scheme.onSecondaryContainer
+                                        : Colors.white,
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                ),
+                                const SizedBox(height: 2),
+                                Text(
+                                  opt.subtitle,
+                                  style: theme.textTheme.bodySmall?.copyWith(
+                                    color: isSelected
+                                        ? scheme.onSecondaryContainer
+                                            .withValues(alpha: 0.78)
+                                        : scheme.onSurfaceVariant,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          if (isSelected)
+                            Icon(
+                              Icons.check_circle_rounded,
+                              size: 20,
+                              color: scheme.onSecondaryContainer,
+                            ),
+                        ],
                       ),
                     ),
-                    child: Row(
-                      children: [
-                        Icon(
-                          opt.icon,
-                          size: 22,
-                          color: _backdropMode == opt.mode
-                              ? scheme.onSecondaryContainer
-                              : scheme.onSurfaceVariant,
-                        ),
-                        const SizedBox(width: 14),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                opt.title,
-                                style: theme.textTheme.labelLarge?.copyWith(
-                                  color: _backdropMode == opt.mode
-                                      ? scheme.onSecondaryContainer
-                                      : null,
-                                ),
-                              ),
-                              const SizedBox(height: 2),
-                              Text(
-                                opt.subtitle,
-                                style: theme.textTheme.bodySmall?.copyWith(
-                                  color: _backdropMode == opt.mode
-                                      ? scheme.onSecondaryContainer
-                                          .withValues(alpha: 0.8)
-                                      : scheme.onSurfaceVariant,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                        if (_backdropMode == opt.mode)
-                          Icon(
-                            Icons.check_circle_rounded,
-                            size: 20,
-                            color: scheme.primary,
-                          ),
-                      ],
-                    ),
                   ),
-                ),
-              ),
+                );
+              },
             ),
+            if (i < options.length - 1) const SizedBox(height: 2),
           ],
         ],
       ),
@@ -1313,7 +1768,7 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
-          'Choose Assistant Language',
+          'Choose assistant language',
           style: theme.textTheme.titleMedium?.copyWith(
             fontWeight: FontWeight.w600,
           ),
@@ -1326,20 +1781,28 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
           ),
         ),
         const SizedBox(height: 14),
-        for (final option in _languageOptions)
-          Padding(
-            padding: const EdgeInsets.only(bottom: 8),
-            child: _LanguageRow(
-              title: option.title,
-              subtitle: option.subtitle,
-              selected: _selectedLanguage.startsWith(option.code),
-              onTap: () => setState(() => _selectedLanguage = option.locale),
+        for (var i = 0; i < _languageOptions.length; i++) ...[
+          _LanguageRow(
+            title: _languageOptions[i].title,
+            subtitle: _languageOptions[i].subtitle,
+            selected: _selectedLanguage.startsWith(_languageOptions[i].code),
+            borderRadius: BorderRadius.only(
+              topLeft: Radius.circular(i == 0 ? 20 : 6),
+              topRight: Radius.circular(i == 0 ? 20 : 6),
+              bottomLeft:
+                  Radius.circular(i == _languageOptions.length - 1 ? 20 : 6),
+              bottomRight:
+                  Radius.circular(i == _languageOptions.length - 1 ? 20 : 6),
             ),
+            onTap: () =>
+                setState(() => _selectedLanguage = _languageOptions[i].locale),
           ),
-        const SizedBox(height: 6),
+          if (i < _languageOptions.length - 1) const SizedBox(height: 2),
+        ],
+        const SizedBox(height: 14),
         _buildInputField(
           controller: _nameController,
-          label: isVi ? 'Tên của bạn *' : 'Your Name *',
+          label: isVi ? 'Tên của bạn *' : 'Your name *',
           hint: isVi ? 'Nhập tên của bạn' : 'Enter your name',
         ),
       ],
@@ -1399,117 +1862,183 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
           ),
         ),
         const SizedBox(height: 10),
-        Row(
-          children: [
-            OutlinedButton.icon(
-              onPressed: _isScanningWifi ? null : _scanWifi,
-              icon: _isScanningWifi
-                  ? const SizedBox(
-                      width: 14,
-                      height: 14,
-                      child: CircularProgressIndicator(strokeWidth: 2),
-                    )
-                  : const Icon(Icons.refresh, size: 18),
-              label: Text(_isScanningWifi ? 'Scanning' : 'Scan'),
-            ),
-            const SizedBox(width: 10),
-            Expanded(
-              child: Text(
-                _wifiStatus ?? 'Tap Scan to list nearby networks.',
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-                style: theme.textTheme.bodySmall?.copyWith(
-                  color: _wifiError ? scheme.error : scheme.onSurfaceVariant,
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+          decoration: BoxDecoration(
+            color: const Color(0xFF1C1D21),
+            borderRadius: BorderRadius.circular(20),
+          ),
+          child: Row(
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Nearby networks',
+                      style: theme.textTheme.titleSmall?.copyWith(
+                        color: Colors.white,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      _wifiStatus ?? 'Tap Scan to list nearby networks.',
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: _wifiError ? scheme.error : scheme.onSurfaceVariant,
+                      ),
+                    ),
+                  ],
                 ),
               ),
-            ),
-          ],
+              const SizedBox(width: 12),
+              FilledButton.tonalIcon(
+                onPressed: _isScanningWifi ? null : _scanWifi,
+                icon: _isScanningWifi
+                    ? const SizedBox(
+                        width: 14,
+                        height: 14,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      )
+                    : const Icon(Icons.refresh, size: 18),
+                label: Text(_isScanningWifi ? 'Scanning' : 'Scan'),
+              ),
+            ],
+          ),
         ),
-        const SizedBox(height: 8),
+        const SizedBox(height: 12),
         Expanded(
-          child: Container(
-            decoration: BoxDecoration(
-              color: scheme.surfaceContainerHighest.withValues(alpha: 0.35),
-              borderRadius: BorderRadius.circular(16),
-              border: Border.all(
-                  color: scheme.outlineVariant.withValues(alpha: 0.4)),
-            ),
-            child: _wifiNetworks.isEmpty
-                ? Center(
+          child: _wifiNetworks.isEmpty
+              ? Container(
+                  decoration: BoxDecoration(
+                    color: const Color(0xFF1C1D21),
+                    borderRadius: BorderRadius.circular(20),
+                  ),
+                  child: Center(
                     child: Text(
                       _isScanningWifi
                           ? 'Scanning for networks...'
                           : 'No networks',
-                      style: theme.textTheme.bodySmall?.copyWith(
+                      style: theme.textTheme.bodyMedium?.copyWith(
                         color: scheme.onSurfaceVariant,
                       ),
                     ),
-                  )
-                : ListView.builder(
-                    padding: const EdgeInsets.symmetric(vertical: 4),
-                    itemCount: _wifiNetworks.length,
-                    itemBuilder: (context, index) {
-                      final network = _wifiNetworks[index];
-                      final selected = _selectedWifi?.ssid == network.ssid;
-                      return ListTile(
-                        dense: true,
-                        selected: selected,
-                        contentPadding: const EdgeInsets.symmetric(
-                          horizontal: 12,
-                        ),
-                        leading: Icon(
-                          wifiSignalIcon(network.signal),
-                          size: 18,
-                          color: selected
-                              ? scheme.primary
-                              : scheme.onSurfaceVariant,
-                        ),
-                        title: Text(
-                          network.ssid,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: theme.textTheme.bodyMedium?.copyWith(
-                            fontSize: 13,
-                          ),
-                        ),
-                        subtitle: Text(
-                          network.isOpen ? 'Open' : 'Secured',
-                          style: theme.textTheme.labelSmall?.copyWith(
-                            color: scheme.onSurfaceVariant,
-                          ),
-                        ),
-                        trailing: selected
-                            ? Icon(
-                                Icons.check_circle,
-                                size: 18,
-                                color: scheme.primary,
-                              )
-                            : Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  if (!network.isOpen) ...[
-                                    Icon(
-                                      Icons.lock_outline,
-                                      size: 14,
-                                      color: scheme.onSurfaceVariant,
-                                    ),
-                                    const SizedBox(width: 6),
-                                  ],
-                                  Text(
-                                    '${network.signal}%',
-                                    style: theme.textTheme.labelSmall?.copyWith(
-                                      color: scheme.onSurfaceVariant,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                        onTap: () => _selectWifi(network),
-                      );
-                    },
                   ),
-          ),
+                )
+              : ListView.builder(
+                  padding: EdgeInsets.zero,
+                  itemCount: _wifiNetworks.length,
+                  itemBuilder: (context, index) {
+                    final network = _wifiNetworks[index];
+                    final selected = _selectedWifi?.ssid == network.ssid;
+                    final radius = BorderRadius.only(
+                      topLeft: Radius.circular(index == 0 ? 20 : 6),
+                      topRight: Radius.circular(index == 0 ? 20 : 6),
+                      bottomLeft: Radius.circular(
+                        index == _wifiNetworks.length - 1 ? 20 : 6,
+                      ),
+                      bottomRight: Radius.circular(
+                        index == _wifiNetworks.length - 1 ? 20 : 6,
+                      ),
+                    );
+                    return Padding(
+                      padding: EdgeInsets.only(
+                        bottom: index == _wifiNetworks.length - 1 ? 0 : 2,
+                      ),
+                      child: Material(
+                        color: selected
+                            ? scheme.secondaryContainer
+                            : const Color(0xFF1C1D21),
+                        borderRadius: radius,
+                        clipBehavior: Clip.antiAlias,
+                        child: InkWell(
+                          onTap: () async {
+                            _selectWifi(network);
+                            if (widget.settingsMode) {
+                              if (!network.isOpen) {
+                                await _openEditPreferenceDialog(
+                                  controller: _wifiPasswordController,
+                                  title: network.ssid,
+                                  hint: 'Wi-Fi password',
+                                  obscureText: true,
+                                );
+                              }
+                              if (mounted &&
+                                  (network.isOpen ||
+                                      _wifiPasswordController.text.isNotEmpty)) {
+                                _connectWifi();
+                              }
+                            }
+                          },
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 18,
+                              vertical: 14,
+                            ),
+                            child: Row(
+                              children: [
+                                Icon(
+                                  wifiSignalIcon(network.signal),
+                                  size: 20,
+                                  color: selected
+                                      ? scheme.onSecondaryContainer
+                                      : scheme.onSurfaceVariant,
+                                ),
+                                const SizedBox(width: 14),
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                        network.ssid,
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style:
+                                            theme.textTheme.titleSmall?.copyWith(
+                                          color: selected
+                                              ? scheme.onSecondaryContainer
+                                              : Colors.white,
+                                          fontWeight: FontWeight.w600,
+                                        ),
+                                      ),
+                                      Text(
+                                        network.isOpen ? 'Open' : 'Secured',
+                                        style:
+                                            theme.textTheme.bodySmall?.copyWith(
+                                          color: selected
+                                              ? scheme.onSecondaryContainer
+                                                  .withValues(alpha: 0.78)
+                                              : scheme.onSurfaceVariant,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                                if (selected)
+                                  Icon(
+                                    Icons.check_circle,
+                                    size: 20,
+                                    color: scheme.onSecondaryContainer,
+                                  )
+                                else if (!network.isOpen)
+                                  Icon(
+                                    Icons.lock_outline,
+                                    size: 18,
+                                    color: scheme.onSurfaceVariant,
+                                  ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ),
+                    );
+                  },
+                ),
         ),
-        if (_selectedWifi != null) ...[
+        if (!widget.settingsMode && _selectedWifi != null) ...[
           const SizedBox(height: 8),
           if (!_selectedWifi!.isOpen)
             _buildInputField(
@@ -1538,16 +2067,21 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
 
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+    return ListView(
+      physics: const BouncingScrollPhysics(
+        parent: AlwaysScrollableScrollPhysics(),
+      ),
+      padding: const EdgeInsets.only(bottom: 24),
       children: [
-        Text(
-          'Audio Calibration',
-          style: theme.textTheme.titleMedium?.copyWith(
-            fontWeight: FontWeight.w600,
+        if (!widget.settingsMode) ...[
+          Text(
+            'Audio calibration',
+            style: theme.textTheme.titleMedium?.copyWith(
+              fontWeight: FontWeight.w600,
+            ),
           ),
-        ),
-        const SizedBox(height: 4),
+          const SizedBox(height: 4),
+        ],
         Text(
           'Check microphone input and test speaker playback.',
           style: theme.textTheme.bodySmall?.copyWith(
@@ -1555,124 +2089,628 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
           ),
         ),
         const SizedBox(height: 14),
-        Expanded(
+        Container(
+          padding: const EdgeInsets.all(18),
+          decoration: const BoxDecoration(
+            color: Color(0xFF1C1D21),
+            borderRadius: BorderRadius.only(
+              topLeft: Radius.circular(20),
+              topRight: Radius.circular(20),
+              bottomLeft: Radius.circular(6),
+              bottomRight: Radius.circular(6),
+            ),
+          ),
           child: Column(
-            mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              _buildSurfaceCard(
-                scheme,
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      children: [
-                        Icon(
-                          Icons.mic_none_rounded,
-                          size: 18,
-                          color: DaqiaoTheme.googleGreen,
-                        ),
-                        const SizedBox(width: 8),
-                        Text(
-                          'Microphone Level',
-                          style: theme.textTheme.labelLarge,
-                        ),
-                        const Spacer(),
-                        Text(
-                          'Live VU',
-                          style: theme.textTheme.labelSmall?.copyWith(
-                            color: scheme.onSurfaceVariant,
-                          ),
-                        ),
-                      ],
+              Row(
+                children: [
+                  Icon(
+                    Icons.mic_none_rounded,
+                    size: 20,
+                    color: DaqiaoTheme.googleGreen,
+                  ),
+                  const SizedBox(width: 10),
+                  Text(
+                    'Microphone level',
+                    style: theme.textTheme.titleSmall?.copyWith(
+                      color: Colors.white,
+                      fontWeight: FontWeight.w600,
                     ),
-                    const SizedBox(height: 10),
-                    ClipRRect(
-                      borderRadius: BorderRadius.circular(4),
-                      child: LinearProgressIndicator(
-                        value: _micLevel,
-                        minHeight: 8,
-                        backgroundColor: scheme.surfaceContainerHighest,
-                        color: DaqiaoTheme.googleGreen,
-                      ),
+                  ),
+                  const Spacer(),
+                  Text(
+                    'Live VU',
+                    style: theme.textTheme.labelSmall?.copyWith(
+                      color: scheme.onSurfaceVariant,
                     ),
-                    const SizedBox(height: 8),
-                    ValueListenableBuilder<bool>(
-                      valueListenable: widget.daemonService.connection,
-                      builder: (context, connected, _) {
-                        if (!connected) {
-                          return Text(
-                            'Daemon not connected; calibration is unavailable.',
-                            style: theme.textTheme.labelSmall?.copyWith(
-                              color: scheme.error,
-                            ),
-                          );
-                        }
-                        if (_audioUnavailable) {
-                          return Text(
-                            'No microphone detected; audio input is unavailable.',
-                            style: theme.textTheme.labelSmall?.copyWith(
-                              color: scheme.error,
-                            ),
-                          );
-                        }
-                        if (_audioIsVirtual) {
-                          return Text(
-                            'No microphone detected; level is simulated.',
-                            style: theme.textTheme.labelSmall?.copyWith(
-                              color: scheme.error,
-                            ),
-                          );
-                        }
-                        return const SizedBox.shrink();
-                      },
-                    ),
-                  ],
+                  ),
+                ],
+              ),
+              const SizedBox(height: 12),
+              ClipRRect(
+                borderRadius: BorderRadius.circular(4),
+                child: LinearProgressIndicator(
+                  value: _micLevel,
+                  minHeight: 8,
+                  backgroundColor: const Color(0xFF121316),
+                  color: DaqiaoTheme.googleGreen,
                 ),
               ),
-              Material(
-                color: scheme.surfaceContainerHighest.withValues(alpha: 0.5),
-                borderRadius: BorderRadius.circular(20),
-                clipBehavior: Clip.antiAlias,
-                child: InkWell(
-                  onTap: _testSpeaker,
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 16,
-                      vertical: 14,
-                    ),
-                    child: Row(
+              const SizedBox(height: 8),
+              ValueListenableBuilder<bool>(
+                valueListenable: widget.daemonService.connection,
+                builder: (context, connected, _) {
+                  if (!connected) {
+                    return Text(
+                      'Daemon not connected; calibration is unavailable.',
+                      style: theme.textTheme.labelSmall?.copyWith(
+                        color: scheme.error,
+                      ),
+                    );
+                  }
+                  if (_audioUnavailable) {
+                    return Text(
+                      'No microphone detected; audio input is unavailable.',
+                      style: theme.textTheme.labelSmall?.copyWith(
+                        color: scheme.error,
+                      ),
+                    );
+                  }
+                  if (_audioIsVirtual) {
+                    return Text(
+                      'No microphone detected; level is simulated.',
+                      style: theme.textTheme.labelSmall?.copyWith(
+                        color: scheme.error,
+                      ),
+                    );
+                  }
+                  return const SizedBox.shrink();
+                },
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 2),
+        Material(
+          color: const Color(0xFF1C1D21),
+          borderRadius: const BorderRadius.only(
+            topLeft: Radius.circular(6),
+            topRight: Radius.circular(6),
+            bottomLeft: Radius.circular(20),
+            bottomRight: Radius.circular(20),
+          ),
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            onTap: _testSpeaker,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 16),
+              child: Row(
+                children: [
+                  Icon(
+                    Icons.volume_up_outlined,
+                    size: 20,
+                    color: scheme.primary,
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Icon(
-                          Icons.volume_up_outlined,
-                          size: 18,
-                          color: scheme.primary,
-                        ),
-                        const SizedBox(width: 10),
                         Text(
-                          _isTestingSpeaker
-                              ? 'Speaking...'
-                              : 'Test Speaker',
-                          style: theme.textTheme.labelLarge,
+                          _isTestingSpeaker ? 'Speaking...' : 'Test speaker',
+                          style: theme.textTheme.titleSmall?.copyWith(
+                            color: Colors.white,
+                            fontWeight: FontWeight.w600,
+                          ),
                         ),
-                        const Spacer(),
-                        if (_isTestingSpeaker)
-                          const SizedBox(
-                            width: 14,
-                            height: 14,
-                            child: CircularProgressIndicator(strokeWidth: 2),
-                          )
-                        else
-                          Icon(
-                            Icons.play_arrow_rounded,
-                            size: 18,
+                        Text(
+                          'Play a sample phrase on the audio output',
+                          style: theme.textTheme.bodySmall?.copyWith(
                             color: scheme.onSurfaceVariant,
                           ),
+                        ),
                       ],
+                    ),
+                  ),
+                  if (_isTestingSpeaker)
+                    const SizedBox(
+                      width: 16,
+                      height: 16,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    )
+                  else
+                    Icon(
+                      Icons.play_arrow_rounded,
+                      size: 22,
+                      color: scheme.onSurfaceVariant,
+                    ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Future<void> _toggleWifi(bool enabled) async {
+    setState(() {
+      _wifiEnabled = enabled;
+      if (enabled && _airplaneMode) {
+        _airplaneMode = false;
+      }
+    });
+    try {
+      await Process.run('nmcli', ['radio', 'wifi', enabled ? 'on' : 'off'])
+          .timeout(const Duration(seconds: 3));
+    } catch (_) {}
+  }
+
+  Future<void> _toggleBluetooth(bool enabled) async {
+    setState(() {
+      _bluetoothEnabled = enabled;
+      if (enabled && _airplaneMode) {
+        _airplaneMode = false;
+      }
+    });
+    try {
+      await Process.run(
+        'rfkill',
+        [enabled ? 'unblock' : 'block', 'bluetooth'],
+      ).timeout(const Duration(seconds: 3));
+    } catch (_) {}
+  }
+
+  Future<void> _toggleAirplaneMode(bool enabled) async {
+    if (enabled) {
+      _wifiEnabledBeforeAirplane = _wifiEnabled;
+      _bluetoothEnabledBeforeAirplane = _bluetoothEnabled;
+      setState(() {
+        _airplaneMode = true;
+        _wifiEnabled = false;
+        _bluetoothEnabled = false;
+      });
+      await Future.wait([
+        _setRadio('wifi', false),
+        _setRadio('bluetooth', false),
+      ]);
+    } else {
+      final restoreWifi = _wifiEnabledBeforeAirplane;
+      final restoreBt = _bluetoothEnabledBeforeAirplane;
+      setState(() {
+        _airplaneMode = false;
+        _wifiEnabled = restoreWifi;
+        _bluetoothEnabled = restoreBt;
+      });
+      await Future.wait([
+        if (restoreWifi) _setRadio('wifi', true),
+        if (restoreBt) _setRadio('bluetooth', true),
+      ]);
+    }
+  }
+
+  Future<void> _setRadio(String type, bool on) async {
+    try {
+      if (type == 'wifi') {
+        await Process.run('nmcli', ['radio', 'wifi', on ? 'on' : 'off'])
+            .timeout(const Duration(seconds: 3));
+      } else {
+        await Process.run('rfkill', [on ? 'unblock' : 'block', 'bluetooth'])
+            .timeout(const Duration(seconds: 3));
+      }
+    } catch (_) {}
+  }
+
+  Future<void> _scanBluetooth() async {
+    if (_isScanningBt) return;
+    setState(() => _isScanningBt = true);
+    final found = <({String mac, String name, bool connected})>[];
+    try {
+      final res = await Process.run('bluetoothctl', ['devices'])
+          .timeout(const Duration(seconds: 3));
+      if (res.exitCode == 0) {
+        for (final line in (res.stdout as String).split('\n')) {
+          final m = RegExp(r'^Device\s+([0-9A-Fa-f:]{17})\s+(.+)$')
+              .firstMatch(line.trim());
+          if (m != null) {
+            final mac = m.group(1)!;
+            final name = m.group(2)!.trim();
+            var isConnected = false;
+            try {
+              final info = await Process.run('bluetoothctl', ['info', mac])
+                  .timeout(const Duration(seconds: 2));
+              if (info.exitCode == 0 &&
+                  (info.stdout as String).contains('Connected: yes')) {
+                isConnected = true;
+              }
+            } catch (_) {}
+            found.add((mac: mac, name: name, connected: isConnected));
+          }
+        }
+      }
+    } catch (_) {}
+    if (!mounted) return;
+    setState(() {
+      _btDevices = found;
+      _isScanningBt = false;
+    });
+  }
+
+  Future<void> _toggleBtConnect(String mac, bool currentlyConnected) async {
+    try {
+      await Process.run(
+        'bluetoothctl',
+        [currentlyConnected ? 'disconnect' : 'connect', mac],
+      ).timeout(const Duration(seconds: 5));
+    } catch (_) {}
+    await _scanBluetooth();
+  }
+
+  Widget _buildConnectivityStep() {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+
+    if (_connectivitySubmenu == 'wifi') {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              IconButton.filledTonal(
+                onPressed: () => setState(() => _connectivitySubmenu = null),
+                icon: const Icon(Icons.arrow_back_rounded),
+                tooltip: 'Back to Connectivity',
+              ),
+              const SizedBox(width: 12),
+              Text(
+                'Wi-Fi',
+                style: theme.textTheme.titleLarge?.copyWith(
+                  color: Colors.white,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          Material(
+            color: const Color(0xFF1C1D21),
+            borderRadius: BorderRadius.circular(20),
+            child: SwitchListTile(
+              value: _wifiEnabled && !_airplaneMode,
+              onChanged: _airplaneMode ? null : _toggleWifi,
+              title: const Text('Use Wi-Fi'),
+              subtitle: Text(
+                _airplaneMode
+                    ? 'Disabled while Airplane mode is on'
+                    : (_wifiEnabled ? 'On' : 'Off'),
+              ),
+            ),
+          ),
+          const SizedBox(height: 12),
+          if (_wifiEnabled && !_airplaneMode)
+            Expanded(child: _buildWifiStep())
+          else
+            Expanded(
+              child: Container(
+                decoration: BoxDecoration(
+                  color: const Color(0xFF1C1D21),
+                  borderRadius: BorderRadius.circular(20),
+                ),
+                child: Center(
+                  child: Text(
+                    _airplaneMode
+                        ? 'Turn off Airplane mode to use Wi-Fi'
+                        : 'Turn on Wi-Fi to see available networks',
+                    style: theme.textTheme.bodyMedium?.copyWith(
+                      color: scheme.onSurfaceVariant,
                     ),
                   ),
                 ),
               ),
+            ),
+        ],
+      );
+    }
+
+    if (_connectivitySubmenu == 'bluetooth') {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              IconButton.filledTonal(
+                onPressed: () => setState(() => _connectivitySubmenu = null),
+                icon: const Icon(Icons.arrow_back_rounded),
+                tooltip: 'Back to Connectivity',
+              ),
+              const SizedBox(width: 12),
+              Text(
+                'Bluetooth',
+                style: theme.textTheme.titleLarge?.copyWith(
+                  color: Colors.white,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+              const Spacer(),
+              FilledButton.tonalIcon(
+                onPressed: (_airplaneMode || !_bluetoothEnabled || _isScanningBt)
+                    ? null
+                    : _scanBluetooth,
+                icon: _isScanningBt
+                    ? const SizedBox(
+                        width: 14,
+                        height: 14,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      )
+                    : const Icon(Icons.refresh, size: 18),
+                label: Text(_isScanningBt ? 'Scanning' : 'Refresh'),
+              ),
             ],
+          ),
+          const SizedBox(height: 12),
+          Material(
+            color: const Color(0xFF1C1D21),
+            borderRadius: BorderRadius.circular(20),
+            child: SwitchListTile(
+              value: _bluetoothEnabled && !_airplaneMode,
+              onChanged: _airplaneMode ? null : _toggleBluetooth,
+              title: const Text('Use Bluetooth'),
+              subtitle: Text(
+                _airplaneMode
+                    ? 'Disabled while Airplane mode is on'
+                    : (_bluetoothEnabled ? 'On' : 'Off'),
+              ),
+            ),
+          ),
+          const SizedBox(height: 12),
+          Expanded(
+            child: (!_bluetoothEnabled || _airplaneMode)
+                ? Container(
+                    decoration: BoxDecoration(
+                      color: const Color(0xFF1C1D21),
+                      borderRadius: BorderRadius.circular(20),
+                    ),
+                    child: Center(
+                      child: Text(
+                        _airplaneMode
+                            ? 'Turn off Airplane mode to use Bluetooth'
+                            : 'Turn on Bluetooth to manage devices',
+                        style: theme.textTheme.bodyMedium?.copyWith(
+                          color: scheme.onSurfaceVariant,
+                        ),
+                      ),
+                    ),
+                  )
+                : _btDevices.isEmpty
+                    ? Container(
+                        decoration: BoxDecoration(
+                          color: const Color(0xFF1C1D21),
+                          borderRadius: BorderRadius.circular(20),
+                        ),
+                        child: Center(
+                          child: Text(
+                            _isScanningBt
+                                ? 'Scanning Bluetooth devices...'
+                                : 'No paired Bluetooth devices found',
+                            style: theme.textTheme.bodyMedium?.copyWith(
+                              color: scheme.onSurfaceVariant,
+                            ),
+                          ),
+                        ),
+                      )
+                    : ListView.builder(
+                        physics: const BouncingScrollPhysics(
+                          parent: AlwaysScrollableScrollPhysics(),
+                        ),
+                        itemCount: _btDevices.length,
+                        itemBuilder: (context, idx) {
+                          final dev = _btDevices[idx];
+                          final radius = BorderRadius.only(
+                            topLeft: Radius.circular(idx == 0 ? 20 : 6),
+                            topRight: Radius.circular(idx == 0 ? 20 : 6),
+                            bottomLeft: Radius.circular(
+                              idx == _btDevices.length - 1 ? 20 : 6,
+                            ),
+                            bottomRight: Radius.circular(
+                              idx == _btDevices.length - 1 ? 20 : 6,
+                            ),
+                          );
+                          return Padding(
+                            padding: EdgeInsets.only(
+                              bottom: idx == _btDevices.length - 1 ? 0 : 2,
+                            ),
+                            child: Material(
+                              color: dev.connected
+                                  ? scheme.secondaryContainer
+                                  : const Color(0xFF1C1D21),
+                              borderRadius: radius,
+                              clipBehavior: Clip.antiAlias,
+                              child: InkWell(
+                                onTap: () =>
+                                    _toggleBtConnect(dev.mac, dev.connected),
+                                child: Padding(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 18,
+                                    vertical: 14,
+                                  ),
+                                  child: Row(
+                                    children: [
+                                      Icon(
+                                        dev.connected
+                                            ? Icons.bluetooth_connected_rounded
+                                            : Icons.bluetooth_rounded,
+                                        color: dev.connected
+                                            ? scheme.onSecondaryContainer
+                                            : scheme.onSurfaceVariant,
+                                      ),
+                                      const SizedBox(width: 14),
+                                      Expanded(
+                                        child: Column(
+                                          crossAxisAlignment:
+                                              CrossAxisAlignment.start,
+                                          children: [
+                                            Text(
+                                              dev.name,
+                                              style: theme.textTheme.titleSmall
+                                                  ?.copyWith(
+                                                color: dev.connected
+                                                    ? scheme
+                                                        .onSecondaryContainer
+                                                    : Colors.white,
+                                                fontWeight: FontWeight.w600,
+                                              ),
+                                            ),
+                                            Text(
+                                              dev.connected
+                                                  ? 'Connected • ${dev.mac}'
+                                                  : dev.mac,
+                                              style: theme.textTheme.bodySmall
+                                                  ?.copyWith(
+                                                color: dev.connected
+                                                    ? scheme
+                                                        .onSecondaryContainer
+                                                        .withValues(alpha: 0.78)
+                                                    : scheme.onSurfaceVariant,
+                                              ),
+                                            ),
+                                          ],
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ),
+                            ),
+                          );
+                        },
+                      ),
+          ),
+        ],
+      );
+    }
+
+    Widget buildToggleRow({
+      required IconData icon,
+      required String title,
+      required String subtitle,
+      required bool value,
+      required ValueChanged<bool>? onChanged,
+      VoidCallback? onTapTitle,
+      required BorderRadius radius,
+    }) {
+      return Material(
+        color: const Color(0xFF1C1D21),
+        borderRadius: radius,
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: onTapTitle,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
+            child: Row(
+              children: [
+                Icon(icon, size: 22, color: scheme.onSurfaceVariant),
+                const SizedBox(width: 16),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        title,
+                        style: theme.textTheme.titleSmall?.copyWith(
+                          color: Colors.white,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        subtitle,
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: scheme.onSurfaceVariant,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                if (onTapTitle != null) ...[
+                  Container(
+                    width: 1,
+                    height: 28,
+                    margin: const EdgeInsets.symmetric(horizontal: 10),
+                    color: scheme.outlineVariant.withValues(alpha: 0.45),
+                  ),
+                ],
+                Switch(
+                  value: value,
+                  onChanged: onChanged,
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+    }
+
+    return ListView(
+      physics: const BouncingScrollPhysics(
+        parent: AlwaysScrollableScrollPhysics(),
+      ),
+      padding: const EdgeInsets.only(bottom: 24),
+      children: [
+        buildToggleRow(
+          icon: Icons.wifi_rounded,
+          title: 'Wi-Fi',
+          subtitle: _airplaneMode
+              ? 'Disabled by Airplane mode'
+              : (_wifiEnabled
+                  ? (_selectedWifi?.ssid ?? 'On • Tap to configure')
+                  : 'Off'),
+          value: _wifiEnabled && !_airplaneMode,
+          onChanged: _airplaneMode ? null : _toggleWifi,
+          onTapTitle: () {
+            setState(() => _connectivitySubmenu = 'wifi');
+            if (_wifiEnabled && !_airplaneMode && _wifiNetworks.isEmpty) {
+              _scanWifi();
+            }
+          },
+          radius: const BorderRadius.only(
+            topLeft: Radius.circular(20),
+            topRight: Radius.circular(20),
+            bottomLeft: Radius.circular(6),
+            bottomRight: Radius.circular(6),
+          ),
+        ),
+        const SizedBox(height: 2),
+        buildToggleRow(
+          icon: Icons.bluetooth_rounded,
+          title: 'Bluetooth',
+          subtitle: _airplaneMode
+              ? 'Disabled by Airplane mode'
+              : (_bluetoothEnabled ? 'On • Tap to manage devices' : 'Off'),
+          value: _bluetoothEnabled && !_airplaneMode,
+          onChanged: _airplaneMode ? null : _toggleBluetooth,
+          onTapTitle: () {
+            setState(() => _connectivitySubmenu = 'bluetooth');
+            if (_bluetoothEnabled && !_airplaneMode) {
+              _scanBluetooth();
+            }
+          },
+          radius: const BorderRadius.all(Radius.circular(6)),
+        ),
+        const SizedBox(height: 2),
+        buildToggleRow(
+          icon: Icons.airplanemode_active_rounded,
+          title: 'Airplane mode',
+          subtitle: _airplaneMode
+              ? 'On • Wi-Fi & Bluetooth disabled'
+              : 'Off',
+          value: _airplaneMode,
+          onChanged: _toggleAirplaneMode,
+          radius: const BorderRadius.only(
+            topLeft: Radius.circular(6),
+            topRight: Radius.circular(6),
+            bottomLeft: Radius.circular(20),
+            bottomRight: Radius.circular(20),
           ),
         ),
       ],
@@ -1684,11 +2722,14 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
     final scheme = theme.colorScheme;
 
     return SingleChildScrollView(
+      physics: const BouncingScrollPhysics(
+        parent: AlwaysScrollableScrollPhysics(),
+      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
-            'AI Assistant Engine',
+            'AI assistant engine',
             style: theme.textTheme.titleMedium?.copyWith(
               fontWeight: FontWeight.w600,
             ),
@@ -1701,20 +2742,7 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
             ),
           ),
           const SizedBox(height: 12),
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            children: [
-              _engineChip(
-                'gemini',
-                'Google Gemini',
-                Icons.auto_awesome,
-              ),
-              _engineChip('local', 'Ollama', Icons.memory),
-              _engineChip('openai', 'OpenAI', Icons.hub_outlined),
-              _engineChip('groq', 'Groq', Icons.bolt_outlined),
-            ],
-          ),
+          _buildEngineList(theme, scheme),
           const SizedBox(height: 14),
           if (_selectedEngine == 'gemini') ...[
             _buildInputField(
@@ -1809,83 +2837,211 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
     );
   }
 
-  Widget _engineChip(String value, String label, IconData icon) {
-    final selected = _selectedEngine == value;
-    return ChoiceChip(
-      avatar: Icon(icon, size: 16),
-      label: Text(label),
-      selected: selected,
-      showCheckmark: false,
-      onSelected: (_) => setState(() => _selectedEngine = value),
+  Widget _buildEngineList(ThemeData theme, ColorScheme scheme) {
+    const engines = [
+      (
+        value: 'gemini',
+        label: 'Google Gemini',
+        subtitle: 'Gemini Live & cloud reasoning',
+        icon: Icons.auto_awesome,
+      ),
+      (
+        value: 'local',
+        label: 'Ollama',
+        subtitle: 'Local on-device or LAN LLM',
+        icon: Icons.memory,
+      ),
+      (
+        value: 'openai',
+        label: 'OpenAI',
+        subtitle: 'OpenAI API models',
+        icon: Icons.hub_outlined,
+      ),
+      (
+        value: 'groq',
+        label: 'Groq',
+        subtitle: 'Fast Groq inference',
+        icon: Icons.bolt_outlined,
+      ),
+    ];
+    return Column(
+      children: [
+        for (var i = 0; i < engines.length; i++) ...[
+          Builder(
+            builder: (context) {
+              final eng = engines[i];
+              final selected = _selectedEngine == eng.value;
+              final radius = BorderRadius.only(
+                topLeft: Radius.circular(i == 0 ? 20 : 6),
+                topRight: Radius.circular(i == 0 ? 20 : 6),
+                bottomLeft: Radius.circular(i == engines.length - 1 ? 20 : 6),
+                bottomRight: Radius.circular(i == engines.length - 1 ? 20 : 6),
+              );
+              return Material(
+                color: selected
+                    ? scheme.secondaryContainer
+                    : const Color(0xFF1C1D21),
+                borderRadius: radius,
+                clipBehavior: Clip.antiAlias,
+                child: InkWell(
+                  onTap: () => setState(() => _selectedEngine = eng.value),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 18,
+                      vertical: 14,
+                    ),
+                    child: Row(
+                      children: [
+                        Icon(
+                          eng.icon,
+                          size: 20,
+                          color: selected
+                              ? scheme.onSecondaryContainer
+                              : scheme.onSurfaceVariant,
+                        ),
+                        const SizedBox(width: 14),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                eng.label,
+                                style: theme.textTheme.titleSmall?.copyWith(
+                                  color: selected
+                                      ? scheme.onSecondaryContainer
+                                      : Colors.white,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                              Text(
+                                eng.subtitle,
+                                style: theme.textTheme.bodySmall?.copyWith(
+                                  color: selected
+                                      ? scheme.onSecondaryContainer
+                                          .withValues(alpha: 0.78)
+                                      : scheme.onSurfaceVariant,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        if (selected)
+                          Icon(
+                            Icons.check_circle,
+                            size: 20,
+                            color: scheme.onSecondaryContainer,
+                          ),
+                      ],
+                    ),
+                  ),
+                ),
+              );
+            },
+          ),
+          if (i < engines.length - 1) const SizedBox(height: 2),
+        ],
+      ],
     );
   }
 
   Widget _buildServicesStep() {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
+    const topRadius = BorderRadius.only(
+      topLeft: Radius.circular(20),
+      topRight: Radius.circular(20),
+      bottomLeft: Radius.circular(6),
+      bottomRight: Radius.circular(6),
+    );
+    const midRadius = BorderRadius.all(Radius.circular(6));
+    const bottomRadius = BorderRadius.only(
+      topLeft: Radius.circular(6),
+      topRight: Radius.circular(6),
+      bottomLeft: Radius.circular(20),
+      bottomRight: Radius.circular(20),
+    );
+    const fullRadius = BorderRadius.all(Radius.circular(20));
 
     return SingleChildScrollView(
+      physics: const BouncingScrollPhysics(
+        parent: AlwaysScrollableScrollPhysics(),
+      ),
+      padding: const EdgeInsets.only(bottom: 24),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(
-            'Media',
-            style: theme.textTheme.titleMedium?.copyWith(
-              fontWeight: FontWeight.w600,
-            ),
-          ),
-          const SizedBox(height: 4),
-          Text(
-            'Connect smart home and music providers.',
-            style: theme.textTheme.bodySmall?.copyWith(
-              color: scheme.onSurfaceVariant,
-            ),
-          ),
-          const SizedBox(height: 12),
-          DropdownButtonFormField<String>(
-            initialValue: _selectedSmartHome,
-            decoration: const InputDecoration(
-              labelText: 'Smart Home Provider',
-              prefixIcon: Icon(Icons.home_outlined, size: 18),
-            ),
-            items: const [
-              DropdownMenuItem(
-                value: 'homeassistant',
-                child: Text('Home Assistant'),
+          if (!widget.settingsMode) ...[
+            Text(
+              'Media',
+              style: theme.textTheme.titleMedium?.copyWith(
+                fontWeight: FontWeight.w600,
               ),
-              DropdownMenuItem(
-                value: 'mqtt',
-                enabled: false,
-                child: Text('MQTT (not implemented)'),
-              ),
-            ],
-            onChanged: (value) {
-              if (value != null) {
-                setState(() => _selectedSmartHome = value);
-              }
-            },
+            ),
+            const SizedBox(height: 12),
+          ],
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
+            decoration: BoxDecoration(
+              color: const Color(0xFF1C1D21),
+              borderRadius:
+                  _selectedSmartHome == 'homeassistant' ? topRadius : fullRadius,
+            ),
+            child: Row(
+              children: [
+                Icon(
+                  Icons.home_outlined,
+                  size: 20,
+                  color: scheme.onSurfaceVariant,
+                ),
+                const SizedBox(width: 14),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'Smart home provider',
+                        style: theme.textTheme.titleSmall?.copyWith(
+                          color: Colors.white,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                      Text(
+                        _selectedSmartHome == 'homeassistant'
+                            ? 'Home Assistant'
+                            : _selectedSmartHome,
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: scheme.onSurfaceVariant,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
           ),
           if (_selectedSmartHome == 'homeassistant') ...[
-            const SizedBox(height: 8),
+            const SizedBox(height: 2),
             _buildInputField(
               controller: _haUrlController,
               label: 'Home Assistant URL',
               hint: 'http://localhost:8123',
+              borderRadius: midRadius,
             ),
-            const SizedBox(height: 8),
+            const SizedBox(height: 2),
             _buildInputField(
               controller: _haTokenController,
-              label: 'Access Token',
+              label: 'Access token',
               hint: _savedSettings.hasHaToken
                   ? 'Configured; leave blank to keep'
                   : null,
               obscureText: true,
+              borderRadius: bottomRadius,
             ),
           ],
-          const SizedBox(height: 12),
+          const SizedBox(height: 14),
           Material(
-            color: scheme.surfaceContainerHighest.withValues(alpha: 0.5),
-            borderRadius: BorderRadius.circular(20),
+            color: const Color(0xFF1C1D21),
+            borderRadius: _enableSpotify ? topRadius : fullRadius,
             clipBehavior: Clip.antiAlias,
             child: SwitchListTile(
               value: _enableSpotify,
@@ -1900,12 +3056,13 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
             ),
           ),
           if (_enableSpotify) ...[
-            const SizedBox(height: 8),
+            const SizedBox(height: 2),
             _buildInputField(
               controller: _spotifyClientIdController,
               label: 'Spotify Client ID',
+              borderRadius: midRadius,
             ),
-            const SizedBox(height: 8),
+            const SizedBox(height: 2),
             _buildInputField(
               controller: _spotifyClientSecretController,
               label: 'Spotify Client Secret',
@@ -1913,44 +3070,117 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
                   ? 'Configured; leave blank to keep'
                   : 'Optional for PKCE sign-in',
               obscureText: true,
+              borderRadius: midRadius,
             ),
-            const SizedBox(height: 10),
-            OutlinedButton.icon(
-              onPressed: _startSpotifyOAuth,
-              icon: const Icon(Icons.login, size: 18),
-              label: const Text('Sign in with Spotify'),
+            const SizedBox(height: 2),
+            Material(
+              color: const Color(0xFF1C1D21),
+              borderRadius: midRadius,
+              clipBehavior: Clip.antiAlias,
+              child: InkWell(
+                onTap: _startSpotifyOAuth,
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 18,
+                    vertical: 14,
+                  ),
+                  child: Row(
+                    children: [
+                      Icon(
+                        Icons.login_rounded,
+                        size: 20,
+                        color: DaqiaoTheme.googleGreen,
+                      ),
+                      const SizedBox(width: 14),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              'Sign in with Spotify',
+                              style: theme.textTheme.titleSmall?.copyWith(
+                                color: Colors.white,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                            Text(
+                              'Authorize playback & library access',
+                              style: theme.textTheme.bodySmall?.copyWith(
+                                color: scheme.onSurfaceVariant,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      Icon(
+                        Icons.open_in_new_rounded,
+                        size: 18,
+                        color: scheme.onSurfaceVariant,
+                      ),
+                    ],
+                  ),
+                ),
+              ),
             ),
-            const SizedBox(height: 8),
+            const SizedBox(height: 2),
             _buildInputField(
               controller: _spotifyRefreshTokenController,
-              label: 'Refresh Token',
+              label: 'Refresh token',
               hint: _savedSettings.hasSpotifyRefreshToken
                   ? 'Configured; leave blank to keep'
                   : 'Filled automatically after sign-in',
               obscureText: true,
+              borderRadius: bottomRadius,
             ),
           ],
-          const SizedBox(height: 16),
-          Text(
-            'Documents',
-            style: theme.textTheme.titleMedium?.copyWith(
-              fontWeight: FontWeight.w600,
-            ),
-          ),
-          const SizedBox(height: 4),
-          Text(
-            'Insert a USB drive with PDF, DOCX, or text files, then import.',
-            style: theme.textTheme.bodySmall?.copyWith(
-              color: scheme.onSurfaceVariant,
-            ),
-          ),
-          const SizedBox(height: 8),
-          Align(
-            alignment: Alignment.centerLeft,
-            child: OutlinedButton.icon(
-              onPressed: widget.daemonService.importDocuments,
-              icon: const Icon(Icons.usb, size: 18),
-              label: const Text('Import from USB'),
+          const SizedBox(height: 14),
+          Material(
+            color: const Color(0xFF1C1D21),
+            borderRadius: fullRadius,
+            clipBehavior: Clip.antiAlias,
+            child: InkWell(
+              onTap: widget.daemonService.importDocuments,
+              child: Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 18,
+                  vertical: 14,
+                ),
+                child: Row(
+                  children: [
+                    Icon(
+                      Icons.usb_rounded,
+                      size: 20,
+                      color: scheme.onSurfaceVariant,
+                    ),
+                    const SizedBox(width: 14),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'Import from USB',
+                            style: theme.textTheme.titleSmall?.copyWith(
+                              color: Colors.white,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                          Text(
+                            'Import PDF, DOCX, or text files from a USB drive',
+                            style: theme.textTheme.bodySmall?.copyWith(
+                              color: scheme.onSurfaceVariant,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    Icon(
+                      Icons.chevron_right_rounded,
+                      size: 20,
+                      color: scheme.onSurfaceVariant,
+                    ),
+                  ],
+                ),
+              ),
             ),
           ),
         ],
@@ -1960,11 +3190,10 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
 
   Widget _buildSurfaceCard(ColorScheme scheme, {required Widget child}) {
     return Container(
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.all(18),
       decoration: BoxDecoration(
-        color: scheme.surfaceContainerHighest.withValues(alpha: 0.5),
+        color: const Color(0xFF1C1D21),
         borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: scheme.outlineVariant.withValues(alpha: 0.4)),
       ),
       child: child,
     );
@@ -1975,18 +3204,174 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
     required String label,
     String? hint,
     bool obscureText = false,
+    BorderRadius? borderRadius,
   }) {
-    final scheme = Theme.of(context).colorScheme;
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    if (widget.settingsMode) {
+      final raw = controller.text.trim();
+      final displayValue = raw.isEmpty
+          ? (hint ?? 'Not set')
+          : (obscureText ? '••••••••' : raw);
+      final cleanLabel = label.replaceAll('*', '').trim();
+      final radius = borderRadius ?? BorderRadius.circular(20);
+      return Material(
+        color: const Color(0xFF1C1D21),
+        borderRadius: radius,
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: () => _openEditPreferenceDialog(
+            controller: controller,
+            title: cleanLabel,
+            hint: hint,
+            obscureText: obscureText,
+          ),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        cleanLabel,
+                        style: theme.textTheme.titleSmall?.copyWith(
+                          color: Colors.white,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        displayValue,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: theme.textTheme.bodyMedium?.copyWith(
+                          color: raw.isEmpty
+                              ? scheme.onSurfaceVariant.withValues(alpha: 0.7)
+                              : scheme.onSurfaceVariant,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                Icon(
+                  Icons.edit_outlined,
+                  size: 18,
+                  color: scheme.onSurfaceVariant,
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+    }
+
     return TextField(
       controller: controller,
       obscureText: obscureText,
-      style: TextStyle(color: scheme.onSurface, fontSize: 13),
+      style: TextStyle(color: scheme.onSurface, fontSize: 14),
       decoration: InputDecoration(
         labelText: label,
         hintText: hint,
-        isDense: true,
+        filled: true,
+        fillColor: const Color(0xFF1C1D21),
+        border: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(16),
+          borderSide: BorderSide.none,
+        ),
+        enabledBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(16),
+          borderSide: BorderSide.none,
+        ),
+        focusedBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(16),
+          borderSide: BorderSide(color: scheme.primary, width: 1.5),
+        ),
+        contentPadding:
+            const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
       ),
     );
+  }
+
+  Future<void> _openEditPreferenceDialog({
+    required TextEditingController controller,
+    required String title,
+    String? hint,
+    bool obscureText = false,
+  }) async {
+    final draft = TextEditingController(text: controller.text);
+    var obscured = obscureText;
+    final result = await showDialog<String>(
+      context: context,
+      builder: (dialogCtx) {
+        final theme = Theme.of(dialogCtx);
+        final scheme = theme.colorScheme;
+        return StatefulBuilder(
+          builder: (ctx, setDialogState) {
+            return AlertDialog(
+              backgroundColor: const Color(0xFF1C1D21),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(28),
+              ),
+              title: Text(
+                title,
+                style: theme.textTheme.titleLarge?.copyWith(
+                  color: Colors.white,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+              content: TextField(
+                controller: draft,
+                autofocus: true,
+                obscureText: obscured,
+                style: const TextStyle(color: Colors.white, fontSize: 15),
+                decoration: InputDecoration(
+                  hintText: hint,
+                  hintStyle: TextStyle(color: scheme.onSurfaceVariant),
+                  filled: true,
+                  fillColor: const Color(0xFF121316),
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(16),
+                    borderSide: BorderSide.none,
+                  ),
+                  focusedBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(16),
+                    borderSide: BorderSide(color: scheme.primary, width: 1.5),
+                  ),
+                  suffixIcon: obscureText
+                      ? IconButton(
+                          icon: Icon(
+                            obscured
+                                ? Icons.visibility_outlined
+                                : Icons.visibility_off_outlined,
+                          ),
+                          onPressed: () =>
+                              setDialogState(() => obscured = !obscured),
+                        )
+                      : null,
+                ),
+                onSubmitted: (value) => Navigator.of(dialogCtx).pop(value),
+              ),
+              actions: [
+                TextButton(
+                  onPressed: () => Navigator.of(dialogCtx).pop(),
+                  child: const Text('Cancel'),
+                ),
+                FilledButton(
+                  onPressed: () => Navigator.of(dialogCtx).pop(draft.text),
+                  child: const Text('OK'),
+                ),
+              ],
+            );
+          },
+        );
+      },
+    );
+    draft.dispose();
+    if (result != null && mounted) {
+      setState(() => controller.text = result);
+    }
   }
 
   Widget _buildFooterNavigation(ColorScheme scheme) {
