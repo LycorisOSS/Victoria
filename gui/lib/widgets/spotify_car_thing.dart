@@ -98,6 +98,8 @@ class _SpotifyCarThingActivityState extends State<SpotifyCarThingActivity> {
   bool _isLoadingLyrics = false;
   String _lyricsTrackKey = '';
   LyricsResult? _lyricsResult;
+  final ScrollController _lyricsScrollController = ScrollController();
+  int _lastScrolledLyricIndex = -1;
 
   List<_CarThingPlaylist> _activePlaylists = [];
   List<_CarThingPlaylist> _recentItems = [];
@@ -170,7 +172,7 @@ class _SpotifyCarThingActivityState extends State<SpotifyCarThingActivity> {
     _progressTimer = null;
     _updateProgress();
     if (!_media.isPlaying) return;
-    _progressTimer = Timer.periodic(const Duration(seconds: 1), (_) {
+    _progressTimer = Timer.periodic(const Duration(milliseconds: 500), (_) {
       if (mounted &&
           TickerMode.of(context) &&
           _currentModal == _CarThingModal.player) {
@@ -199,6 +201,7 @@ class _SpotifyCarThingActivityState extends State<SpotifyCarThingActivity> {
     _tokenRefreshTimer?.cancel();
     _mediaSubscription?.cancel();
     _searchController.dispose();
+    _lyricsScrollController.dispose();
     _progress.dispose();
     _lyricsService.dispose();
     _api.dispose();
@@ -216,6 +219,7 @@ class _SpotifyCarThingActivityState extends State<SpotifyCarThingActivity> {
       _isLoadingLyrics = true;
       _lyricsTrackKey = key;
       _lyricsResult = null;
+      _lastScrolledLyricIndex = -1;
     });
     final res = await _lyricsService.fetchLyrics(
       artist: artist,
@@ -1787,18 +1791,345 @@ class _SpotifyCarThingActivityState extends State<SpotifyCarThingActivity> {
             ? _media.deviceName!
             : 'Devices';
 
+    Widget buildAlbumCover(double size) {
+      return Container(
+        width: size,
+        height: size,
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(20),
+          color: scheme.surfaceContainerHighest,
+          boxShadow: [
+            BoxShadow(
+              color: Colors.black.withValues(alpha: 0.32),
+              blurRadius: 20,
+              offset: const Offset(0, 10),
+            ),
+          ],
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: _media.albumArtUrl != null
+            ? Image.network(
+                _media.albumArtUrl!,
+                fit: BoxFit.cover,
+                cacheWidth: 400,
+                filterQuality: FilterQuality.medium,
+                errorBuilder: (_, __, ___) => _buildFallbackArt(),
+              )
+            : _buildFallbackArt(),
+      );
+    }
+
+    Widget buildTrackInfo({CrossAxisAlignment align = CrossAxisAlignment.start}) {
+      return Column(
+        crossAxisAlignment: align,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text(
+            _media.title,
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+            style: theme.textTheme.titleLarge?.copyWith(
+              fontWeight: FontWeight.w700,
+              height: 1.15,
+            ),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            _media.artist,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: theme.textTheme.bodyLarge?.copyWith(
+              color: scheme.onSurfaceVariant,
+            ),
+          ),
+          if (_media.album.isNotEmpty) ...[
+            const SizedBox(height: 2),
+            Text(
+              _media.album,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: scheme.onSurfaceVariant,
+              ),
+            ),
+          ],
+        ],
+      );
+    }
+
+    Widget buildSeekBar() {
+      return RepaintBoundary(
+        child: ValueListenableBuilder<double>(
+          valueListenable: _progress,
+          builder: (context, progress, _) {
+            final durationMs = _media.durationMs > 0 ? _media.durationMs : 1;
+            final currentMs = (progress * durationMs).round();
+            return Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                SliderTheme(
+                  data: theme.sliderTheme.copyWith(
+                    trackHeight: 6,
+                    thumbShape: const RoundSliderThumbShape(
+                      enabledThumbRadius: 7,
+                    ),
+                    overlayShape: const RoundSliderOverlayShape(
+                      overlayRadius: 16,
+                    ),
+                  ),
+                  child: Slider(
+                    value: progress.clamp(0.0, 1.0),
+                    onChanged: token.isEmpty
+                        ? null
+                        : (v) {
+                            _progress.value = v;
+                          },
+                    onChangeEnd: token.isEmpty
+                        ? null
+                        : (v) async {
+                            final posMs = (v * durationMs).round();
+                            final ok = await _api.seek(
+                              token,
+                              posMs,
+                              deviceId: _media.deviceId,
+                            );
+                            if (ok && mounted) {
+                              widget.daemonService.requestMediaStatus();
+                            }
+                          },
+                  ),
+                ),
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 12),
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Text(
+                        _formatDuration(currentMs),
+                        style: theme.textTheme.labelSmall?.copyWith(
+                          color: scheme.onSurfaceVariant,
+                        ),
+                      ),
+                      Text(
+                        _formatDuration(_media.durationMs),
+                        style: theme.textTheme.labelSmall?.copyWith(
+                          color: scheme.onSurfaceVariant,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            );
+          },
+        ),
+      );
+    }
+
+    Future<void> toggleLike() async {
+      final nextLiked = !_isLiked;
+      setState(() => _isLiked = nextLiked);
+      if (nextLiked) {
+        await _api.likeTrack(trackId, token);
+      } else {
+        await _api.unlikeTrack(trackId, token);
+      }
+    }
+
+    Future<void> handlePrev() async {
+      if (token.isNotEmpty) {
+        final ok = await _api.previous(token, deviceId: _media.deviceId);
+        if (ok) {
+          widget.daemonService.requestMediaStatus();
+        } else {
+          widget.daemonService.skipPrevious();
+        }
+      } else {
+        widget.daemonService.skipPrevious();
+      }
+    }
+
+    Future<void> handlePlayPause() async {
+      if (token.isNotEmpty) {
+        final ok = _media.isPlaying
+            ? await _api.pause(token, deviceId: _media.deviceId)
+            : await _api.resume(token, deviceId: _media.deviceId);
+        if (ok) {
+          widget.daemonService.requestMediaStatus();
+        } else {
+          widget.daemonService.togglePlayback();
+        }
+      } else {
+        widget.daemonService.togglePlayback();
+      }
+    }
+
+    Future<void> handleNext() async {
+      if (token.isNotEmpty) {
+        final ok = await _api.next(token, deviceId: _media.deviceId);
+        if (ok) {
+          widget.daemonService.requestMediaStatus();
+        } else {
+          widget.daemonService.skipNext();
+        }
+      } else {
+        widget.daemonService.skipNext();
+      }
+    }
+
+    Widget buildTransportRow({bool compact = false}) {
+      final sideSize = compact ? const Size(42, 42) : const Size(48, 48);
+      final playSize = compact ? const Size(54, 54) : const Size(68, 68);
+      final playRadius = compact ? 18.0 : 22.0;
+
+      return Row(
+        mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+        children: [
+          if (!compact)
+            (_isLiked
+                ? IconButton.filledTonal(
+                    style: IconButton.styleFrom(minimumSize: sideSize),
+                    icon: const Icon(Icons.favorite_rounded),
+                    iconSize: 22,
+                    tooltip: 'Unlike',
+                    onPressed: canLike ? toggleLike : null,
+                  )
+                : IconButton.outlined(
+                    style: IconButton.styleFrom(minimumSize: sideSize),
+                    icon: const Icon(Icons.favorite_border_rounded),
+                    iconSize: 22,
+                    tooltip: 'Like',
+                    onPressed: canLike ? toggleLike : null,
+                  )),
+          IconButton.filledTonal(
+            style: IconButton.styleFrom(minimumSize: sideSize),
+            icon: const Icon(Icons.skip_previous_rounded),
+            iconSize: compact ? 26 : 30,
+            tooltip: 'Previous',
+            onPressed: handlePrev,
+          ),
+          IconButton.filled(
+            style: IconButton.styleFrom(
+              minimumSize: playSize,
+              backgroundColor: scheme.primary,
+              foregroundColor: scheme.onPrimary,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(playRadius),
+              ),
+            ),
+            icon: Icon(
+              _media.isPlaying ? Icons.pause_rounded : Icons.play_arrow_rounded,
+            ),
+            iconSize: compact ? 28 : 34,
+            tooltip: _media.isPlaying ? 'Pause' : 'Play',
+            onPressed: handlePlayPause,
+          ),
+          IconButton.filledTonal(
+            style: IconButton.styleFrom(minimumSize: sideSize),
+            icon: const Icon(Icons.skip_next_rounded),
+            iconSize: compact ? 26 : 30,
+            tooltip: 'Next',
+            onPressed: handleNext,
+          ),
+          if (!compact)
+            (_showLyrics
+                ? IconButton.filledTonal(
+                    style: IconButton.styleFrom(minimumSize: sideSize),
+                    icon: const Icon(Icons.lyrics_rounded),
+                    iconSize: 22,
+                    tooltip: 'Hide lyrics',
+                    onPressed: () => setState(() => _showLyrics = false),
+                  )
+                : IconButton.outlined(
+                    style: IconButton.styleFrom(minimumSize: sideSize),
+                    icon: const Icon(Icons.lyrics_outlined),
+                    iconSize: 22,
+                    tooltip: 'Show lyrics',
+                    onPressed: () {
+                      setState(() => _showLyrics = true);
+                      _loadLyricsForCurrentTrack();
+                    },
+                  )),
+        ],
+      );
+    }
+
+    Widget buildVolumeBar() {
+      return Container(
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 2),
+        decoration: BoxDecoration(
+          color: scheme.surfaceContainerLow,
+          borderRadius: BorderRadius.circular(20),
+        ),
+        child: Row(
+          children: [
+            IconButton(
+              icon: const Icon(Icons.volume_down_rounded),
+              iconSize: 22,
+              onPressed: token.isEmpty
+                  ? null
+                  : () => _applySpotifyVolume(
+                        token,
+                        (_volumeDraft ?? _media.volumePercent) - 10,
+                      ),
+            ),
+            Expanded(
+              child: SliderTheme(
+                data: theme.sliderTheme.copyWith(
+                  trackHeight: 4,
+                  thumbShape: const RoundSliderThumbShape(
+                    enabledThumbRadius: 6,
+                  ),
+                ),
+                child: Slider(
+                  value: (_volumeDraft ?? _media.volumePercent)
+                      .toDouble()
+                      .clamp(0, 100)
+                      .toDouble(),
+                  max: 100,
+                  divisions: 100,
+                  label: '${_volumeDraft ?? _media.volumePercent}%',
+                  onChanged: token.isEmpty
+                      ? null
+                      : (value) => setState(
+                            () => _volumeDraft = value.round(),
+                          ),
+                  onChangeEnd: token.isEmpty
+                      ? null
+                      : (value) => _applySpotifyVolume(
+                            token,
+                            value.round(),
+                          ),
+                ),
+              ),
+            ),
+            IconButton(
+              icon: const Icon(Icons.volume_up_rounded),
+              iconSize: 22,
+              onPressed: token.isEmpty
+                  ? null
+                  : () => _applySpotifyVolume(
+                        token,
+                        (_volumeDraft ?? _media.volumePercent) + 10,
+                      ),
+            ),
+          ],
+        ),
+      );
+    }
+
     return RepaintBoundary(
       child: Container(
         color: scheme.surface,
-        padding: const EdgeInsets.fromLTRB(20, 12, 20, 16),
+        padding: const EdgeInsets.fromLTRB(24, 14, 24, 18),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                IconButton(
-                  icon: const Icon(Icons.keyboard_arrow_down_rounded, size: 30),
+                IconButton.filledTonal(
+                  icon: const Icon(Icons.keyboard_arrow_down_rounded, size: 26),
                   tooltip: 'Browse library',
                   onPressed: () {
                     setState(() {
@@ -1809,24 +2140,23 @@ class _SpotifyCarThingActivityState extends State<SpotifyCarThingActivity> {
                 Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    IconButton(
-                      icon: Icon(
+                    FilterChip(
+                      selected: _showLyrics,
+                      label: const Text('Lyrics'),
+                      avatar: Icon(
                         _showLyrics
                             ? Icons.lyrics_rounded
                             : Icons.lyrics_outlined,
-                        color: _showLyrics
-                            ? scheme.primary
-                            : scheme.onSurfaceVariant,
+                        size: 18,
                       ),
-                      tooltip: 'Lyrics',
-                      onPressed: () {
-                        setState(() => _showLyrics = !_showLyrics);
-                        if (_showLyrics) {
+                      onSelected: (selected) {
+                        setState(() => _showLyrics = selected);
+                        if (selected) {
                           _loadLyricsForCurrentTrack();
                         }
                       },
                     ),
-                    const SizedBox(width: 4),
+                    const SizedBox(width: 8),
                     FilledButton.tonalIcon(
                       onPressed:
                           token.isEmpty ? null : () => _openDevicePicker(token),
@@ -1841,307 +2171,114 @@ class _SpotifyCarThingActivityState extends State<SpotifyCarThingActivity> {
                 ),
               ],
             ),
-            const Spacer(),
-            Center(
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 560),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    if (_showLyrics)
-                      _buildLyricsPanel(theme, scheme)
-                    else
-                      Row(
+            const SizedBox(height: 12),
+            Expanded(
+              child: LayoutBuilder(
+                builder: (context, constraints) {
+                  final wide = constraints.maxWidth >= 600;
+                  if (wide) {
+                    return Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 12),
+                      child: Row(
                         crossAxisAlignment: CrossAxisAlignment.center,
                         children: [
-                          ClipRRect(
-                            borderRadius: BorderRadius.circular(14),
-                            child: Container(
-                              width: 120,
-                              height: 120,
-                              color: scheme.surfaceContainerHighest,
-                              child: _media.albumArtUrl != null
-                                  ? Image.network(
-                                      _media.albumArtUrl!,
-                                      fit: BoxFit.cover,
-                                      cacheWidth: 320,
-                                      filterQuality: FilterQuality.low,
-                                      errorBuilder: (_, __, ___) =>
-                                          _buildFallbackArt(),
-                                    )
-                                  : _buildFallbackArt(),
-                            ),
-                          ),
-                          const SizedBox(width: 16),
-                          Expanded(
+                          SizedBox(
+                            width: 230,
                             child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
                               mainAxisSize: MainAxisSize.min,
+                              crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                Text(
-                                  _media.title,
-                                  maxLines: 2,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: theme.textTheme.titleLarge?.copyWith(
-                                    fontWeight: FontWeight.w700,
-                                    height: 1.15,
-                                  ),
-                                ),
-                                const SizedBox(height: 4),
-                                Text(
-                                  _media.artist,
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: theme.textTheme.bodyLarge?.copyWith(
-                                    color: scheme.onSurfaceVariant,
-                                  ),
-                                ),
-                                if (_media.album.isNotEmpty) ...[
-                                  const SizedBox(height: 2),
-                                  Text(
-                                    _media.album,
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: theme.textTheme.bodySmall?.copyWith(
-                                      color: scheme.onSurfaceVariant,
-                                    ),
-                                  ),
-                                ],
+                                buildAlbumCover(172),
+                                const SizedBox(height: 16),
+                                buildTrackInfo(),
                               ],
                             ),
                           ),
+                          const SizedBox(width: 32),
+                          Expanded(
+                            child: _showLyrics
+                                ? Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.stretch,
+                                    children: [
+                                      Expanded(
+                                        child: _buildLyricsPanel(
+                                          theme,
+                                          scheme,
+                                          token,
+                                        ),
+                                      ),
+                                      const SizedBox(height: 12),
+                                      buildSeekBar(),
+                                      const SizedBox(height: 6),
+                                      buildTransportRow(compact: true),
+                                    ],
+                                  )
+                                : Center(
+                                    child: ConstrainedBox(
+                                      constraints: const BoxConstraints(
+                                        maxWidth: 440,
+                                      ),
+                                      child: Column(
+                                        mainAxisSize: MainAxisSize.min,
+                                        crossAxisAlignment:
+                                            CrossAxisAlignment.stretch,
+                                        children: [
+                                          buildSeekBar(),
+                                          const SizedBox(height: 16),
+                                          buildTransportRow(),
+                                          const SizedBox(height: 18),
+                                          buildVolumeBar(),
+                                        ],
+                                      ),
+                                    ),
+                                  ),
+                          ),
                         ],
                       ),
-                    const SizedBox(height: 18),
-                    RepaintBoundary(
-                      child: ValueListenableBuilder<double>(
-                        valueListenable: _progress,
-                        builder: (context, progress, _) {
-                          final durationMs =
-                              _media.durationMs > 0 ? _media.durationMs : 1;
-                          final currentMs = (progress * durationMs).round();
-                          return Column(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Slider(
-                                value: progress.clamp(0.0, 1.0),
-                                onChanged: token.isEmpty
-                                    ? null
-                                    : (v) {
-                                        _progress.value = v;
-                                      },
-                                onChangeEnd: token.isEmpty
-                                    ? null
-                                    : (v) async {
-                                        final posMs = (v * durationMs).round();
-                                        final ok = await _api.seek(
-                                          token,
-                                          posMs,
-                                          deviceId: _media.deviceId,
-                                        );
-                                        if (ok && mounted) {
-                                          widget.daemonService
-                                              .requestMediaStatus();
-                                        }
-                                      },
-                              ),
-                              Padding(
-                                padding:
-                                    const EdgeInsets.symmetric(horizontal: 12),
-                                child: Row(
-                                  mainAxisAlignment:
-                                      MainAxisAlignment.spaceBetween,
-                                  children: [
-                                    Text(
-                                      _formatDuration(currentMs),
-                                      style:
-                                          theme.textTheme.labelSmall?.copyWith(
-                                        color: scheme.onSurfaceVariant,
-                                      ),
-                                    ),
-                                    Text(
-                                      _formatDuration(_media.durationMs),
-                                      style:
-                                          theme.textTheme.labelSmall?.copyWith(
-                                        color: scheme.onSurfaceVariant,
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                            ],
-                          );
-                        },
-                      ),
-                    ),
-                    const SizedBox(height: 8),
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-                      children: [
-                        IconButton(
-                          icon: Icon(
-                            _isLiked
-                                ? Icons.favorite_rounded
-                                : Icons.favorite_border_rounded,
-                            color: canLike
-                                ? (_isLiked ? scheme.primary : scheme.onSurface)
-                                : scheme.onSurface.withValues(alpha: 0.38),
-                          ),
-                          iconSize: 26,
-                          onPressed: canLike
-                              ? () async {
-                                  final nextLiked = !_isLiked;
-                                  setState(() => _isLiked = nextLiked);
-                                  if (nextLiked) {
-                                    await _api.likeTrack(trackId, token);
-                                  } else {
-                                    await _api.unlikeTrack(trackId, token);
-                                  }
-                                }
-                              : null,
-                        ),
-                        IconButton(
-                          icon: const Icon(Icons.skip_previous_rounded),
-                          iconSize: 36,
-                          onPressed: () async {
-                            if (token.isNotEmpty) {
-                              final ok = await _api.previous(
-                                token,
-                                deviceId: _media.deviceId,
-                              );
-                              if (ok) {
-                                widget.daemonService.requestMediaStatus();
-                              } else {
-                                widget.daemonService.skipPrevious();
-                              }
-                            } else {
-                              widget.daemonService.skipPrevious();
-                            }
-                          },
-                        ),
-                        IconButton.filled(
-                          style: IconButton.styleFrom(
-                            minimumSize: const Size(56, 56),
-                            backgroundColor: scheme.primary,
-                            foregroundColor: scheme.onPrimary,
-                          ),
-                          icon: Icon(
-                            _media.isPlaying
-                                ? Icons.pause_rounded
-                                : Icons.play_arrow_rounded,
-                          ),
-                          iconSize: 32,
-                          onPressed: () async {
-                            if (token.isNotEmpty) {
-                              final ok = _media.isPlaying
-                                  ? await _api.pause(
-                                      token,
-                                      deviceId: _media.deviceId,
-                                    )
-                                  : await _api.resume(
-                                      token,
-                                      deviceId: _media.deviceId,
-                                    );
-                              if (ok) {
-                                widget.daemonService.requestMediaStatus();
-                              } else {
-                                widget.daemonService.togglePlayback();
-                              }
-                            } else {
-                              widget.daemonService.togglePlayback();
-                            }
-                          },
-                        ),
-                        IconButton(
-                          icon: const Icon(Icons.skip_next_rounded),
-                          iconSize: 36,
-                          onPressed: () async {
-                            if (token.isNotEmpty) {
-                              final ok = await _api.next(
-                                token,
-                                deviceId: _media.deviceId,
-                              );
-                              if (ok) {
-                                widget.daemonService.requestMediaStatus();
-                              } else {
-                                widget.daemonService.skipNext();
-                              }
-                            } else {
-                              widget.daemonService.skipNext();
-                            }
-                          },
-                        ),
-                        IconButton(
-                          icon: const Icon(Icons.devices_rounded),
-                          iconSize: 26,
-                          tooltip: 'Playback devices',
-                          onPressed: token.isEmpty
-                              ? null
-                              : () => _openDevicePicker(token),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 8),
-                    Row(
-                      children: [
-                        IconButton(
-                          icon: const Icon(Icons.volume_down_rounded),
-                          onPressed: token.isEmpty
-                              ? null
-                              : () => _applySpotifyVolume(
-                                    token,
-                                    (_volumeDraft ?? _media.volumePercent) - 10,
-                                  ),
-                        ),
+                    );
+                  }
+                  return Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      if (_showLyrics)
                         Expanded(
-                          child: Slider(
-                            value: (_volumeDraft ?? _media.volumePercent)
-                                .toDouble()
-                                .clamp(0, 100)
-                                .toDouble(),
-                            max: 100,
-                            divisions: 100,
-                            label: '${_volumeDraft ?? _media.volumePercent}%',
-                            onChanged: token.isEmpty
-                                ? null
-                                : (value) => setState(
-                                      () => _volumeDraft = value.round(),
-                                    ),
-                            onChangeEnd: token.isEmpty
-                                ? null
-                                : (value) => _applySpotifyVolume(
-                                      token,
-                                      value.round(),
-                                    ),
-                          ),
+                          child: _buildLyricsPanel(theme, scheme, token),
+                        )
+                      else
+                        Row(
+                          crossAxisAlignment: CrossAxisAlignment.center,
+                          children: [
+                            buildAlbumCover(108),
+                            const SizedBox(width: 16),
+                            Expanded(child: buildTrackInfo()),
+                          ],
                         ),
-                        IconButton(
-                          icon: const Icon(Icons.volume_up_rounded),
-                          onPressed: token.isEmpty
-                              ? null
-                              : () => _applySpotifyVolume(
-                                    token,
-                                    (_volumeDraft ?? _media.volumePercent) + 10,
-                                  ),
-                        ),
-                      ],
-                    ),
-                  ],
-                ),
+                      const SizedBox(height: 16),
+                      buildSeekBar(),
+                      const SizedBox(height: 8),
+                      buildTransportRow(),
+                      const SizedBox(height: 10),
+                      buildVolumeBar(),
+                    ],
+                  );
+                },
               ),
             ),
-            const Spacer(),
           ],
         ),
       ),
     );
   }
 
-  Widget _buildLyricsPanel(ThemeData theme, ColorScheme scheme) {
+  Widget _buildLyricsPanel(ThemeData theme, ColorScheme scheme, String token) {
     if (_isLoadingLyrics) {
-      return SizedBox(
-        height: 140,
+      return Container(
+        decoration: BoxDecoration(
+          color: scheme.surfaceContainerLow,
+          borderRadius: BorderRadius.circular(20),
+        ),
         child: Center(
           child: Text(
             'Loading lyrics...',
@@ -2154,8 +2291,12 @@ class _SpotifyCarThingActivityState extends State<SpotifyCarThingActivity> {
     }
     final res = _lyricsResult;
     if (res == null || res.lines.isEmpty) {
-      return SizedBox(
-        height: 140,
+      return Container(
+        padding: const EdgeInsets.all(20),
+        decoration: BoxDecoration(
+          color: scheme.surfaceContainerLow,
+          borderRadius: BorderRadius.circular(20),
+        ),
         child: Center(
           child: Text(
             'No lyrics found for ${_media.title}',
@@ -2168,11 +2309,10 @@ class _SpotifyCarThingActivityState extends State<SpotifyCarThingActivity> {
       );
     }
     return Container(
-      height: 140,
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
       decoration: BoxDecoration(
-        color: scheme.surfaceContainerHigh,
-        borderRadius: BorderRadius.circular(16),
+        color: scheme.surfaceContainerLow,
+        borderRadius: BorderRadius.circular(20),
       ),
       child: ValueListenableBuilder<double>(
         valueListenable: _progress,
@@ -2181,19 +2321,69 @@ class _SpotifyCarThingActivityState extends State<SpotifyCarThingActivity> {
           final pos = Duration(milliseconds: (progress * durationMs).round());
           final activeIdx =
               res.synced ? activeLyricIndex(res.lines, pos) : -1;
+
+          if (activeIdx >= 0 &&
+              activeIdx != _lastScrolledLyricIndex &&
+              _lyricsScrollController.hasClients) {
+            _lastScrolledLyricIndex = activeIdx;
+            WidgetsBinding.instance.addPostFrameCallback((_) {
+              if (!mounted || !_lyricsScrollController.hasClients) return;
+              final posState = _lyricsScrollController.position;
+              final target = (activeIdx * 42.0 - posState.viewportDimension * 0.35)
+                  .clamp(0.0, posState.maxScrollExtent);
+              _lyricsScrollController.animateTo(
+                target,
+                duration: const Duration(milliseconds: 280),
+                curve: Curves.easeOutCubic,
+              );
+            });
+          }
+
           return ListView.builder(
+            controller: _lyricsScrollController,
             itemCount: res.lines.length,
             itemBuilder: (context, idx) {
+              final line = res.lines[idx];
               final isActive = idx == activeIdx;
-              return Padding(
-                padding: const EdgeInsets.symmetric(vertical: 3),
-                child: Text(
-                  res.lines[idx].text,
-                  style: theme.textTheme.bodyMedium?.copyWith(
-                    color: isActive
-                        ? scheme.primary
-                        : scheme.onSurface.withValues(alpha: 0.72),
-                    fontWeight: isActive ? FontWeight.w700 : FontWeight.w400,
+              final ts = line.timestamp;
+              return InkWell(
+                borderRadius: BorderRadius.circular(10),
+                onTap: (ts != null && token.isNotEmpty)
+                    ? () async {
+                        final ok = await _api.seek(
+                          token,
+                          ts.inMilliseconds,
+                          deviceId: _media.deviceId,
+                        );
+                        if (ok && mounted) {
+                          widget.daemonService.requestMediaStatus();
+                        }
+                      }
+                    : null,
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(minHeight: 42),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 8,
+                      vertical: 6,
+                    ),
+                    child: Align(
+                      alignment: Alignment.centerLeft,
+                      child: AnimatedDefaultTextStyle(
+                        duration: const Duration(milliseconds: 180),
+                        style: (isActive
+                                ? theme.textTheme.titleMedium
+                                : theme.textTheme.bodyMedium)!
+                            .copyWith(
+                          color: isActive
+                              ? scheme.primary
+                              : scheme.onSurface.withValues(alpha: 0.65),
+                          fontWeight:
+                              isActive ? FontWeight.w700 : FontWeight.w400,
+                        ),
+                        child: Text(line.text),
+                      ),
+                    ),
                   ),
                 ),
               );
