@@ -1229,6 +1229,9 @@ class _SpotifyCarThingActivityState extends State<SpotifyCarThingActivity> {
               ),
             ),
             ListView(
+              physics: const BouncingScrollPhysics(
+                parent: AlwaysScrollableScrollPhysics(),
+              ),
               padding: const EdgeInsets.fromLTRB(40, 44, 40, 32),
               children: [
                 Text(
@@ -1310,7 +1313,7 @@ class _SpotifyCarThingActivityState extends State<SpotifyCarThingActivity> {
           itemBuilder: (context, index) {
             final item = visible[index];
             final isFocused = _focusedHomeItem?.id == item.id;
-            return GestureDetector(
+            return _BouncyPress(
               onTap: () {
                 if (_focusedHomeItem?.id != item.id) {
                   setState(() => _focusedHomeItem = item);
@@ -1415,29 +1418,225 @@ class _SpotifyCarThingActivityState extends State<SpotifyCarThingActivity> {
                         t.name.toLowerCase().contains(query) ||
                         t.artist.toLowerCase().contains(query)))
                 .toList());
+    const quickTags = ['Pop', 'Chill', 'Hip-Hop', 'Indie', 'Workout'];
 
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        if (query.isNotEmpty)
-          Padding(
-            padding: const EdgeInsets.fromLTRB(24, 0, 24, 12),
-            child: Text(
-              'Results for "$_searchQuery"',
-              style: const TextStyle(
-                color: Color(0xFF9CA3AF),
-                fontSize: 18,
-                fontWeight: FontWeight.w500,
-              ),
+    return Container(
+      color: const Color(0xFF0D0D10),
+      padding: const EdgeInsets.fromLTRB(32, 24, 32, 16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Container(
+            height: 54,
+            decoration: BoxDecoration(
+              color: const Color(0xFF1A1A22),
+              borderRadius: BorderRadius.circular(28),
+              border: Border.all(color: Colors.white.withValues(alpha: 0.10)),
+            ),
+            padding: const EdgeInsets.symmetric(horizontal: 18),
+            child: Row(
+              children: [
+                Icon(
+                  Icons.search_rounded,
+                  color: Colors.white.withValues(alpha: 0.72),
+                  size: 24,
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: TextField(
+                    controller: _searchController,
+                    style: const TextStyle(
+                      color: Colors.white,
+                      fontSize: 16,
+                      fontWeight: FontWeight.w500,
+                    ),
+                    cursorColor: Colors.white,
+                    decoration: InputDecoration(
+                      border: InputBorder.none,
+                      hintText: 'Search songs, albums, playlists...',
+                      hintStyle: TextStyle(
+                        color: Colors.white.withValues(alpha: 0.45),
+                        fontSize: 16,
+                      ),
+                    ),
+                    onChanged: (value) {
+                      setState(() => _searchQuery = value);
+                      if (value.trim().length >= 2) {
+                        _performSearch(value.trim());
+                      }
+                    },
+                    onSubmitted: (value) {
+                      setState(() => _searchQuery = value);
+                      if (value.trim().isNotEmpty) {
+                        _performSearch(value.trim());
+                      }
+                    },
+                  ),
+                ),
+                if (_searchQuery.isNotEmpty)
+                  IconButton(
+                    icon: const Icon(Icons.close_rounded, color: Colors.white70),
+                    tooltip: 'Clear search',
+                    onPressed: () {
+                      _searchController.clear();
+                      setState(() {
+                        _searchQuery = '';
+                        _searchResults = [];
+                      });
+                    },
+                  ),
+              ],
             ),
           ),
-        Expanded(child: _buildHomePlaylistsCarousel(playlistsToDisplay)),
-      ],
+          const SizedBox(height: 14),
+          if (query.isEmpty)
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: quickTags
+                  .map(
+                    (tag) => ActionChip(
+                      backgroundColor: const Color(0xFF1A1A22),
+                      side: BorderSide(
+                        color: Colors.white.withValues(alpha: 0.12),
+                      ),
+                      label: Text(
+                        tag,
+                        style: const TextStyle(
+                          color: Colors.white,
+                          fontWeight: FontWeight.w500,
+                        ),
+                      ),
+                      onPressed: () {
+                        _searchController.text = tag;
+                        setState(() => _searchQuery = tag);
+                        _performSearch(tag);
+                      },
+                    ),
+                  )
+                  .toList(),
+            )
+          else
+            Text(
+              'Results for "$_searchQuery"',
+              style: TextStyle(
+                color: Colors.white.withValues(alpha: 0.72),
+                fontSize: 15,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          const SizedBox(height: 16),
+          Expanded(
+            child: LayoutBuilder(
+              builder: (context, constraints) {
+                final cols =
+                    ((constraints.maxWidth / 155).floor()).clamp(2, 5);
+                return GridView.builder(
+                  physics: const BouncingScrollPhysics(
+                    parent: AlwaysScrollableScrollPhysics(),
+                  ),
+                  gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                    crossAxisCount: cols,
+                    mainAxisSpacing: 14,
+                    crossAxisSpacing: 14,
+                    childAspectRatio: 1.0,
+                  ),
+                  itemCount: playlistsToDisplay.length,
+                  itemBuilder: (context, index) {
+                    final item = playlistsToDisplay[index];
+                    return _BouncyPress(
+                      onTap: () {
+                        if (item.tracks.isNotEmpty &&
+                            item.id.startsWith('search-')) {
+                          _playTrack(item.tracks.first);
+                        } else {
+                          _loadPlaylistTracks(item);
+                        }
+                      },
+                      child: ClipRRect(
+                        borderRadius: BorderRadius.circular(12),
+                        child: Stack(
+                          fit: StackFit.expand,
+                          children: [
+                            if (item.isLikedSongs)
+                              Container(
+                                decoration: const BoxDecoration(
+                                  gradient: LinearGradient(
+                                    colors: [
+                                      Color(0xFF450AF5),
+                                      Color(0xFF8E8EE5),
+                                    ],
+                                    begin: Alignment.topLeft,
+                                    end: Alignment.bottomRight,
+                                  ),
+                                ),
+                                child: const Center(
+                                  child: Icon(
+                                    Icons.favorite,
+                                    color: Colors.white,
+                                    size: 42,
+                                  ),
+                                ),
+                              )
+                            else if (item.imageUrl != null)
+                              Image.network(
+                                item.imageUrl!,
+                                fit: BoxFit.cover,
+                                cacheWidth: 320,
+                                filterQuality: FilterQuality.low,
+                                errorBuilder: (_, __, ___) =>
+                                    _buildFallbackArt(),
+                              )
+                            else
+                              _buildFallbackArt(),
+                            Positioned(
+                              left: 0,
+                              right: 0,
+                              bottom: 0,
+                              child: Container(
+                                padding: const EdgeInsets.fromLTRB(10, 20, 10, 10),
+                                decoration: BoxDecoration(
+                                  gradient: LinearGradient(
+                                    begin: Alignment.topCenter,
+                                    end: Alignment.bottomCenter,
+                                    colors: [
+                                      Colors.transparent,
+                                      Colors.black.withValues(alpha: 0.86),
+                                    ],
+                                  ),
+                                ),
+                                child: Text(
+                                  item.name,
+                                  maxLines: 2,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: const TextStyle(
+                                    color: Colors.white,
+                                    fontSize: 13,
+                                    fontWeight: FontWeight.w700,
+                                    height: 1.15,
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    );
+                  },
+                );
+              },
+            ),
+          ),
+        ],
+      ),
     );
   }
 
   Widget _buildLibraryScreen() {
     return ListView.builder(
+      physics: const BouncingScrollPhysics(
+        parent: AlwaysScrollableScrollPhysics(),
+      ),
       padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 8),
       itemCount: _activePlaylists.length,
       itemBuilder: (context, index) {
@@ -1484,89 +1683,114 @@ class _SpotifyCarThingActivityState extends State<SpotifyCarThingActivity> {
 
   Widget _buildSearchInputScreen() {
     return Container(
-      color: Colors.black,
-      padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
+      color: const Color(0xFF0D0D10),
+      padding: const EdgeInsets.symmetric(horizontal: 32, vertical: 20),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              IconButton(
-                icon: const Icon(Icons.close, color: Colors.white, size: 32),
+              IconButton.filledTonal(
+                style: IconButton.styleFrom(
+                  backgroundColor: Colors.white.withValues(alpha: 0.10),
+                  foregroundColor: Colors.white,
+                ),
+                icon: const Icon(Icons.arrow_back_rounded, size: 24),
                 onPressed: () {
                   setState(() {
                     _currentModal = _CarThingModal.none;
                   });
                 },
               ),
+              const SizedBox(width: 16),
               const Text(
                 'Search',
                 style: TextStyle(
                   color: Colors.white,
-                  fontSize: 24,
-                  fontWeight: FontWeight.w600,
+                  fontSize: 22,
+                  fontWeight: FontWeight.w700,
                 ),
-              ),
-              IconButton(
-                icon: const Icon(
-                  Icons.search,
-                  color: Color(0xFF15803D),
-                  size: 32,
-                ),
-                onPressed: () {
-                  final value = _searchController.text;
-                  setState(() {
-                    _searchQuery = value;
-                    _currentModal = _CarThingModal.none;
-                    _currentTab = 1;
-                  });
-                  if (value.trim().isNotEmpty) {
-                    _performSearch(value.trim());
-                  }
-                },
               ),
             ],
           ),
           const SizedBox(height: 24),
-          TextField(
-            controller: _searchController,
-            autofocus: true,
-            style: const TextStyle(
-              color: Colors.white,
-              fontSize: 28,
-              fontWeight: FontWeight.w500,
+          Container(
+            height: 60,
+            decoration: BoxDecoration(
+              color: const Color(0xFF1A1A22),
+              borderRadius: BorderRadius.circular(30),
+              border: Border.all(color: Colors.white.withValues(alpha: 0.14)),
             ),
-            cursorColor: const Color(0xFF15803D),
-            decoration: const InputDecoration(
-              hintText: 'Taylor Swift',
-              hintStyle: TextStyle(
-                color: Color(0xFF374151),
-                fontSize: 28,
-                fontWeight: FontWeight.w500,
-              ),
-              enabledBorder: UnderlineInputBorder(
-                borderSide: BorderSide(color: Color(0xFF1F2937), width: 2),
-              ),
-              focusedBorder: UnderlineInputBorder(
-                borderSide: BorderSide(color: Color(0xFF15803D), width: 2),
-              ),
+            padding: const EdgeInsets.symmetric(horizontal: 20),
+            child: Row(
+              children: [
+                const Icon(
+                  Icons.search_rounded,
+                  color: Colors.white70,
+                  size: 26,
+                ),
+                const SizedBox(width: 14),
+                Expanded(
+                  child: TextField(
+                    controller: _searchController,
+                    autofocus: true,
+                    style: const TextStyle(
+                      color: Colors.white,
+                      fontSize: 20,
+                      fontWeight: FontWeight.w500,
+                    ),
+                    cursorColor: Colors.white,
+                    decoration: InputDecoration(
+                      border: InputBorder.none,
+                      hintText: 'Songs, albums, playlists...',
+                      hintStyle: TextStyle(
+                        color: Colors.white.withValues(alpha: 0.42),
+                        fontSize: 20,
+                      ),
+                    ),
+                    onChanged: (value) {
+                      if (value.trim().length >= 2) {
+                        _performSearch(value.trim());
+                      }
+                    },
+                    onSubmitted: (value) {
+                      setState(() {
+                        _searchQuery = value;
+                        _currentModal = _CarThingModal.none;
+                        _currentTab = 1;
+                      });
+                      if (value.trim().isNotEmpty) {
+                        _performSearch(value.trim());
+                      }
+                    },
+                  ),
+                ),
+                FilledButton(
+                  style: FilledButton.styleFrom(
+                    backgroundColor: Colors.white,
+                    foregroundColor: Colors.black,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(20),
+                    ),
+                  ),
+                  onPressed: () {
+                    final value = _searchController.text;
+                    setState(() {
+                      _searchQuery = value;
+                      _currentModal = _CarThingModal.none;
+                      _currentTab = 1;
+                    });
+                    if (value.trim().isNotEmpty) {
+                      _performSearch(value.trim());
+                    }
+                  },
+                  child: const Text(
+                    'Search',
+                    style: TextStyle(fontWeight: FontWeight.w700),
+                  ),
+                ),
+              ],
             ),
-            onChanged: (value) {
-              if (value.trim().length >= 2) {
-                _performSearch(value.trim());
-              }
-            },
-            onSubmitted: (value) {
-              setState(() {
-                _searchQuery = value;
-                _currentModal = _CarThingModal.none;
-                _currentTab = 1;
-              });
-              if (value.trim().isNotEmpty) {
-                _performSearch(value.trim());
-              }
-            },
           ),
         ],
       ),
@@ -1733,6 +1957,9 @@ class _SpotifyCarThingActivityState extends State<SpotifyCarThingActivity> {
         );
       }
       return ListView.builder(
+        physics: const BouncingScrollPhysics(
+          parent: AlwaysScrollableScrollPhysics(),
+        ),
         padding: const EdgeInsets.only(top: 12, bottom: 32),
         itemCount: playlist.tracks.length,
         itemBuilder: (context, index) {
@@ -2570,6 +2797,9 @@ class _SpotifyCarThingActivityState extends State<SpotifyCarThingActivity> {
                   ),
                 )
               : ListView.builder(
+                  physics: const BouncingScrollPhysics(
+                    parent: AlwaysScrollableScrollPhysics(),
+                  ),
                   itemCount: nextTracks.length,
                   itemBuilder: (context, idx) {
                     final track = nextTracks[idx];
@@ -2721,6 +2951,9 @@ class _SpotifyCarThingActivityState extends State<SpotifyCarThingActivity> {
           blendMode: BlendMode.dstIn,
           child: ListView.builder(
             controller: _lyricsScrollController,
+            physics: const BouncingScrollPhysics(
+              parent: AlwaysScrollableScrollPhysics(),
+            ),
             padding: const EdgeInsets.symmetric(vertical: 120),
             itemCount: res.lines.length,
             itemBuilder: (context, idx) {
@@ -2980,5 +3213,39 @@ class _SquigglySeekBarPainter extends CustomPainter {
     return oldDelegate.value != value ||
         oldDelegate.phase != phase ||
         oldDelegate.amplitude != amplitude;
+  }
+}
+
+class _BouncyPress extends StatefulWidget {
+  final Widget child;
+  final VoidCallback? onTap;
+
+  const _BouncyPress({
+    required this.child,
+    this.onTap,
+  });
+
+  @override
+  State<_BouncyPress> createState() => _BouncyPressState();
+}
+
+class _BouncyPressState extends State<_BouncyPress> {
+  bool _pressed = false;
+
+  @override
+  Widget build(BuildContext context) {
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTapDown: widget.onTap == null ? null : (_) => setState(() => _pressed = true),
+      onTapUp: widget.onTap == null ? null : (_) => setState(() => _pressed = false),
+      onTapCancel: widget.onTap == null ? null : () => setState(() => _pressed = false),
+      onTap: widget.onTap,
+      child: AnimatedScale(
+        scale: _pressed ? 0.94 : 1.0,
+        duration: const Duration(milliseconds: 140),
+        curve: Curves.easeOutBack,
+        child: widget.child,
+      ),
+    );
   }
 }
