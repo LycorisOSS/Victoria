@@ -336,20 +336,60 @@ class _SpotifyCarThingActivityState extends State<SpotifyCarThingActivity> {
       final res = await _api.search(query, token);
       if (res != null) {
         final List<_CarThingPlaylist> results = [];
+        final tracksObj = res['tracks'] as Map?;
+        if (tracksObj != null && tracksObj['items'] is List) {
+          final List<_CarThingTrack> matchedTracks = [];
+          for (final t in tracksObj['items']) {
+            if (t is! Map<String, dynamic>) continue;
+            final uri = t['uri'] as String? ?? '';
+            if (uri.isEmpty) continue;
+            final images = (t['album'] as Map?)?['images'] as List?;
+            final artUrl = (images != null && images.isNotEmpty)
+                ? images[0]['url'] as String?
+                : null;
+            matchedTracks.add(
+              _CarThingTrack(
+                id: t['id'] as String? ?? '',
+                uri: uri,
+                name: t['name'] as String? ?? 'Unknown',
+                artist: (t['artists'] as List?)
+                        ?.map((a) => a['name'])
+                        .join(', ') ??
+                    '',
+                album: (t['album'] as Map?)?['name'] as String? ?? '',
+                albumArtUrl:
+                    (artUrl != null && artUrl.isNotEmpty) ? artUrl : null,
+                durationMs: t['duration_ms'] as int? ?? 180000,
+              ),
+            );
+          }
+          if (matchedTracks.isNotEmpty) {
+            results.add(
+              _CarThingPlaylist(
+                id: 'search-tracks',
+                name: 'Songs for "$query"',
+                owner: '${matchedTracks.length} results',
+                imageUrl: matchedTracks.first.albumArtUrl,
+                tracks: matchedTracks,
+              ),
+            );
+          }
+        }
         final playlistsObj = res['playlists'] as Map?;
         if (playlistsObj != null && playlistsObj['items'] is List) {
           for (final item in playlistsObj['items']) {
             if (item == null) continue;
             final images = item['images'] as List?;
+            final imgUrl = (images != null && images.isNotEmpty)
+                ? images[0]['url'] as String?
+                : null;
             results.add(
               _CarThingPlaylist(
                 id: item['id'] as String? ?? '',
                 name: item['name'] as String? ?? '',
                 owner: (item['owner'] as Map?)?['display_name'] as String? ??
                     'Spotify',
-                imageUrl: (images != null && images.isNotEmpty)
-                    ? images[0]['url'] as String?
-                    : null,
+                imageUrl: (imgUrl != null && imgUrl.isNotEmpty) ? imgUrl : null,
                 uri: item['uri'] as String?,
               ),
             );
@@ -949,7 +989,24 @@ class _SpotifyCarThingActivityState extends State<SpotifyCarThingActivity> {
                   fontWeight: FontWeight.w600,
                 ),
               ),
-              const SizedBox(width: 48),
+              IconButton(
+                icon: const Icon(
+                  Icons.search,
+                  color: Color(0xFF15803D),
+                  size: 32,
+                ),
+                onPressed: () {
+                  final value = _searchController.text;
+                  setState(() {
+                    _searchQuery = value;
+                    _currentModal = _CarThingModal.none;
+                    _currentTab = 1;
+                  });
+                  if (value.trim().isNotEmpty) {
+                    _performSearch(value.trim());
+                  }
+                },
+              ),
             ],
           ),
           const SizedBox(height: 24),

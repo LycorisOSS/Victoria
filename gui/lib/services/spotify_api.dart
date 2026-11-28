@@ -96,7 +96,7 @@ class SpotifyApiClient {
     final encoded = Uri.encodeComponent(query);
     final res = await _request(
       'GET',
-      '/search?q=$encoded&type=playlist,track&limit=20',
+      '/search?q=$encoded&type=playlist,track&limit=10',
       token,
     );
     if (res is Map<String, dynamic>) {
