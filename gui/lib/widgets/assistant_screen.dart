@@ -228,19 +228,38 @@ class _AssistantScreenState extends State<AssistantScreen> {
     try {
       await Navigator.of(context).push(
         PageRouteBuilder(
-          transitionDuration: Duration.zero,
-          reverseTransitionDuration: Duration.zero,
+          transitionDuration: const Duration(milliseconds: 280),
+          reverseTransitionDuration: const Duration(milliseconds: 220),
           pageBuilder: (context, animation, secondaryAnimation) =>
-              SpotifyCarThingActivity(
-            daemonService: widget.daemonService,
-            startInPlayer: startInPlayer || widget.daemonService.simulate,
-            onConfigure: () {
-              Navigator.of(context).pop();
-              if (mounted) {
-                setState(() => _showSettings = true);
-              }
-            },
+              _MetroAppLaunchWrapper(
+            accentColor: const Color(0xFF1DB954),
+            icon: Icons.music_note_rounded,
+            label: 'Spotify',
+            child: SpotifyCarThingActivity(
+              daemonService: widget.daemonService,
+              startInPlayer: startInPlayer || widget.daemonService.simulate,
+              onConfigure: () {
+                Navigator.of(context).pop();
+                if (mounted) {
+                  setState(() => _showSettings = true);
+                }
+              },
+            ),
           ),
+          transitionsBuilder: (context, animation, secondaryAnimation, child) {
+            final curved = CurvedAnimation(
+              parent: animation,
+              curve: const Cubic(0.05, 0.7, 0.1, 1.0),
+              reverseCurve: Curves.easeInCubic,
+            );
+            return FadeTransition(
+              opacity: curved,
+              child: ScaleTransition(
+                scale: Tween<double>(begin: 0.90, end: 1.0).animate(curved),
+                child: child,
+              ),
+            );
+          },
         ),
       );
     } finally {
@@ -395,8 +414,32 @@ class _AssistantScreenState extends State<AssistantScreen> {
                                       ),
                                     ),
                                     if (_showSetupWizard) _buildSetupWizard(),
-                                    if (!_showSetupWizard && _showSettings)
-                                      _buildSettings(),
+                                    AnimatedSwitcher(
+                                      duration: const Duration(milliseconds: 260),
+                                      switchInCurve:
+                                          const Cubic(0.05, 0.7, 0.1, 1.0),
+                                      switchOutCurve: Curves.easeIn,
+                                      transitionBuilder: (child, animation) {
+                                        return FadeTransition(
+                                          opacity: animation,
+                                          child: ScaleTransition(
+                                            scale: Tween<double>(
+                                              begin: 0.94,
+                                              end: 1.0,
+                                            ).animate(animation),
+                                            child: child,
+                                          ),
+                                        );
+                                      },
+                                      child: (!_showSetupWizard && _showSettings)
+                                          ? KeyedSubtree(
+                                              key: const ValueKey('settings'),
+                                              child: _buildSettings(),
+                                            )
+                                          : const SizedBox.shrink(
+                                              key: ValueKey('no-settings'),
+                                            ),
+                                    ),
                                   ],
                                 ),
                               ),
@@ -1014,5 +1057,107 @@ class _KeepAlivePageState extends State<_KeepAlivePage>
   Widget build(BuildContext context) {
     super.build(context);
     return widget.child;
+  }
+}
+
+class _MetroAppLaunchWrapper extends StatefulWidget {
+  final Color accentColor;
+  final IconData icon;
+  final String label;
+  final Widget child;
+
+  const _MetroAppLaunchWrapper({
+    required this.accentColor,
+    required this.icon,
+    required this.label,
+    required this.child,
+  });
+
+  @override
+  State<_MetroAppLaunchWrapper> createState() => _MetroAppLaunchWrapperState();
+}
+
+class _MetroAppLaunchWrapperState extends State<_MetroAppLaunchWrapper> {
+  Timer? _splashTimer;
+  bool _showSplash = true;
+  bool _splashGone = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _splashTimer = Timer(const Duration(milliseconds: 300), () {
+      if (mounted) {
+        setState(() => _showSplash = false);
+      }
+    });
+  }
+
+  @override
+  void dispose() {
+    _splashTimer?.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        widget.child,
+        if (!_splashGone)
+          IgnorePointer(
+            ignoring: !_showSplash,
+            child: AnimatedOpacity(
+              opacity: _showSplash ? 1.0 : 0.0,
+              duration: const Duration(milliseconds: 220),
+              curve: Curves.easeOutCubic,
+              onEnd: () {
+                if (!_showSplash && mounted) {
+                  setState(() => _splashGone = true);
+                }
+              },
+              child: AnimatedScale(
+                scale: _showSplash ? 1.0 : 1.08,
+                duration: const Duration(milliseconds: 220),
+                curve: Curves.easeOutCubic,
+                child: Container(
+                  color: widget.accentColor,
+                  child: Center(
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Container(
+                          width: 96,
+                          height: 96,
+                          decoration: BoxDecoration(
+                            color: Colors.black.withValues(alpha: 0.16),
+                            borderRadius: BorderRadius.circular(24),
+                          ),
+                          child: Icon(
+                            widget.icon,
+                            color: Colors.white,
+                            size: 54,
+                          ),
+                        ),
+                        const SizedBox(height: 18),
+                        Text(
+                          widget.label,
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontSize: 28,
+                            fontWeight: FontWeight.w700,
+                            letterSpacing: 0.5,
+                            decoration: TextDecoration.none,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+      ],
+    );
   }
 }
