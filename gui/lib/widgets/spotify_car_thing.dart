@@ -109,6 +109,8 @@ class _SpotifyCarThingActivityState extends State<SpotifyCarThingActivity> {
   String? _heroArtUrl;
   Color _playlistAccentColor = const Color(0xFF162238);
   String _playlistColorKey = '';
+  Color _playerAccentColor = const Color(0xFF162238);
+  String _playerColorKey = '';
   bool _isLoadingPlaylists = false;
   bool _isLoadingTracks = false;
 
@@ -134,17 +136,24 @@ class _SpotifyCarThingActivityState extends State<SpotifyCarThingActivity> {
     if (initialToken != null && initialToken.isNotEmpty) {
       _loadSpotifyPlaylists(initialToken);
     }
+    if (_media.albumArtUrl != null) {
+      _updatePlayerAccentColor(_media.albumArtUrl);
+    }
 
     _mediaSubscription = widget.daemonService.mediaEvents.listen((media) {
       if (!mounted) return;
       final tokenChanged =
           media.accessToken != null && media.accessToken != _media.accessToken;
       final trackChanged = media.trackId != _media.trackId;
+      final artChanged = media.albumArtUrl != _media.albumArtUrl;
       setState(() {
         _media = media;
         _volumeDraft = null;
       });
       _syncProgressTimer();
+      if (artChanged) {
+        _updatePlayerAccentColor(media.albumArtUrl);
+      }
       if (tokenChanged && media.accessToken!.isNotEmpty) {
         _loadSpotifyPlaylists(media.accessToken!);
       }
@@ -402,6 +411,18 @@ class _SpotifyCarThingActivityState extends State<SpotifyCarThingActivity> {
     }
   }
 
+  Future<Color?> _extractDominantColor(String url) async {
+    try {
+      final scheme = await ColorScheme.fromImageProvider(
+        provider: NetworkImage(url),
+        brightness: Brightness.dark,
+      );
+      return scheme.primaryContainer;
+    } catch (_) {
+      return null;
+    }
+  }
+
   Future<void> _updatePlaylistAccentColor(_CarThingPlaylist playlist) async {
     if (playlist.isLikedSongs) {
       if (mounted) {
@@ -424,15 +445,28 @@ class _SpotifyCarThingActivityState extends State<SpotifyCarThingActivity> {
     }
     if (_playlistColorKey == playlist.id) return;
     _playlistColorKey = playlist.id;
-    try {
-      final scheme = await ColorScheme.fromImageProvider(
-        provider: NetworkImage(url),
-        brightness: Brightness.dark,
-      );
-      if (mounted && _playlistColorKey == playlist.id) {
-        setState(() => _playlistAccentColor = scheme.primaryContainer);
+    final color = await _extractDominantColor(url);
+    if (color != null && mounted && _playlistColorKey == playlist.id) {
+      setState(() => _playlistAccentColor = color);
+    }
+  }
+
+  Future<void> _updatePlayerAccentColor(String? url) async {
+    if (url == null || url.isEmpty) {
+      if (_playerColorKey.isNotEmpty && mounted) {
+        setState(() {
+          _playerColorKey = '';
+          _playerAccentColor = const Color(0xFF162238);
+        });
       }
-    } catch (_) {}
+      return;
+    }
+    if (_playerColorKey == url) return;
+    _playerColorKey = url;
+    final color = await _extractDominantColor(url);
+    if (color != null && mounted && _playerColorKey == url) {
+      setState(() => _playerAccentColor = color);
+    }
   }
 
   Future<void> _loadPlaylistTracks(_CarThingPlaylist playlist) async {
@@ -1782,7 +1816,8 @@ class _SpotifyCarThingActivityState extends State<SpotifyCarThingActivity> {
 
   Widget _buildPlayerScreen() {
     final theme = Theme.of(context);
-    final scheme = theme.colorScheme;
+    final topColor = Color.lerp(_playerAccentColor, Colors.black, 0.72)!;
+    final bottomColor = Color.lerp(_playerAccentColor, Colors.black, 0.56)!;
     final token = _media.accessToken ?? '';
     final trackId = _media.trackId ?? '';
     final canLike = token.isNotEmpty && trackId.isNotEmpty;
@@ -1796,13 +1831,13 @@ class _SpotifyCarThingActivityState extends State<SpotifyCarThingActivity> {
         width: size,
         height: size,
         decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(20),
-          color: scheme.surfaceContainerHighest,
+          borderRadius: BorderRadius.circular(6),
+          color: const Color(0xFF1F2937),
           boxShadow: [
             BoxShadow(
-              color: Colors.black.withValues(alpha: 0.32),
-              blurRadius: 20,
-              offset: const Offset(0, 10),
+              color: Colors.black.withValues(alpha: 0.45),
+              blurRadius: 24,
+              offset: const Offset(0, 12),
             ),
           ],
         ),
@@ -1828,8 +1863,10 @@ class _SpotifyCarThingActivityState extends State<SpotifyCarThingActivity> {
             _media.title,
             maxLines: 2,
             overflow: TextOverflow.ellipsis,
-            style: theme.textTheme.titleLarge?.copyWith(
-              fontWeight: FontWeight.w700,
+            style: const TextStyle(
+              color: Colors.white,
+              fontSize: 22,
+              fontWeight: FontWeight.w800,
               height: 1.15,
             ),
           ),
@@ -1838,8 +1875,10 @@ class _SpotifyCarThingActivityState extends State<SpotifyCarThingActivity> {
             _media.artist,
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
-            style: theme.textTheme.bodyLarge?.copyWith(
-              color: scheme.onSurfaceVariant,
+            style: TextStyle(
+              color: Colors.white.withValues(alpha: 0.76),
+              fontSize: 15,
+              fontWeight: FontWeight.w500,
             ),
           ),
           if (_media.album.isNotEmpty) ...[
@@ -1848,8 +1887,9 @@ class _SpotifyCarThingActivityState extends State<SpotifyCarThingActivity> {
               _media.album,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
-              style: theme.textTheme.bodySmall?.copyWith(
-                color: scheme.onSurfaceVariant,
+              style: TextStyle(
+                color: Colors.white.withValues(alpha: 0.56),
+                fontSize: 12,
               ),
             ),
           ],
@@ -1869,12 +1909,16 @@ class _SpotifyCarThingActivityState extends State<SpotifyCarThingActivity> {
               children: [
                 SliderTheme(
                   data: theme.sliderTheme.copyWith(
-                    trackHeight: 6,
+                    trackHeight: 5,
+                    activeTrackColor: Colors.white,
+                    inactiveTrackColor: Colors.white.withValues(alpha: 0.22),
+                    thumbColor: Colors.white,
+                    overlayColor: Colors.white.withValues(alpha: 0.14),
                     thumbShape: const RoundSliderThumbShape(
-                      enabledThumbRadius: 7,
+                      enabledThumbRadius: 6,
                     ),
                     overlayShape: const RoundSliderOverlayShape(
-                      overlayRadius: 16,
+                      overlayRadius: 15,
                     ),
                   ),
                   child: Slider(
@@ -1906,14 +1950,18 @@ class _SpotifyCarThingActivityState extends State<SpotifyCarThingActivity> {
                     children: [
                       Text(
                         _formatDuration(currentMs),
-                        style: theme.textTheme.labelSmall?.copyWith(
-                          color: scheme.onSurfaceVariant,
+                        style: TextStyle(
+                          color: Colors.white.withValues(alpha: 0.72),
+                          fontSize: 12,
+                          fontWeight: FontWeight.w500,
                         ),
                       ),
                       Text(
                         _formatDuration(_media.durationMs),
-                        style: theme.textTheme.labelSmall?.copyWith(
-                          color: scheme.onSurfaceVariant,
+                        style: TextStyle(
+                          color: Colors.white.withValues(alpha: 0.72),
+                          fontSize: 12,
+                          fontWeight: FontWeight.w500,
                         ),
                       ),
                     ],
@@ -1979,30 +2027,39 @@ class _SpotifyCarThingActivityState extends State<SpotifyCarThingActivity> {
 
     Widget buildTransportRow({bool compact = false}) {
       final sideSize = compact ? const Size(42, 42) : const Size(48, 48);
-      final playSize = compact ? const Size(54, 54) : const Size(68, 68);
-      final playRadius = compact ? 18.0 : 22.0;
+      final playSize = compact ? const Size(54, 54) : const Size(64, 64);
+      final playRadius = compact ? 16.0 : 20.0;
+      final tonalStyle = IconButton.styleFrom(
+        minimumSize: sideSize,
+        backgroundColor: Colors.white.withValues(alpha: 0.12),
+        foregroundColor: Colors.white,
+        disabledBackgroundColor: Colors.white.withValues(alpha: 0.05),
+        disabledForegroundColor: Colors.white.withValues(alpha: 0.32),
+      );
+      final outlinedStyle = IconButton.styleFrom(
+        minimumSize: sideSize,
+        foregroundColor: Colors.white,
+        disabledForegroundColor: Colors.white.withValues(alpha: 0.32),
+        side: BorderSide(color: Colors.white.withValues(alpha: 0.28)),
+      );
 
       return Row(
         mainAxisAlignment: MainAxisAlignment.spaceEvenly,
         children: [
           if (!compact)
-            (_isLiked
-                ? IconButton.filledTonal(
-                    style: IconButton.styleFrom(minimumSize: sideSize),
-                    icon: const Icon(Icons.favorite_rounded),
-                    iconSize: 22,
-                    tooltip: 'Unlike',
-                    onPressed: canLike ? toggleLike : null,
-                  )
-                : IconButton.outlined(
-                    style: IconButton.styleFrom(minimumSize: sideSize),
-                    icon: const Icon(Icons.favorite_border_rounded),
-                    iconSize: 22,
-                    tooltip: 'Like',
-                    onPressed: canLike ? toggleLike : null,
-                  )),
+            IconButton(
+              style: _isLiked ? tonalStyle : outlinedStyle,
+              icon: Icon(
+                _isLiked
+                    ? Icons.favorite_rounded
+                    : Icons.favorite_border_rounded,
+              ),
+              iconSize: 22,
+              tooltip: _isLiked ? 'Unlike' : 'Like',
+              onPressed: canLike ? toggleLike : null,
+            ),
           IconButton.filledTonal(
-            style: IconButton.styleFrom(minimumSize: sideSize),
+            style: tonalStyle,
             icon: const Icon(Icons.skip_previous_rounded),
             iconSize: compact ? 26 : 30,
             tooltip: 'Previous',
@@ -2011,8 +2068,8 @@ class _SpotifyCarThingActivityState extends State<SpotifyCarThingActivity> {
           IconButton.filled(
             style: IconButton.styleFrom(
               minimumSize: playSize,
-              backgroundColor: scheme.primary,
-              foregroundColor: scheme.onPrimary,
+              backgroundColor: Colors.white,
+              foregroundColor: Colors.black,
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(playRadius),
               ),
@@ -2025,31 +2082,27 @@ class _SpotifyCarThingActivityState extends State<SpotifyCarThingActivity> {
             onPressed: handlePlayPause,
           ),
           IconButton.filledTonal(
-            style: IconButton.styleFrom(minimumSize: sideSize),
+            style: tonalStyle,
             icon: const Icon(Icons.skip_next_rounded),
             iconSize: compact ? 26 : 30,
             tooltip: 'Next',
             onPressed: handleNext,
           ),
           if (!compact)
-            (_showLyrics
-                ? IconButton.filledTonal(
-                    style: IconButton.styleFrom(minimumSize: sideSize),
-                    icon: const Icon(Icons.lyrics_rounded),
-                    iconSize: 22,
-                    tooltip: 'Hide lyrics',
-                    onPressed: () => setState(() => _showLyrics = false),
-                  )
-                : IconButton.outlined(
-                    style: IconButton.styleFrom(minimumSize: sideSize),
-                    icon: const Icon(Icons.lyrics_outlined),
-                    iconSize: 22,
-                    tooltip: 'Show lyrics',
-                    onPressed: () {
-                      setState(() => _showLyrics = true);
-                      _loadLyricsForCurrentTrack();
-                    },
-                  )),
+            IconButton(
+              style: _showLyrics ? tonalStyle : outlinedStyle,
+              icon: Icon(
+                _showLyrics ? Icons.lyrics_rounded : Icons.lyrics_outlined,
+              ),
+              iconSize: 22,
+              tooltip: _showLyrics ? 'Hide lyrics' : 'Show lyrics',
+              onPressed: () {
+                setState(() => _showLyrics = !_showLyrics);
+                if (_showLyrics) {
+                  _loadLyricsForCurrentTrack();
+                }
+              },
+            ),
         ],
       );
     }
@@ -2058,13 +2111,14 @@ class _SpotifyCarThingActivityState extends State<SpotifyCarThingActivity> {
       return Container(
         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 2),
         decoration: BoxDecoration(
-          color: scheme.surfaceContainerLow,
+          color: Colors.white.withValues(alpha: 0.08),
           borderRadius: BorderRadius.circular(20),
         ),
         child: Row(
           children: [
             IconButton(
               icon: const Icon(Icons.volume_down_rounded),
+              color: Colors.white70,
               iconSize: 22,
               onPressed: token.isEmpty
                   ? null
@@ -2077,6 +2131,9 @@ class _SpotifyCarThingActivityState extends State<SpotifyCarThingActivity> {
               child: SliderTheme(
                 data: theme.sliderTheme.copyWith(
                   trackHeight: 4,
+                  activeTrackColor: Colors.white,
+                  inactiveTrackColor: Colors.white.withValues(alpha: 0.22),
+                  thumbColor: Colors.white,
                   thumbShape: const RoundSliderThumbShape(
                     enabledThumbRadius: 6,
                   ),
@@ -2105,6 +2162,7 @@ class _SpotifyCarThingActivityState extends State<SpotifyCarThingActivity> {
             ),
             IconButton(
               icon: const Icon(Icons.volume_up_rounded),
+              color: Colors.white70,
               iconSize: 22,
               onPressed: token.isEmpty
                   ? null
@@ -2120,16 +2178,26 @@ class _SpotifyCarThingActivityState extends State<SpotifyCarThingActivity> {
 
     return RepaintBoundary(
       child: Container(
-        color: scheme.surface,
-        padding: const EdgeInsets.fromLTRB(24, 14, 24, 18),
+        decoration: BoxDecoration(
+          gradient: LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            colors: [topColor, bottomColor],
+          ),
+        ),
+        padding: const EdgeInsets.fromLTRB(32, 18, 32, 18),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                IconButton.filledTonal(
-                  icon: const Icon(Icons.keyboard_arrow_down_rounded, size: 26),
+                IconButton(
+                  icon: const Icon(
+                    Icons.arrow_back_rounded,
+                    color: Colors.white,
+                    size: 28,
+                  ),
                   tooltip: 'Browse library',
                   onPressed: () {
                     setState(() {
@@ -2140,24 +2208,38 @@ class _SpotifyCarThingActivityState extends State<SpotifyCarThingActivity> {
                 Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    FilterChip(
-                      selected: _showLyrics,
-                      label: const Text('Lyrics'),
-                      avatar: Icon(
+                    FilledButton.tonalIcon(
+                      style: FilledButton.styleFrom(
+                        backgroundColor: _showLyrics
+                            ? Colors.white
+                            : Colors.white.withValues(alpha: 0.12),
+                        foregroundColor:
+                            _showLyrics ? Colors.black : Colors.white,
+                      ),
+                      onPressed: () {
+                        setState(() => _showLyrics = !_showLyrics);
+                        if (_showLyrics) {
+                          _loadLyricsForCurrentTrack();
+                        }
+                      },
+                      icon: Icon(
                         _showLyrics
                             ? Icons.lyrics_rounded
                             : Icons.lyrics_outlined,
                         size: 18,
                       ),
-                      onSelected: (selected) {
-                        setState(() => _showLyrics = selected);
-                        if (selected) {
-                          _loadLyricsForCurrentTrack();
-                        }
-                      },
+                      label: const Text('Lyrics'),
                     ),
                     const SizedBox(width: 8),
                     FilledButton.tonalIcon(
+                      style: FilledButton.styleFrom(
+                        backgroundColor: Colors.white.withValues(alpha: 0.12),
+                        foregroundColor: Colors.white,
+                        disabledBackgroundColor:
+                            Colors.white.withValues(alpha: 0.06),
+                        disabledForegroundColor:
+                            Colors.white.withValues(alpha: 0.38),
+                      ),
                       onPressed:
                           token.isEmpty ? null : () => _openDevicePicker(token),
                       icon: const Icon(Icons.speaker_group_rounded, size: 18),
@@ -2178,7 +2260,7 @@ class _SpotifyCarThingActivityState extends State<SpotifyCarThingActivity> {
                   final wide = constraints.maxWidth >= 600;
                   if (wide) {
                     return Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 12),
+                      padding: const EdgeInsets.symmetric(horizontal: 16),
                       child: Row(
                         crossAxisAlignment: CrossAxisAlignment.center,
                         children: [
@@ -2194,7 +2276,7 @@ class _SpotifyCarThingActivityState extends State<SpotifyCarThingActivity> {
                               ],
                             ),
                           ),
-                          const SizedBox(width: 32),
+                          const SizedBox(width: 36),
                           Expanded(
                             child: _showLyrics
                                 ? Column(
@@ -2204,7 +2286,6 @@ class _SpotifyCarThingActivityState extends State<SpotifyCarThingActivity> {
                                       Expanded(
                                         child: _buildLyricsPanel(
                                           theme,
-                                          scheme,
                                           token,
                                         ),
                                       ),
@@ -2225,7 +2306,7 @@ class _SpotifyCarThingActivityState extends State<SpotifyCarThingActivity> {
                                             CrossAxisAlignment.stretch,
                                         children: [
                                           buildSeekBar(),
-                                          const SizedBox(height: 16),
+                                          const SizedBox(height: 18),
                                           buildTransportRow(),
                                           const SizedBox(height: 18),
                                           buildVolumeBar(),
@@ -2244,7 +2325,7 @@ class _SpotifyCarThingActivityState extends State<SpotifyCarThingActivity> {
                     children: [
                       if (_showLyrics)
                         Expanded(
-                          child: _buildLyricsPanel(theme, scheme, token),
+                          child: _buildLyricsPanel(theme, token),
                         )
                       else
                         Row(
@@ -2272,18 +2353,19 @@ class _SpotifyCarThingActivityState extends State<SpotifyCarThingActivity> {
     );
   }
 
-  Widget _buildLyricsPanel(ThemeData theme, ColorScheme scheme, String token) {
+  Widget _buildLyricsPanel(ThemeData theme, String token) {
+    final panelDeco = BoxDecoration(
+      color: Colors.black.withValues(alpha: 0.24),
+      borderRadius: BorderRadius.circular(12),
+    );
     if (_isLoadingLyrics) {
       return Container(
-        decoration: BoxDecoration(
-          color: scheme.surfaceContainerLow,
-          borderRadius: BorderRadius.circular(20),
-        ),
+        decoration: panelDeco,
         child: Center(
           child: Text(
             'Loading lyrics...',
             style: theme.textTheme.bodyMedium?.copyWith(
-              color: scheme.onSurfaceVariant,
+              color: Colors.white70,
             ),
           ),
         ),
@@ -2293,16 +2375,13 @@ class _SpotifyCarThingActivityState extends State<SpotifyCarThingActivity> {
     if (res == null || res.lines.isEmpty) {
       return Container(
         padding: const EdgeInsets.all(20),
-        decoration: BoxDecoration(
-          color: scheme.surfaceContainerLow,
-          borderRadius: BorderRadius.circular(20),
-        ),
+        decoration: panelDeco,
         child: Center(
           child: Text(
             'No lyrics found for ${_media.title}',
             textAlign: TextAlign.center,
             style: theme.textTheme.bodyMedium?.copyWith(
-              color: scheme.onSurfaceVariant,
+              color: Colors.white70,
             ),
           ),
         ),
@@ -2310,10 +2389,7 @@ class _SpotifyCarThingActivityState extends State<SpotifyCarThingActivity> {
     }
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-      decoration: BoxDecoration(
-        color: scheme.surfaceContainerLow,
-        borderRadius: BorderRadius.circular(20),
-      ),
+      decoration: panelDeco,
       child: ValueListenableBuilder<double>(
         valueListenable: _progress,
         builder: (context, progress, _) {
@@ -2376,8 +2452,8 @@ class _SpotifyCarThingActivityState extends State<SpotifyCarThingActivity> {
                                 : theme.textTheme.bodyMedium)!
                             .copyWith(
                           color: isActive
-                              ? scheme.primary
-                              : scheme.onSurface.withValues(alpha: 0.65),
+                              ? Colors.white
+                              : Colors.white.withValues(alpha: 0.52),
                           fontWeight:
                               isActive ? FontWeight.w700 : FontWeight.w400,
                         ),
