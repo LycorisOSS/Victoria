@@ -100,7 +100,11 @@ class _SpotifyCarThingActivityState extends State<SpotifyCarThingActivity> {
   LyricsResult? _lyricsResult;
 
   List<_CarThingPlaylist> _activePlaylists = [];
+  List<_CarThingPlaylist> _recentItems = [];
+  List<_CarThingPlaylist> _trendingItems = [];
   List<_CarThingPlaylist> _searchResults = [];
+  _CarThingPlaylist? _focusedHomeItem;
+  String? _heroArtUrl;
   bool _isLoadingPlaylists = false;
   bool _isLoadingTracks = false;
 
@@ -233,7 +237,17 @@ class _SpotifyCarThingActivityState extends State<SpotifyCarThingActivity> {
     debugPrint('[INFO] SpotifyCarThing loading playlists');
     setState(() => _isLoadingPlaylists = true);
     try {
-      final rawPlaylists = await _api.getMyPlaylists(token);
+      final results = await Future.wait<dynamic>([
+        _api.getMyPlaylists(token),
+        _api.getTrending(token),
+        _api.getRecentlyPlayed(token),
+        _api.getTopArtists(token),
+      ]);
+      final rawPlaylists = results[0] as List<Map<String, dynamic>>;
+      final trendingRes = results[1] as Map<String, dynamic>?;
+      final recentRaw = results[2] as List<Map<String, dynamic>>;
+      final topArtists = results[3] as List<Map<String, dynamic>>;
+
       final List<_CarThingPlaylist> loaded = [
         const _CarThingPlaylist(
           id: 'top-tracks',
@@ -260,10 +274,104 @@ class _SpotifyCarThingActivityState extends State<SpotifyCarThingActivity> {
         );
       }
 
-      debugPrint('[INFO] SpotifyCarThing playlists loaded count=${loaded.length}');
+      final List<_CarThingPlaylist> trending = [];
+      final trendingPlaylists =
+          (trendingRes?['playlists'] as Map?)?['items'] as List? ?? [];
+      for (final item in trendingPlaylists) {
+        if (item is! Map<String, dynamic>) continue;
+        final images = item['images'] as List?;
+        final imgUrl = (images != null && images.isNotEmpty)
+            ? images[0]['url'] as String?
+            : null;
+        trending.add(
+          _CarThingPlaylist(
+            id: item['id'] as String? ?? '',
+            name: item['name'] as String? ?? 'Mix',
+            owner: (item['owner'] as Map?)?['display_name'] as String? ??
+                'Spotify',
+            imageUrl: (imgUrl != null && imgUrl.isNotEmpty) ? imgUrl : null,
+            uri: item['uri'] as String?,
+          ),
+        );
+      }
+      final trendingAlbums =
+          (trendingRes?['albums'] as Map?)?['items'] as List? ?? [];
+      for (final item in trendingAlbums) {
+        if (item is! Map<String, dynamic>) continue;
+        final images = item['images'] as List?;
+        final imgUrl = (images != null && images.isNotEmpty)
+            ? images[0]['url'] as String?
+            : null;
+        final artist =
+            (item['artists'] as List?)?.map((a) => a['name']).join(', ') ??
+                'Spotify';
+        trending.add(
+          _CarThingPlaylist(
+            id: item['id'] as String? ?? '',
+            name: item['name'] as String? ?? 'Album',
+            owner: artist,
+            imageUrl: (imgUrl != null && imgUrl.isNotEmpty) ? imgUrl : null,
+            uri: item['uri'] as String?,
+          ),
+        );
+      }
+
+      final List<_CarThingPlaylist> recent = [];
+      final seenTrackIds = <String>{};
+      for (final entry in recentRaw) {
+        final t = entry['track'] as Map<String, dynamic>?;
+        if (t == null) continue;
+        final tid = t['id'] as String? ?? '';
+        if (tid.isEmpty || !seenTrackIds.add(tid)) continue;
+        final images = (t['album'] as Map?)?['images'] as List?;
+        final imgUrl = (images != null && images.isNotEmpty)
+            ? images[0]['url'] as String?
+            : null;
+        final artist =
+            (t['artists'] as List?)?.map((a) => a['name']).join(', ') ?? '';
+        final trackObj = _CarThingTrack(
+          id: tid,
+          uri: t['uri'] as String? ?? '',
+          name: t['name'] as String? ?? 'Track',
+          artist: artist,
+          album: (t['album'] as Map?)?['name'] as String? ?? '',
+          albumArtUrl: (imgUrl != null && imgUrl.isNotEmpty) ? imgUrl : null,
+          durationMs: t['duration_ms'] as int? ?? 180000,
+        );
+        recent.add(
+          _CarThingPlaylist(
+            id: 'recent-$tid',
+            name: trackObj.name,
+            owner: artist,
+            imageUrl: trackObj.albumArtUrl,
+            uri: trackObj.uri,
+            tracks: [trackObj],
+          ),
+        );
+      }
+
+      String? heroArt;
+      for (final a in topArtists) {
+        final images = a['images'] as List?;
+        if (images != null && images.isNotEmpty) {
+          final url = images[0]['url'] as String?;
+          if (url != null && url.isNotEmpty) {
+            heroArt = url;
+            break;
+          }
+        }
+      }
+
+      debugPrint(
+        '[INFO] SpotifyCarThing playlists loaded count=${loaded.length} recent=${recent.length} trending=${trending.length}',
+      );
       if (mounted) {
         setState(() {
           _activePlaylists = loaded;
+          _recentItems = recent;
+          _trendingItems = trending;
+          _heroArtUrl = heroArt;
+          _focusedHomeItem ??= loaded.length > 1 ? loaded[1] : loaded.first;
           _isLoadingPlaylists = false;
         });
       }
@@ -725,130 +833,137 @@ class _SpotifyCarThingActivityState extends State<SpotifyCarThingActivity> {
   Widget _buildLayout() {
     return Container(
       color: Colors.black,
-      padding: const EdgeInsets.symmetric(vertical: 16),
-      child: Column(
+      child: Row(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          _buildTopNavigationBar(),
-          Expanded(child: _buildTabContent()),
+          _buildTvRail(),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                _buildTvHeaderBar(),
+                Expanded(child: _buildTabContent()),
+              ],
+            ),
+          ),
         ],
       ),
     );
   }
 
-  Widget _buildTopNavigationBar() {
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 8),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+  Widget _buildTvRail() {
+    return Container(
+      width: 60,
+      color: const Color(0xFF0A0C0F),
+      padding: const EdgeInsets.symmetric(vertical: 14),
+      child: Column(
         children: [
-          Row(
-            children: [
-              _buildNavItem(
-                index: 0,
-                label: 'Home',
-                activeIcon: Icons.home,
-                inactiveIcon: Icons.home_outlined,
-              ),
-              const SizedBox(width: 24),
-              _buildNavItem(
-                index: 1,
-                label: 'Search',
-                activeIcon: Icons.search,
-                inactiveIcon: Icons.search,
-                onTap: () {
-                  setState(() {
-                    _currentTab = 1;
-                    _currentModal = _CarThingModal.searchInput;
-                  });
-                },
-              ),
-              const SizedBox(width: 24),
-              _buildNavItem(
-                index: 2,
-                label: 'Your Library',
-                activeIcon: Icons.library_music,
-                inactiveIcon: Icons.library_music_outlined,
-              ),
-            ],
+          IconButton(
+            icon: const Icon(Icons.close_rounded, color: Color(0xFF9CA3AF)),
+            tooltip: 'Close Spotify',
+            onPressed: () => Navigator.of(context).pop(),
           ),
-          Row(
-            children: [
-              IconButton(
-                icon: const Icon(
-                  Icons.music_note,
-                  color: Color(0xFF15803D), // Tailwind text-green-700
-                  size: 28,
-                ),
-                onPressed: () {
-                  setState(() {
-                    _currentModal = _CarThingModal.player;
-                  });
-                },
-                tooltip: 'Now Playing',
-              ),
-              const SizedBox(width: 8),
-              IconButton(
-                icon: const Icon(
-                  Icons.close,
-                  color: Color(0xFF9CA3AF),
-                  size: 28,
-                ),
-                onPressed: () {
-                  Navigator.of(context).pop();
-                },
-                tooltip: 'Close Spotify',
-              ),
-            ],
+          const Spacer(),
+          _buildRailButton(
+            index: 0,
+            icon: Icons.home_rounded,
+            tooltip: 'Home',
+          ),
+          const SizedBox(height: 8),
+          _buildRailButton(
+            index: 1,
+            icon: Icons.search_rounded,
+            tooltip: 'Search',
+            onTap: () {
+              setState(() {
+                _currentTab = 1;
+                _currentModal = _CarThingModal.searchInput;
+              });
+            },
+          ),
+          const SizedBox(height: 8),
+          _buildRailButton(
+            index: 2,
+            icon: Icons.library_music_rounded,
+            tooltip: 'Your Library',
+          ),
+          const Spacer(),
+          IconButton(
+            icon: Icon(
+              Icons.equalizer_rounded,
+              color: _hasActiveTrack
+                  ? const Color(0xFF1DB954)
+                  : const Color(0xFF6B7280),
+            ),
+            tooltip: 'Now Playing',
+            onPressed: () {
+              setState(() {
+                _currentModal = _CarThingModal.player;
+              });
+            },
           ),
         ],
       ),
     );
   }
 
-  Widget _buildNavItem({
+  Widget _buildRailButton({
     required int index,
-    required String label,
-    required IconData activeIcon,
-    required IconData inactiveIcon,
+    required IconData icon,
+    required String tooltip,
     VoidCallback? onTap,
   }) {
     final isActive = _currentTab == index;
-    final color = isActive ? Colors.white : const Color(0xFF6B7280);
+    return Container(
+      decoration: BoxDecoration(
+        color: isActive ? const Color(0xFF1F2937) : Colors.transparent,
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: IconButton(
+        icon: Icon(
+          icon,
+          color: isActive ? Colors.white : const Color(0xFF9CA3AF),
+        ),
+        tooltip: tooltip,
+        onPressed: onTap ?? () => setState(() => _currentTab = index),
+      ),
+    );
+  }
 
+  Widget _buildTvHeaderBar() {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(20, 12, 20, 4),
+      child: Row(
+        children: [
+          _buildHeaderPill(0, 'Home'),
+          const SizedBox(width: 16),
+          _buildHeaderPill(
+            1,
+            'Search',
+            onTap: () {
+              setState(() {
+                _currentTab = 1;
+                _currentModal = _CarThingModal.searchInput;
+              });
+            },
+          ),
+          const SizedBox(width: 16),
+          _buildHeaderPill(2, 'Your Library'),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildHeaderPill(int index, String label, {VoidCallback? onTap}) {
+    final isActive = _currentTab == index;
     return GestureDetector(
       onTap: onTap ?? () => setState(() => _currentTab = index),
-      child: Container(
-        padding: const EdgeInsets.only(bottom: 6),
-        decoration: BoxDecoration(
-          border: Border(
-            bottom: BorderSide(
-              color: isActive
-                  ? const Color(0xFF15803D)
-                  : Colors.transparent, // Tailwind border-green-700
-              width: 4,
-            ),
-          ),
-        ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(
-              isActive ? activeIcon : inactiveIcon,
-              size: 26,
-              color: color,
-            ),
-            const SizedBox(width: 8),
-            Text(
-              label,
-              style: TextStyle(
-                color: color,
-                fontSize: 22,
-                fontWeight: FontWeight.w600,
-                letterSpacing: 0.3,
-              ),
-            ),
-          ],
+      child: Text(
+        label,
+        style: TextStyle(
+          color: isActive ? Colors.white : const Color(0xFF6B7280),
+          fontSize: 15,
+          fontWeight: isActive ? FontWeight.w700 : FontWeight.w500,
         ),
       ),
     );
@@ -943,93 +1058,221 @@ class _SpotifyCarThingActivityState extends State<SpotifyCarThingActivity> {
   }
 
   Widget _buildHomePlaylistsCarousel(List<_CarThingPlaylist> playlists) {
+    final focused = _focusedHomeItem ?? playlists.first;
+    final heroImg = focused.imageUrl ?? _heroArtUrl;
+
     return LayoutBuilder(
       builder: (context, constraints) {
-        final cols = (constraints.maxWidth / 190).floor().clamp(2, 5);
-        return GridView.builder(
-          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+        final cols = (constraints.maxWidth / 170).floor().clamp(2, 5);
+        return Stack(
+          children: [
+            if (heroImg != null)
+              Positioned(
+                top: 0,
+                left: 0,
+                right: 0,
+                height: 240,
+                child: Opacity(
+                  opacity: 0.34,
+                  child: Image.network(
+                    heroImg,
+                    fit: BoxFit.cover,
+                    cacheWidth: 720,
+                    filterQuality: FilterQuality.low,
+                    errorBuilder: (_, __, ___) => const SizedBox.shrink(),
+                  ),
+                ),
+              ),
+            Positioned(
+              top: 0,
+              left: 0,
+              right: 0,
+              height: 245,
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    begin: Alignment.topCenter,
+                    end: Alignment.bottomCenter,
+                    colors: [
+                      Colors.black.withValues(alpha: 0.25),
+                      Colors.black.withValues(alpha: 0.78),
+                      Colors.black,
+                    ],
+                  ),
+                ),
+              ),
+            ),
+            ListView(
+              padding: const EdgeInsets.fromLTRB(20, 12, 20, 24),
+              children: [
+                Text(
+                  'Made for You',
+                  style: TextStyle(
+                    color: Colors.white.withValues(alpha: 0.78),
+                    fontSize: 13,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  focused.name,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontSize: 28,
+                    fontWeight: FontWeight.w800,
+                    height: 1.1,
+                  ),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  focused.owner,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    color: Colors.white.withValues(alpha: 0.75),
+                    fontSize: 13,
+                  ),
+                ),
+                const SizedBox(height: 16),
+                _buildTvGridSection('Your Playlists', playlists, cols),
+                if (_recentItems.isNotEmpty) ...[
+                  const SizedBox(height: 20),
+                  _buildTvGridSection('Recently Played', _recentItems, cols),
+                ],
+                if (_trendingItems.isNotEmpty) ...[
+                  const SizedBox(height: 20),
+                  _buildTvGridSection('Trending & Mixes', _trendingItems, cols),
+                ],
+              ],
+            ),
+          ],
+        );
+      },
+    );
+  }
+
+  Widget _buildTvGridSection(
+    String title,
+    List<_CarThingPlaylist> items,
+    int cols,
+  ) {
+    final visible = items.take(10).toList();
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          title,
+          style: const TextStyle(
+            color: Colors.white,
+            fontSize: 18,
+            fontWeight: FontWeight.w700,
+          ),
+        ),
+        const SizedBox(height: 10),
+        GridView.builder(
+          shrinkWrap: true,
+          physics: const NeverScrollableScrollPhysics(),
           gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
             crossAxisCount: cols,
-            mainAxisSpacing: 16,
-            crossAxisSpacing: 16,
-            childAspectRatio: 0.78,
+            mainAxisSpacing: 12,
+            crossAxisSpacing: 12,
+            childAspectRatio: 1.0,
           ),
-          itemCount: playlists.length,
+          itemCount: visible.length,
           itemBuilder: (context, index) {
-            final playlist = playlists[index];
-
+            final item = visible[index];
+            final isFocused = _focusedHomeItem?.id == item.id;
             return GestureDetector(
-              onTap: () => _loadPlaylistTracks(playlist),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Expanded(
-                    child: ClipRRect(
-                      borderRadius: BorderRadius.circular(12),
-                      child: Container(
-                        width: double.infinity,
-                        color: const Color(0xFF1F2937),
-                        child: playlist.isLikedSongs
-                            ? Container(
-                                decoration: const BoxDecoration(
-                                  gradient: LinearGradient(
-                                    colors: [
-                                      Color(0xFF450AF5),
-                                      Color(0xFF8E8EE5),
-                                    ],
-                                    begin: Alignment.topLeft,
-                                    end: Alignment.bottomRight,
-                                  ),
-                                ),
-                                child: const Center(
-                                  child: Icon(
-                                    Icons.favorite,
-                                    color: Colors.white,
-                                    size: 48,
-                                  ),
-                                ),
-                              )
-                            : (playlist.imageUrl != null
-                                ? Image.network(
-                                    playlist.imageUrl!,
-                                    fit: BoxFit.cover,
-                                    cacheWidth: 352,
-                                    filterQuality: FilterQuality.low,
-                                    errorBuilder: (_, __, ___) =>
-                                        _buildFallbackArt(),
-                                  )
-                                : _buildFallbackArt()),
+              onTap: () {
+                if (_focusedHomeItem?.id != item.id) {
+                  setState(() => _focusedHomeItem = item);
+                  return;
+                }
+                if (item.id.startsWith('recent-') && item.tracks.isNotEmpty) {
+                  _playTrack(item.tracks.first);
+                } else {
+                  _loadPlaylistTracks(item);
+                }
+              },
+              child: Container(
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(10),
+                  border: Border.all(
+                    color: isFocused ? Colors.white : Colors.transparent,
+                    width: 2.5,
+                  ),
+                ),
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(8),
+                  child: Stack(
+                    fit: StackFit.expand,
+                    children: [
+                      if (item.isLikedSongs)
+                        Container(
+                          decoration: const BoxDecoration(
+                            gradient: LinearGradient(
+                              colors: [Color(0xFF450AF5), Color(0xFF8E8EE5)],
+                              begin: Alignment.topLeft,
+                              end: Alignment.bottomRight,
+                            ),
+                          ),
+                          child: const Center(
+                            child: Icon(
+                              Icons.favorite,
+                              color: Colors.white,
+                              size: 42,
+                            ),
+                          ),
+                        )
+                      else if (item.imageUrl != null)
+                        Image.network(
+                          item.imageUrl!,
+                          fit: BoxFit.cover,
+                          cacheWidth: 320,
+                          filterQuality: FilterQuality.low,
+                          errorBuilder: (_, __, ___) => _buildFallbackArt(),
+                        )
+                      else
+                        _buildFallbackArt(),
+                      Positioned(
+                        left: 0,
+                        right: 0,
+                        bottom: 0,
+                        child: Container(
+                          padding: const EdgeInsets.fromLTRB(8, 18, 8, 8),
+                          decoration: BoxDecoration(
+                            gradient: LinearGradient(
+                              begin: Alignment.topCenter,
+                              end: Alignment.bottomCenter,
+                              colors: [
+                                Colors.transparent,
+                                Colors.black.withValues(alpha: 0.85),
+                              ],
+                            ),
+                          ),
+                          child: Text(
+                            item.name,
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              color: Colors.white,
+                              fontSize: 13,
+                              fontWeight: FontWeight.w700,
+                              height: 1.15,
+                            ),
+                          ),
+                        ),
                       ),
-                    ),
+                    ],
                   ),
-                  const SizedBox(height: 8),
-                  Text(
-                    playlist.name,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      color: Colors.white,
-                      fontSize: 16,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                  const SizedBox(height: 2),
-                  Text(
-                    playlist.owner,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      color: Color(0xFF6B7280),
-                      fontSize: 13,
-                      fontWeight: FontWeight.w500,
-                    ),
-                  ),
-                ],
+                ),
               ),
             );
           },
-        );
-      },
+        ),
+      ],
     );
   }
 
