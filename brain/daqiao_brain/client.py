@@ -503,7 +503,7 @@ class DaemonClient:
         clean = phrase.strip()
         if clean and self.config:
             self.config.wake.phrase = clean
-            self._save_config_file()
+            self.config.save()
             self._start_wake_word()
         target = clean or (self.config.wake.phrase if self.config else "hey daqiao")
         self._enroll_prompts = enrollment_prompts_for(target)
