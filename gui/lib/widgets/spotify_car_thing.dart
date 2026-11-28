@@ -943,83 +943,91 @@ class _SpotifyCarThingActivityState extends State<SpotifyCarThingActivity> {
   }
 
   Widget _buildHomePlaylistsCarousel(List<_CarThingPlaylist> playlists) {
-    return GridView.builder(
-      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
-      gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
-        maxCrossAxisExtent: 190,
-        mainAxisSpacing: 16,
-        crossAxisSpacing: 16,
-        childAspectRatio: 0.76,
-      ),
-      itemCount: playlists.length,
-      itemBuilder: (context, index) {
-        final playlist = playlists[index];
-
-        return GestureDetector(
-          onTap: () => _loadPlaylistTracks(playlist),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Expanded(
-                child: ClipRRect(
-                  borderRadius: BorderRadius.circular(12),
-                  child: Container(
-                    width: double.infinity,
-                    color: const Color(0xFF1F2937),
-                    child: playlist.isLikedSongs
-                        ? Container(
-                            decoration: const BoxDecoration(
-                              gradient: LinearGradient(
-                                colors: [Color(0xFF450AF5), Color(0xFF8E8EE5)],
-                                begin: Alignment.topLeft,
-                                end: Alignment.bottomRight,
-                              ),
-                            ),
-                            child: const Center(
-                              child: Icon(
-                                Icons.favorite,
-                                color: Colors.white,
-                                size: 48,
-                              ),
-                            ),
-                          )
-                        : (playlist.imageUrl != null
-                            ? Image.network(
-                                playlist.imageUrl!,
-                                fit: BoxFit.cover,
-                                cacheWidth: 352,
-                                filterQuality: FilterQuality.low,
-                                errorBuilder: (_, __, ___) =>
-                                    _buildFallbackArt(),
-                              )
-                            : _buildFallbackArt()),
-                  ),
-                ),
-              ),
-              const SizedBox(height: 8),
-              Text(
-                playlist.name,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: const TextStyle(
-                  color: Colors.white,
-                  fontSize: 16,
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
-              const SizedBox(height: 2),
-              Text(
-                playlist.owner,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: const TextStyle(
-                  color: Color(0xFF6B7280),
-                  fontSize: 13,
-                  fontWeight: FontWeight.w500,
-                ),
-              ),
-            ],
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final cols = (constraints.maxWidth / 190).floor().clamp(2, 5);
+        return GridView.builder(
+          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+          gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+            crossAxisCount: cols,
+            mainAxisSpacing: 16,
+            crossAxisSpacing: 16,
+            childAspectRatio: 0.78,
           ),
+          itemCount: playlists.length,
+          itemBuilder: (context, index) {
+            final playlist = playlists[index];
+
+            return GestureDetector(
+              onTap: () => _loadPlaylistTracks(playlist),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Expanded(
+                    child: ClipRRect(
+                      borderRadius: BorderRadius.circular(12),
+                      child: Container(
+                        width: double.infinity,
+                        color: const Color(0xFF1F2937),
+                        child: playlist.isLikedSongs
+                            ? Container(
+                                decoration: const BoxDecoration(
+                                  gradient: LinearGradient(
+                                    colors: [
+                                      Color(0xFF450AF5),
+                                      Color(0xFF8E8EE5),
+                                    ],
+                                    begin: Alignment.topLeft,
+                                    end: Alignment.bottomRight,
+                                  ),
+                                ),
+                                child: const Center(
+                                  child: Icon(
+                                    Icons.favorite,
+                                    color: Colors.white,
+                                    size: 48,
+                                  ),
+                                ),
+                              )
+                            : (playlist.imageUrl != null
+                                ? Image.network(
+                                    playlist.imageUrl!,
+                                    fit: BoxFit.cover,
+                                    cacheWidth: 352,
+                                    filterQuality: FilterQuality.low,
+                                    errorBuilder: (_, __, ___) =>
+                                        _buildFallbackArt(),
+                                  )
+                                : _buildFallbackArt()),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  Text(
+                    playlist.name,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      color: Colors.white,
+                      fontSize: 16,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    playlist.owner,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      color: Color(0xFF6B7280),
+                      fontSize: 13,
+                      fontWeight: FontWeight.w500,
+                    ),
+                  ),
+                ],
+              ),
+            );
+          },
         );
       },
     );
