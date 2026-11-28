@@ -1094,7 +1094,7 @@ class _MetroAppLaunchWrapperState extends State<_MetroAppLaunchWrapper> {
   @override
   void initState() {
     super.initState();
-    _splashTimer = Timer(const Duration(milliseconds: 300), () {
+    _splashTimer = Timer(const Duration(milliseconds: 1200), () {
       if (mounted) {
         setState(() => _showSplash = false);
       }
