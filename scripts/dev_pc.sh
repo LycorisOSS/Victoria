@@ -105,9 +105,6 @@ cleanup() {
 trap cleanup EXIT INT TERM
 
 GUI_ENV=(DAQIAO_DEBUG_KEYS=1)
-if [[ -S /tmp/.X11-unix/X0 ]]; then
-    GUI_ENV+=(DISPLAY=:0 GDK_BACKEND=x11)
-fi
 
 if [[ "$GUI_ONLY" == true ]]; then
     echo "[INFO] Launching GUI in standalone simulation mode (DAQIAO_SIMULATE=1)..."
