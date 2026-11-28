@@ -1486,8 +1486,8 @@ class _SpotifyCarThingActivityState extends State<SpotifyCarThingActivity> {
 
   Widget _buildPlaylistScreen(_CarThingPlaylist playlist) {
     final isFollowing = _followedPlaylistIds.contains(playlist.id);
-    final topColor = Color.lerp(_playlistAccentColor, Colors.black, 0.82)!;
-    final bottomColor = Color.lerp(_playlistAccentColor, Colors.black, 0.60)!;
+    final topColor = Color.lerp(_playlistAccentColor, Colors.black, 0.72)!;
+    final bottomColor = Color.lerp(_playlistAccentColor, Colors.black, 0.56)!;
 
     Widget buildCover(double size) {
       return Container(
@@ -1690,8 +1690,7 @@ class _SpotifyCarThingActivityState extends State<SpotifyCarThingActivity> {
         gradient: LinearGradient(
           begin: Alignment.topCenter,
           end: Alignment.bottomCenter,
-          stops: const [0.0, 0.36, 0.42, 1.0],
-          colors: [topColor, topColor, bottomColor, bottomColor],
+          colors: [topColor, bottomColor],
         ),
       ),
       padding: const EdgeInsets.fromLTRB(48, 24, 48, 16),
