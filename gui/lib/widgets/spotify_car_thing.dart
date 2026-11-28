@@ -5,6 +5,7 @@
 
 import 'dart:async';
 import 'dart:math' as math;
+import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
 
 import '../models/assistant_state.dart';
@@ -2353,12 +2354,22 @@ class _SpotifyCarThingActivityState extends State<SpotifyCarThingActivity> {
               children: [
                 if (_media.albumArtUrl != null)
                   Positioned.fill(
-                    child: Image.network(
-                      _media.albumArtUrl!,
-                      fit: BoxFit.cover,
-                      cacheWidth: 32,
-                      filterQuality: FilterQuality.medium,
-                      errorBuilder: (_, __, ___) => const SizedBox.shrink(),
+                    child: RepaintBoundary(
+                      child: ImageFiltered(
+                        imageFilter: ui.ImageFilter.blur(
+                          sigmaX: 42,
+                          sigmaY: 42,
+                          tileMode: TileMode.mirror,
+                        ),
+                        child: Image.network(
+                          _media.albumArtUrl!,
+                          fit: BoxFit.cover,
+                          cacheWidth: 160,
+                          filterQuality: FilterQuality.medium,
+                          errorBuilder: (_, __, ___) =>
+                              const SizedBox.shrink(),
+                        ),
+                      ),
                     ),
                   ),
                 Positioned.fill(
