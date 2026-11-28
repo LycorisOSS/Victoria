@@ -105,6 +105,8 @@ class _SpotifyCarThingActivityState extends State<SpotifyCarThingActivity> {
   List<_CarThingPlaylist> _searchResults = [];
   _CarThingPlaylist? _focusedHomeItem;
   String? _heroArtUrl;
+  Color _playlistAccentColor = const Color(0xFF162238);
+  String _playlistColorKey = '';
   bool _isLoadingPlaylists = false;
   bool _isLoadingTracks = false;
 
@@ -396,7 +398,41 @@ class _SpotifyCarThingActivityState extends State<SpotifyCarThingActivity> {
     }
   }
 
+  Future<void> _updatePlaylistAccentColor(_CarThingPlaylist playlist) async {
+    if (playlist.isLikedSongs) {
+      if (mounted) {
+        setState(() {
+          _playlistColorKey = playlist.id;
+          _playlistAccentColor = const Color(0xFF2A1A6E);
+        });
+      }
+      return;
+    }
+    final url = playlist.imageUrl;
+    if (url == null || url.isEmpty) {
+      if (mounted) {
+        setState(() {
+          _playlistColorKey = playlist.id;
+          _playlistAccentColor = const Color(0xFF162238);
+        });
+      }
+      return;
+    }
+    if (_playlistColorKey == playlist.id) return;
+    _playlistColorKey = playlist.id;
+    try {
+      final scheme = await ColorScheme.fromImageProvider(
+        provider: NetworkImage(url),
+        brightness: Brightness.dark,
+      );
+      if (mounted && _playlistColorKey == playlist.id) {
+        setState(() => _playlistAccentColor = scheme.primaryContainer);
+      }
+    } catch (_) {}
+  }
+
   Future<void> _loadPlaylistTracks(_CarThingPlaylist playlist) async {
+    _updatePlaylistAccentColor(playlist);
     final token = _media.accessToken ?? '';
     if (token.isEmpty || playlist.tracks.isNotEmpty) {
       setState(() {
@@ -1450,184 +1486,281 @@ class _SpotifyCarThingActivityState extends State<SpotifyCarThingActivity> {
 
   Widget _buildPlaylistScreen(_CarThingPlaylist playlist) {
     final isFollowing = _followedPlaylistIds.contains(playlist.id);
+    final topColor = Color.lerp(_playlistAccentColor, Colors.black, 0.72)!;
+    final bottomColor = Color.lerp(_playlistAccentColor, Colors.black, 0.56)!;
 
-    return Container(
-      color: Colors.black,
-      padding: const EdgeInsets.symmetric(vertical: 16),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 8),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        playlist.name,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                          color: Colors.white,
-                          fontSize: 32,
-                          fontWeight: FontWeight.w700,
-                        ),
-                      ),
-                      const SizedBox(height: 4),
-                      Text(
-                        _isLoadingTracks
-                            ? 'Loading songs...'
-                            : '${playlist.tracks.length} songs',
-                        style: const TextStyle(
-                          color: Color(0xFF9CA3AF),
-                          fontSize: 16,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                    ],
+    Widget buildCover(double size) {
+      return ClipRRect(
+        borderRadius: BorderRadius.circular(8),
+        child: Container(
+          width: size,
+          height: size,
+          color: const Color(0xFF1F2937),
+          child: playlist.isLikedSongs
+              ? Container(
+                  decoration: const BoxDecoration(
+                    gradient: LinearGradient(
+                      colors: [Color(0xFF450AF5), Color(0xFF8E8EE5)],
+                      begin: Alignment.topLeft,
+                      end: Alignment.bottomRight,
+                    ),
                   ),
-                ),
-                Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    if (!playlist.isLikedSongs) ...[
-                      IconButton(
-                        icon: Icon(
-                          isFollowing ? Icons.favorite : Icons.favorite_border,
-                          color: const Color(0xFF16A34A),
-                          size: 38,
-                        ),
-                        onPressed: () {
-                          final token = _media.accessToken ?? '';
-                          final nextFollowing = !isFollowing;
-                          setState(() {
-                            if (nextFollowing) {
-                              _followedPlaylistIds.add(playlist.id);
-                            } else {
-                              _followedPlaylistIds.remove(playlist.id);
-                            }
-                          });
-                          if (token.isNotEmpty) {
-                            if (nextFollowing) {
-                              _api.followPlaylist(playlist.id, token);
-                            } else {
-                              _api.unfollowPlaylist(playlist.id, token);
-                            }
-                          }
-                        },
-                      ),
-                      const SizedBox(width: 8),
-                    ],
-                    IconButton(
-                      icon: const Icon(
-                        Icons.play_circle_fill,
-                        color: Color(0xFF16A34A),
-                        size: 46,
-                      ),
-                      onPressed: () => _playPlaylist(playlist),
-                    ),
-                    const SizedBox(width: 8),
-                    IconButton(
-                      icon: const Icon(
-                        Icons.close,
-                        color: Colors.white,
-                        size: 30,
-                      ),
-                      onPressed: () {
-                        setState(() {
-                          _currentModal = _CarThingModal.none;
-                        });
-                      },
-                    ),
-                  ],
-                ),
-              ],
+                  child: const Center(
+                    child: Icon(Icons.favorite, color: Colors.white, size: 64),
+                  ),
+                )
+              : (playlist.imageUrl != null
+                  ? Image.network(
+                      playlist.imageUrl!,
+                      fit: BoxFit.cover,
+                      cacheWidth: 400,
+                      filterQuality: FilterQuality.low,
+                      errorBuilder: (_, __, ___) => _buildFallbackArt(),
+                    )
+                  : _buildFallbackArt()),
+        ),
+      );
+    }
+
+    Widget buildHeaderMeta() {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text(
+            playlist.name,
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(
+              color: Colors.white,
+              fontSize: 30,
+              fontWeight: FontWeight.w800,
+              height: 1.1,
             ),
           ),
-          const SizedBox(height: 12),
-          Expanded(
-            child: _isLoadingTracks
-                ? const Center(
-                    child: Text(
-                      'Loading tracks...',
-                      style: TextStyle(
-                        color: Color(0xFF9CA3AF),
-                        fontSize: 18,
-                        fontWeight: FontWeight.w500,
-                      ),
+          const SizedBox(height: 6),
+          Text(
+            _isLoadingTracks
+                ? 'BY ${playlist.owner.toUpperCase()} • LOADING...'
+                : 'BY ${playlist.owner.toUpperCase()} • ${playlist.tracks.length} SONGS',
+            style: TextStyle(
+              color: Colors.white.withValues(alpha: 0.75),
+              fontSize: 12,
+              fontWeight: FontWeight.w600,
+              letterSpacing: 0.8,
+            ),
+          ),
+          const SizedBox(height: 18),
+          Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              FilledButton(
+                onPressed: () => _playPlaylist(playlist),
+                style: FilledButton.styleFrom(
+                  backgroundColor: Colors.white,
+                  foregroundColor: Colors.black,
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 30,
+                    vertical: 12,
+                  ),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(24),
+                  ),
+                ),
+                child: const Text(
+                  'PLAY',
+                  style: TextStyle(
+                    fontWeight: FontWeight.w800,
+                    letterSpacing: 1.0,
+                    fontSize: 13,
+                  ),
+                ),
+              ),
+              if (!playlist.isLikedSongs) ...[
+                const SizedBox(width: 12),
+                Container(
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    border: Border.all(
+                      color: Colors.white.withValues(alpha: 0.35),
                     ),
-                  )
-                : ListView.builder(
-                    padding: const EdgeInsets.symmetric(horizontal: 24),
-                    itemCount: playlist.tracks.length,
-                    itemBuilder: (context, index) {
-                      final track = playlist.tracks[index];
-                      return GestureDetector(
-                        onTap: () => _playTrack(track),
-                        child: Container(
-                          margin: const EdgeInsets.only(bottom: 16),
-                          color: Colors.transparent,
-                          child: Row(
+                  ),
+                  child: IconButton(
+                    icon: Icon(
+                      isFollowing
+                          ? Icons.favorite_rounded
+                          : Icons.favorite_border_rounded,
+                      color: isFollowing ? Colors.white : Colors.white70,
+                      size: 22,
+                    ),
+                    onPressed: () {
+                      final token = _media.accessToken ?? '';
+                      final nextFollowing = !isFollowing;
+                      setState(() {
+                        if (nextFollowing) {
+                          _followedPlaylistIds.add(playlist.id);
+                        } else {
+                          _followedPlaylistIds.remove(playlist.id);
+                        }
+                      });
+                      if (token.isNotEmpty) {
+                        if (nextFollowing) {
+                          _api.followPlaylist(playlist.id, token);
+                        } else {
+                          _api.unfollowPlaylist(playlist.id, token);
+                        }
+                      }
+                    },
+                  ),
+                ),
+              ],
+            ],
+          ),
+        ],
+      );
+    }
+
+    Widget buildTrackList() {
+      if (_isLoadingTracks) {
+        return Center(
+          child: Text(
+            'Loading tracks...',
+            style: TextStyle(
+              color: Colors.white.withValues(alpha: 0.72),
+              fontSize: 16,
+              fontWeight: FontWeight.w500,
+            ),
+          ),
+        );
+      }
+      return ListView.builder(
+        padding: const EdgeInsets.only(top: 8, bottom: 24),
+        itemCount: playlist.tracks.length,
+        itemBuilder: (context, index) {
+          final track = playlist.tracks[index];
+          return InkWell(
+            onTap: () => _playTrack(track),
+            borderRadius: BorderRadius.circular(8),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 6),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    track.name,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      color: Colors.white,
+                      fontSize: 17,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    track.artist,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      color: Colors.white.withValues(alpha: 0.65),
+                      fontSize: 13,
+                      fontWeight: FontWeight.w500,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          );
+        },
+      );
+    }
+
+    return Container(
+      decoration: BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: [topColor, bottomColor],
+        ),
+      ),
+      padding: const EdgeInsets.fromLTRB(28, 16, 28, 12),
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final wide = constraints.maxWidth >= 600;
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              IconButton(
+                icon: const Icon(
+                  Icons.arrow_back_rounded,
+                  color: Colors.white,
+                  size: 28,
+                ),
+                tooltip: 'Back',
+                onPressed: () {
+                  setState(() {
+                    _currentModal = _CarThingModal.none;
+                  });
+                },
+              ),
+              const SizedBox(height: 8),
+              if (wide)
+                Expanded(
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 16),
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        SizedBox(
+                          width: 220,
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              ClipRRect(
-                                borderRadius: BorderRadius.circular(4),
-                                child: Container(
-                                  width: 60,
-                                  height: 60,
-                                  color: const Color(0xFF1F2937),
-                                  child: track.albumArtUrl != null
-                                      ? Image.network(
-                                          track.albumArtUrl!,
-                                          fit: BoxFit.cover,
-                                          cacheWidth: 120,
-                                          filterQuality: FilterQuality.low,
-                                          errorBuilder: (_, __, ___) =>
-                                              _buildFallbackArt(),
-                                        )
-                                      : _buildFallbackArt(),
-                                ),
-                              ),
-                              const SizedBox(width: 16),
-                              Expanded(
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Text(
-                                      track.name,
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
-                                      style: const TextStyle(
-                                        color: Colors.white,
-                                        fontSize: 18,
-                                        fontWeight: FontWeight.w600,
-                                      ),
-                                    ),
-                                    const SizedBox(height: 2),
-                                    Text(
-                                      track.artist,
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
-                                      style: const TextStyle(
-                                        color: Color(0xFF6B7280),
-                                        fontSize: 14,
-                                        fontWeight: FontWeight.w500,
-                                      ),
-                                    ),
-                                  ],
+                              buildCover(200),
+                              const SizedBox(height: 14),
+                              Text(
+                                playlist.owner,
+                                maxLines: 2,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  color: Colors.white.withValues(alpha: 0.7),
+                                  fontSize: 13,
+                                  height: 1.35,
                                 ),
                               ),
                             ],
                           ),
                         ),
-                      );
-                    },
+                        const SizedBox(width: 32),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              buildHeaderMeta(),
+                              const SizedBox(height: 16),
+                              Expanded(child: buildTrackList()),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
-          ),
-        ],
+                )
+              else ...[
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.center,
+                  children: [
+                    buildCover(96),
+                    const SizedBox(width: 16),
+                    Expanded(child: buildHeaderMeta()),
+                  ],
+                ),
+                const SizedBox(height: 12),
+                Expanded(child: buildTrackList()),
+              ],
+            ],
+          );
+        },
       ),
     );
   }
