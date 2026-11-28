@@ -837,15 +837,7 @@ class _SpotifyCarThingActivityState extends State<SpotifyCarThingActivity> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           _buildTvRail(),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                _buildTvHeaderBar(),
-                Expanded(child: _buildTabContent()),
-              ],
-            ),
-          ),
+          Expanded(child: _buildTabContent()),
         ],
       ),
     );
@@ -853,13 +845,14 @@ class _SpotifyCarThingActivityState extends State<SpotifyCarThingActivity> {
 
   Widget _buildTvRail() {
     return Container(
-      width: 60,
+      width: 68,
       color: const Color(0xFF0A0C0F),
-      padding: const EdgeInsets.symmetric(vertical: 14),
+      padding: const EdgeInsets.symmetric(vertical: 16),
       child: Column(
         children: [
           IconButton(
             icon: const Icon(Icons.close_rounded, color: Color(0xFF9CA3AF)),
+            iconSize: 28,
             tooltip: 'Close Spotify',
             onPressed: () => Navigator.of(context).pop(),
           ),
@@ -869,7 +862,7 @@ class _SpotifyCarThingActivityState extends State<SpotifyCarThingActivity> {
             icon: Icons.home_rounded,
             tooltip: 'Home',
           ),
-          const SizedBox(height: 8),
+          const SizedBox(height: 12),
           _buildRailButton(
             index: 1,
             icon: Icons.search_rounded,
@@ -881,7 +874,7 @@ class _SpotifyCarThingActivityState extends State<SpotifyCarThingActivity> {
               });
             },
           ),
-          const SizedBox(height: 8),
+          const SizedBox(height: 12),
           _buildRailButton(
             index: 2,
             icon: Icons.library_music_rounded,
@@ -895,8 +888,17 @@ class _SpotifyCarThingActivityState extends State<SpotifyCarThingActivity> {
                   ? const Color(0xFF1DB954)
                   : const Color(0xFF6B7280),
             ),
+            iconSize: 30,
             tooltip: 'Now Playing',
             onPressed: () {
+              if (!_hasActiveTrack) {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  const SnackBar(
+                    content: Text('Play a song first to open Now Playing.'),
+                  ),
+                );
+                return;
+              }
               setState(() {
                 _currentModal = _CarThingModal.player;
               });
@@ -917,54 +919,16 @@ class _SpotifyCarThingActivityState extends State<SpotifyCarThingActivity> {
     return Container(
       decoration: BoxDecoration(
         color: isActive ? const Color(0xFF1F2937) : Colors.transparent,
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(14),
       ),
       child: IconButton(
         icon: Icon(
           icon,
           color: isActive ? Colors.white : const Color(0xFF9CA3AF),
         ),
+        iconSize: 28,
         tooltip: tooltip,
         onPressed: onTap ?? () => setState(() => _currentTab = index),
-      ),
-    );
-  }
-
-  Widget _buildTvHeaderBar() {
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(20, 12, 20, 4),
-      child: Row(
-        children: [
-          _buildHeaderPill(0, 'Home'),
-          const SizedBox(width: 16),
-          _buildHeaderPill(
-            1,
-            'Search',
-            onTap: () {
-              setState(() {
-                _currentTab = 1;
-                _currentModal = _CarThingModal.searchInput;
-              });
-            },
-          ),
-          const SizedBox(width: 16),
-          _buildHeaderPill(2, 'Your Library'),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildHeaderPill(int index, String label, {VoidCallback? onTap}) {
-    final isActive = _currentTab == index;
-    return GestureDetector(
-      onTap: onTap ?? () => setState(() => _currentTab = index),
-      child: Text(
-        label,
-        style: TextStyle(
-          color: isActive ? Colors.white : const Color(0xFF6B7280),
-          fontSize: 15,
-          fontWeight: isActive ? FontWeight.w700 : FontWeight.w500,
-        ),
       ),
     );
   }

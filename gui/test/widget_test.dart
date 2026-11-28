@@ -242,9 +242,9 @@ void main() {
       ),
     );
 
-    expect(find.text('Home'), findsOneWidget);
-    expect(find.text('Search'), findsOneWidget);
-    expect(find.text('Your Library'), findsOneWidget);
+    expect(find.byTooltip('Home'), findsOneWidget);
+    expect(find.byTooltip('Search'), findsOneWidget);
+    expect(find.byTooltip('Your Library'), findsOneWidget);
     expect(find.text('Spotify session unavailable'), findsOneWidget);
 
     await tester.tap(find.byTooltip('Now Playing'));
