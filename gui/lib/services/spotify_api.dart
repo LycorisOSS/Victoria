@@ -93,7 +93,7 @@ class SpotifyApiClient {
   Future<Map<String, dynamic>?> getTrending(String token) async {
     return await _request(
       'GET',
-      '/search?q=Top%20Hits&type=playlist,album&limit=10',
+      '/search?q=Top%20Hits&type=playlist,album,artist&limit=10',
       token,
     ) as Map<String, dynamic>?;
   }

@@ -361,6 +361,21 @@ class _SpotifyCarThingActivityState extends State<SpotifyCarThingActivity> {
           }
         }
       }
+      if (heroArt == null) {
+        final trendingArtists =
+            (trendingRes?['artists'] as Map?)?['items'] as List? ?? [];
+        for (final a in trendingArtists) {
+          if (a is! Map) continue;
+          final images = a['images'] as List?;
+          if (images != null && images.isNotEmpty) {
+            final url = images[0]['url'] as String?;
+            if (url != null && url.isNotEmpty) {
+              heroArt = url;
+              break;
+            }
+          }
+        }
+      }
 
       debugPrint(
         '[INFO] SpotifyCarThing playlists loaded count=${loaded.length} recent=${recent.length} trending=${trending.length}',
@@ -1025,7 +1040,7 @@ class _SpotifyCarThingActivityState extends State<SpotifyCarThingActivity> {
 
   Widget _buildHomePlaylistsCarousel(List<_CarThingPlaylist> playlists) {
     final focused = _focusedHomeItem ?? playlists.first;
-    final heroImg = focused.imageUrl ?? _heroArtUrl;
+    final heroImg = _heroArtUrl ?? focused.imageUrl;
 
     return LayoutBuilder(
       builder: (context, constraints) {
@@ -1037,13 +1052,14 @@ class _SpotifyCarThingActivityState extends State<SpotifyCarThingActivity> {
                 top: 0,
                 left: 0,
                 right: 0,
-                height: 320,
+                height: 400,
                 child: Opacity(
-                  opacity: 0.36,
+                  opacity: 0.52,
                   child: Image.network(
                     heroImg,
                     fit: BoxFit.cover,
-                    cacheWidth: 720,
+                    alignment: Alignment.topRight,
+                    cacheWidth: 960,
                     filterQuality: FilterQuality.low,
                     errorBuilder: (_, __, ___) => const SizedBox.shrink(),
                   ),
@@ -1053,15 +1069,34 @@ class _SpotifyCarThingActivityState extends State<SpotifyCarThingActivity> {
               top: 0,
               left: 0,
               right: 0,
-              height: 325,
+              height: 405,
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    begin: Alignment.centerLeft,
+                    end: Alignment.centerRight,
+                    colors: [
+                      Colors.black.withValues(alpha: 0.85),
+                      Colors.black.withValues(alpha: 0.35),
+                      Colors.transparent,
+                    ],
+                  ),
+                ),
+              ),
+            ),
+            Positioned(
+              top: 0,
+              left: 0,
+              right: 0,
+              height: 405,
               child: DecoratedBox(
                 decoration: BoxDecoration(
                   gradient: LinearGradient(
                     begin: Alignment.topCenter,
                     end: Alignment.bottomCenter,
                     colors: [
-                      Colors.black.withValues(alpha: 0.2),
-                      Colors.black.withValues(alpha: 0.78),
+                      Colors.black.withValues(alpha: 0.15),
+                      Colors.black.withValues(alpha: 0.65),
                       Colors.black,
                     ],
                   ),
