@@ -53,7 +53,7 @@ void main() {
     );
 
     // Initial step: Language and preferred name selection
-    expect(find.text('Choose Assistant Language'), findsOneWidget);
+    expect(find.text('Choose assistant language'), findsOneWidget);
     expect(find.text('Tiếng Việt'), findsOneWidget);
     expect(find.text('English'), findsOneWidget);
     await tester.enterText(find.byType(TextField).first, 'custom_name');
@@ -66,17 +66,17 @@ void main() {
     // Step to audio calibration
     await tester.tap(find.text('Next'));
     await tester.pump(const Duration(milliseconds: 100));
-    expect(find.text('Audio Calibration'), findsOneWidget);
+    expect(find.text('Audio calibration'), findsOneWidget);
 
     // Step to engine
     await tester.tap(find.text('Next'));
     await tester.pump(const Duration(milliseconds: 100));
-    expect(find.text('AI Assistant Engine'), findsOneWidget);
+    expect(find.text('AI assistant engine'), findsOneWidget);
 
-    // Step to Voice Match
+    // Step to Voice match
     await tester.tap(find.text('Next'));
     await tester.pump(const Duration(milliseconds: 100));
-    expect(find.text('Voice Match'), findsOneWidget);
+    expect(find.text('Voice match'), findsOneWidget);
 
     // Step to services
     await tester.tap(find.text('Next'));
@@ -122,7 +122,7 @@ void main() {
     await tester.tap(find.text('Next'));
     await tester.pump(const Duration(milliseconds: 100));
 
-    expect(find.text('Choose Assistant Language'), findsOneWidget);
+    expect(find.text('Choose assistant language'), findsOneWidget);
     expect(find.text('Enter your name to continue.'), findsOneWidget);
 
     daemonService.dispose();
@@ -146,13 +146,13 @@ void main() {
 
     expect(find.text('Settings'), findsOneWidget);
     expect(find.text('Assistant'), findsOneWidget);
-    expect(find.text('Wi-Fi'), findsOneWidget);
+    expect(find.text('Connectivity'), findsOneWidget);
     expect(find.text('AI Engine'), findsOneWidget);
     expect(find.text('Step 1 of 6'), findsNothing);
 
     await tester.tap(find.text('Assistant'));
     await tester.pump(const Duration(milliseconds: 100));
-    expect(find.text('Choose Assistant Language'), findsOneWidget);
+    expect(find.text('Choose assistant language'), findsOneWidget);
 
     daemonService.dispose();
   });
@@ -179,12 +179,12 @@ void main() {
 
     // The list and the first section are both visible, with no drill-down.
     expect(find.text('Settings'), findsOneWidget);
-    expect(find.text('Wi-Fi'), findsWidgets);
-    expect(find.text('Choose Assistant Language'), findsOneWidget);
+    expect(find.text('Connectivity'), findsWidgets);
+    expect(find.text('Choose assistant language'), findsOneWidget);
 
     await tester.tap(find.text('AI Engine'));
     await tester.pump(const Duration(milliseconds: 100));
-    expect(find.text('AI Assistant Engine'), findsOneWidget);
+    expect(find.text('AI assistant engine'), findsOneWidget);
 
     daemonService.dispose();
   });

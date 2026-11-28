@@ -240,7 +240,7 @@ class _AssistantScreenState extends State<AssistantScreen> {
               onConfigure: () {
                 Navigator.of(context).pop();
                 if (mounted) {
-                  setState(() => _showSettings = true);
+                  _openSettingsActivity();
                 }
               },
             ),
@@ -258,6 +258,56 @@ class _AssistantScreenState extends State<AssistantScreen> {
       );
     } finally {
       if (mounted) setState(() => _spotifyOpen = false);
+    }
+  }
+
+  Future<void> _openSettingsActivity() async {
+    if (!mounted || _showSettings) return;
+    setState(() => _showSettings = true);
+    final scheme = Theme.of(context).colorScheme;
+    const bg = Colors.black;
+    try {
+      await Navigator.of(context).push(
+        PageRouteBuilder(
+          transitionDuration: const Duration(milliseconds: 180),
+          reverseTransitionDuration: const Duration(milliseconds: 220),
+          pageBuilder: (routeCtx, animation, secondaryAnimation) =>
+              _MetroAppLaunchWrapper(
+            backgroundColor: bg,
+            logo: CustomPaint(
+              painter: _SettingsGearPainter(color: scheme.onSurface),
+            ),
+            child: Scaffold(
+              backgroundColor: bg,
+              body: SafeArea(
+                child: SetupWizardWidget(
+                  daemonService: widget.daemonService,
+                  settingsMode: true,
+                  onFinish: () {
+                    Navigator.of(routeCtx).pop();
+                  },
+                ),
+              ),
+            ),
+          ),
+          transitionsBuilder: (context, animation, secondaryAnimation, child) {
+            return FadeTransition(
+              opacity: CurvedAnimation(
+                parent: animation,
+                curve: Curves.easeOut,
+              ),
+              child: child,
+            );
+          },
+        ),
+      );
+    } finally {
+      if (mounted) {
+        setState(() {
+          _showSettings = false;
+          _backdropMode = loadBackdropMode();
+        });
+      }
     }
   }
 
@@ -288,7 +338,11 @@ class _AssistantScreenState extends State<AssistantScreen> {
       _openSpotifyActivity(startInPlayer: true);
     } else if (event.logicalKey == LogicalKeyboardKey.digit8 ||
         event.logicalKey == LogicalKeyboardKey.keyW) {
-      setState(() => _showSettings = !_showSettings);
+      if (!_showSettings) {
+        _openSettingsActivity();
+      } else {
+        Navigator.of(context).maybePop();
+      }
     } else if (event.logicalKey == LogicalKeyboardKey.keyF) {
       _toggleFroggy();
     } else if (event.logicalKey == LogicalKeyboardKey.keyM) {
@@ -408,44 +462,6 @@ class _AssistantScreenState extends State<AssistantScreen> {
                                       ),
                                     ),
                                     if (_showSetupWizard) _buildSetupWizard(),
-                                    AnimatedSwitcher(
-                                      duration: const Duration(milliseconds: 260),
-                                      switchInCurve:
-                                          const Cubic(0.05, 0.7, 0.1, 1.0),
-                                      switchOutCurve: Curves.easeIn,
-                                      transitionBuilder: (child, animation) {
-                                        return FadeTransition(
-                                          opacity: animation,
-                                          child: ScaleTransition(
-                                            scale: Tween<double>(
-                                              begin: 0.94,
-                                              end: 1.0,
-                                            ).animate(animation),
-                                            child: child,
-                                          ),
-                                        );
-                                      },
-                                      child: (!_showSetupWizard && _showSettings)
-                                          ? KeyedSubtree(
-                                              key: const ValueKey('settings'),
-                                              child: _MetroAppLaunchWrapper(
-                                                backgroundColor: Theme.of(context)
-                                                    .colorScheme
-                                                    .surfaceContainerLowest,
-                                                logo: CustomPaint(
-                                                  painter: _SettingsGearPainter(
-                                                    color: Theme.of(context)
-                                                        .colorScheme
-                                                        .onSurface,
-                                                  ),
-                                                ),
-                                                child: _buildSettings(),
-                                              ),
-                                            )
-                                          : const SizedBox.shrink(
-                                              key: ValueKey('no-settings'),
-                                            ),
-                                    ),
                                   ],
                                 ),
                               ),
@@ -501,7 +517,7 @@ class _AssistantScreenState extends State<AssistantScreen> {
           icon: Icons.settings_outlined,
           tooltip: 'Settings (8)',
           color: _showSettings ? scheme.primary : null,
-          onPressed: () => setState(() => _showSettings = !_showSettings),
+          onPressed: _openSettingsActivity,
         ),
       ],
     );
@@ -596,25 +612,6 @@ class _AssistantScreenState extends State<AssistantScreen> {
       _showSetupWizard = false;
       _backdropMode = loadBackdropMode();
     });
-  }
-
-  Widget _buildSettings() {
-    return ColoredBox(
-      color: Theme.of(context).colorScheme.surfaceContainerLowest,
-      child: SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(20, 48, 20, 20),
-          child: SetupWizardWidget(
-            daemonService: widget.daemonService,
-            settingsMode: true,
-            onFinish: () => setState(() {
-              _showSettings = false;
-              _backdropMode = loadBackdropMode();
-            }),
-          ),
-        ),
-      ),
-    );
   }
 
   Widget _buildSetupWizard() {
@@ -776,7 +773,7 @@ class _AssistantScreenState extends State<AssistantScreen> {
                       _topIconButton(
                         icon: Icons.settings_outlined,
                         tooltip: 'Settings (8)',
-                        onPressed: () => setState(() => _showSettings = true),
+                        onPressed: _openSettingsActivity,
                       ),
                     ],
                   ),
@@ -1022,7 +1019,7 @@ class _AssistantScreenState extends State<AssistantScreen> {
               ),
               _debugBtn(
                 'Settings (8)',
-                () => setState(() => _showSettings = !_showSettings),
+                _openSettingsActivity,
               ),
               _debugBtn('Ambient (F)', _toggleFroggy),
               _debugBtn(
@@ -1117,8 +1114,8 @@ class _MetroAppLaunchWrapperState extends State<_MetroAppLaunchWrapper>
         // 0.22..0.78: Hold on splash (~0.92s)
         // 0.78..1.00: Metro 3D swing-out + reveal live app
         final enterT = Curves.easeOutExpo.transform((t / 0.22).clamp(0.0, 1.0));
-        final logoPopT =
-            Curves.easeOutBack.transform((t / 0.24).clamp(0.0, 1.0));
+        final logoEnterT =
+            Curves.easeOutCubic.transform((t / 0.22).clamp(0.0, 1.0));
         final exitT =
             Curves.easeInCubic.transform(((t - 0.78) / 0.22).clamp(0.0, 1.0));
         final revealT =
@@ -1127,7 +1124,7 @@ class _MetroAppLaunchWrapperState extends State<_MetroAppLaunchWrapper>
         final splashOpacity = (enterT * (1.0 - exitT)).clamp(0.0, 1.0);
         final splashScale = (0.86 + 0.14 * enterT) + 0.16 * exitT;
         final splashRotateY = 0.24 * (1.0 - enterT) - 0.20 * exitT;
-        final logoScale = 0.68 + 0.32 * logoPopT;
+        final logoScale = 0.92 + 0.08 * logoEnterT;
 
         final appScale = _splashGone ? 1.0 : (0.93 + 0.07 * revealT);
         final appOpacity = _splashGone ? 1.0 : revealT;
@@ -1135,6 +1132,7 @@ class _MetroAppLaunchWrapperState extends State<_MetroAppLaunchWrapper>
         return Stack(
           fit: StackFit.expand,
           children: [
+            ColoredBox(color: widget.backgroundColor),
             Opacity(
               opacity: appOpacity,
               child: Transform.scale(

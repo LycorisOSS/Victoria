@@ -306,39 +306,35 @@ class _LanguageRow extends StatelessWidget {
   final String subtitle;
   final bool selected;
   final VoidCallback onTap;
+  final BorderRadius? borderRadius;
 
   const _LanguageRow({
     required this.title,
     required this.subtitle,
     required this.selected,
     required this.onTap,
+    this.borderRadius,
   });
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
+    final radius = borderRadius ?? BorderRadius.circular(18);
 
     return AnimatedContainer(
       duration: const Duration(milliseconds: 200),
       decoration: BoxDecoration(
-        color: selected
-            ? scheme.primary.withValues(alpha: 0.14)
-            : scheme.surfaceContainerHighest.withValues(alpha: 0.35),
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(
-          color: selected
-              ? scheme.primary.withValues(alpha: 0.7)
-              : scheme.outlineVariant.withValues(alpha: 0.4),
-        ),
+        color: selected ? scheme.secondaryContainer : const Color(0xFF1C1D21),
+        borderRadius: radius,
       ),
       child: Material(
         type: MaterialType.transparency,
         child: InkWell(
           onTap: onTap,
-          borderRadius: BorderRadius.circular(14),
+          borderRadius: radius,
           child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+            padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
             child: Row(
               children: [
                 Expanded(
@@ -348,6 +344,9 @@ class _LanguageRow extends StatelessWidget {
                       Text(
                         title,
                         style: theme.textTheme.titleSmall?.copyWith(
+                          color: selected
+                              ? scheme.onSecondaryContainer
+                              : Colors.white,
                           fontWeight: FontWeight.w600,
                         ),
                       ),
@@ -355,14 +354,21 @@ class _LanguageRow extends StatelessWidget {
                       Text(
                         subtitle,
                         style: theme.textTheme.bodySmall?.copyWith(
-                          color: scheme.onSurfaceVariant,
+                          color: selected
+                              ? scheme.onSecondaryContainer
+                                  .withValues(alpha: 0.78)
+                              : scheme.onSurfaceVariant,
                         ),
                       ),
                     ],
                   ),
                 ),
                 if (selected)
-                  Icon(Icons.check_circle, size: 20, color: scheme.primary),
+                  Icon(
+                    Icons.check_circle,
+                    size: 20,
+                    color: scheme.onSecondaryContainer,
+                  ),
               ],
             ),
           ),
