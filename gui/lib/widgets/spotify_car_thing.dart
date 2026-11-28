@@ -2344,14 +2344,11 @@ class _SpotifyCarThingActivityState extends State<SpotifyCarThingActivity> {
               );
             }
 
-            final artWidth = (constraints.maxWidth * 0.52).clamp(320.0, 680.0);
-            final visibleArtWidth = artWidth * 0.78;
-            final cardWidth = (constraints.maxWidth * 0.36).clamp(
-              280.0,
-              (visibleArtWidth - 36).clamp(280.0, 440.0),
-            );
-            final cardLeft =
-                ((visibleArtWidth - cardWidth) / 2).clamp(20.0, 48.0);
+            final halfWidth = constraints.maxWidth * 0.5;
+            final artWidth = (constraints.maxWidth * 0.56).clamp(340.0, 760.0);
+            const sideInset = 28.0;
+            final cardWidth = (halfWidth - sideInset * 2).clamp(280.0, 520.0);
+            final cardLeft = ((halfWidth - cardWidth) / 2).clamp(sideInset, 120.0);
 
             return Stack(
               children: [
@@ -2410,27 +2407,30 @@ class _SpotifyCarThingActivityState extends State<SpotifyCarThingActivity> {
                   ),
                 ),
                 Positioned.fill(
-                  left: artWidth * 0.90,
-                  child: Padding(
-                    padding: const EdgeInsets.fromLTRB(24, 36, 40, 84),
-                    child: _showLyrics
-                        ? _buildLyricsPanel(theme, token)
-                        : _buildQueuePanel(),
-                  ),
+                  left: halfWidth,
+                  child: _showLyrics
+                      ? Padding(
+                          padding: const EdgeInsets.only(left: 16, right: 36),
+                          child: _buildLyricsPanel(theme, token),
+                        )
+                      : Padding(
+                          padding: const EdgeInsets.fromLTRB(16, 36, 36, 88),
+                          child: _buildQueuePanel(),
+                        ),
                 ),
                 Positioned(
-                  left: 24,
-                  top: 20,
+                  left: cardLeft,
+                  top: 24,
                   child: buildTopPill(),
                 ),
                 Positioned(
                   left: cardLeft,
-                  bottom: 20,
+                  bottom: 24,
                   child: buildFloatingPlaybackCard(width: cardWidth),
                 ),
                 Positioned(
                   right: 28,
-                  bottom: 20,
+                  bottom: 24,
                   child: buildRightModeToggle(),
                 ),
               ],
@@ -2694,56 +2694,72 @@ class _SpotifyCarThingActivityState extends State<SpotifyCarThingActivity> {
           });
         }
 
-        return ListView.builder(
-          controller: _lyricsScrollController,
-          padding: const EdgeInsets.symmetric(vertical: 24),
-          itemCount: res.lines.length,
-          itemBuilder: (context, idx) {
-            final line = res.lines[idx];
-            final isActive = idx == activeIdx;
-            final ts = line.timestamp;
-            return InkWell(
-              borderRadius: BorderRadius.circular(10),
-              onTap: (ts != null && token.isNotEmpty)
-                  ? () async {
-                      final ok = await _api.seek(
-                        token,
-                        ts.inMilliseconds,
-                        deviceId: _media.deviceId,
-                      );
-                      if (ok && mounted) {
-                        widget.daemonService.requestMediaStatus();
+        return ShaderMask(
+          shaderCallback: (rect) {
+            return const LinearGradient(
+              begin: Alignment.topCenter,
+              end: Alignment.bottomCenter,
+              stops: [0.0, 0.12, 0.86, 1.0],
+              colors: [
+                Colors.transparent,
+                Colors.black,
+                Colors.black,
+                Colors.transparent,
+              ],
+            ).createShader(rect);
+          },
+          blendMode: BlendMode.dstIn,
+          child: ListView.builder(
+            controller: _lyricsScrollController,
+            padding: const EdgeInsets.symmetric(vertical: 120),
+            itemCount: res.lines.length,
+            itemBuilder: (context, idx) {
+              final line = res.lines[idx];
+              final isActive = idx == activeIdx;
+              final ts = line.timestamp;
+              return InkWell(
+                borderRadius: BorderRadius.circular(10),
+                onTap: (ts != null && token.isNotEmpty)
+                    ? () async {
+                        final ok = await _api.seek(
+                          token,
+                          ts.inMilliseconds,
+                          deviceId: _media.deviceId,
+                        );
+                        if (ok && mounted) {
+                          widget.daemonService.requestMediaStatus();
+                        }
                       }
-                    }
-                  : null,
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(minHeight: 72),
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 4,
-                    vertical: 10,
-                  ),
-                  child: Align(
-                    alignment: Alignment.centerLeft,
-                    child: AnimatedDefaultTextStyle(
-                      duration: const Duration(milliseconds: 180),
-                      style: TextStyle(
-                        fontFamily: 'GoogleSansFlex',
-                        fontSize: isActive ? 34 : 26,
-                        height: 1.28,
-                        color: isActive
-                            ? Colors.white
-                            : Colors.white.withValues(alpha: 0.36),
-                        fontWeight:
-                            isActive ? FontWeight.w800 : FontWeight.w600,
+                    : null,
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(minHeight: 72),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 4,
+                      vertical: 10,
+                    ),
+                    child: Align(
+                      alignment: Alignment.centerLeft,
+                      child: AnimatedDefaultTextStyle(
+                        duration: const Duration(milliseconds: 180),
+                        style: TextStyle(
+                          fontFamily: 'GoogleSansFlex',
+                          fontSize: isActive ? 34 : 26,
+                          height: 1.28,
+                          color: isActive
+                              ? Colors.white
+                              : Colors.white.withValues(alpha: 0.36),
+                          fontWeight:
+                              isActive ? FontWeight.w800 : FontWeight.w600,
+                        ),
+                        child: Text(line.text),
                       ),
-                      child: Text(line.text),
                     ),
                   ),
                 ),
-              ),
-            );
-          },
+              );
+            },
+          ),
         );
       },
     );
