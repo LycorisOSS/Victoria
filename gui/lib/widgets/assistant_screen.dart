@@ -228,7 +228,7 @@ class _AssistantScreenState extends State<AssistantScreen> {
     try {
       await Navigator.of(context).push(
         PageRouteBuilder(
-          transitionDuration: const Duration(milliseconds: 280),
+          transitionDuration: const Duration(milliseconds: 180),
           reverseTransitionDuration: const Duration(milliseconds: 220),
           pageBuilder: (context, animation, secondaryAnimation) =>
               _MetroAppLaunchWrapper(
@@ -246,17 +246,12 @@ class _AssistantScreenState extends State<AssistantScreen> {
             ),
           ),
           transitionsBuilder: (context, animation, secondaryAnimation, child) {
-            final curved = CurvedAnimation(
-              parent: animation,
-              curve: const Cubic(0.05, 0.7, 0.1, 1.0),
-              reverseCurve: Curves.easeInCubic,
-            );
             return FadeTransition(
-              opacity: curved,
-              child: ScaleTransition(
-                scale: Tween<double>(begin: 0.90, end: 1.0).animate(curved),
-                child: child,
+              opacity: CurvedAnimation(
+                parent: animation,
+                curve: Curves.easeOut,
               ),
+              child: child,
             );
           },
         ),
@@ -1086,63 +1081,98 @@ class _MetroAppLaunchWrapper extends StatefulWidget {
   State<_MetroAppLaunchWrapper> createState() => _MetroAppLaunchWrapperState();
 }
 
-class _MetroAppLaunchWrapperState extends State<_MetroAppLaunchWrapper> {
-  Timer? _splashTimer;
-  bool _showSplash = true;
+class _MetroAppLaunchWrapperState extends State<_MetroAppLaunchWrapper>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _controller;
   bool _splashGone = false;
 
   @override
   void initState() {
     super.initState();
-    _splashTimer = Timer(const Duration(milliseconds: 1200), () {
-      if (mounted) {
-        setState(() => _showSplash = false);
-      }
-    });
+    _controller = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 1650),
+    )..addStatusListener((status) {
+        if (status == AnimationStatus.completed && mounted) {
+          setState(() => _splashGone = true);
+        }
+      });
+    _controller.forward();
   }
 
   @override
   void dispose() {
-    _splashTimer?.cancel();
+    _controller.dispose();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
-    return Stack(
-      fit: StackFit.expand,
-      children: [
-        widget.child,
-        if (!_splashGone)
-          IgnorePointer(
-            ignoring: !_showSplash,
-            child: AnimatedOpacity(
-              opacity: _showSplash ? 1.0 : 0.0,
-              duration: const Duration(milliseconds: 220),
-              curve: Curves.easeOutCubic,
-              onEnd: () {
-                if (!_showSplash && mounted) {
-                  setState(() => _splashGone = true);
-                }
-              },
-              child: AnimatedScale(
-                scale: _showSplash ? 1.0 : 1.08,
-                duration: const Duration(milliseconds: 220),
-                curve: Curves.easeOutCubic,
-                child: Container(
-                  color: widget.backgroundColor,
-                  child: Center(
-                    child: SizedBox(
-                      width: 112,
-                      height: 112,
-                      child: widget.logo,
+    return AnimatedBuilder(
+      animation: _controller,
+      builder: (context, child) {
+        final t = _controller.value;
+
+        // 0.00..0.22: Metro 3D turnstile swing-in + logo pop
+        // 0.22..0.78: Hold on splash (~0.92s)
+        // 0.78..1.00: Metro 3D swing-out + reveal live app
+        final enterT = Curves.easeOutExpo.transform((t / 0.22).clamp(0.0, 1.0));
+        final logoPopT =
+            Curves.easeOutBack.transform((t / 0.24).clamp(0.0, 1.0));
+        final exitT =
+            Curves.easeInCubic.transform(((t - 0.78) / 0.22).clamp(0.0, 1.0));
+        final revealT =
+            Curves.easeOutCubic.transform(((t - 0.78) / 0.22).clamp(0.0, 1.0));
+
+        final splashOpacity = (enterT * (1.0 - exitT)).clamp(0.0, 1.0);
+        final splashScale = (0.86 + 0.14 * enterT) + 0.16 * exitT;
+        final splashRotateY = 0.24 * (1.0 - enterT) - 0.20 * exitT;
+        final logoScale = 0.68 + 0.32 * logoPopT;
+
+        final appScale = _splashGone ? 1.0 : (0.93 + 0.07 * revealT);
+        final appOpacity = _splashGone ? 1.0 : revealT;
+
+        return Stack(
+          fit: StackFit.expand,
+          children: [
+            Opacity(
+              opacity: appOpacity,
+              child: Transform.scale(
+                scale: appScale,
+                child: child,
+              ),
+            ),
+            if (!_splashGone)
+              IgnorePointer(
+                ignoring: t >= 0.78,
+                child: Opacity(
+                  opacity: splashOpacity,
+                  child: Transform(
+                    alignment: Alignment.center,
+                    transform: Matrix4.identity()
+                      ..setEntry(3, 2, 0.0012)
+                      ..rotateY(splashRotateY)
+                      ..scaleByDouble(splashScale, splashScale, 1.0, 1.0),
+                    child: Container(
+                      color: widget.backgroundColor,
+                      child: Center(
+                        child: Transform.scale(
+                          scale: logoScale,
+                          child: SizedBox(
+                            width: 112,
+                            height: 112,
+                            child: widget.logo,
+                          ),
+                        ),
+                      ),
                     ),
                   ),
                 ),
               ),
-            ),
-          ),
-      ],
+          ],
+        );
+      },
+      child: widget.child,
     );
   }
 }
