@@ -8,6 +8,7 @@ import 'package:flutter/material.dart';
 
 import '../models/assistant_state.dart';
 import '../services/daemon_client.dart';
+import '../services/lyrics_service.dart';
 import '../services/spotify_api.dart';
 
 part 'spotify_home_widget.dart';
@@ -78,6 +79,7 @@ class SpotifyCarThingActivity extends StatefulWidget {
 
 class _SpotifyCarThingActivityState extends State<SpotifyCarThingActivity> {
   final SpotifyApiClient _api = SpotifyApiClient();
+  final LyricsService _lyricsService = LyricsService();
   int _currentTab = 0; // 0: Home, 1: Search, 2: Your Library
   _CarThingModal _currentModal = _CarThingModal.none;
   _CarThingPlaylist? _selectedPlaylist;
@@ -92,6 +94,10 @@ class _SpotifyCarThingActivityState extends State<SpotifyCarThingActivity> {
   bool _isLiked = false;
   int? _volumeDraft;
   final Set<String> _followedPlaylistIds = {};
+  bool _showLyrics = false;
+  bool _isLoadingLyrics = false;
+  String _lyricsTrackKey = '';
+  LyricsResult? _lyricsResult;
 
   List<_CarThingPlaylist> _activePlaylists = [];
   List<_CarThingPlaylist> _searchResults = [];
@@ -145,6 +151,9 @@ class _SpotifyCarThingActivityState extends State<SpotifyCarThingActivity> {
         } else if (_isLiked) {
           setState(() => _isLiked = false);
         }
+        if (_showLyrics) {
+          _loadLyricsForCurrentTrack();
+        }
       }
     });
     _syncProgressTimer();
@@ -185,8 +194,38 @@ class _SpotifyCarThingActivityState extends State<SpotifyCarThingActivity> {
     _mediaSubscription?.cancel();
     _searchController.dispose();
     _progress.dispose();
+    _lyricsService.dispose();
     _api.dispose();
     super.dispose();
+  }
+
+  Future<void> _loadLyricsForCurrentTrack() async {
+    final title = _media.title;
+    final artist = _media.artist;
+    final key = '$artist|$title';
+    if (title.isEmpty || title == 'No Media Playing' || key == _lyricsTrackKey) {
+      return;
+    }
+    setState(() {
+      _isLoadingLyrics = true;
+      _lyricsTrackKey = key;
+      _lyricsResult = null;
+    });
+    final res = await _lyricsService.fetchLyrics(
+      artist: artist,
+      title: title,
+      album: _media.album,
+      durationMs: _media.durationMs,
+    );
+    if (!mounted || '$_media.artist|$_media.title' != '${_media.artist}|${_media.title}' && _lyricsTrackKey != key) {
+      return;
+    }
+    if (mounted && _lyricsTrackKey == key) {
+      setState(() {
+        _lyricsResult = res;
+        _isLoadingLyrics = false;
+      });
+    }
   }
 
   Future<void> _loadSpotifyPlaylists(String token) async {
@@ -1373,15 +1412,38 @@ class _SpotifyCarThingActivityState extends State<SpotifyCarThingActivity> {
                     });
                   },
                 ),
-                FilledButton.tonalIcon(
-                  onPressed:
-                      token.isEmpty ? null : () => _openDevicePicker(token),
-                  icon: const Icon(Icons.speaker_group_rounded, size: 18),
-                  label: Text(
-                    deviceLabel,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                  ),
+                Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    IconButton(
+                      icon: Icon(
+                        _showLyrics
+                            ? Icons.lyrics_rounded
+                            : Icons.lyrics_outlined,
+                        color: _showLyrics
+                            ? scheme.primary
+                            : scheme.onSurfaceVariant,
+                      ),
+                      tooltip: 'Lyrics',
+                      onPressed: () {
+                        setState(() => _showLyrics = !_showLyrics);
+                        if (_showLyrics) {
+                          _loadLyricsForCurrentTrack();
+                        }
+                      },
+                    ),
+                    const SizedBox(width: 4),
+                    FilledButton.tonalIcon(
+                      onPressed:
+                          token.isEmpty ? null : () => _openDevicePicker(token),
+                      icon: const Icon(Icons.speaker_group_rounded, size: 18),
+                      label: Text(
+                        deviceLabel,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                  ],
                 ),
               ],
             ),
@@ -1393,67 +1455,70 @@ class _SpotifyCarThingActivityState extends State<SpotifyCarThingActivity> {
                   mainAxisSize: MainAxisSize.min,
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    Row(
-                      crossAxisAlignment: CrossAxisAlignment.center,
-                      children: [
-                        ClipRRect(
-                          borderRadius: BorderRadius.circular(14),
-                          child: Container(
-                            width: 120,
-                            height: 120,
-                            color: scheme.surfaceContainerHighest,
-                            child: _media.albumArtUrl != null
-                                ? Image.network(
-                                    _media.albumArtUrl!,
-                                    fit: BoxFit.cover,
-                                    cacheWidth: 320,
-                                    filterQuality: FilterQuality.low,
-                                    errorBuilder: (_, __, ___) =>
-                                        _buildFallbackArt(),
-                                  )
-                                : _buildFallbackArt(),
+                    if (_showLyrics)
+                      _buildLyricsPanel(theme, scheme)
+                    else
+                      Row(
+                        crossAxisAlignment: CrossAxisAlignment.center,
+                        children: [
+                          ClipRRect(
+                            borderRadius: BorderRadius.circular(14),
+                            child: Container(
+                              width: 120,
+                              height: 120,
+                              color: scheme.surfaceContainerHighest,
+                              child: _media.albumArtUrl != null
+                                  ? Image.network(
+                                      _media.albumArtUrl!,
+                                      fit: BoxFit.cover,
+                                      cacheWidth: 320,
+                                      filterQuality: FilterQuality.low,
+                                      errorBuilder: (_, __, ___) =>
+                                          _buildFallbackArt(),
+                                    )
+                                  : _buildFallbackArt(),
+                            ),
                           ),
-                        ),
-                        const SizedBox(width: 16),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Text(
-                                _media.title,
-                                maxLines: 2,
-                                overflow: TextOverflow.ellipsis,
-                                style: theme.textTheme.titleLarge?.copyWith(
-                                  fontWeight: FontWeight.w700,
-                                  height: 1.15,
-                                ),
-                              ),
-                              const SizedBox(height: 4),
-                              Text(
-                                _media.artist,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: theme.textTheme.bodyLarge?.copyWith(
-                                  color: scheme.onSurfaceVariant,
-                                ),
-                              ),
-                              if (_media.album.isNotEmpty) ...[
-                                const SizedBox(height: 2),
+                          const SizedBox(width: 16),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
                                 Text(
-                                  _media.album,
+                                  _media.title,
+                                  maxLines: 2,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: theme.textTheme.titleLarge?.copyWith(
+                                    fontWeight: FontWeight.w700,
+                                    height: 1.15,
+                                  ),
+                                ),
+                                const SizedBox(height: 4),
+                                Text(
+                                  _media.artist,
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
-                                  style: theme.textTheme.bodySmall?.copyWith(
+                                  style: theme.textTheme.bodyLarge?.copyWith(
                                     color: scheme.onSurfaceVariant,
                                   ),
                                 ),
+                                if (_media.album.isNotEmpty) ...[
+                                  const SizedBox(height: 2),
+                                  Text(
+                                    _media.album,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: theme.textTheme.bodySmall?.copyWith(
+                                      color: scheme.onSurfaceVariant,
+                                    ),
+                                  ),
+                                ],
                               ],
-                            ],
+                            ),
                           ),
-                        ),
-                      ],
-                    ),
+                        ],
+                      ),
                     const SizedBox(height: 18),
                     RepaintBoundary(
                       child: ValueListenableBuilder<double>(
@@ -1675,6 +1740,72 @@ class _SpotifyCarThingActivityState extends State<SpotifyCarThingActivity> {
             const Spacer(),
           ],
         ),
+      ),
+    );
+  }
+
+  Widget _buildLyricsPanel(ThemeData theme, ColorScheme scheme) {
+    if (_isLoadingLyrics) {
+      return SizedBox(
+        height: 140,
+        child: Center(
+          child: Text(
+            'Loading lyrics...',
+            style: theme.textTheme.bodyMedium?.copyWith(
+              color: scheme.onSurfaceVariant,
+            ),
+          ),
+        ),
+      );
+    }
+    final res = _lyricsResult;
+    if (res == null || res.lines.isEmpty) {
+      return SizedBox(
+        height: 140,
+        child: Center(
+          child: Text(
+            'No lyrics found for ${_media.title}',
+            textAlign: TextAlign.center,
+            style: theme.textTheme.bodyMedium?.copyWith(
+              color: scheme.onSurfaceVariant,
+            ),
+          ),
+        ),
+      );
+    }
+    return Container(
+      height: 140,
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+      decoration: BoxDecoration(
+        color: scheme.surfaceContainerHigh,
+        borderRadius: BorderRadius.circular(16),
+      ),
+      child: ValueListenableBuilder<double>(
+        valueListenable: _progress,
+        builder: (context, progress, _) {
+          final durationMs = _media.durationMs > 0 ? _media.durationMs : 1;
+          final pos = Duration(milliseconds: (progress * durationMs).round());
+          final activeIdx =
+              res.synced ? activeLyricIndex(res.lines, pos) : -1;
+          return ListView.builder(
+            itemCount: res.lines.length,
+            itemBuilder: (context, idx) {
+              final isActive = idx == activeIdx;
+              return Padding(
+                padding: const EdgeInsets.symmetric(vertical: 3),
+                child: Text(
+                  res.lines[idx].text,
+                  style: theme.textTheme.bodyMedium?.copyWith(
+                    color: isActive
+                        ? scheme.primary
+                        : scheme.onSurface.withValues(alpha: 0.72),
+                    fontWeight: isActive ? FontWeight.w700 : FontWeight.w400,
+                  ),
+                ),
+              );
+            },
+          );
+        },
       ),
     );
   }
