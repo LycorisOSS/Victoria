@@ -68,6 +68,7 @@ class SetupWizardWidget extends StatefulWidget {
 
 class _SetupWizardWidgetState extends State<SetupWizardWidget> {
   int _currentStep = 0;
+  int _stepDirection = 1;
   static const int _totalSteps = 8;
 
   // Settings mode: null shows the category menu, otherwise the open section.
@@ -545,7 +546,10 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
 
   void _setStep(int step) {
     if (step == _currentStep) return;
-    setState(() => _currentStep = step);
+    setState(() {
+      _stepDirection = step > _currentStep ? 1 : -1;
+      _currentStep = step;
+    });
     widget.daemonService.setAudioMonitor(step == 2);
     // Entering Wi-Fi scans straight away; the list refreshes on its own.
     if (step == 1 && !_isScanningWifi && _wifiNetworks.isEmpty) {
@@ -796,28 +800,223 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
 
     if (widget.settingsMode) return _buildSettingsShell(theme, scheme);
 
-    return Container(
-      decoration: BoxDecoration(
-        color: scheme.surfaceContainerLow.withValues(alpha: 0.97),
-        borderRadius: BorderRadius.circular(28),
-        border: Border.all(color: scheme.outlineVariant.withValues(alpha: 0.5)),
-      ),
-      padding: const EdgeInsets.fromLTRB(20, 16, 20, 14),
-      child: Stack(
-        children: [
-          Column(
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final wide = constraints.maxWidth >= 680;
+        return Container(
+          decoration: BoxDecoration(
+            color: scheme.surfaceContainerLowest,
+            borderRadius: BorderRadius.circular(28),
+            border: Border.all(
+              color: scheme.outlineVariant.withValues(alpha: 0.35),
+            ),
+          ),
+          padding: EdgeInsets.fromLTRB(
+            wide ? 28 : 20,
+            wide ? 24 : 16,
+            wide ? 28 : 20,
+            wide ? 20 : 14,
+          ),
+          child: Stack(
             children: [
-              _buildHeader(theme, scheme),
-              const SizedBox(height: 14),
-              Expanded(child: _buildCurrentStepContent()),
-              const SizedBox(height: 12),
-              _buildFooterNavigation(scheme),
+              Column(
+                children: [
+                  Expanded(
+                    child: wide
+                        ? _buildTabletWizardBody(theme, scheme)
+                        : Column(
+                            children: [
+                              _buildHeader(theme, scheme),
+                              const SizedBox(height: 14),
+                              Expanded(child: _buildAnimatedStepContent()),
+                            ],
+                          ),
+                  ),
+                  const SizedBox(height: 14),
+                  _buildFooterNavigation(scheme),
+                ],
+              ),
+              if (_setupPortalUrl != null) _buildSetupPortalOverlay(theme, scheme),
+              if (_oauthPromptData != null) _buildOAuthOverlay(theme, scheme),
+              if (_oauthSuccessMessage != null) _buildSuccessBanner(theme, scheme),
             ],
           ),
-          if (_setupPortalUrl != null) _buildSetupPortalOverlay(theme, scheme),
-          if (_oauthPromptData != null) _buildOAuthOverlay(theme, scheme),
-          if (_oauthSuccessMessage != null) _buildSuccessBanner(theme, scheme),
-        ],
+        );
+      },
+    );
+  }
+
+  static const List<({IconData icon, String title, String subtitle})>
+      _wizardStepMeta = [
+    (
+      icon: Icons.translate_rounded,
+      title: 'Welcome to Daqiao',
+      subtitle: 'Pick your language and name so the assistant knows how to greet you.',
+    ),
+    (
+      icon: Icons.wifi_rounded,
+      title: 'Connect to Wi-Fi',
+      subtitle: 'Get online for speech models, smart home control, and music.',
+    ),
+    (
+      icon: Icons.graphic_eq_rounded,
+      title: 'Check audio',
+      subtitle: 'Verify your microphone input level and test speaker output.',
+    ),
+    (
+      icon: Icons.auto_awesome_rounded,
+      title: 'Choose your AI',
+      subtitle: 'Select an AI provider and tap ? next to any key to see how to get it.',
+    ),
+    (
+      icon: Icons.record_voice_over_rounded,
+      title: 'Teach your voice',
+      subtitle: 'Set your wake phrase and teach Daqiao how you pronounce it.',
+    ),
+    (
+      icon: Icons.hub_rounded,
+      title: 'Connect services',
+      subtitle: 'Link Home Assistant and Spotify Soloist for smart home and music.',
+    ),
+    (
+      icon: Icons.wallpaper_rounded,
+      title: 'Ambient backdrop',
+      subtitle: 'Choose what appears on screen while Daqiao is idle.',
+    ),
+    (
+      icon: Icons.check_circle_rounded,
+      title: 'You’re all set',
+      subtitle: 'Review your setup and start talking to Daqiao.',
+    ),
+  ];
+
+  Widget _buildTabletWizardBody(ThemeData theme, ColorScheme scheme) {
+    final meta = _wizardStepMeta[_currentStep.clamp(0, _wizardStepMeta.length - 1)];
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        SizedBox(
+          width: 280,
+          child: Padding(
+            padding: const EdgeInsets.only(right: 24),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Container(
+                      width: 52,
+                      height: 52,
+                      decoration: BoxDecoration(
+                        color: scheme.primaryContainer,
+                        borderRadius: BorderRadius.circular(18),
+                      ),
+                      child: Icon(
+                        meta.icon,
+                        size: 26,
+                        color: scheme.onPrimaryContainer,
+                      ),
+                    ),
+                    const Spacer(),
+                    _buildBrandDots(),
+                  ],
+                ),
+                const SizedBox(height: 20),
+                Text(
+                  'Step ${_currentStep + 1} of $_totalSteps',
+                  style: theme.textTheme.labelMedium?.copyWith(
+                    color: scheme.primary,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+                const SizedBox(height: 6),
+                Text(
+                  meta.title,
+                  style: theme.textTheme.headlineMedium?.copyWith(
+                    fontWeight: FontWeight.w700,
+                    height: 1.15,
+                  ),
+                ),
+                const SizedBox(height: 10),
+                Text(
+                  meta.subtitle,
+                  style: theme.textTheme.bodyMedium?.copyWith(
+                    color: scheme.onSurfaceVariant,
+                    height: 1.4,
+                  ),
+                ),
+                const SizedBox(height: 20),
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(4),
+                  child: LinearProgressIndicator(
+                    value: (_currentStep + 1) / _totalSteps,
+                    minHeight: 6,
+                    backgroundColor: scheme.surfaceContainerHighest,
+                  ),
+                ),
+                const Spacer(),
+                ActionChip(
+                  avatar: const Icon(Icons.qr_code_2, size: 18),
+                  label: const Text('Phone setup'),
+                  onPressed: () {
+                    if (!widget.daemonService.isConnected) {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        const SnackBar(
+                          content: Text(
+                            'Connect to the daemon to open Phone Setup.',
+                          ),
+                        ),
+                      );
+                      return;
+                    }
+                    widget.daemonService.startSetupPortal();
+                  },
+                ),
+              ],
+            ),
+          ),
+        ),
+        Expanded(
+          child: Container(
+            decoration: BoxDecoration(
+              color: scheme.surfaceContainer,
+              borderRadius: BorderRadius.circular(28),
+              border: Border.all(
+                color: scheme.outlineVariant.withValues(alpha: 0.25),
+              ),
+            ),
+            padding: const EdgeInsets.all(22),
+            child: _buildAnimatedStepContent(),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildAnimatedStepContent() {
+    return AnimatedSwitcher(
+      duration: const Duration(milliseconds: 300),
+      switchInCurve: Curves.easeOutCubic,
+      switchOutCurve: Curves.easeInCubic,
+      transitionBuilder: (child, animation) {
+        final isIncoming = child.key == ValueKey(_currentStep);
+        final beginOffset = isIncoming
+            ? Offset(_stepDirection * 0.14, 0)
+            : Offset(-_stepDirection * 0.14, 0);
+        return SlideTransition(
+          position: Tween<Offset>(
+            begin: beginOffset,
+            end: Offset.zero,
+          ).animate(animation),
+          child: FadeTransition(
+            opacity: animation,
+            child: child,
+          ),
+        );
+      },
+      child: KeyedSubtree(
+        key: ValueKey(_currentStep),
+        child: _buildCurrentStepContent(),
       ),
     );
   }
@@ -2776,6 +2975,7 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
                   ? _s('configured_keep', 'Configured; leave blank to keep')
                   : _s('from_google_ai_studio', 'From Google AI Studio'),
               obscureText: true,
+              helpKey: 'gemini',
             ),
             const SizedBox(height: 10),
             Text(
@@ -2789,6 +2989,7 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
               controller: _googleClientIdController,
               label: _s('google_oauth_client_id', 'Google OAuth Client ID'),
               hint: 'TV and Limited Input client',
+              helpKey: 'google_oauth',
             ),
             const SizedBox(height: 8),
             _buildInputField(
@@ -2799,6 +3000,7 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
                   ? _s('configured_keep', 'Configured; leave blank to keep')
                   : null,
               obscureText: true,
+              helpKey: 'google_oauth',
             ),
             const SizedBox(height: 10),
             OutlinedButton.icon(
@@ -2811,6 +3013,7 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
               controller: _ollamaHostController,
               label: _s('ollama_endpoint', 'Ollama endpoint'),
               hint: 'http://localhost:11434/v1',
+              helpKey: 'ollama',
             ),
             const SizedBox(height: 8),
             _buildInputField(
@@ -2826,6 +3029,7 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
                   ? _s('configured_keep', 'Configured; leave blank to keep')
                   : 'sk-...',
               obscureText: true,
+              helpKey: 'openai',
             ),
             const SizedBox(height: 8),
             _buildInputField(
@@ -2841,6 +3045,7 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
                   ? _s('configured_keep', 'Configured; leave blank to keep')
                   : 'gsk_...',
               obscureText: true,
+              helpKey: 'groq',
             ),
             const SizedBox(height: 8),
             _buildInputField(
@@ -3061,6 +3266,7 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
                   : null,
               obscureText: true,
               borderRadius: bottomRadius,
+              helpKey: 'ha_token',
             ),
           ],
           const SizedBox(height: 14),
@@ -3090,6 +3296,7 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
                   : 'spak_...',
               obscureText: true,
               borderRadius: midRadius,
+              helpKey: 'soloist',
             ),
             const SizedBox(height: 2),
             Material(
@@ -3263,12 +3470,130 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
     );
   }
 
+  static const Map<String, ({String title, List<String> steps, String url})>
+      _apiKeyHelpGuides = {
+    'gemini': (
+      title: 'Get a Gemini API key',
+      steps: [
+        '1. Sign in to Google AI Studio with your Google account.',
+        '2. Open API Keys and click Create API key.',
+        '3. Copy the key and paste it into the Gemini API Key field.',
+      ],
+      url: 'https://aistudio.google.com/apikey',
+    ),
+    'google_oauth': (
+      title: 'Get a Google OAuth client',
+      steps: [
+        '1. Open Google Cloud Console -> APIs & Services -> Credentials.',
+        '2. Create an OAuth 2.0 Client ID with type "TVs and Limited Input devices".',
+        '3. Copy the Client ID and Client Secret, then tap Sign in with Google.',
+      ],
+      url: 'https://console.cloud.google.com/apis/credentials',
+    ),
+    'openai': (
+      title: 'Get an OpenAI API key',
+      steps: [
+        '1. Sign in to the OpenAI Platform dashboard.',
+        '2. Go to API keys and click Create new secret key.',
+        '3. Copy the sk-... key and paste it here.',
+      ],
+      url: 'https://platform.openai.com/api-keys',
+    ),
+    'groq': (
+      title: 'Get a Groq API key',
+      steps: [
+        '1. Sign in to GroqCloud Console.',
+        '2. Open API Keys and click Create API Key.',
+        '3. Copy the gsk_... key and paste it here.',
+      ],
+      url: 'https://console.groq.com/keys',
+    ),
+    'ollama': (
+      title: 'Set up local Ollama',
+      steps: [
+        '1. Install Ollama or run llama.cpp on your host/Pi.',
+        '2. Pull a model (e.g. ollama pull qwen2.5:1.5b).',
+        '3. Keep http://localhost:11434/v1 or enter your LAN server URL.',
+      ],
+      url: 'https://ollama.com/download',
+    ),
+    'ha_token': (
+      title: 'Get a Home Assistant token',
+      steps: [
+        '1. Open your Home Assistant web UI and tap your profile.',
+        '2. Scroll to Security -> Long-Lived Access Tokens.',
+        '3. Click Create Token, name it Daqiao, and paste the token here.',
+      ],
+      url: 'http://localhost:8123/profile/security',
+    ),
+    'soloist': (
+      title: 'Get a Spotify Soloist API key',
+      steps: [
+        '1. Sign in to Spotify for Developers with a Premium account.',
+        '2. Open the Soloist API Key page and accept the terms.',
+        '3. Generate your spak_... key and paste it here.',
+      ],
+      url: 'https://developer.spotify.com/dashboard/soloist',
+    ),
+  };
+
+  Future<void> _showApiKeyHelpDialog(String helpKey) async {
+    final guide = _apiKeyHelpGuides[helpKey];
+    if (guide == null) return;
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    await showDialog<void>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        backgroundColor: scheme.surfaceContainerHigh,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(28)),
+        icon: Icon(Icons.help_outline_rounded, color: scheme.primary, size: 28),
+        title: Text(guide.title),
+        content: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 420),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              for (final step in guide.steps) ...[
+                Text(
+                  step,
+                  style: theme.textTheme.bodyMedium?.copyWith(
+                    color: scheme.onSurfaceVariant,
+                    height: 1.4,
+                  ),
+                ),
+                const SizedBox(height: 6),
+              ],
+              const SizedBox(height: 8),
+              OutlinedButton.icon(
+                onPressed: () => _openSoloistLink(guide.url),
+                icon: const Icon(Icons.open_in_new_rounded, size: 18),
+                label: Text(
+                  guide.url,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
+            ],
+          ),
+        ),
+        actions: [
+          FilledButton(
+            onPressed: () => Navigator.of(ctx).pop(),
+            child: Text(_s('close', 'Close')),
+          ),
+        ],
+      ),
+    );
+  }
+
   Widget _buildInputField({
     required TextEditingController controller,
     required String label,
     String? hint,
     bool obscureText = false,
     BorderRadius? borderRadius,
+    String? helpKey,
   }) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
@@ -3319,6 +3644,14 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
                     ],
                   ),
                 ),
+                if (helpKey != null)
+                  IconButton(
+                    icon: const Icon(Icons.help_outline_rounded, size: 19),
+                    color: scheme.onSurfaceVariant,
+                    tooltip: 'How to get this key',
+                    visualDensity: VisualDensity.compact,
+                    onPressed: () => _showApiKeyHelpDialog(helpKey),
+                  ),
                 Icon(
                   Icons.edit_outlined,
                   size: 18,
@@ -3340,6 +3673,13 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
         hintText: hint,
         filled: true,
         fillColor: const Color(0xFF1C1D21),
+        suffixIcon: helpKey != null
+            ? IconButton(
+                icon: const Icon(Icons.help_outline_rounded, size: 20),
+                tooltip: 'How to get this key',
+                onPressed: () => _showApiKeyHelpDialog(helpKey),
+              )
+            : null,
         border: OutlineInputBorder(
           borderRadius: BorderRadius.circular(16),
           borderSide: BorderSide.none,
