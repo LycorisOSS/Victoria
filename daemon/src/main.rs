@@ -163,8 +163,18 @@ async fn main() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
         let mut alsa = if !use_virtual && !capture_disabled {
             let active_device = audio::detect_best_capture_device(&capture_device, &device_hints);
             let mut driver = AlsaAudioDriver::new(&active_device, sample_rate, 1, 512);
-            if driver.is_alive() {
+            if !driver.is_alive() && active_device != "default" {
+                eprintln!(
+                    "[WARN] ALSA capture on '{active_device}' failed; retrying 'default'"
+                );
+                driver = AlsaAudioDriver::new("default", sample_rate, 1, 512);
+                if driver.is_alive() {
+                    println!("[INFO] Capturing from ALSA device: default");
+                }
+            } else if driver.is_alive() {
                 println!("[INFO] Capturing from ALSA device: {active_device}");
+            }
+            if driver.is_alive() {
                 Some(driver)
             } else {
                 eprintln!(

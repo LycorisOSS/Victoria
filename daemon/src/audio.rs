@@ -268,6 +268,8 @@ pub fn parse_asound_cards(content: &str, hints: &[String]) -> Option<String> {
         if !lower.contains("dummy")
             && !lower.contains("loopback")
             && !lower.contains("bcm2835")
+            && !lower.contains("hdmi")
+            && !lower.contains("nvidia")
             && line.contains('[')
         {
             if let Some(card_num) = line.split_whitespace().next() {
@@ -307,7 +309,11 @@ pub fn detect_best_capture_device(preferred: &str, hints: &[String]) -> String {
         }
     }
 
-    preferred.to_string()
+    if preferred == "auto" || preferred.is_empty() {
+        "default".to_string()
+    } else {
+        preferred.to_string()
+    }
 }
 
 pub fn detect_best_playback_device(preferred: &str, hints: &[String]) -> String {

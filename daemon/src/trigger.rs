@@ -33,7 +33,7 @@ pub struct SoundTriggerConfig {
 impl Default for SoundTriggerConfig {
     fn default() -> Self {
         Self {
-            energy_threshold: 2000.0,
+            energy_threshold: 450.0,
             silence_timeout_frames: 15,
             min_speech_frames: 2,
             max_utterance_frames: 350,

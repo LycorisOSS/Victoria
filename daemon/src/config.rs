@@ -114,7 +114,7 @@ fn default_channels() -> u16 {
 }
 
 fn default_threshold() -> f32 {
-    2000.0
+    450.0
 }
 
 fn default_silence_frames() -> usize {
