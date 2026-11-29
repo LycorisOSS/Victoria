@@ -65,36 +65,12 @@ class TestSetupPortal(unittest.TestCase):
             with urllib.request.urlopen(save_req, timeout=3) as r:
                 res = json.loads(r.read().decode("utf-8"))
                 self.assertTrue(res["ok"])
-
-            sp_start = urllib.request.Request(
-                f"http://127.0.0.1:{port}/spotify/start",
-                data=json.dumps({"spotify_client_id": "cid123"}).encode("utf-8"),
-                headers={"Content-Type": "application/json"},
-                method="POST",
-            )
-            with urllib.request.urlopen(sp_start, timeout=3) as r:
-                res = json.loads(r.read().decode("utf-8"))
-                self.assertTrue(res["ok"])
-                self.assertIn("cid123", res["authorize_url"])
-
-            sp_finish = urllib.request.Request(
-                f"http://127.0.0.1:{port}/spotify/finish",
-                data=json.dumps(
-                    {"callback_url": "http://127.0.0.1:8888/callback?code=xyz"}
-                ).encode("utf-8"),
-                headers={"Content-Type": "application/json"},
-                method="POST",
-            )
-            with urllib.request.urlopen(sp_finish, timeout=3) as r:
-                res = json.loads(r.read().decode("utf-8"))
-                self.assertTrue(res["ok"])
         finally:
             portal.stop()
 
         self.assertEqual(
             saved_payloads, [{"user_name": "Tuan", "llm_provider": "local"}]
         )
-        self.assertEqual(finished_urls, ["http://127.0.0.1:8888/callback?code=xyz"])
 
 
 if __name__ == "__main__":

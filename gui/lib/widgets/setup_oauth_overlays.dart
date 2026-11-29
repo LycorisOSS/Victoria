@@ -47,10 +47,6 @@ extension _SetupWizardOAuth on _SetupWizardWidgetState {
   }
 
   Widget _buildOAuthOverlay(ThemeData theme, ColorScheme scheme) {
-    final provider = _oauthPromptData!['provider'] as String? ?? 'google';
-    if (provider == 'spotify') {
-      return _buildSpotifyOAuthOverlay(theme, scheme);
-    }
     return _buildGoogleOAuthOverlay(theme, scheme);
   }
 
@@ -144,126 +140,6 @@ extension _SetupWizardOAuth on _SetupWizardWidgetState {
       TextButton(
         onPressed: () => _refresh(() => _oauthPromptData = null),
         child: const Text('Cancel'),
-      ),
-    ]);
-  }
-
-  Widget _buildSpotifyOAuthOverlay(ThemeData theme, ColorScheme scheme) {
-    final authUrl = _oauthPromptData!['verification_url'] as String? ?? '';
-    final companionUrl = _oauthPromptData!['companion_url'] as String? ?? '';
-    final redirectUri = _oauthPromptData!['redirect_uri'] as String? ?? '';
-    final hasCompanion = companionUrl.isNotEmpty;
-    final qrTarget = hasCompanion ? companionUrl : authUrl;
-
-    return _buildOAuthSurface(scheme, [
-      Icon(Icons.music_note_rounded, size: 40, color: DaqiaoTheme.googleGreen),
-      const SizedBox(height: 8),
-      Text(
-        'Sign in with Spotify',
-        style: theme.textTheme.titleMedium?.copyWith(
-          fontWeight: FontWeight.w600,
-        ),
-      ),
-      const SizedBox(height: 6),
-      Text(
-        hasCompanion
-            ? 'Scan with your phone to open the Spotify sign-in helper and '
-              'submit the callback URL right from your phone.'
-            : 'Register the redirect URI below in your Spotify app, then open the '
-              'authorization link on another device.',
-        textAlign: TextAlign.center,
-        style: theme.textTheme.bodySmall?.copyWith(
-          color: scheme.onSurfaceVariant,
-          height: 1.3,
-        ),
-      ),
-      const SizedBox(height: 10),
-      LinkSharePanel(
-        url: qrTarget,
-        title: 'Spotify',
-        hint: hasCompanion
-            ? 'Scan on your phone (same Wi-Fi) — no typing on Pi needed'
-            : 'Scan with the phone holding your Spotify account',
-        size: 112,
-      ),
-      if (!hasCompanion) ...[
-        const SizedBox(height: 10),
-        Container(
-          width: double.infinity,
-          padding: const EdgeInsets.all(10),
-          decoration: BoxDecoration(
-            color: scheme.surfaceContainerHighest,
-            borderRadius: BorderRadius.circular(12),
-          ),
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxHeight: 88),
-            child: SingleChildScrollView(
-              child: SelectableText(
-                authUrl,
-                style: theme.textTheme.bodySmall?.copyWith(
-                  color: scheme.onSurface,
-                  fontFamily: 'monospace',
-                ),
-              ),
-            ),
-          ),
-        ),
-      ],
-      const SizedBox(height: 10),
-      Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            'Redirect URI: ',
-            style: theme.textTheme.bodySmall?.copyWith(
-              color: scheme.onSurfaceVariant,
-            ),
-          ),
-          Expanded(
-            child: SelectableText(
-              redirectUri,
-              style: theme.textTheme.bodySmall?.copyWith(
-                color: scheme.onSurface,
-                fontFamily: 'monospace',
-              ),
-            ),
-          ),
-        ],
-      ),
-      const SizedBox(height: 10),
-      TextField(
-        controller: _oauthCallbackController,
-        style: TextStyle(color: scheme.onSurface, fontSize: 12),
-        decoration: const InputDecoration(
-          labelText: 'Callback URL',
-          hintText: 'http://127.0.0.1:8888/callback?code=...',
-          isDense: true,
-        ),
-      ),
-      const SizedBox(height: 10),
-      Row(
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-        children: [
-          TextButton(
-            onPressed: () {
-              _refresh(() {
-                _oauthPromptData = null;
-                _oauthSubmitting = false;
-              });
-            },
-            child: const Text('Cancel'),
-          ),
-          FilledButton(
-            onPressed: _oauthSubmitting ? null : _finishSpotifyOAuth,
-            child: _oauthSubmitting
-                ? const SizedBox(
-                    width: 14,
-                    height: 14,
-                    child: CircularProgressIndicator(strokeWidth: 2),
-                  )
-                : const Text('Finish'),
-          ),
-        ],
       ),
     ]);
   }

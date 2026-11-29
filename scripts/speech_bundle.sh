@@ -5,7 +5,7 @@
 #
 # Downloads the offline speech stack for the Raspberry Pi appliance image:
 # Python wheels for aarch64/cp313, the faster-whisper tiny and base models,
-# Piper voices, and the librespot Spotify Connect receiver. Every artifact is
+# Piper voices, and the Spotify Soloist Connect receiver. Every artifact is
 # pinned by SHA-256 so the image build can be reproduced and verified offline.
 #
 # Usage: scripts/speech_bundle.sh <cache-dir> [language]
@@ -24,8 +24,7 @@ HF="https://huggingface.co"
 PIPER="${HF}/rhasspy/piper-voices/resolve/main"
 WHISPER="${HF}/Systran/faster-whisper-tiny/resolve/main"
 WHISPER_BASE="${HF}/Systran/faster-whisper-base/resolve/main"
-LIBRESPOT_DEB="https://github.com/dtcooper/raspotify/releases/download/0.48.4/raspotify_0.48.4.librespot.v0.8.0-99b6088_arm64.deb"
-LIBRESPOT_SHA="4d272678f475ad18961563951b6c36e5395c8a85b8d5607d1e3e9f94671108e2"
+SOLOIST_ARM64_URL="https://soloist-builds.spotifycdn.com/soloist_release_arm64.tar.gz"
 
 mkdir -p "$WHEEL_DIR" "$MODEL_DIR/piper" "$MODEL_DIR/faster-whisper-tiny" "$MODEL_DIR/faster-whisper-base" "$BIN_DIR"
 
@@ -169,12 +168,18 @@ if [[ "$LANGUAGE" == "ja" ]]; then
         fe9aeda38318607ba114926d1d7ee7d56295f9af3774a99a42b36f4354cabf27 || exit 1
 fi
 
-# librespot is distributed inside the raspotify package; only the binary is used.
-if [[ ! -x "${BIN_DIR}/librespot" ]]; then
-    RASPOTIFY_DEB="${CACHE_DIR}/raspotify-librespot.deb"
-    fetch "$LIBRESPOT_DEB" "$RASPOTIFY_DEB" "$LIBRESPOT_SHA" || exit 1
-    dpkg-deb --fsys-tarfile "$RASPOTIFY_DEB" | tar -xO ./usr/bin/librespot > "${BIN_DIR}/librespot"
-    chmod 755 "${BIN_DIR}/librespot"
+# Spotify Soloist Connect receiver (ARM64 archive from Spotify CDN).
+if [[ ! -x "${BIN_DIR}/soloist" ]]; then
+    SOLOIST_TGZ="${CACHE_DIR}/soloist_release_arm64.tar.gz"
+    echo "[INFO] Downloading Spotify Soloist (arm64)..."
+    rm -f "$SOLOIST_TGZ"
+    if ! curl -fL --retry 3 --retry-delay 2 -sS "$SOLOIST_ARM64_URL" -o "$SOLOIST_TGZ"; then
+        echo "[ERROR] Failed to download ${SOLOIST_ARM64_URL}" >&2
+        rm -f "$SOLOIST_TGZ"
+        exit 1
+    fi
+    tar -xzf "$SOLOIST_TGZ" -C "$BIN_DIR" soloist
+    chmod 755 "${BIN_DIR}/soloist"
 fi
 
 echo "[INFO] Speech bundle ready in ${CACHE_DIR}"

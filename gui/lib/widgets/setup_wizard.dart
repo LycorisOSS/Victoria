@@ -8,6 +8,7 @@ import 'dart:io';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../models/assistant_state.dart';
 import '../services/app_strings.dart';
@@ -161,9 +162,7 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
       TextEditingController(text: 'llama-3.3-70b-versatile');
   final _haUrlController = TextEditingController(text: 'http://localhost:8123');
   final _haTokenController = TextEditingController();
-  final _spotifyClientIdController = TextEditingController();
-  final _spotifyClientSecretController = TextEditingController();
-  final _spotifyRefreshTokenController = TextEditingController();
+  final _spotifySoloistApiKeyController = TextEditingController();
   final _oauthCallbackController = TextEditingController();
   final _wakePhraseController = TextEditingController();
 
@@ -232,7 +231,6 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
     _ollamaHostController.text = _savedSettings.ollamaEndpoint;
     _ollamaModelController.text = _savedSettings.ollamaModel;
     _haUrlController.text = _savedSettings.haUrl;
-    _spotifyClientIdController.text = _savedSettings.spotifyClientId;
 
     _audioLevelSub = widget.daemonService.audioLevels.listen((level) {
       if (!mounted) return;
@@ -361,9 +359,7 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
     _groqModelController.dispose();
     _haUrlController.dispose();
     _haTokenController.dispose();
-    _spotifyClientIdController.dispose();
-    _spotifyClientSecretController.dispose();
-    _spotifyRefreshTokenController.dispose();
+    _spotifySoloistApiKeyController.dispose();
     _oauthCallbackController.dispose();
     _wifiPasswordController.dispose();
     _settingsSearchController.dispose();
@@ -477,11 +473,11 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
       }
     }
 
-    final procOut = await runCmd('pgrep', ['-a', 'daqiao|librespot']);
+    final procOut = await runCmd('pgrep', ['-a', 'daqiao|soloist']);
     final procs = <String>[];
     if (procOut.contains('daqiao-daemon')) procs.add('daqiao-daemon');
     if (procOut.contains('daqiao-brain')) procs.add('daqiao-brain');
-    if (procOut.contains('librespot')) procs.add('librespot');
+    if (procOut.contains('soloist')) procs.add('soloist');
     final procSummary = procs.isEmpty ? 'None detected' : procs.join(', ');
 
     final aplayOut = await runCmd('aplay', ['-l']);
@@ -661,14 +657,8 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
       haToken: _haTokenController.text.trim().isNotEmpty
           ? _haTokenController.text.trim()
           : null,
-      spotifyClientId: _spotifyClientIdController.text.trim().isNotEmpty
-          ? _spotifyClientIdController.text.trim()
-          : null,
-      spotifyClientSecret: _spotifyClientSecretController.text.trim().isNotEmpty
-          ? _spotifyClientSecretController.text.trim()
-          : null,
-      spotifyRefreshToken: _spotifyRefreshTokenController.text.trim().isNotEmpty
-          ? _spotifyRefreshTokenController.text.trim()
+      spotifySoloistApiKey: _spotifySoloistApiKeyController.text.trim().isNotEmpty
+          ? _spotifySoloistApiKeyController.text.trim()
           : null,
     );
     widget.daemonService.setLanguage(_selectedLanguage);
@@ -794,40 +784,15 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
     widget.daemonService.startOAuth('google');
   }
 
-  void _startSpotifyOAuth() {
-    if (!widget.daemonService.isConnected) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Daemon not connected')),
-      );
-      return;
-    }
-    final clientId = _spotifyClientIdController.text.trim();
-    if (clientId.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Enter the Spotify Client ID first.')),
-      );
-      return;
-    }
-    final secret = _spotifyClientSecretController.text.trim();
-    widget.daemonService.updateConfig(
-      spotifyClientId: clientId,
-      spotifyClientSecret: secret.isNotEmpty ? secret : null,
+  Future<void> _openSoloistLink(String url) async {
+    await Clipboard.setData(ClipboardData(text: url));
+    try {
+      await Process.start('xdg-open', [url]);
+    } catch (_) {}
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text('Copied link: $url')),
     );
-    widget.daemonService.startOAuth('spotify');
-  }
-
-  void _finishSpotifyOAuth() {
-    final callbackUrl = _oauthCallbackController.text.trim();
-    if (callbackUrl.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Paste the URL from the browser address bar.'),
-        ),
-      );
-      return;
-    }
-    setState(() => _oauthSubmitting = true);
-    widget.daemonService.submitOAuthCallback('spotify', callbackUrl);
   }
 
   @override
@@ -3124,17 +3089,11 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
           if (_enableSpotify) ...[
             const SizedBox(height: 2),
             _buildInputField(
-              controller: _spotifyClientIdController,
-              label: _s('spotify_client_id', 'Spotify Client ID'),
-              borderRadius: midRadius,
-            ),
-            const SizedBox(height: 2),
-            _buildInputField(
-              controller: _spotifyClientSecretController,
-              label: _s('spotify_client_secret', 'Spotify Client Secret'),
-              hint: _savedSettings.hasSpotifyClientSecret
+              controller: _spotifySoloistApiKeyController,
+              label: _s('soloist_api_key', 'Soloist API key'),
+              hint: _savedSettings.hasSpotifySoloistApiKey
                   ? _s('configured_keep', 'Configured; leave blank to keep')
-                  : _s('optional_pkce', 'Optional for PKCE sign-in'),
+                  : 'spak_...',
               obscureText: true,
               borderRadius: midRadius,
             ),
@@ -3144,7 +3103,9 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
               borderRadius: midRadius,
               clipBehavior: Clip.antiAlias,
               child: InkWell(
-                onTap: _startSpotifyOAuth,
+                onTap: () => _openSoloistLink(
+                  'https://developer.spotify.com/dashboard/soloist',
+                ),
                 child: Padding(
                   padding: const EdgeInsets.symmetric(
                     horizontal: 18,
@@ -3153,7 +3114,7 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
                   child: Row(
                     children: [
                       Icon(
-                        Icons.login_rounded,
+                        Icons.key_rounded,
                         size: 20,
                         color: DaqiaoTheme.googleGreen,
                       ),
@@ -3163,15 +3124,14 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text(
-                              _s('sign_in_spotify', 'Sign in with Spotify'),
+                              _s('get_soloist_key', 'Get Soloist API key'),
                               style: theme.textTheme.titleSmall?.copyWith(
                                 color: Colors.white,
                                 fontWeight: FontWeight.w600,
                               ),
                             ),
                             Text(
-                              _s('sign_in_spotify_sub',
-                                  'Authorize playback & library access'),
+                              'developer.spotify.com/dashboard/soloist',
                               style: theme.textTheme.bodySmall?.copyWith(
                                 color: scheme.onSurfaceVariant,
                               ),
@@ -3190,14 +3150,56 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
               ),
             ),
             const SizedBox(height: 2),
-            _buildInputField(
-              controller: _spotifyRefreshTokenController,
-              label: _s('refresh_token', 'Refresh token'),
-              hint: _savedSettings.hasSpotifyRefreshToken
-                  ? _s('configured_keep', 'Configured; leave blank to keep')
-                  : _s('filled_after_signin', 'Filled automatically after sign-in'),
-              obscureText: true,
+            Material(
+              color: const Color(0xFF1C1D21),
               borderRadius: bottomRadius,
+              clipBehavior: Clip.antiAlias,
+              child: InkWell(
+                onTap: () => _openSoloistLink(
+                  'https://soloist-builds.spotifycdn.com/soloist_release_arm64.tar.gz',
+                ),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 18,
+                    vertical: 14,
+                  ),
+                  child: Row(
+                    children: [
+                      Icon(
+                        Icons.download_rounded,
+                        size: 20,
+                        color: DaqiaoTheme.googleGreen,
+                      ),
+                      const SizedBox(width: 14),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              _s('download_soloist', 'Download Soloist'),
+                              style: theme.textTheme.titleSmall?.copyWith(
+                                color: Colors.white,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                            Text(
+                              'soloist-builds.spotifycdn.com/soloist_release_arm64.tar.gz',
+                              style: theme.textTheme.bodySmall?.copyWith(
+                                color: scheme.onSurfaceVariant,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      Icon(
+                        Icons.open_in_new_rounded,
+                        size: 18,
+                        color: scheme.onSurfaceVariant,
+                      ),
+                    ],
+                  ),
+                ),
+              ),
             ),
           ],
           const SizedBox(height: 14),

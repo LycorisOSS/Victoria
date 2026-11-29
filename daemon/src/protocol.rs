@@ -86,11 +86,7 @@ pub struct ConfigUpdatePayload {
     #[serde(default)]
     pub ha_token: Option<String>,
     #[serde(default)]
-    pub spotify_client_id: Option<String>,
-    #[serde(default)]
-    pub spotify_client_secret: Option<String>,
-    #[serde(default)]
-    pub spotify_refresh_token: Option<String>,
+    pub spotify_soloist_api_key: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]

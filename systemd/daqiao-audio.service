@@ -6,7 +6,7 @@
 [Unit]
 Description=Daqiao shared ALSA profile (dmix playback, dsnoop capture)
 After=sound.target local-fs.target
-Before=daqiao-daemon.service daqiao-brain.service librespot.service
+Before=daqiao-daemon.service daqiao-brain.service soloist.service
 Wants=sound.target
 
 [Service]

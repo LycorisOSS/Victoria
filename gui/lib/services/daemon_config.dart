@@ -48,9 +48,7 @@ class AssistantSettings {
   final String smartHomeProvider;
   final String haUrl;
   final String haToken;
-  final String spotifyClientId;
-  final String spotifyClientSecret;
-  final String spotifyRefreshToken;
+  final String spotifySoloistApiKey;
 
   const AssistantSettings({
     this.userName = '',
@@ -69,9 +67,7 @@ class AssistantSettings {
     this.smartHomeProvider = 'homeassistant',
     this.haUrl = 'http://localhost:8123',
     this.haToken = '',
-    this.spotifyClientId = '',
-    this.spotifyClientSecret = '',
-    this.spotifyRefreshToken = '',
+    this.spotifySoloistApiKey = '',
   });
 
   bool get hasGeminiApiKey => geminiApiKey.isNotEmpty;
@@ -83,8 +79,7 @@ class AssistantSettings {
       ollamaEndpoint.isNotEmpty &&
       ollamaEndpoint != 'http://localhost:11434/v1';
   bool get hasHaToken => haToken.isNotEmpty;
-  bool get hasSpotifyClientSecret => spotifyClientSecret.isNotEmpty;
-  bool get hasSpotifyRefreshToken => spotifyRefreshToken.isNotEmpty;
+  bool get hasSpotifySoloistApiKey => spotifySoloistApiKey.isNotEmpty;
 
   String get guiLanguage {
     final base = language.toLowerCase().split('-').first;
@@ -205,9 +200,7 @@ AssistantSettings parseAssistantConfigLines(List<String> lines) {
   var smartHomeProvider = 'homeassistant';
   var haUrl = 'http://localhost:8123';
   var haToken = '';
-  var spotifyClientId = '';
-  var spotifyClientSecret = '';
-  var spotifyRefreshToken = '';
+  var spotifySoloistApiKey = '';
 
   var section = '';
   for (final rawLine in lines) {
@@ -280,12 +273,8 @@ AssistantSettings parseAssistantConfigLines(List<String> lines) {
         }
         break;
       case '[spotify]':
-        if (entry.key == 'client_id') {
-          spotifyClientId = entry.value;
-        } else if (entry.key == 'client_secret') {
-          spotifyClientSecret = entry.value;
-        } else if (entry.key == 'refresh_token') {
-          spotifyRefreshToken = entry.value;
+        if (entry.key == 'soloist_api_key') {
+          spotifySoloistApiKey = entry.value;
         }
         break;
     }
@@ -308,9 +297,7 @@ AssistantSettings parseAssistantConfigLines(List<String> lines) {
     smartHomeProvider: smartHomeProvider,
     haUrl: haUrl,
     haToken: haToken,
-    spotifyClientId: spotifyClientId,
-    spotifyClientSecret: spotifyClientSecret,
-    spotifyRefreshToken: spotifyRefreshToken,
+    spotifySoloistApiKey: spotifySoloistApiKey,
   );
 }
 

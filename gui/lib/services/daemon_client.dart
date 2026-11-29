@@ -176,9 +176,7 @@ class DaemonService {
     String? smarthomeProvider,
     String? haUrl,
     String? haToken,
-    String? spotifyClientId,
-    String? spotifyClientSecret,
-    String? spotifyRefreshToken,
+    String? spotifySoloistApiKey,
   }) {
     if (userName != null) {
       this.userName = userName;
@@ -215,11 +213,8 @@ class DaemonService {
         if (smarthomeProvider != null) 'smarthome_provider': smarthomeProvider,
         if (haUrl != null) 'ha_url': haUrl,
         if (haToken != null) 'ha_token': haToken,
-        if (spotifyClientId != null) 'spotify_client_id': spotifyClientId,
-        if (spotifyClientSecret != null)
-          'spotify_client_secret': spotifyClientSecret,
-        if (spotifyRefreshToken != null)
-          'spotify_refresh_token': spotifyRefreshToken,
+        if (spotifySoloistApiKey != null)
+          'spotify_soloist_api_key': spotifySoloistApiKey,
       };
       _socket!.writeln(jsonEncode(payload));
     }

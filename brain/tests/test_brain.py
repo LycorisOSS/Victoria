@@ -358,8 +358,7 @@ class TestDaqiaoBrain(unittest.TestCase):
                 "smarthome_provider": "homeassistant",
                 "ha_url": "http://192.168.1.100:8123",
                 "ha_token": "token123",
-                "spotify_client_id": "sp_id",
-                "spotify_refresh_token": "refresh_xyz",
+                "spotify_soloist_api_key": "spak_test",
             }
         )
         self.assertEqual(cfg.speech.language, "en")
@@ -368,15 +367,14 @@ class TestDaqiaoBrain(unittest.TestCase):
         self.assertEqual(cfg.smarthome.provider, "homeassistant")
         self.assertEqual(cfg.smarthome.ha_url, "http://192.168.1.100:8123")
         self.assertEqual(cfg.smarthome.ha_token, "token123")
-        self.assertEqual(cfg.spotify.client_id, "sp_id")
-        self.assertEqual(cfg.spotify.refresh_token, "refresh_xyz")
+        self.assertEqual(cfg.spotify.soloist_api_key, "spak_test")
         self.assertEqual(cfg.user.name, "custom_name")
         self.assertIn('name = "custom_name"', cfg.to_toml())
 
         toml_str = cfg.to_toml()
         self.assertIn('api_key = "AIzaSyTestKey"', toml_str)
         self.assertIn('ha_url = "http://192.168.1.100:8123"', toml_str)
-        self.assertIn('refresh_token = "refresh_xyz"', toml_str)
+        self.assertIn('soloist_api_key = "spak_test"', toml_str)
 
     def test_auth_google_device_flow(self):
         from daqiao_brain.auth import initiate_google_device_flow

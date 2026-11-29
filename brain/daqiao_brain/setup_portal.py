@@ -51,15 +51,11 @@ def render_portal_html(snapshot: Dict[str, Any]) -> str:
     ha_url = html.escape(
         str(snapshot.get("ha_url", "http://localhost:8123")), quote=True
     )
-    spotify_client_id = html.escape(
-        str(snapshot.get("spotify_client_id", "")), quote=True
-    )
     has_gemini = bool(snapshot.get("has_gemini_api_key"))
     has_openai = bool(snapshot.get("has_openai_api_key"))
     has_groq = bool(snapshot.get("has_groq_api_key"))
     has_ha_token = bool(snapshot.get("has_ha_token"))
-    has_spotify_secret = bool(snapshot.get("has_spotify_client_secret"))
-    has_spotify_refresh = bool(snapshot.get("has_spotify_refresh_token"))
+    has_soloist_key = bool(snapshot.get("has_spotify_soloist_api_key"))
 
     def badge(ok: bool) -> str:
         if ok:
@@ -296,35 +292,19 @@ def render_portal_html(snapshot: Dict[str, Any]) -> str:
 
     <div class="card">
       <div class="card-head">
-        <h2 class="card-title">Spotify</h2>
-        {badge(has_spotify_refresh)}
+        <h2 class="card-title">Spotify Soloist</h2>
+        {badge(has_soloist_key)}
       </div>
       <div class="field">
-        <label>Spotify Client ID</label>
-        <input id="spotify_client_id" value="{spotify_client_id}" placeholder="From Spotify Developer Dashboard">
+        <label>Soloist API Key {badge(has_soloist_key)}</label>
+        <input id="spotify_soloist_api_key" type="password" placeholder="spak_... (Leave blank to keep existing)">
       </div>
-      <div class="field">
-        <label>Client Secret (optional) {badge(has_spotify_secret)}</label>
-        <input id="spotify_client_secret" type="password" placeholder="Leave blank to keep existing">
-      </div>
-      <button type="button" class="btn btn-tonal" onclick="startSpotifyOAuth()">
-        Link Spotify Account
-      </button>
-      <div id="spotify-oauth-box" class="hidden" style="margin-top:12px;">
-        <p class="hint">
-          1. Tap below to sign in on Spotify, then copy the redirected
-          <code>127.0.0.1:8888/callback?code=...</code> URL and paste it here:
-        </p>
-        <a id="spotify-auth-link" class="btn btn-spotify" href="#" target="_blank" style="margin-bottom:10px;">
-          Open Spotify Login
-        </a>
-        <div class="field">
-          <input id="spotify_callback_url" placeholder="Paste http://127.0.0.1:8888/callback?code=...">
-        </div>
-        <button type="button" class="btn btn-primary" onclick="finishSpotifyOAuth()">
-          Finish Spotify Link
-        </button>
-      </div>
+      <p class="hint">
+        Generate key at
+        <a href="https://developer.spotify.com/dashboard/soloist" target="_blank">developer.spotify.com/dashboard/soloist</a>
+        and download Soloist from
+        <a href="https://soloist-builds.spotifycdn.com/soloist_release_arm64.tar.gz" target="_blank">soloist_release_arm64.tar.gz</a>.
+      </p>
     </div>
 
     <button type="submit" class="btn btn-primary">Save &amp; Apply</button>
@@ -370,10 +350,9 @@ function collectPayload() {{
     ollama_model: document.getElementById('ollama_model').value.trim(),
     openai_model: document.getElementById('openai_model').value.trim(),
     groq_model: document.getElementById('groq_model').value.trim(),
-    ha_url: document.getElementById('ha_url').value.trim(),
-    spotify_client_id: document.getElementById('spotify_client_id').value.trim()
+    ha_url: document.getElementById('ha_url').value.trim()
   }};
-  ['gemini_api_key','openai_api_key','groq_api_key','ha_token','spotify_client_secret'].forEach(id => {{
+  ['gemini_api_key','openai_api_key','groq_api_key','ha_token','spotify_soloist_api_key'].forEach(id => {{
     const v = document.getElementById(id).value.trim();
     if (v) out[id] = v;
   }});
@@ -394,52 +373,6 @@ async function saveAll(ev) {{
     showToast('Connection error: ' + e);
   }}
   return false;
-}}
-
-async function startSpotifyOAuth() {{
-  const cid = document.getElementById('spotify_client_id').value.trim();
-  if (!cid) {{
-    showToast('Enter Spotify Client ID first.');
-    return;
-  }}
-  try {{
-    const res = await fetch('/spotify/start', {{
-      method: 'POST',
-      headers: {{'Content-Type': 'application/json'}},
-      body: JSON.stringify({{
-        spotify_client_id: cid,
-        spotify_client_secret: document.getElementById('spotify_client_secret').value.trim() || null
-      }})
-    }});
-    const data = await res.json();
-    if (!data.ok) {{
-      showToast(data.message || 'Could not start Spotify OAuth');
-      return;
-    }}
-    document.getElementById('spotify-auth-link').href = data.authorize_url;
-    document.getElementById('spotify-oauth-box').classList.remove('hidden');
-  }} catch (e) {{
-    showToast('Error: ' + e);
-  }}
-}}
-
-async function finishSpotifyOAuth() {{
-  const cb = document.getElementById('spotify_callback_url').value.trim();
-  if (!cb) {{
-    showToast('Paste the callback URL first.');
-    return;
-  }}
-  try {{
-    const res = await fetch('/spotify/finish', {{
-      method: 'POST',
-      headers: {{'Content-Type': 'application/json'}},
-      body: JSON.stringify({{callback_url: cb}})
-    }});
-    const data = await res.json();
-    showToast(data.message || 'Spotify linked!');
-  }} catch (e) {{
-    showToast('Error: ' + e);
-  }}
 }}
 </script>
 </body>
@@ -520,20 +453,6 @@ class SetupPortalServer:
                 if self.path == "/api/save":
                     data = self._read_json()
                     ok, msg = portal._on_save(data)
-                    self._send_json(200 if ok else 400, {"ok": ok, "message": msg})
-                    return
-                if self.path == "/spotify/start":
-                    data = self._read_json()
-                    res = portal._on_spotify_start(
-                        data.get("spotify_client_id"),
-                        data.get("spotify_client_secret"),
-                    )
-                    self._send_json(200 if res.get("ok") else 400, res)
-                    return
-                if self.path == "/spotify/finish":
-                    data = self._read_json()
-                    cb = str(data.get("callback_url") or "")
-                    ok, msg = portal._on_spotify_finish(cb)
                     self._send_json(200 if ok else 400, {"ok": ok, "message": msg})
                     return
                 self.send_error(404)

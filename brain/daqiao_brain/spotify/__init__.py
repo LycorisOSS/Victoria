@@ -5,7 +5,7 @@
 
 from .client import (
     BaseSpotifyClient,
-    SpotifyWebClient,
+    SoloistClient,
     UnconfiguredSpotifyClient,
 )
 from .hook import SpotifyHook
@@ -16,7 +16,7 @@ __all__ = [
     "Track",
     "PlaybackState",
     "BaseSpotifyClient",
-    "SpotifyWebClient",
+    "SoloistClient",
     "UnconfiguredSpotifyClient",
     "SpotifyIntent",
     "SpotifyIntentParser",

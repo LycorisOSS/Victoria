@@ -32,7 +32,7 @@ from .smarthome import (
 from .speech import create_stt_engine, create_tts_engine
 from .spotify import (
     BaseSpotifyClient,
-    SpotifyWebClient,
+    SoloistClient,
     UnconfiguredSpotifyClient,
 )
 
@@ -197,33 +197,18 @@ def build_providers_for_engine(
         sh_client = UnconfiguredSmartHomeClient()
     sh_manager = SmartHomeManager(client=sh_client, db=db)
 
-    # Spotify Client
-    spotify_client_id = (config.spotify.client_id if config else "") or os.environ.get(
-        "SPOTIFY_CLIENT_ID", ""
-    )
-    spotify_client_secret = (
-        config.spotify.client_secret if config else ""
-    ) or os.environ.get("SPOTIFY_CLIENT_SECRET", "")
-    spotify_refresh_token = (
-        config.spotify.refresh_token if config else ""
-    ) or os.environ.get("SPOTIFY_REFRESH_TOKEN", "")
-    spotify_token = os.environ.get("SPOTIFY_ACCESS_TOKEN", "")
+    # Spotify Soloist Client
+    soloist_api_key = (
+        config.spotify.soloist_api_key if config else ""
+    ) or os.environ.get("SPOTIFY_SOLOIST_API_KEY", "")
     spotify_device = (config.spotify.device_name if config else "") or "Daqiao Speaker"
+    soloist_ws_url = (
+        config.spotify.soloist_ws_url if config else ""
+    ) or "ws://127.0.0.1:9455"
 
-    has_spotify_creds = bool(
-        spotify_token or (spotify_refresh_token and spotify_client_id)
-    )
-
-    if has_spotify_creds:
-        redirect_uri = (
-            config.spotify.redirect_uri if config else "http://127.0.0.1:8888/callback"
-        )
-        sp_client = SpotifyWebClient(
-            client_id=spotify_client_id,
-            client_secret=spotify_client_secret,
-            access_token=spotify_token,
-            refresh_token=spotify_refresh_token,
-            redirect_uri=redirect_uri,
+    if soloist_api_key:
+        sp_client = SoloistClient(
+            ws_url=soloist_ws_url,
             device_name=spotify_device,
         )
     else:
