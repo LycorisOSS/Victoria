@@ -80,9 +80,9 @@ extension _SetupWizardOAuth on _SetupWizardWidgetState {
               ),
               Column(
                 children: [
-                  const SizedBox(height: 20),
+                  const SizedBox(height: 12),
                   CustomPaint(
-                    size: const Size(56, 56),
+                    size: const Size(112, 112),
                     painter: _SpotifyPairMarkPainter(),
                   ),
                   Expanded(
