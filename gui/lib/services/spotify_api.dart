@@ -59,12 +59,6 @@ class SpotifyApiClient {
     }
   }
 
-  String _withDevice(String path, String? deviceId) {
-    if (deviceId == null || deviceId.isEmpty) return path;
-    final separator = path.contains('?') ? '&' : '?';
-    return '$path${separator}device_id=${Uri.encodeQueryComponent(deviceId)}';
-  }
-
   Future<List<Map<String, dynamic>>> getMyPlaylists(String token) async {
     final res = await _request('GET', '/me/playlists?limit=50', token);
     if (res is Map<String, dynamic> && res['items'] is List) {
@@ -138,87 +132,6 @@ class SpotifyApiClient {
     return null;
   }
 
-  Future<bool> play(
-    String token, {
-    String? contextUri,
-    String? trackUri,
-    List<String>? uris,
-    String? deviceId,
-  }) async {
-    final Map<String, dynamic> body = {};
-    if (contextUri != null) {
-      body['context_uri'] = contextUri;
-      if (trackUri != null) {
-        body['offset'] = {'uri': trackUri};
-      }
-    } else if (uris != null && uris.isNotEmpty) {
-      body['uris'] = uris;
-      if (trackUri != null) {
-        body['offset'] = {'uri': trackUri};
-      }
-    } else if (trackUri != null) {
-      body['uris'] = [trackUri];
-    }
-
-    final res = await _request(
-      'PUT',
-      _withDevice('/me/player/play', deviceId),
-      token,
-      body: body.isEmpty ? null : body,
-    );
-    return res != null;
-  }
-
-  Future<bool> pause(String token, {String? deviceId}) async {
-    final res = await _request(
-      'PUT',
-      _withDevice('/me/player/pause', deviceId),
-      token,
-    );
-    return res != null;
-  }
-
-  Future<bool> resume(String token, {String? deviceId}) async {
-    final res = await _request(
-      'PUT',
-      _withDevice('/me/player/play', deviceId),
-      token,
-    );
-    return res != null;
-  }
-
-  Future<bool> setVolume(
-    String token,
-    int percent, {
-    String? deviceId,
-  }) async {
-    final vol = percent.clamp(0, 100);
-    final res = await _request(
-      'PUT',
-      _withDevice('/me/player/volume?volume_percent=$vol', deviceId),
-      token,
-    );
-    return res != null;
-  }
-
-  Future<bool> next(String token, {String? deviceId}) async {
-    final res = await _request(
-      'POST',
-      _withDevice('/me/player/next', deviceId),
-      token,
-    );
-    return res != null;
-  }
-
-  Future<bool> previous(String token, {String? deviceId}) async {
-    final res = await _request(
-      'POST',
-      _withDevice('/me/player/previous', deviceId),
-      token,
-    );
-    return res != null;
-  }
-
   Future<List<Map<String, dynamic>>> getDevices(String token) async {
     final res = await _request('GET', '/me/player/devices', token);
     if (res is Map<String, dynamic> && res['devices'] is List) {
@@ -240,20 +153,6 @@ class SpotifyApiClient {
         'device_ids': [deviceId],
         'play': play,
       },
-    );
-    return res != null;
-  }
-
-  Future<bool> seek(
-    String token,
-    int positionMs, {
-    String? deviceId,
-  }) async {
-    final pos = positionMs < 0 ? 0 : positionMs;
-    final res = await _request(
-      'PUT',
-      _withDevice('/me/player/seek?position_ms=$pos', deviceId),
-      token,
     );
     return res != null;
   }

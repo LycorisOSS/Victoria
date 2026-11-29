@@ -82,7 +82,7 @@ class AudioConfig:
     playback_device: str = "auto"
     sample_rate: int = 16000
     channels: int = 1
-    energy_threshold: float = 2000.0
+    energy_threshold: float = 450.0
     silence_frames: int = 15
     device_hints: List[str] = field(default_factory=lambda: list(DEFAULT_DEVICE_HINTS))
     pulse_interval: int = 200
@@ -318,7 +318,7 @@ class AppConfig:
                 playback_device=audio_data.get("playback_device", "auto"),
                 sample_rate=audio_data.get("sample_rate", 16000),
                 channels=audio_data.get("channels", 1),
-                energy_threshold=float(audio_data.get("energy_threshold", 2000.0)),
+                energy_threshold=float(audio_data.get("energy_threshold", 450.0)),
                 silence_frames=audio_data.get("silence_frames", 15),
                 device_hints=audio_data.get("device_hints", list(DEFAULT_DEVICE_HINTS)),
                 pulse_interval=_safe_nonnegative_int(
