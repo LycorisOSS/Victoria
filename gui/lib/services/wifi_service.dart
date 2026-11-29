@@ -147,21 +147,18 @@ class WifiService {
 
     await _run(['connection', 'delete', ssid]);
     final added = await _run([
-      'connection', 'add', 'type', 'wifi',
+      'connection', 'add',
+      'type', 'wifi',
+      'ifname', '*',
       'con-name', ssid,
       'ssid', ssid,
-    ]);
-    final addError = _error(added, ssid, password);
-    if (addError != null) return addError;
-
-    final modified = await _run([
-      'connection', 'modify', ssid,
       'connection.autoconnect', 'yes',
       'wifi-sec.key-mgmt', keyMgmt,
       'wifi-sec.psk', password,
+      'wifi-sec.psk-flags', '0',
     ]);
-    final modifyError = _error(modified, ssid, password);
-    if (modifyError != null) return modifyError;
+    final addError = _error(added, ssid, password);
+    if (addError != null) return addError;
 
     final activated = await _run(['connection', 'up', ssid]);
     return _error(activated, ssid, password);
