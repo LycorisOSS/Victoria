@@ -3375,7 +3375,7 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
             const SizedBox(height: 2),
             Material(
               color: const Color(0xFF1C1D21),
-              borderRadius: midRadius,
+              borderRadius: bottomRadius,
               clipBehavior: Clip.antiAlias,
               child: InkWell(
                 onTap: () => _openSoloistLink(
@@ -3407,58 +3407,6 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
                             ),
                             Text(
                               'developer.spotify.com/dashboard/soloist',
-                              style: theme.textTheme.bodySmall?.copyWith(
-                                color: scheme.onSurfaceVariant,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                      Icon(
-                        Icons.open_in_new_rounded,
-                        size: 18,
-                        color: scheme.onSurfaceVariant,
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            ),
-            const SizedBox(height: 2),
-            Material(
-              color: const Color(0xFF1C1D21),
-              borderRadius: bottomRadius,
-              clipBehavior: Clip.antiAlias,
-              child: InkWell(
-                onTap: () => _openSoloistLink(
-                  'https://soloist-builds.spotifycdn.com/soloist_release_arm64.tar.gz',
-                ),
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 18,
-                    vertical: 14,
-                  ),
-                  child: Row(
-                    children: [
-                      Icon(
-                        Icons.download_rounded,
-                        size: 20,
-                        color: DaqiaoTheme.googleGreen,
-                      ),
-                      const SizedBox(width: 14),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              _s('download_soloist', 'Download Soloist'),
-                              style: theme.textTheme.titleSmall?.copyWith(
-                                color: Colors.white,
-                                fontWeight: FontWeight.w600,
-                              ),
-                            ),
-                            Text(
-                              'soloist-builds.spotifycdn.com/soloist_release_arm64.tar.gz',
                               style: theme.textTheme.bodySmall?.copyWith(
                                 color: scheme.onSurfaceVariant,
                               ),
