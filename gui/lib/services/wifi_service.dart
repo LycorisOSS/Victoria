@@ -23,10 +23,61 @@ class WifiNetwork {
   bool get isOpen => security.isEmpty || security == '--';
 }
 
+class WifiStatus {
+  final bool hasNetworkManager;
+  final bool isOnline;
+  final String summary;
+
+  const WifiStatus({
+    required this.hasNetworkManager,
+    required this.isOnline,
+    required this.summary,
+  });
+}
+
 class WifiService {
   WifiService._();
 
   static bool get isSupported => Platform.isLinux;
+
+  static Future<WifiStatus> checkStatus() async {
+    if (!isSupported) {
+      return const WifiStatus(
+        hasNetworkManager: false,
+        isOnline: false,
+        summary: 'Wi-Fi tools are not available on this device.',
+      );
+    }
+    final nm = await _run(['-t', '-f', 'STATE', 'general', 'status']);
+    if (nm != null && nm.exitCode == 0) {
+      final state = nm.stdout.toString().trim().toLowerCase();
+      final online = state.startsWith('connected');
+      return WifiStatus(
+        hasNetworkManager: true,
+        isOnline: online,
+        summary: online ? 'Connected' : 'Disconnected',
+      );
+    }
+    try {
+      final interfaces = await NetworkInterface.list(
+        includeLoopback: false,
+        type: InternetAddressType.any,
+      );
+      if (interfaces.isNotEmpty) {
+        final names = interfaces.map((i) => i.name).toSet().join(', ');
+        return WifiStatus(
+          hasNetworkManager: false,
+          isOnline: true,
+          summary: 'Online via $names (NetworkManager unavailable)',
+        );
+      }
+    } catch (_) {}
+    return const WifiStatus(
+      hasNetworkManager: false,
+      isOnline: false,
+      summary: 'NetworkManager is not available.',
+    );
+  }
 
   static Future<List<WifiNetwork>> scan() async {
     if (!isSupported) return [];
