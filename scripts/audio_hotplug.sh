@@ -14,4 +14,4 @@ if ! /usr/local/bin/daqiao-audio-setup --hotplug; then
     exit 0
 fi
 
-systemctl try-restart daqiao-daemon.service librespot.service
+systemctl try-restart daqiao-daemon.service soloist.service

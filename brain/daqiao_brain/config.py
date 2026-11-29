@@ -193,11 +193,9 @@ class SmartHomeConfig:
 
 @dataclass
 class SpotifyConfig:
-    client_id: str = ""
-    client_secret: str = ""
-    refresh_token: str = ""
-    redirect_uri: str = "http://127.0.0.1:8888/callback"
+    soloist_api_key: str = ""
     device_name: str = "Daqiao Speaker"
+    soloist_ws_url: str = "ws://127.0.0.1:9455"
 
 
 @dataclass
@@ -419,13 +417,11 @@ class AppConfig:
                 ha_token=smarthome_data.get("ha_token", ""),
             ),
             spotify=SpotifyConfig(
-                client_id=spotify_data.get("client_id", ""),
-                client_secret=spotify_data.get("client_secret", ""),
-                refresh_token=spotify_data.get("refresh_token", ""),
-                redirect_uri=spotify_data.get(
-                    "redirect_uri", "http://127.0.0.1:8888/callback"
-                ),
+                soloist_api_key=spotify_data.get("soloist_api_key", ""),
                 device_name=spotify_data.get("device_name", "Daqiao Speaker"),
+                soloist_ws_url=spotify_data.get(
+                    "soloist_ws_url", "ws://127.0.0.1:9455"
+                ),
             ),
             i18n=I18nConfig(
                 default_language=default_lang,
@@ -474,18 +470,11 @@ class AppConfig:
             self.smarthome.ha_token = update["ha_token"]
         if "auth_token" in update and update["auth_token"] is not None:
             self.daemon.auth_token = update["auth_token"]
-        if "spotify_client_id" in update and update["spotify_client_id"] is not None:
-            self.spotify.client_id = update["spotify_client_id"]
         if (
-            "spotify_client_secret" in update
-            and update["spotify_client_secret"] is not None
+            "spotify_soloist_api_key" in update
+            and update["spotify_soloist_api_key"] is not None
         ):
-            self.spotify.client_secret = update["spotify_client_secret"]
-        if (
-            "spotify_refresh_token" in update
-            and update["spotify_refresh_token"] is not None
-        ):
-            self.spotify.refresh_token = update["spotify_refresh_token"]
+            self.spotify.soloist_api_key = update["spotify_soloist_api_key"]
 
     def to_toml(self) -> str:
         lines = [
@@ -584,11 +573,9 @@ class AppConfig:
             f"ha_token = {_toml_string(self.smarthome.ha_token)}",
             "",
             "[spotify]",
-            f"client_id = {_toml_string(self.spotify.client_id)}",
-            f"client_secret = {_toml_string(self.spotify.client_secret)}",
-            f"refresh_token = {_toml_string(self.spotify.refresh_token)}",
-            f"redirect_uri = {_toml_string(self.spotify.redirect_uri)}",
+            f"soloist_api_key = {_toml_string(self.spotify.soloist_api_key)}",
             f"device_name = {_toml_string(self.spotify.device_name)}",
+            f"soloist_ws_url = {_toml_string(self.spotify.soloist_ws_url)}",
             "",
             "[i18n]",
             f"default_language = {_toml_string(self.i18n.default_language)}",

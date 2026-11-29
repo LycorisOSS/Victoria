@@ -88,12 +88,12 @@ fi
 
 DAEMON_PID=""
 BRAIN_PID=""
-LIBRESPOT_PID=""
+SOLOIST_PID=""
 
 cleanup() {
     echo "[INFO] Stopping Daqiao PC dev stack..."
-    if [[ -n "$LIBRESPOT_PID" ]] && kill -0 "$LIBRESPOT_PID" 2>/dev/null; then
-        kill "$LIBRESPOT_PID" 2>/dev/null || true
+    if [[ -n "$SOLOIST_PID" ]] && kill -0 "$SOLOIST_PID" 2>/dev/null; then
+        kill "$SOLOIST_PID" 2>/dev/null || true
     fi
     if [[ -n "$BRAIN_PID" ]] && kill -0 "$BRAIN_PID" 2>/dev/null; then
         kill "$BRAIN_PID" 2>/dev/null || true
@@ -134,33 +134,54 @@ PYTHONPATH="${REPO_ROOT}/brain" \
 python3 -m daqiao_brain.cli --config "$CONFIG_PATH" connect --port "$PORT" &
 BRAIN_PID=$!
 
-LIBRESPOT_BIN="${REPO_ROOT}/target/bin/librespot"
-if [[ ! -x "$LIBRESPOT_BIN" ]] && command -v librespot >/dev/null 2>&1; then
-    LIBRESPOT_BIN="$(command -v librespot)"
+SOLOIST_BIN="${REPO_ROOT}/target/bin/soloist"
+if [[ ! -x "$SOLOIST_BIN" ]] && command -v soloist >/dev/null 2>&1; then
+    SOLOIST_BIN="$(command -v soloist)"
 fi
-if [[ -x "$LIBRESPOT_BIN" ]]; then
-    echo "[INFO] Starting librespot (Daqiao Speaker)..."
-    LIBRESPOT_TOKEN="$(PYTHONPATH="${REPO_ROOT}/brain" python3 - "$CONFIG_PATH" <<'PY' 2>/dev/null || true
+if [[ ! -x "$SOLOIST_BIN" ]] && command -v curl >/dev/null 2>&1; then
+    ARCH="$(uname -m)"
+    case "$ARCH" in
+        x86_64) SOLOIST_ARCH="x86_64" ;;
+        aarch64|arm64) SOLOIST_ARCH="arm64" ;;
+        armv7l) SOLOIST_ARCH="arm32" ;;
+        *) SOLOIST_ARCH="" ;;
+    esac
+    if [[ -n "$SOLOIST_ARCH" ]]; then
+        SOLOIST_URL="https://soloist-builds.spotifycdn.com/soloist_release_${SOLOIST_ARCH}.tar.gz"
+        echo "[INFO] Downloading Spotify Soloist (${SOLOIST_ARCH}) from ${SOLOIST_URL}..."
+        mkdir -p "${REPO_ROOT}/target/bin"
+        if curl -fL --retry 2 -sS "$SOLOIST_URL" | tar -xz -C "${REPO_ROOT}/target/bin" soloist 2>/dev/null; then
+            chmod 755 "${REPO_ROOT}/target/bin/soloist"
+            SOLOIST_BIN="${REPO_ROOT}/target/bin/soloist"
+        else
+            echo "[WARN] Failed to download Spotify Soloist from ${SOLOIST_URL}"
+        fi
+    fi
+fi
+if [[ -x "$SOLOIST_BIN" ]]; then
+    SOLOIST_META="$(python3 - "$CONFIG_PATH" <<'PY' 2>/dev/null || true
 import sys, tomllib
-from daqiao_brain.spotify.client import SpotifyWebClient
 with open(sys.argv[1], "rb") as f:
     sp = tomllib.load(f).get("spotify", {})
-if sp.get("client_id") and sp.get("refresh_token"):
-    c = SpotifyWebClient(
-        client_id=sp["client_id"],
-        client_secret=sp.get("client_secret", ""),
-        refresh_token=sp["refresh_token"],
-    )
-    if c._ensure_access_token():
-        print(c.access_token)
+print(sp.get("soloist_api_key", ""))
+print(sp.get("device_name", "Daqiao Speaker") or "Daqiao Speaker")
 PY
 )"
-    if [[ -n "$LIBRESPOT_TOKEN" ]]; then
-        "$LIBRESPOT_BIN" --name "Daqiao Speaker" --backend pulseaudio --cache "${REPO_ROOT}/target/librespot-cache" -k "$LIBRESPOT_TOKEN" &
+    SOLOIST_API_KEY="$(printf '%s\n' "$SOLOIST_META" | sed -n '1p')"
+    SOLOIST_DEVICE_NAME="$(printf '%s\n' "$SOLOIST_META" | sed -n '2p')"
+    SOLOIST_DEVICE_NAME="${SOLOIST_DEVICE_NAME:-Daqiao Speaker}"
+    if [[ -n "$SOLOIST_API_KEY" ]]; then
+        echo "[INFO] Starting Spotify Soloist (${SOLOIST_DEVICE_NAME})..."
+        "$SOLOIST_BIN" \
+            --device-name "$SOLOIST_DEVICE_NAME" \
+            --api-key "$SOLOIST_API_KEY" \
+            --ws "127.0.0.1:9455" \
+            --data-dir "${REPO_ROOT}/target/soloist-data" \
+            --cache-dir "${REPO_ROOT}/target/soloist-cache" &
+        SOLOIST_PID=$!
     else
-        "$LIBRESPOT_BIN" --name "Daqiao Speaker" --backend pulseaudio --cache "${REPO_ROOT}/target/librespot-cache" &
+        echo "[WARN] spotify.soloist_api_key is not set in ${CONFIG_PATH}; skipping soloist"
     fi
-    LIBRESPOT_PID=$!
 fi
 
 echo "[INFO] Launching daqiao_gui (Debug keys enabled: 1-4 voice, D panel, F backdrop, 8 settings)..."

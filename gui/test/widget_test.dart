@@ -357,9 +357,7 @@ void main() {
       'ha_url = "http://ha:8123"',
       'ha_token = "token"',
       '[spotify]',
-      'client_id = "cid"',
-      'client_secret = "secret"',
-      'refresh_token = "refresh"',
+      'soloist_api_key = "spak_test"',
       '[i18n]',
       'default_language = "ja"',
     ]);
@@ -379,9 +377,8 @@ void main() {
     expect(settings.ollamaModel, 'qwen2.5');
     expect(settings.haUrl, 'http://ha:8123');
     expect(settings.hasHaToken, isTrue);
-    expect(settings.spotifyClientId, 'cid');
-    expect(settings.hasSpotifyClientSecret, isTrue);
-    expect(settings.hasSpotifyRefreshToken, isTrue);
+    expect(settings.spotifySoloistApiKey, 'spak_test');
+    expect(settings.hasSpotifySoloistApiKey, isTrue);
   });
 
   test('Default Ollama endpoint does not count as configured', () {
@@ -579,7 +576,7 @@ void main() {
 }
 
 class _TestDaemonService extends DaemonService {
-  _TestDaemonService() : super(initialLanguage: 'en-US');
+  _TestDaemonService() : super(simulate: true, initialLanguage: 'en-US');
 
   final responses = StreamController<Map<String, dynamic>>.broadcast();
 

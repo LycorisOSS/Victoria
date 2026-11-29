@@ -4,7 +4,7 @@
 #
 
 [Unit]
-Description=Spotify Connect Receiver for Daqiao
+Description=Spotify Soloist Connect Receiver for Daqiao
 After=sound.target network.target avahi-daemon.service daqiao-audio.service
 Wants=daqiao-audio.service
 
@@ -17,7 +17,8 @@ ProtectSystem=full
 ProtectHome=false
 RestrictSUIDSGID=true
 Environment=HOME=/home/daqiao
-ExecStart=/usr/local/bin/librespot --name "Daqiao Speaker" --device-type speaker --backend alsa --device default --bitrate 320 --initial-volume 75 --zeroconf-backend avahi
+EnvironmentFile=-/etc/default/soloist
+ExecStart=/usr/local/bin/soloist --device-name "Daqiao Speaker" --api-key "${SOLOIST_API_KEY}" --ws 127.0.0.1:9455 --initial-volume 75
 Restart=on-failure
 RestartSec=5
 StandardOutput=journal

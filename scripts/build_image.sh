@@ -696,7 +696,7 @@ if [[ -n "$FLUTTER_ASSETS" && -d "$FLUTTER_ASSETS" ]]; then
 fi
 mkdir -p "${ROOT_MNT}/opt/daqiao/models"
 
-# 2b. Offline speech stack: aarch64 wheels, whisper/Piper models, librespot
+# 2b. Offline speech stack: aarch64 wheels, whisper/Piper models, soloist
 mkdir -p "${ROOT_MNT}/opt/daqiao/speech/wheels" "${ROOT_MNT}/opt/daqiao/models"
 if [[ -n "$SPEECH_BUNDLE_DIR" ]]; then
     if compgen -G "${SPEECH_BUNDLE_DIR}/wheels-aarch64/*.whl" > /dev/null; then
@@ -705,9 +705,9 @@ if [[ -n "$SPEECH_BUNDLE_DIR" ]]; then
     if [[ -d "${SPEECH_BUNDLE_DIR}/models" ]]; then
         cp -r "${SPEECH_BUNDLE_DIR}/models/." "${ROOT_MNT}/opt/daqiao/models/"
     fi
-    if [[ -x "${SPEECH_BUNDLE_DIR}/bin/librespot" ]]; then
-        cp "${SPEECH_BUNDLE_DIR}/bin/librespot" "${ROOT_MNT}/usr/local/bin/librespot"
-        chmod 755 "${ROOT_MNT}/usr/local/bin/librespot"
+    if [[ -x "${SPEECH_BUNDLE_DIR}/bin/soloist" ]]; then
+        cp "${SPEECH_BUNDLE_DIR}/bin/soloist" "${ROOT_MNT}/usr/local/bin/soloist"
+        chmod 755 "${ROOT_MNT}/usr/local/bin/soloist"
     fi
     echo "[INFO] Bundled $(find "${ROOT_MNT}/opt/daqiao/speech/wheels" -name '*.whl' | wc -l) speech wheels"
 fi
@@ -1026,7 +1026,7 @@ if [[ -d "${REPO_ROOT}/systemd" ]]; then
     ln -sf /etc/systemd/system/daqiao-daemon.service "${ROOT_MNT}/etc/systemd/system/multi-user.target.wants/daqiao-daemon.service"
     ln -sf /etc/systemd/system/daqiao-brain.service "${ROOT_MNT}/etc/systemd/system/multi-user.target.wants/daqiao-brain.service"
     ln -sf /etc/systemd/system/daqiao-gui.service "${ROOT_MNT}/etc/systemd/system/multi-user.target.wants/daqiao-gui.service"
-    ln -sf /etc/systemd/system/librespot.service "${ROOT_MNT}/etc/systemd/system/multi-user.target.wants/librespot.service"
+    ln -sf /etc/systemd/system/soloist.service "${ROOT_MNT}/etc/systemd/system/multi-user.target.wants/soloist.service"
     if [[ -n "$LLM_BUNDLE_DIR" ]]; then
         ln -sf /etc/systemd/system/daqiao-llm.service "${ROOT_MNT}/etc/systemd/system/multi-user.target.wants/daqiao-llm.service"
     fi
@@ -1116,7 +1116,7 @@ if [ -x "/usr/local/bin/daqiao-audio-setup" ]; then
     /usr/local/bin/daqiao-audio-setup --force || true
 fi
 touch /run/daqiao-audio-ready 2>/dev/null || true
-systemctl restart daqiao-daemon.service daqiao-brain.service librespot.service 2>/dev/null || true
+systemctl restart daqiao-daemon.service daqiao-brain.service soloist.service 2>/dev/null || true
 if [ -x "/usr/local/bin/daqiao-dump" ]; then
     /usr/local/bin/daqiao-dump 2>/dev/null || true
 fi

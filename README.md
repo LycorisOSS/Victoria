@@ -8,7 +8,7 @@ The reference device is a Raspberry Pi 4B in kiosk mode: a Rust audio daemon
 talks to ALSA, a Python brain handles speech, the LLM providers and smart home
 control, and a Flutter GUI painted by flutter-pi fills the DRM framebuffer. The
 appliance image carries an offline speech stack (faster-whisper, Piper voices,
-openWakeWord), the librespot Spotify Connect receiver and, when built with the
+openWakeWord), the Spotify Soloist Connect receiver and, when built with the
 LLM bundle, a local Qwen2.5 model, so a freshly flashed card listens, speaks
 and answers without network access.
 

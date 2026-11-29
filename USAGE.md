@@ -77,7 +77,7 @@ scripts/speech_bundle.sh ~/.cache/daqiao-build/speech vi
 
 It writes `wheels-aarch64/`, `models/faster-whisper-tiny/`,
 `models/faster-whisper-base/`, `models/piper/` (Vietnamese and English voices,
-Japanese when the language is `ja`) and `bin/librespot`. Pass the directory to
+Japanese when the language is `ja`) and `bin/soloist`. Pass the directory to
 the image builder with `--speech-bundle`; the build falls back to
 `$DAQIAO_CACHE_DIR/speech`.
 
@@ -90,7 +90,7 @@ The brain accepts any OpenAI-compatible chat endpoint, so a local model keeps
 general answers working without a cloud provider.
 
 For a 4 GB Raspberry Pi 4B, use Qwen2.5-1.5B-Instruct at Q4_K_M: it leaves
-memory for whisper, Piper, the GUI and librespot. `scripts/llm_bundle.sh`
+memory for whisper, Piper, the GUI and soloist. `scripts/llm_bundle.sh`
 builds an aarch64 llama.cpp server and downloads the model, whose checksum is
 read from the Hugging Face API:
 
@@ -240,15 +240,17 @@ Control music playback through voice:
 
 For headless Spotify Connect streaming outputting to your connected speaker:
 ```bash
-librespot --name "Daqiao Speaker" --backend alsa --device default \
-    --bitrate 320 --zeroconf-backend avahi
+soloist --device-name "Daqiao Speaker" --api-key "spak_your_key" \
+    --ws 127.0.0.1:9455 --initial-volume 75
 ```
 
-`systemd/librespot.service` runs exactly this on the appliance and advertises
-"Daqiao Speaker" over mDNS, so any phone on the same network can pick it as the
-Spotify Connect target. The image ships the librespot binary from the speech
-bundle; on another machine, install a librespot build whose ALSA backend is
-enabled, plus `avahi-daemon` for discovery.
+`systemd/soloist.service` runs this on the appliance (reading
+`SOLOIST_API_KEY` from `/etc/default/soloist`) and advertises "Daqiao Speaker"
+over Spotify Connect, so any phone on the same network can pick it as the
+playback target while the GUI and brain control it via its local WebSocket API.
+The image ships the `soloist` binary from the speech bundle
+(`https://soloist-builds.spotifycdn.com/soloist_release_arm64.tar.gz`); generate
+your Soloist API key at `https://developer.spotify.com/dashboard/soloist`.
 
 Playback control requires a user refresh token with the `user-read-playback-state`,
 `user-modify-playback-state`, `user-library-read`, `user-library-modify`, and
@@ -323,7 +325,7 @@ Daqiao supports generic USB audio devices, conference speakerphones (eMeet Luna,
 3. Set `capture_device = "auto"` and `playback_device = "auto"` in `daqiao.toml`. The daemon inspects `/proc/asound/cards` against priority hints (`device_hints = ["usb-audio", "usb", "respeaker", "seeed", "jabra", "emeet", "luna"]`) and binds the matching card as `plughw:<card>,0`. `plughw` lets ALSA resample and remix, so devices that only run at 48 kHz stereo (most USB speakerphones, including the eMeet Luna) work with the daemon's 16 kHz mono pipeline without extra configuration.
 
 `daqiao-audio-setup` runs at boot and writes `/etc/asound.conf` with a `dmix`
-playback path and a `dsnoop` capture path. Every daemon, brain and librespot
+playback path and a `dsnoop` capture path. Every daemon, brain and soloist
 process then shares the device as `default`, so speech and music can play at
 the same time without a busy device. Auto mode prefers a single card with both
 capture and playback (the USB speakerphone case); if none exists it pairs the
@@ -344,12 +346,12 @@ hand-written reference for the same routing.
 
 The image also watches for sound-card add/remove events. After boot, a udev
 rule starts `daqiao-audio-hotplug.service`, which reruns the setup and
-restarts `daqiao-daemon` and `librespot`; the brain and GUI reconnect on their
+restarts `daqiao-daemon` and `soloist`; the brain and GUI reconnect on their
 own. To force a re-detect manually:
 
 ```bash
 sudo daqiao-audio-setup --force
-sudo systemctl restart daqiao-daemon daqiao-brain librespot
+sudo systemctl restart daqiao-daemon daqiao-brain soloist
 ```
 
 At boot the script keeps the existing profile when no card is present; during
@@ -369,13 +371,13 @@ To run Daqiao automatically on Raspberry Pi boot:
 ```bash
 sudo cp systemd/*.service /etc/systemd/system/
 sudo systemctl daemon-reload
-sudo systemctl enable --now daqiao-audio daqiao-daemon daqiao-brain daqiao-gui librespot
+sudo systemctl enable --now daqiao-audio daqiao-daemon daqiao-brain daqiao-gui soloist
 ```
 
 The units start in dependency order: `daqiao-audio.service` writes the ALSA
 profile, `daqiao-daemon.service` opens the microphone and speaker,
 `daqiao-brain.service` connects to the daemon socket, and `daqiao-gui.service`
-paints the framebuffer. `librespot.service` joins once ALSA is ready.
+paints the framebuffer. `soloist.service` joins once ALSA is ready.
 `daqiao-llm.service` is enabled by the image builder when the LLM bundle is
 present and stays on 127.0.0.1:11434. If you deploy the bundle outside the
 image, enable that unit manually. `daqiao-audio-hotplug.service` is started by
