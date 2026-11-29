@@ -105,6 +105,8 @@
     <string name="minimal_dark_sub">Clean OLED gradient with clock and status pills</string>
 
     <string name="soloist_api_key">Soloist API key</string>
+    <string name="paste_via_portal">Paste key via phone portal</string>
+    <string name="paste_via_portal_sub">Host local web page &amp; scan QR from your phone</string>
     <string name="get_soloist_key">Get Soloist API key</string>
     <string name="download_soloist">Download Soloist</string>
     <string name="daqiao_status">Daqiao status</string>

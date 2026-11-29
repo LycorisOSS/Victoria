@@ -732,6 +732,8 @@ class DaemonClient:
                 reload_engine_providers(self.engine, self.config)
                 self._restart_ha_live()
                 self._sync_local_llm(previous_provider)
+                if "spotify_soloist_api_key" in msg.payload:
+                    self._sync_soloist_service()
                 self._send_message(
                     IPCMessage(
                         "config_response",
@@ -759,6 +761,36 @@ class DaemonClient:
             self._start_wake_enroll(str(msg.payload.get("phrase", "")))
         elif msg.msg_type == "wake_enroll_stop":
             self._stop_wake_enroll()
+
+    def _sync_soloist_service(self) -> None:
+        """Write Soloist API key env file and restart soloist.service on the appliance."""
+        if not self.config or not os.path.exists("/etc/systemd/system/soloist.service"):
+            return
+        key = (self.config.spotify.soloist_api_key or "").strip()
+        if not key:
+            return
+        content = f"SOLOIST_API_KEY={key}\n"
+        try:
+            with open("/etc/default/soloist", "w", encoding="utf-8") as f:
+                f.write(content)
+        except OSError:
+            subprocess.run(
+                ["sudo", "-n", "tee", "/etc/default/soloist"],
+                input=content,
+                text=True,
+                capture_output=True,
+                timeout=5,
+                check=False,
+            )
+        try:
+            subprocess.run(
+                ["sudo", "-n", "systemctl", "restart", "soloist.service"],
+                capture_output=True,
+                timeout=5,
+                check=False,
+            )
+        except Exception:
+            logger.warning("Failed to restart soloist.service", exc_info=True)
 
     def _sync_local_llm(self, previous_provider: str) -> None:
         """Start or stop the bundled LLM server when the provider changes."""
