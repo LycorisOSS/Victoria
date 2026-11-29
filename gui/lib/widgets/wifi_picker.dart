@@ -56,12 +56,25 @@ class _WifiPickerSheetState extends State<WifiPickerSheet> {
       _status = null;
       _isError = false;
     });
+    final status = await WifiService.checkStatus();
+    if (!mounted) return;
+    if (!status.hasNetworkManager) {
+      setState(() {
+        _scanning = false;
+        _networks = const [];
+        _status = status.summary;
+        _isError = !status.isOnline;
+      });
+      return;
+    }
     final networks = await WifiService.scan();
     if (!mounted) return;
     setState(() {
       _scanning = false;
       _networks = networks;
-      if (networks.isEmpty) _status = 'No networks found';
+      if (networks.isEmpty) {
+        _status = status.isOnline ? status.summary : 'No networks found';
+      }
     });
   }
 

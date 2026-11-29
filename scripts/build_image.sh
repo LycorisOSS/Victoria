@@ -1058,6 +1058,7 @@ echo "[INFO] Running Daqiao first-boot initialization..."
 rfkill unblock wifi 2>/dev/null || true
 rfkill unblock all 2>/dev/null || true
 if command -v nmcli 1>/dev/null 2>&1; then
+    systemctl enable --now NetworkManager.service 2>/dev/null || true
     nmcli radio wifi on 2>/dev/null || true
     nmcli connection reload 2>/dev/null || true
     for _ in {1..8}; do
