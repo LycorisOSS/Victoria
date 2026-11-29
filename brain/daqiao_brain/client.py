@@ -754,7 +754,8 @@ class DaemonClient:
         elif msg.msg_type == "documents_list":
             self._send_documents_list()
         elif msg.msg_type == "start_setup_portal":
-            self._start_setup_portal()
+            page = str(msg.payload.get("page", "") or "").strip("/")
+            self._start_setup_portal(page=page)
         elif msg.msg_type == "stop_setup_portal":
             self._stop_setup_portal()
         elif msg.msg_type == "wake_enroll_start":
@@ -898,9 +899,9 @@ class DaemonClient:
         self._handle_message(IPCMessage("config_update", payload))
         return True, "Configuration saved and applied."
 
-    def _start_setup_portal(self) -> None:
+    def _start_setup_portal(self, page: str = "") -> None:
         self._stop_setup_portal()
-        port = 8888
+        port = 13337 if page == "spotify" else 8888
 
         portal = SetupPortalServer(
             port=port,
@@ -909,6 +910,8 @@ class DaemonClient:
         )
         try:
             url = portal.start()
+            if page:
+                url = f"{url.rstrip('/')}/{page}"
         except OSError as exc:
             logger.warning(
                 "Could not start phone setup portal on port %d: %s", port, exc

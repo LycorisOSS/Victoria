@@ -9,19 +9,27 @@ extension _SetupWizardOAuth on _SetupWizardWidgetState {
 
   Widget _buildSetupPortalOverlay(ThemeData theme, ColorScheme scheme) {
     final portalUrl = _setupPortalUrl ?? '';
+    final isSpotify =
+        portalUrl.contains(':13337') || portalUrl.endsWith('/spotify');
     return _buildOAuthSurface(scheme, [
-      Icon(Icons.devices_rounded, size: 40, color: scheme.primary),
+      Icon(
+        isSpotify ? Icons.music_note_rounded : Icons.devices_rounded,
+        size: 40,
+        color: isSpotify ? DaqiaoTheme.googleGreen : scheme.primary,
+      ),
       const SizedBox(height: 8),
       Text(
-        'Phone Setup Portal',
+        isSpotify ? 'Configure Spotify' : 'Phone Setup Portal',
         style: theme.textTheme.titleMedium?.copyWith(
           fontWeight: FontWeight.w600,
         ),
       ),
       const SizedBox(height: 6),
       Text(
-        'Scan with your phone on the same Wi-Fi to configure your name, '
-        'language, AI keys, Home Assistant, and Spotify.',
+        isSpotify
+            ? 'Scan this QR and proceed to configure Spotify'
+            : 'Scan with your phone on the same Wi-Fi to configure your name, '
+                'language, AI keys, Home Assistant, and Spotify.',
         textAlign: TextAlign.center,
         style: theme.textTheme.bodySmall?.copyWith(
           color: scheme.onSurfaceVariant,
@@ -31,8 +39,10 @@ extension _SetupWizardOAuth on _SetupWizardWidgetState {
       const SizedBox(height: 12),
       LinkSharePanel(
         url: portalUrl,
-        title: 'Daqiao Setup',
-        hint: 'Open in your phone browser',
+        title: isSpotify ? 'Spotify' : 'Daqiao Setup',
+        hint: isSpotify
+            ? 'Scan this QR and proceed to configure Spotify'
+            : 'Open in your phone browser',
         size: 132,
       ),
       const SizedBox(height: 12),
