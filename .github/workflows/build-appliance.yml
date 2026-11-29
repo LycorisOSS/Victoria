@@ -54,8 +54,8 @@ on:
       llama_cpp_ref:
         description: 'llama.cpp release tag (default: latest)'
         required: false
-      spotify_client_id:
-        description: 'Spotify Client ID (optional; falls back to SPOTIFY_CLIENT_ID secret)'
+      spotify_soloist_api_key:
+        description: 'Spotify Soloist API key (optional; falls back to SPOTIFY_SOLOIST_API_KEY secret)'
         required: false
       spotify_device_name:
         description: 'Spotify Connect device name (optional)'
@@ -262,13 +262,11 @@ jobs:
             BUILD_ARGS+=(--ssh-key /tmp/workflow_ssh_key.pub)
           fi
 
-          SPOTIFY_CLIENT_ID="${{ inputs.spotify_client_id || secrets.SPOTIFY_CLIENT_ID }}"
-          SPOTIFY_CLIENT_SECRET="${{ secrets.SPOTIFY_CLIENT_SECRET }}"
-          SPOTIFY_REFRESH_TOKEN="${{ secrets.SPOTIFY_REFRESH_TOKEN }}"
+          SPOTIFY_SOLOIST_API_KEY="${{ inputs.spotify_soloist_api_key || secrets.SPOTIFY_SOLOIST_API_KEY }}"
           SPOTIFY_DEVICE_NAME="${{ inputs.spotify_device_name }}"
-          export SPOTIFY_CLIENT_ID SPOTIFY_CLIENT_SECRET SPOTIFY_REFRESH_TOKEN SPOTIFY_DEVICE_NAME
+          export SPOTIFY_SOLOIST_API_KEY SPOTIFY_DEVICE_NAME
 
-          sudo --preserve-env=DAQIAO_CACHE_DIR,DAQIAO_FLUTTER_VERSION,DAQIAO_FLUTTER_ENGINE,SPOTIFY_CLIENT_ID,SPOTIFY_CLIENT_SECRET,SPOTIFY_REFRESH_TOKEN,SPOTIFY_DEVICE_NAME ./scripts/build_image.sh "${BUILD_ARGS[@]}"
+          sudo --preserve-env=DAQIAO_CACHE_DIR,DAQIAO_FLUTTER_VERSION,DAQIAO_FLUTTER_ENGINE,SPOTIFY_SOLOIST_API_KEY,SPOTIFY_DEVICE_NAME ./scripts/build_image.sh "${BUILD_ARGS[@]}"
 
           if compgen -G "${DAQIAO_CACHE_DIR}/debs/*.deb" > /dev/null; then
             echo "[INFO] Packaging ARM64 deb bundle into dist/daqiao-debs-arm64.tar.xz..."
