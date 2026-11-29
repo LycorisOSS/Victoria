@@ -180,33 +180,23 @@ class SoloistClient {
         case 'track_changed':
           final item = data['item'];
           if (item is Map<String, dynamic>) {
-            _applyItem(item);
+            final parsed = _parseItem(item);
+            _updateState(_state.copyWith(
+              trackUri: parsed.$1,
+              trackName: parsed.$2,
+              durationMs: parsed.$3,
+            ));
           }
           break;
         case 'playback_state':
           final item = data['item'];
-          String? trackUri = _state.trackUri;
-          String? trackName = _state.trackName;
-          int? durationMs = _state.durationMs;
-          if (item is Map<String, dynamic>) {
-            trackUri = item['uri'] as String? ?? trackUri;
-            final dec = item['decorations'];
-            if (dec is Map<String, dynamic>) {
-              final id = dec['identity'];
-              if (id is Map<String, dynamic>) {
-                trackName = id['name'] as String? ?? trackName;
-              }
-              final pb = dec['playback'];
-              if (pb is Map<String, dynamic> && pb['duration_ms'] is num) {
-                durationMs = (pb['duration_ms'] as num).round();
-              }
-            }
-          }
+          final parsed = item is Map<String, dynamic>
+              ? _parseItem(item)
+              : (null, null, null);
           final pos = data['position'];
-          int? positionMs = _state.positionMs;
-          if (pos is Map<String, dynamic> && pos['position_ms'] is num) {
-            positionMs = (pos['position_ms'] as num).round();
-          }
+          final positionMs = pos is Map<String, dynamic> && pos['position_ms'] is num
+              ? (pos['position_ms'] as num).round()
+              : _state.positionMs;
           final vol = data['volume'];
           _updateState(_state.copyWith(
             isConnected: true,
@@ -215,35 +205,28 @@ class SoloistClient {
             isActive: data['is_active'] as bool?,
             volume: vol is num ? vol.round() : null,
             positionMs: positionMs,
-            durationMs: durationMs,
-            trackUri: trackUri,
-            trackName: trackName,
+            durationMs: parsed.$3 ?? _state.durationMs,
+            trackUri: parsed.$1 ?? _state.trackUri,
+            trackName: parsed.$2 ?? _state.trackName,
           ));
           break;
       }
     } catch (_) {}
   }
 
-  void _applyItem(Map<String, dynamic> item) {
+  (String?, String?, int?) _parseItem(Map<String, dynamic> item) {
     final trackUri = item['uri'] as String?;
-    String? trackName;
-    int? durationMs;
     final dec = item['decorations'];
-    if (dec is Map<String, dynamic>) {
-      final id = dec['identity'];
-      if (id is Map<String, dynamic>) {
-        trackName = id['name'] as String?;
-      }
-      final pb = dec['playback'];
-      if (pb is Map<String, dynamic> && pb['duration_ms'] is num) {
-        durationMs = (pb['duration_ms'] as num).round();
-      }
+    if (dec is! Map<String, dynamic>) {
+      return (trackUri, null, null);
     }
-    _updateState(_state.copyWith(
-      trackUri: trackUri,
-      trackName: trackName,
-      durationMs: durationMs,
-    ));
+    final id = dec['identity'];
+    final trackName = id is Map<String, dynamic> ? id['name'] as String? : null;
+    final pb = dec['playback'];
+    final durationMs = pb is Map<String, dynamic> && pb['duration_ms'] is num
+        ? (pb['duration_ms'] as num).round()
+        : null;
+    return (trackUri, trackName, durationMs);
   }
 
   bool _send(Map<String, dynamic> payload) {

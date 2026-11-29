@@ -387,16 +387,10 @@ class SetupPortalServer:
         port: int,
         get_snapshot: Callable[[], Dict[str, Any]],
         on_save: Callable[[Dict[str, Any]], Tuple[bool, str]],
-        on_spotify_start: Callable[[Optional[str], Optional[str]], Dict[str, Any]],
-        on_spotify_finish: Callable[[str], Tuple[bool, str]],
-        callback_path: str = "/callback",
     ):
         self.port = port
         self._get_snapshot = get_snapshot
         self._on_save = on_save
-        self._on_spotify_start = on_spotify_start
-        self._on_spotify_finish = on_spotify_finish
-        self._callback_path = callback_path or "/callback"
         self._server: Optional[ThreadingHTTPServer] = None
         self._timer: Optional[threading.Timer] = None
 
@@ -435,17 +429,6 @@ class SetupPortalServer:
             def do_GET(self) -> None:
                 if self.path == "/" or self.path.startswith("/?"):
                     self._send_html(200, render_portal_html(portal._get_snapshot()))
-                    return
-                if self.path.startswith(portal._callback_path):
-                    ok, msg = portal._on_spotify_finish(
-                        f"http://127.0.0.1:{portal.port}{self.path}"
-                    )
-                    self._send_html(
-                        200 if ok else 400,
-                        f"<html><body style='font-family:system-ui,sans-serif;background:#141218;color:#E6E0E9;padding:24px'>"
-                        f"<h2>{html.escape(msg)}</h2>"
-                        f"<p><a style='color:#A8C7FA' href='/'>Back to Daqiao Setup</a></p></body></html>",
-                    )
                     return
                 self.send_error(404)
 

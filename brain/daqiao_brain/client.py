@@ -890,21 +890,11 @@ class DaemonClient:
         self._stop_spotify_callback_server()
         self._stop_setup_portal()
         port = 8888
-        cb_path = "/callback"
 
         portal = SetupPortalServer(
             port=port,
             get_snapshot=self._portal_snapshot,
             on_save=self._portal_save,
-            on_spotify_start=lambda *_args: {
-                "ok": False,
-                "message": "Spotify OAuth is replaced by Soloist API key.",
-            },
-            on_spotify_finish=lambda *_args: (
-                False,
-                "Spotify OAuth is replaced by Soloist API key.",
-            ),
-            callback_path=cb_path,
         )
         try:
             url = portal.start()

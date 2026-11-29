@@ -33,17 +33,11 @@ class TestSetupPortal(unittest.TestCase):
             port = s.getsockname()[1]
 
         saved_payloads = []
-        finished_urls = []
 
         portal = SetupPortalServer(
             port=port,
             get_snapshot=lambda: {"user_name": "Alexa", "language": "en-US"},
             on_save=lambda data: (saved_payloads.append(data) is None, "Saved!"),
-            on_spotify_start=lambda cid, sec: {
-                "ok": True,
-                "authorize_url": f"https://accounts.spotify.com/authorize?client_id={cid}",
-            },
-            on_spotify_finish=lambda cb: (finished_urls.append(cb) is None, "Linked!"),
         )
 
         try:
