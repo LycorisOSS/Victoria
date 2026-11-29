@@ -1053,7 +1053,7 @@ class _SpotifyCarThingActivityState extends State<SpotifyCarThingActivity> {
           const Spacer(),
           IconButton(
             icon: Icon(
-              Icons.equalizer_rounded,
+              Icons.music_note_rounded,
               color: _hasActiveTrack
                   ? const Color(0xFF1DB954)
                   : const Color(0xFF6B7280),
@@ -2467,7 +2467,7 @@ class _SpotifyCarThingActivityState extends State<SpotifyCarThingActivity> {
               AnimatedSize(
                 duration: const Duration(milliseconds: 340),
                 curve: Curves.easeOutBack,
-                alignment: Alignment.topCenter,
+                alignment: Alignment.center,
                 child: _playerCardExpanded
                     ? Column(
                         mainAxisSize: MainAxisSize.min,
