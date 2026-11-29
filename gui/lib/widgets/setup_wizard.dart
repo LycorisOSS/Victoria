@@ -3315,6 +3315,69 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
               borderRadius: midRadius,
               clipBehavior: Clip.antiAlias,
               child: InkWell(
+                onTap: () {
+                  if (!widget.daemonService.isConnected) {
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      const SnackBar(
+                        content: Text('Connect to the daemon to open Phone Setup.'),
+                      ),
+                    );
+                    return;
+                  }
+                  widget.daemonService.startSetupPortal();
+                },
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 18,
+                    vertical: 14,
+                  ),
+                  child: Row(
+                    children: [
+                      Icon(
+                        Icons.qr_code_2_rounded,
+                        size: 20,
+                        color: DaqiaoTheme.googleGreen,
+                      ),
+                      const SizedBox(width: 14),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              _s('paste_via_portal', 'Paste key via phone portal'),
+                              style: theme.textTheme.titleSmall?.copyWith(
+                                color: Colors.white,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                            Text(
+                              _s(
+                                'paste_via_portal_sub',
+                                'Host local web page & scan QR from your phone',
+                              ),
+                              style: theme.textTheme.bodySmall?.copyWith(
+                                color: scheme.onSurfaceVariant,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      Icon(
+                        Icons.chevron_right_rounded,
+                        size: 18,
+                        color: scheme.onSurfaceVariant,
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+            const SizedBox(height: 2),
+            Material(
+              color: const Color(0xFF1C1D21),
+              borderRadius: midRadius,
+              clipBehavior: Clip.antiAlias,
+              child: InkWell(
                 onTap: () => _openSoloistLink(
                   'https://developer.spotify.com/dashboard/soloist',
                 ),

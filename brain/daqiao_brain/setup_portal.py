@@ -295,16 +295,20 @@ def render_portal_html(snapshot: Dict[str, Any]) -> str:
         <h2 class="card-title">Spotify Soloist</h2>
         {badge(has_soloist_key)}
       </div>
+      <p class="hint" style="margin-bottom:10px;">
+        1. Open the Spotify Soloist Dashboard on your phone, generate a
+        <code>spak_...</code> key, then paste it below:
+      </p>
+      <a class="btn btn-spotify" href="https://developer.spotify.com/dashboard/soloist" target="_blank" style="margin-bottom:12px;">
+        Open Spotify Soloist Dashboard
+      </a>
       <div class="field">
         <label>Soloist API Key {badge(has_soloist_key)}</label>
         <input id="spotify_soloist_api_key" type="password" placeholder="spak_... (Leave blank to keep existing)">
       </div>
-      <p class="hint">
-        Generate key at
-        <a href="https://developer.spotify.com/dashboard/soloist" target="_blank">developer.spotify.com/dashboard/soloist</a>
-        and download Soloist from
-        <a href="https://soloist-builds.spotifycdn.com/soloist_release_arm64.tar.gz" target="_blank">soloist_release_arm64.tar.gz</a>.
-      </p>
+      <button type="button" class="btn btn-tonal" onclick="saveSoloistKey()">
+        Save Soloist Key
+      </button>
     </div>
 
     <button type="submit" class="btn btn-primary">Save &amp; Apply</button>
@@ -357,6 +361,25 @@ function collectPayload() {{
     if (v) out[id] = v;
   }});
   return out;
+}}
+
+async function saveSoloistKey() {{
+  const key = document.getElementById('spotify_soloist_api_key').value.trim();
+  if (!key) {{
+    showToast('Paste your spak_... Soloist API key first.');
+    return;
+  }}
+  try {{
+    const res = await fetch('/api/save', {{
+      method: 'POST',
+      headers: {{'Content-Type': 'application/json'}},
+      body: JSON.stringify({{spotify_soloist_api_key: key}})
+    }});
+    const data = await res.json();
+    showToast(data.message || (data.ok ? 'Soloist key saved!' : 'Save failed'));
+  }} catch (e) {{
+    showToast('Connection error: ' + e);
+  }}
 }}
 
 async function saveAll(ev) {{

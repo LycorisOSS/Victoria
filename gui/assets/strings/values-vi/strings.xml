@@ -105,6 +105,8 @@
     <string name="minimal_dark_sub">Nền tối OLED gọn gàng với đồng hồ</string>
 
     <string name="soloist_api_key">Mã API Soloist</string>
+    <string name="paste_via_portal">Dán mã qua trang web điện thoại</string>
+    <string name="paste_via_portal_sub">Mở trang web nội bộ và quét QR trên điện thoại</string>
     <string name="get_soloist_key">Lấy mã API Soloist</string>
     <string name="download_soloist">Tải Soloist</string>
     <string name="daqiao_status">Daqiao</string>
