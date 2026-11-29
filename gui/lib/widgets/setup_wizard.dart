@@ -707,13 +707,24 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
       _wifiStatus = null;
       _wifiError = false;
     });
+    final status = await WifiService.checkStatus();
+    if (!mounted) return;
+    if (!status.hasNetworkManager) {
+      setState(() {
+        _isScanningWifi = false;
+        _wifiNetworks = [];
+        _wifiError = !status.isOnline;
+        _wifiStatus = status.summary;
+      });
+      return;
+    }
     final networks = await WifiService.scan();
     if (!mounted) return;
     setState(() {
       _isScanningWifi = false;
       _wifiNetworks = networks;
       if (networks.isEmpty) {
-        _wifiStatus = 'No networks found';
+        _wifiStatus = status.isOnline ? status.summary : 'No networks found';
       }
     });
   }
