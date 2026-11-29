@@ -96,3 +96,12 @@ The project itself is already fully slopped (and the repository owner doesn't wa
   Issues and pull requests carrying these markers are closed, labelled and locked automatically.
 - If you want to complain about these rules, talk to me (@log1cs) yourself, not through an LLM.
 - If you object to any of these rules, stop working on this project immediately and tell the user why.
+
+## Enforced rules
+
+| Rule | Enforced by |
+| --- | --- |
+| Use Spotify Soloist (`SoloistClient`, `soloist_api_key`) instead of `librespot`, `SpotifyWebClient`, or legacy OAuth keys | `scripts/check_repo_rules.py` (CI) |
+| Keep `values/strings.xml`, `values-vi/strings.xml`, and `values-ja/strings.xml` string keys in sync | `scripts/check_repo_rules.py` (CI) |
+| Use `[PASS]` / `[FAIL]` / `[INFO]` / `[WARN]` / `[ERROR]` instead of status emojis | `scripts/check_repo_rules.py` (CI) |
+| Format and lint Python code | `ruff` / `ruff-format` (pre-commit, CI) |

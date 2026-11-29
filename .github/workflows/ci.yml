@@ -59,6 +59,9 @@ jobs:
       - name: Run ruff check
         run: ruff check brain/ scripts/
 
+      - name: Run repository guardrails
+        run: python3 scripts/check_repo_rules.py
+
       - name: Run pytest
         run: PYTHONPATH=brain pytest brain/tests/
 
