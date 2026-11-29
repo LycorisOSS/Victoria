@@ -82,7 +82,7 @@ extension _SetupWizardOAuth on _SetupWizardWidgetState {
                 children: [
                   const SizedBox(height: 20),
                   CustomPaint(
-                    size: const Size(44, 44),
+                    size: const Size(56, 56),
                     painter: _SpotifyPairMarkPainter(),
                   ),
                   Expanded(
@@ -155,7 +155,8 @@ extension _SetupWizardOAuth on _SetupWizardWidgetState {
                                         portalUrl,
                                         style: theme.textTheme.bodySmall
                                             ?.copyWith(
-                                          color: Colors.white38,
+                                          color: Colors.white
+                                              .withValues(alpha: 0.88),
                                           fontFamily: 'monospace',
                                         ),
                                       ),
@@ -389,32 +390,46 @@ class _LanguageRow extends StatelessWidget {
 class _SpotifyPairMarkPainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
-    final r = size.width / 2;
-    final center = Offset(size.width / 2, size.height / 2);
-    canvas.drawCircle(center, r, Paint()..color = const Color(0xFF1DB954));
+    canvas.save();
+    canvas.scale(size.width / 512.0, size.height / 512.0);
 
-    final wavePaint = Paint()
-      ..color = Colors.black
-      ..style = PaintingStyle.stroke
-      ..strokeCap = StrokeCap.round
-      ..strokeWidth = size.width * 0.085;
+    canvas.drawCircle(
+      const Offset(256, 256),
+      192,
+      Paint()..color = const Color(0xFF1ED760),
+    );
 
-    final arcs = [
-      (y: -0.18, w: 0.56, bend: -0.12),
-      (y: 0.04, w: 0.46, bend: -0.09),
-      (y: 0.25, w: 0.35, bend: -0.06),
-    ];
-    for (final a in arcs) {
-      final path = Path()
-        ..moveTo(center.dx - r * a.w, center.dy + r * a.y)
-        ..quadraticBezierTo(
-          center.dx,
-          center.dy + r * (a.y + a.bend),
-          center.dx + r * a.w,
-          center.dy + r * (a.y + 0.08),
-        );
-      canvas.drawPath(path, wavePaint);
+    void drawWave(Path path, double strokeWidth) {
+      canvas.drawPath(
+        path,
+        Paint()
+          ..color = Colors.black
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = strokeWidth
+          ..strokeCap = StrokeCap.round,
+      );
     }
+
+    drawWave(
+      Path()
+        ..moveTo(141, 195)
+        ..relativeCubicTo(75, -20, 164, -15, 238, 24),
+      36,
+    );
+    drawWave(
+      Path()
+        ..moveTo(152, 257)
+        ..relativeCubicTo(61, -17, 144, -13, 203, 24),
+      31,
+    );
+    drawWave(
+      Path()
+        ..moveTo(156, 315)
+        ..relativeCubicTo(54, -12, 116, -17, 178, 20),
+      24,
+    );
+
+    canvas.restore();
   }
 
   @override
