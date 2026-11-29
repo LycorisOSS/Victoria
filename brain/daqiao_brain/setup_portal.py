@@ -28,6 +28,213 @@ def get_lan_ip() -> str:
     return ""
 
 
+def render_spotify_portal_html(snapshot: Dict[str, Any]) -> str:
+    """Render a Material Design 3 Spotify-styled page for pasting a Soloist key."""
+    has_key = bool(snapshot.get("has_spotify_soloist_api_key"))
+    badge = (
+        "<span class='badge ok'>Configured</span>"
+        if has_key
+        else "<span class='badge'>Not set</span>"
+    )
+    return f"""<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Configure Spotify — Daqiao</title>
+<style>
+  :root {{
+    --bg: #121212;
+    --surface: #181818;
+    --surface-high: #242424;
+    --outline: #383838;
+    --text: #FFFFFF;
+    --muted: #B3B3B3;
+    --spotify: #1DB954;
+    --spotify-hover: #1ED760;
+  }}
+  * {{ box-sizing: border-box; }}
+  body {{
+    margin: 0;
+    min-height: 100vh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    background: radial-gradient(circle at top, #1b3a26 0%, var(--bg) 52%);
+    color: var(--text);
+    padding: 20px 16px;
+  }}
+  .wrap {{ width: 100%; max-width: 440px; }}
+  .card {{
+    background: var(--surface);
+    border: 1px solid var(--outline);
+    border-radius: 28px;
+    padding: 24px 22px;
+    box-shadow: 0 18px 40px rgba(0, 0, 0, 0.45);
+  }}
+  .head {{
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin-bottom: 18px;
+  }}
+  .brand {{
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }}
+  .logo {{
+    width: 42px;
+    height: 42px;
+    border-radius: 50%;
+    background: var(--spotify);
+    color: #000;
+    display: grid;
+    place-items: center;
+    font-weight: 800;
+    font-size: 20px;
+  }}
+  h1 {{ margin: 0; font-size: 21px; font-weight: 700; letter-spacing: -0.2px; }}
+  .sub {{ margin: 2px 0 0; color: var(--muted); font-size: 13px; }}
+  .badge {{
+    font-size: 11px;
+    font-weight: 600;
+    padding: 4px 10px;
+    border-radius: 999px;
+    background: var(--surface-high);
+    color: var(--muted);
+    white-space: nowrap;
+  }}
+  .badge.ok {{ background: rgba(29, 185, 84, 0.18); color: #6ee7a0; }}
+  .step {{
+    background: var(--surface-high);
+    border-radius: 20px;
+    padding: 16px;
+    margin-bottom: 12px;
+  }}
+  .step-label {{
+    font-size: 12px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.6px;
+    color: var(--spotify);
+    margin-bottom: 6px;
+  }}
+  .step p {{ margin: 0 0 12px; font-size: 14px; color: var(--muted); line-height: 1.45; }}
+  input {{
+    width: 100%;
+    padding: 14px 16px;
+    border-radius: 14px;
+    border: 1px solid var(--outline);
+    background: var(--bg);
+    color: var(--text);
+    font-size: 15px;
+    outline: none;
+    margin-bottom: 12px;
+  }}
+  input:focus {{ border-color: var(--spotify); }}
+  .btn {{
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 100%;
+    padding: 14px 18px;
+    border: 0;
+    border-radius: 999px;
+    font-size: 15px;
+    font-weight: 700;
+    cursor: pointer;
+    text-decoration: none;
+    transition: background 0.15s ease, transform 0.1s ease;
+  }}
+  .btn:active {{ transform: scale(0.98); }}
+  .btn-primary {{ background: var(--spotify); color: #000; }}
+  .btn-primary:hover {{ background: var(--spotify-hover); }}
+  .btn-tonal {{ background: #2a2a2a; color: var(--text); border: 1px solid var(--outline); }}
+  .toast {{
+    position: fixed;
+    left: 50%;
+    bottom: 20px;
+    transform: translateX(-50%);
+    background: #282828;
+    color: var(--text);
+    border: 1px solid var(--outline);
+    padding: 12px 18px;
+    border-radius: 14px;
+    font-size: 14px;
+    display: none;
+    max-width: 90%;
+    text-align: center;
+  }}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="card">
+    <div class="head">
+      <div class="brand">
+        <div class="logo">S</div>
+        <div>
+          <h1>Configure Spotify</h1>
+          <p class="sub">Daqiao Spotify Soloist</p>
+        </div>
+      </div>
+      {badge}
+    </div>
+
+    <div class="step">
+      <div class="step-label">Step 1</div>
+      <p>Open the Spotify Developer Dashboard on your phone and copy your Soloist API key (<code>spak_...</code>).</p>
+      <a class="btn btn-tonal" href="https://developer.spotify.com/dashboard/soloist" target="_blank" rel="noopener">
+        Open Spotify Developer
+      </a>
+    </div>
+
+    <div class="step" style="margin-bottom:0;">
+      <div class="step-label">Step 2</div>
+      <p>Paste your Soloist API key below and send it back to Daqiao.</p>
+      <input id="soloist_key" type="password" placeholder="spak_..." autocomplete="off">
+      <button type="button" class="btn btn-primary" onclick="configureSpotify()">
+        Configure Spotify
+      </button>
+    </div>
+  </div>
+</div>
+<div id="toast" class="toast"></div>
+<script>
+function showToast(msg) {{
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.style.display = 'block';
+  clearTimeout(t._timer);
+  t._timer = setTimeout(() => {{ t.style.display = 'none'; }}, 4000);
+}}
+
+async function configureSpotify() {{
+  const key = document.getElementById('soloist_key').value.trim();
+  if (!key) {{
+    showToast('Paste your spak_... Soloist API key first.');
+    return;
+  }}
+  try {{
+    const res = await fetch('/api/save', {{
+      method: 'POST',
+      headers: {{'Content-Type': 'application/json'}},
+      body: JSON.stringify({{spotify_soloist_api_key: key}})
+    }});
+    const data = await res.json();
+    showToast(data.ok ? 'Spotify configured on Daqiao!' : (data.message || 'Save failed'));
+  }} catch (e) {{
+    showToast('Connection error: ' + e);
+  }}
+}}
+</script>
+</body>
+</html>"""
+
+
 def render_portal_html(snapshot: Dict[str, Any]) -> str:
     """Render the Material Design 3 dark mobile setup portal."""
     user_name = html.escape(str(snapshot.get("user_name", "")), quote=True)
@@ -376,7 +583,7 @@ async function saveSoloistKey() {{
       body: JSON.stringify({{spotify_soloist_api_key: key}})
     }});
     const data = await res.json();
-    showToast(data.message || (data.ok ? 'Soloist key saved!' : 'Save failed'));
+    showToast(data.message || (data.ok ? 'Spotify configured!' : 'Save failed'));
   }} catch (e) {{
     showToast('Connection error: ' + e);
   }}
@@ -452,6 +659,11 @@ class SetupPortalServer:
             def do_GET(self) -> None:
                 if self.path == "/" or self.path.startswith("/?"):
                     self._send_html(200, render_portal_html(portal._get_snapshot()))
+                    return
+                if self.path == "/spotify" or self.path.startswith("/spotify?"):
+                    self._send_html(
+                        200, render_spotify_portal_html(portal._get_snapshot())
+                    )
                     return
                 self.send_error(404)
 

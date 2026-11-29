@@ -104,10 +104,7 @@
     <string name="minimal_dark">ミニマルダーク</string>
     <string name="minimal_dark_sub">時計付きのシンプルな黒背景</string>
 
-    <string name="soloist_api_key">Soloist API キー</string>
-    <string name="paste_via_portal">スマホの Web ページから貼り付け</string>
-    <string name="paste_via_portal_sub">ローカル Web ページを開いてスマホで QR をスキャン</string>
-    <string name="get_soloist_key">Soloist API キーを取得</string>
+    <string name="configure_spotify">Spotify を設定</string>
     <string name="daqiao_status">Daqiao</string>
     <string name="running_processes">実行中のサービス</string>
     <string name="spotify_integration">Spotify</string>

@@ -163,7 +163,6 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
       TextEditingController(text: 'llama-3.3-70b-versatile');
   final _haUrlController = TextEditingController(text: 'http://localhost:8123');
   final _haTokenController = TextEditingController();
-  final _spotifySoloistApiKeyController = TextEditingController();
   final _wakePhraseController = TextEditingController();
 
   bool _wakeEnrolling = false;
@@ -355,7 +354,6 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
     _groqModelController.dispose();
     _haUrlController.dispose();
     _haTokenController.dispose();
-    _spotifySoloistApiKeyController.dispose();
     _wifiPasswordController.dispose();
     _settingsSearchController.dispose();
 
@@ -654,9 +652,6 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
           : null,
       haToken: _haTokenController.text.trim().isNotEmpty
           ? _haTokenController.text.trim()
-          : null,
-      spotifySoloistApiKey: _spotifySoloistApiKeyController.text.trim().isNotEmpty
-          ? _spotifySoloistApiKeyController.text.trim()
           : null,
     );
     widget.daemonService.setLanguage(_selectedLanguage);
@@ -3299,32 +3294,21 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
           ),
           if (_enableSpotify) ...[
             const SizedBox(height: 2),
-            _buildInputField(
-              controller: _spotifySoloistApiKeyController,
-              label: _s('soloist_api_key', 'Soloist API key'),
-              hint: _savedSettings.hasSpotifySoloistApiKey
-                  ? _s('configured_keep', 'Configured; leave blank to keep')
-                  : 'spak_...',
-              obscureText: true,
-              borderRadius: midRadius,
-              helpKey: 'soloist',
-            ),
-            const SizedBox(height: 2),
             Material(
               color: const Color(0xFF1C1D21),
-              borderRadius: midRadius,
+              borderRadius: bottomRadius,
               clipBehavior: Clip.antiAlias,
               child: InkWell(
                 onTap: () {
                   if (!widget.daemonService.isConnected) {
                     ScaffoldMessenger.of(context).showSnackBar(
                       const SnackBar(
-                        content: Text('Connect to the daemon to open Phone Setup.'),
+                        content: Text('Connect to the daemon to configure Spotify.'),
                       ),
                     );
                     return;
                   }
-                  widget.daemonService.startSetupPortal();
+                  widget.daemonService.startSetupPortal(page: 'spotify');
                 },
                 child: Padding(
                   padding: const EdgeInsets.symmetric(
@@ -3340,82 +3324,16 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
                       ),
                       const SizedBox(width: 14),
                       Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              _s('paste_via_portal', 'Paste key via phone portal'),
-                              style: theme.textTheme.titleSmall?.copyWith(
-                                color: Colors.white,
-                                fontWeight: FontWeight.w600,
-                              ),
-                            ),
-                            Text(
-                              _s(
-                                'paste_via_portal_sub',
-                                'Host local web page & scan QR from your phone',
-                              ),
-                              style: theme.textTheme.bodySmall?.copyWith(
-                                color: scheme.onSurfaceVariant,
-                              ),
-                            ),
-                          ],
+                        child: Text(
+                          _s('configure_spotify', 'Configure Spotify'),
+                          style: theme.textTheme.titleSmall?.copyWith(
+                            color: Colors.white,
+                            fontWeight: FontWeight.w600,
+                          ),
                         ),
                       ),
                       Icon(
                         Icons.chevron_right_rounded,
-                        size: 18,
-                        color: scheme.onSurfaceVariant,
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            ),
-            const SizedBox(height: 2),
-            Material(
-              color: const Color(0xFF1C1D21),
-              borderRadius: bottomRadius,
-              clipBehavior: Clip.antiAlias,
-              child: InkWell(
-                onTap: () => _openSoloistLink(
-                  'https://developer.spotify.com/dashboard/soloist',
-                ),
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 18,
-                    vertical: 14,
-                  ),
-                  child: Row(
-                    children: [
-                      Icon(
-                        Icons.key_rounded,
-                        size: 20,
-                        color: DaqiaoTheme.googleGreen,
-                      ),
-                      const SizedBox(width: 14),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              _s('get_soloist_key', 'Get Soloist API key'),
-                              style: theme.textTheme.titleSmall?.copyWith(
-                                color: Colors.white,
-                                fontWeight: FontWeight.w600,
-                              ),
-                            ),
-                            Text(
-                              'developer.spotify.com/dashboard/soloist',
-                              style: theme.textTheme.bodySmall?.copyWith(
-                                color: scheme.onSurfaceVariant,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                      Icon(
-                        Icons.open_in_new_rounded,
                         size: 18,
                         color: scheme.onSurfaceVariant,
                       ),

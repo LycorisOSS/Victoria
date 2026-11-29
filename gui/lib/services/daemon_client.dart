@@ -247,16 +247,21 @@ class DaemonService {
     }
   }
 
-  void startSetupPortal() {
+  void startSetupPortal({String? page}) {
+    final suffix = (page != null && page.isNotEmpty) ? page : '';
+    final simPort = suffix == 'spotify' ? 13337 : 8888;
     if (simulate) {
       _setupPortalController.add({
         'active': true,
-        'url': 'http://127.0.0.1:8888/',
+        'url': 'http://127.0.0.1:$simPort/$suffix',
       });
       return;
     }
     if (_socket != null && _isConnected) {
-      _socket!.writeln(jsonEncode({'type': 'start_setup_portal'}));
+      _socket!.writeln(jsonEncode({
+        'type': 'start_setup_portal',
+        if (suffix.isNotEmpty) 'page': suffix,
+      }));
     }
   }
 
