@@ -11,25 +11,26 @@ extension _SetupWizardOAuth on _SetupWizardWidgetState {
     final portalUrl = _setupPortalUrl ?? '';
     final isSpotify =
         portalUrl.contains(':13337') || portalUrl.endsWith('/spotify');
+    if (isSpotify) {
+      return _buildSpotifyPairOverlay(theme, portalUrl);
+    }
     return _buildOAuthSurface(scheme, [
       Icon(
-        isSpotify ? Icons.music_note_rounded : Icons.devices_rounded,
+        Icons.devices_rounded,
         size: 40,
-        color: isSpotify ? DaqiaoTheme.googleGreen : scheme.primary,
+        color: scheme.primary,
       ),
       const SizedBox(height: 8),
       Text(
-        isSpotify ? 'Configure Spotify' : 'Phone Setup Portal',
+        'Phone Setup Portal',
         style: theme.textTheme.titleMedium?.copyWith(
           fontWeight: FontWeight.w600,
         ),
       ),
       const SizedBox(height: 6),
       Text(
-        isSpotify
-            ? 'Scan this QR and proceed to configure Spotify'
-            : 'Scan with your phone on the same Wi-Fi to configure your name, '
-                'language, AI keys, Home Assistant, and Spotify.',
+        'Scan with your phone on the same Wi-Fi to configure your name, '
+        'language, AI keys, Home Assistant, and Spotify.',
         textAlign: TextAlign.center,
         style: theme.textTheme.bodySmall?.copyWith(
           color: scheme.onSurfaceVariant,
@@ -39,10 +40,8 @@ extension _SetupWizardOAuth on _SetupWizardWidgetState {
       const SizedBox(height: 12),
       LinkSharePanel(
         url: portalUrl,
-        title: isSpotify ? 'Spotify' : 'Daqiao Setup',
-        hint: isSpotify
-            ? 'Scan this QR and proceed to configure Spotify'
-            : 'Open in your phone browser',
+        title: 'Daqiao Setup',
+        hint: 'Open in your phone browser',
         size: 132,
       ),
       const SizedBox(height: 12),
@@ -54,6 +53,129 @@ extension _SetupWizardOAuth on _SetupWizardWidgetState {
         child: const Text('Close'),
       ),
     ]);
+  }
+
+  Widget _buildSpotifyPairOverlay(ThemeData theme, String portalUrl) {
+    return Positioned.fill(
+      child: Material(
+        color: Colors.black,
+        child: SafeArea(
+          child: Stack(
+            children: [
+              Positioned(
+                top: 12,
+                right: 12,
+                child: IconButton(
+                  tooltip: 'Close',
+                  onPressed: () {
+                    widget.daemonService.stopSetupPortal();
+                    _refresh(() => _setupPortalUrl = null);
+                  },
+                  icon: const Icon(
+                    Icons.close_rounded,
+                    color: Colors.white70,
+                    size: 26,
+                  ),
+                ),
+              ),
+              Column(
+                children: [
+                  const SizedBox(height: 20),
+                  CustomPaint(
+                    size: const Size(44, 44),
+                    painter: _SpotifyPairMarkPainter(),
+                  ),
+                  Expanded(
+                    child: Center(
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 28),
+                        child: ConstrainedBox(
+                          constraints: const BoxConstraints(maxWidth: 640),
+                          child: Row(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            crossAxisAlignment: CrossAxisAlignment.center,
+                            children: [
+                              Container(
+                                padding: const EdgeInsets.all(14),
+                                decoration: BoxDecoration(
+                                  color: Colors.white,
+                                  borderRadius: BorderRadius.circular(20),
+                                ),
+                                child: portalUrl.isNotEmpty
+                                    ? QrImageView(
+                                        data: portalUrl,
+                                        size: 168,
+                                        padding: EdgeInsets.zero,
+                                        eyeStyle: const QrEyeStyle(
+                                          eyeShape: QrEyeShape.square,
+                                          color: Color(0xFF0B0D10),
+                                        ),
+                                        dataModuleStyle: const QrDataModuleStyle(
+                                          dataModuleShape: QrDataModuleShape.square,
+                                          color: Color(0xFF0B0D10),
+                                        ),
+                                      )
+                                    : const SizedBox(width: 168, height: 168),
+                              ),
+                              const SizedBox(width: 32),
+                              Expanded(
+                                child: Column(
+                                  mainAxisSize: MainAxisSize.min,
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      'Configure Spotify',
+                                      style: theme.textTheme.headlineSmall
+                                          ?.copyWith(
+                                        color: Colors.white,
+                                        fontWeight: FontWeight.w700,
+                                      ),
+                                    ),
+                                    const SizedBox(height: 12),
+                                    Text(
+                                      '1. Scan this QR and open the Spotify Developer page.',
+                                      style: theme.textTheme.bodyMedium
+                                          ?.copyWith(
+                                        color: Colors.white70,
+                                        height: 1.4,
+                                      ),
+                                    ),
+                                    const SizedBox(height: 6),
+                                    Text(
+                                      '2. Copy your Soloist API key and paste it on your phone.',
+                                      style: theme.textTheme.bodyMedium
+                                          ?.copyWith(
+                                        color: Colors.white70,
+                                        height: 1.4,
+                                      ),
+                                    ),
+                                    if (portalUrl.isNotEmpty) ...[
+                                      const SizedBox(height: 14),
+                                      SelectableText(
+                                        portalUrl,
+                                        style: theme.textTheme.bodySmall
+                                            ?.copyWith(
+                                          color: Colors.white38,
+                                          fontFamily: 'monospace',
+                                        ),
+                                      ),
+                                    ],
+                                  ],
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
   }
 
   Widget _buildOAuthOverlay(ThemeData theme, ColorScheme scheme) {
@@ -262,4 +384,39 @@ class _LanguageRow extends StatelessWidget {
       ),
     );
   }
+}
+
+class _SpotifyPairMarkPainter extends CustomPainter {
+  @override
+  void paint(Canvas canvas, Size size) {
+    final r = size.width / 2;
+    final center = Offset(size.width / 2, size.height / 2);
+    canvas.drawCircle(center, r, Paint()..color = const Color(0xFF1DB954));
+
+    final wavePaint = Paint()
+      ..color = Colors.black
+      ..style = PaintingStyle.stroke
+      ..strokeCap = StrokeCap.round
+      ..strokeWidth = size.width * 0.085;
+
+    final arcs = [
+      (y: -0.18, w: 0.56, bend: -0.12),
+      (y: 0.04, w: 0.46, bend: -0.09),
+      (y: 0.25, w: 0.35, bend: -0.06),
+    ];
+    for (final a in arcs) {
+      final path = Path()
+        ..moveTo(center.dx - r * a.w, center.dy + r * a.y)
+        ..quadraticBezierTo(
+          center.dx,
+          center.dy + r * (a.y + a.bend),
+          center.dx + r * a.w,
+          center.dy + r * (a.y + 0.08),
+        );
+      canvas.drawPath(path, wavePaint);
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
 }
