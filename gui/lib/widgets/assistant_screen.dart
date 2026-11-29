@@ -952,23 +952,6 @@ class _AssistantScreenState extends State<AssistantScreen> {
     );
   }
 
-  Widget _buildGoogleDots() {
-    return Row(
-      mainAxisSize: MainAxisSize.min,
-      children: List.generate(4, (index) {
-        return Container(
-          margin: const EdgeInsets.symmetric(horizontal: 5),
-          width: 8,
-          height: 8,
-          decoration: BoxDecoration(
-            shape: BoxShape.circle,
-            color: DaqiaoTheme.googleColors[index].withValues(alpha: 0.9),
-          ),
-        );
-      }),
-    );
-  }
-
   Widget _buildDebugPanel(ColorScheme scheme) {
     return Container(
       padding: const EdgeInsets.all(12),

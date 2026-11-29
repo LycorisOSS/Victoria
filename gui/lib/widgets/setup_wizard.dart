@@ -163,7 +163,6 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
   final _haUrlController = TextEditingController(text: 'http://localhost:8123');
   final _haTokenController = TextEditingController();
   final _spotifySoloistApiKeyController = TextEditingController();
-  final _oauthCallbackController = TextEditingController();
   final _wakePhraseController = TextEditingController();
 
   bool _wakeEnrolling = false;
@@ -177,7 +176,6 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
   Map<String, dynamic>? _oauthPromptData;
   String? _setupPortalUrl;
   String? _oauthSuccessMessage;
-  bool _oauthSubmitting = false;
   bool _isSaving = false;
   Timer? _oauthSuccessTimer;
   Timer? _saveTimer;
@@ -278,8 +276,6 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
         final label = provider == 'spotify' ? 'Spotify' : 'Google';
         setState(() {
           _oauthPromptData = null;
-          _oauthSubmitting = false;
-          _oauthCallbackController.clear();
           _oauthSuccessMessage = 'Authorized $label successfully';
         });
         _oauthSuccessTimer?.cancel();
@@ -316,7 +312,6 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
       setState(() {
         _isSaving = false;
         _oauthPromptData = null;
-        _oauthSubmitting = false;
       });
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text(message)),
@@ -360,7 +355,6 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
     _haUrlController.dispose();
     _haTokenController.dispose();
     _spotifySoloistApiKeyController.dispose();
-    _oauthCallbackController.dispose();
     _wifiPasswordController.dispose();
     _settingsSearchController.dispose();
 

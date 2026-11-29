@@ -4,18 +4,13 @@
 #
 
 import base64
-import html
 import json
 import logging
 import os
-import secrets
 import socket
 import subprocess
 import threading
 import time
-import urllib.parse
-import urllib.request
-from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from typing import Any, Dict, Optional
 
 from .config import AppConfig
@@ -25,12 +20,6 @@ from .protocol import IPCMessage
 from .setup_portal import SetupPortalServer
 from .smarthome.live import HomeAssistantLiveClient, device_payload
 from .speech import BaseSTTEngine, BaseTTSEngine
-from .spotify.auth import (
-    TOKEN_URL,
-    build_authorize_url,
-    generate_pkce_pair,
-    parse_callback_url,
-)
 from .timers import AlarmScheduler, format_duration
 from .wake import (
     WakePhraseMatcher,
@@ -66,9 +55,6 @@ class DaemonClient:
         self.config = config
         self._sock: Optional[socket.socket] = None
         self._send_lock = threading.Lock()
-        self._spotify_oauth: Optional[Dict[str, Any]] = None
-        self._spotify_callback_server: Optional[ThreadingHTTPServer] = None
-        self._spotify_callback_timer: Optional[threading.Timer] = None
         self._setup_portal: Optional[SetupPortalServer] = None
         self._wake_listener: Optional[WakeWordListener] = None
         self._phrase_matcher: Optional[WakePhraseMatcher] = None
@@ -124,7 +110,6 @@ class DaemonClient:
     def stop(self) -> None:
         self._running = False
         self._stop_media_poller()
-        self._stop_spotify_callback_server()
         self._stop_setup_portal()
         self._stop_wake_word()
         if self._alarm_scheduler:
@@ -762,11 +747,6 @@ class DaemonClient:
             provider = msg.payload.get("provider", "google")
             if provider == "google":
                 threading.Thread(target=self._start_google_oauth, daemon=True).start()
-            elif provider == "spotify":
-                threading.Thread(target=self._start_spotify_oauth, daemon=True).start()
-        elif msg.msg_type == "oauth_callback":
-            if msg.payload.get("provider", "spotify") == "spotify":
-                self._handle_spotify_oauth_callback(msg.payload.get("callback_url", ""))
         elif msg.msg_type == "documents_import":
             self._handle_documents_import()
         elif msg.msg_type == "documents_list":
@@ -887,7 +867,6 @@ class DaemonClient:
         return True, "Configuration saved and applied."
 
     def _start_setup_portal(self) -> None:
-        self._stop_spotify_callback_server()
         self._stop_setup_portal()
         port = 8888
 
@@ -916,328 +895,6 @@ class DaemonClient:
         if self._setup_portal:
             self._setup_portal.stop()
             self._setup_portal = None
-
-    def _start_spotify_oauth(self) -> None:
-        if not self.config or not self.config.spotify.client_id:
-            self._send_message(
-                IPCMessage(
-                    "config_response",
-                    {
-                        "success": False,
-                        "message": "Set the Spotify Client ID before signing in.",
-                    },
-                )
-            )
-            return
-
-        verifier, challenge = generate_pkce_pair()
-        state = secrets.token_urlsafe(16)
-        self._spotify_oauth = {
-            "verifier": verifier,
-            "state": state,
-            "created_at": time.time(),
-        }
-
-        redirect_uri = self.config.spotify.redirect_uri
-        url = build_authorize_url(
-            self.config.spotify.client_id,
-            redirect_uri,
-            challenge,
-            state,
-        )
-        companion_url = self._start_spotify_callback_server(redirect_uri, url)
-        self._send_message(
-            IPCMessage(
-                "oauth_prompt",
-                {
-                    "provider": "spotify",
-                    "user_code": "",
-                    "verification_url": url,
-                    "companion_url": companion_url,
-                    "redirect_uri": redirect_uri,
-                    "expires_in": 600,
-                },
-            )
-        )
-
-    @staticmethod
-    def _get_lan_ip() -> str:
-        try:
-            with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as sock:
-                sock.connect(("8.8.8.8", 80))
-                ip = sock.getsockname()[0]
-                if ip and not ip.startswith("127."):
-                    return ip
-        except OSError:
-            pass
-        return ""
-
-    def _start_spotify_callback_server(
-        self, redirect_uri: str, auth_url: str = ""
-    ) -> str:
-        self._stop_spotify_callback_server()
-        self._stop_setup_portal()
-        parsed = urllib.parse.urlparse(redirect_uri)
-        if (parsed.hostname or "") not in ("localhost", "127.0.0.1", "::1"):
-            return ""
-
-        port = parsed.port or 80
-        path = parsed.path or "/callback"
-        callback = self._handle_spotify_oauth_callback
-        escaped_auth_url = html.escape(auth_url, quote=True)
-        escaped_redirect = html.escape(redirect_uri, quote=True)
-
-        class CallbackHandler(BaseHTTPRequestHandler):
-            def _send_html(self, status: int, html_text: str) -> None:
-                body = html_text.encode("utf-8")
-                self.send_response(status)
-                self.send_header("Content-Type", "text/html; charset=utf-8")
-                self.send_header("Content-Length", str(len(body)))
-                self.end_headers()
-                self.wfile.write(body)
-
-            def do_GET(self) -> None:
-                if self.path == "/" or self.path.startswith("/?"):
-                    self._send_html(
-                        200,
-                        "<!doctype html><html><head>"
-                        "<meta name='viewport' content='width=device-width,initial-scale=1'>"
-                        "<title>Daqiao Spotify Sign-In</title>"
-                        "<style>body{font-family:system-ui,sans-serif;background:#111;color:#fff;"
-                        "max-width:460px;margin:32px auto;padding:0 18px;line-height:1.5}"
-                        ".btn{display:block;text-align:center;background:#1DB954;color:#000;"
-                        "font-weight:700;padding:14px 18px;border-radius:999px;text-decoration:none;"
-                        "margin:16px 0;border:0;width:100%;font-size:16px;cursor:pointer}"
-                        "input{width:100%;box-sizing:border-box;padding:12px;border-radius:12px;"
-                        "border:1px solid #444;background:#1d1d1d;color:#fff;font-size:14px}"
-                        "code{color:#9ee7b5;word-break:break-all}</style></head><body>"
-                        "<h2>Sign in to Spotify</h2>"
-                        "<p>1. Tap below to sign in with your Spotify account:</p>"
-                        f"<a class='btn' href='{escaped_auth_url}'>Open Spotify Login</a>"
-                        f"<p>2. After approving, your browser will try to open <code>{escaped_redirect}</code>. "
-                        "Copy that full URL from the address bar, paste it below, and tap Finish:</p>"
-                        "<form method='POST' action='/finish'>"
-                        "<input name='callback_url' placeholder='Paste http://127.0.0.1:8888/callback?code=... here' required>"
-                        "<button class='btn' type='submit'>Finish Sign-In</button>"
-                        "</form></body></html>",
-                    )
-                    return
-
-                if not self.path.startswith(path):
-                    self.send_error(404)
-                    return
-                self._send_html(
-                    200,
-                    "<html><body><h2>Spotify authorization received</h2>"
-                    "<p>You can close this window.</p></body></html>",
-                )
-                callback_url = f"http://{parsed.netloc}{self.path}"
-                threading.Thread(
-                    target=self.server.shutdown,
-                    daemon=True,
-                ).start()
-                callback(callback_url)
-
-            def do_POST(self) -> None:
-                if self.path != "/finish":
-                    self.send_error(404)
-                    return
-                length = min(int(self.headers.get("Content-Length", "0") or 0), 8192)
-                raw = self.rfile.read(length).decode("utf-8", errors="replace")
-                form = urllib.parse.parse_qs(raw)
-                callback_url = (form.get("callback_url") or [""])[0].strip()
-                if not callback_url:
-                    self._send_html(
-                        400,
-                        "<html><body><h2>Missing callback URL</h2>"
-                        "<p><a href='/'>Go back</a></p></body></html>",
-                    )
-                    return
-                self._send_html(
-                    200,
-                    "<html><body style='font-family:system-ui,sans-serif;background:#111;color:#fff;padding:24px'>"
-                    "<h2>Spotify connected!</h2>"
-                    "<p>You can close this window and return to Daqiao.</p></body></html>",
-                )
-                threading.Thread(
-                    target=self.server.shutdown,
-                    daemon=True,
-                ).start()
-                callback(callback_url)
-
-            def log_message(self, format: str, *args: Any) -> None:
-                return
-
-        try:
-            server = ThreadingHTTPServer(("0.0.0.0", port), CallbackHandler)
-        except OSError as exc:
-            logger.warning(
-                "Could not start Spotify callback server on port %d: %s",
-                port,
-                exc,
-            )
-            return ""
-
-        server.daemon_threads = True
-        self._spotify_callback_server = server
-        threading.Thread(target=server.serve_forever, daemon=True).start()
-        self._spotify_callback_timer = threading.Timer(
-            600, self._stop_spotify_callback_server
-        )
-        self._spotify_callback_timer.daemon = True
-        self._spotify_callback_timer.start()
-        lan_ip = self._get_lan_ip()
-        companion_url = f"http://{lan_ip}:{port}/" if lan_ip else ""
-        logger.info(
-            "Spotify callback server listening on 0.0.0.0:%d%s (companion: %s)",
-            port,
-            path,
-            companion_url or "localhost-only",
-        )
-        return companion_url
-
-    def _stop_spotify_callback_server(self) -> None:
-        if self._spotify_callback_timer:
-            self._spotify_callback_timer.cancel()
-            self._spotify_callback_timer = None
-        server = self._spotify_callback_server
-        if server:
-            self._spotify_callback_server = None
-            threading.Thread(target=server.shutdown, daemon=True).start()
-
-    def _handle_spotify_oauth_callback(self, callback_url: str) -> None:
-        self._stop_spotify_callback_server()
-        pending = self._spotify_oauth
-        if not pending:
-            self._send_message(
-                IPCMessage(
-                    "config_response",
-                    {
-                        "success": False,
-                        "message": "No Spotify sign-in is in progress.",
-                    },
-                )
-            )
-            return
-
-        if time.time() - pending["created_at"] > 600:
-            self._spotify_oauth = None
-            self._send_message(
-                IPCMessage(
-                    "config_response",
-                    {
-                        "success": False,
-                        "message": "The Spotify sign-in expired. Start again.",
-                    },
-                )
-            )
-            return
-
-        parsed = parse_callback_url(callback_url)
-        if not parsed:
-            self._send_message(
-                IPCMessage(
-                    "config_response",
-                    {
-                        "success": False,
-                        "message": "Paste the full URL you were redirected to.",
-                    },
-                )
-            )
-            return
-
-        if parsed.get("error"):
-            self._spotify_oauth = None
-            self._send_message(
-                IPCMessage(
-                    "config_response",
-                    {
-                        "success": False,
-                        "message": f"Spotify authorization failed: {parsed['error']}",
-                    },
-                )
-            )
-            return
-
-        code = parsed.get("code", "")
-        state = parsed.get("state", "")
-        if not code or state != pending["state"]:
-            self._spotify_oauth = None
-            self._send_message(
-                IPCMessage(
-                    "config_response",
-                    {
-                        "success": False,
-                        "message": "The Spotify authorization response was invalid.",
-                    },
-                )
-            )
-            return
-
-        try:
-            fields = {
-                "grant_type": "authorization_code",
-                "code": code,
-                "redirect_uri": self.config.spotify.redirect_uri,
-                "client_id": self.config.spotify.client_id,
-                "code_verifier": pending["verifier"],
-            }
-            headers = {"Content-Type": "application/x-www-form-urlencoded"}
-            if self.config.spotify.client_secret:
-                auth_str = (
-                    f"{self.config.spotify.client_id}:"
-                    f"{self.config.spotify.client_secret}"
-                )
-                b64_auth = base64.b64encode(auth_str.encode("utf-8")).decode("utf-8")
-                headers["Authorization"] = f"Basic {b64_auth}"
-
-            request = urllib.request.Request(
-                TOKEN_URL,
-                data=urllib.parse.urlencode(fields).encode("utf-8"),
-                headers=headers,
-                method="POST",
-            )
-            with urllib.request.urlopen(request, timeout=10.0) as response:
-                if response.status != 200:
-                    raise RuntimeError(f"token exchange returned {response.status}")
-                payload = json.loads(response.read().decode("utf-8"))
-        except Exception as exc:
-            self._spotify_oauth = None
-            self._send_message(
-                IPCMessage(
-                    "config_response",
-                    {
-                        "success": False,
-                        "message": f"Spotify authorization failed: {exc}",
-                    },
-                )
-            )
-            return
-
-        refresh_token = payload.get("refresh_token", "")
-        if not refresh_token:
-            self._spotify_oauth = None
-            self._send_message(
-                IPCMessage(
-                    "config_response",
-                    {
-                        "success": False,
-                        "message": "Spotify did not return a refresh token.",
-                    },
-                )
-            )
-            return
-
-        self._spotify_oauth = None
-        if self.config:
-            self.config.spotify.refresh_token = refresh_token
-            self.config.save()
-            from .cli import reload_engine_providers
-
-            reload_engine_providers(self.engine, self.config)
-
-        self._send_message(IPCMessage("oauth_success", {"provider": "spotify"}))
-        self._send_media_status()
 
     def _start_google_oauth(self) -> None:
         from .auth import initiate_google_device_flow, poll_google_device_token
