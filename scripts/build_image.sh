@@ -30,10 +30,7 @@ EXPAND_MB=3500
 EXTRA_DEBS_DIR=""
 SPEECH_BUNDLE_DIR=""
 LLM_BUNDLE_DIR=""
-SPOTIFY_CLIENT_ID="${SPOTIFY_CLIENT_ID:-}"
-SPOTIFY_CLIENT_SECRET="${SPOTIFY_CLIENT_SECRET:-}"
-SPOTIFY_REFRESH_TOKEN="${SPOTIFY_REFRESH_TOKEN:-}"
-SPOTIFY_REDIRECT_URI="${SPOTIFY_REDIRECT_URI:-}"
+SPOTIFY_SOLOIST_API_KEY="${SPOTIFY_SOLOIST_API_KEY:-}"
 SPOTIFY_DEVICE_NAME="${SPOTIFY_DEVICE_NAME:-}"
 CACHE_DIR="${DAQIAO_CACHE_DIR:-${HOME}/.cache/daqiao-build}"
 WORK_DIR=""
@@ -148,20 +145,8 @@ while [[ $# -gt 0 ]]; do
             LLM_BUNDLE_DIR="$2"
             shift 2
             ;;
-        --spotify-client-id)
-            SPOTIFY_CLIENT_ID="$2"
-            shift 2
-            ;;
-        --spotify-client-secret)
-            SPOTIFY_CLIENT_SECRET="$2"
-            shift 2
-            ;;
-        --spotify-refresh-token)
-            SPOTIFY_REFRESH_TOKEN="$2"
-            shift 2
-            ;;
-        --spotify-redirect-uri)
-            SPOTIFY_REDIRECT_URI="$2"
+        --spotify-soloist-api-key)
+            SPOTIFY_SOLOIST_API_KEY="$2"
             shift 2
             ;;
         --spotify-device-name)
@@ -748,13 +733,15 @@ fi
 IPC_AUTH_TOKEN=$(openssl rand -hex 16 2>/dev/null || tr -dc 'a-f0-9' < /dev/urandom | head -c 32)
 sed -i "s/auth_token = \"\"/auth_token = \"${IPC_AUTH_TOKEN}\"/g" "$CONFIG_DEST"
 
-# Inject build-time Spotify configuration if provided
-if [[ -n "$SPOTIFY_CLIENT_ID" || -n "$SPOTIFY_CLIENT_SECRET" || -n "$SPOTIFY_REFRESH_TOKEN" || -n "$SPOTIFY_REDIRECT_URI" || -n "$SPOTIFY_DEVICE_NAME" ]]; then
-    echo "[INFO] Applying build-time Spotify configuration..."
-    SPOTIFY_CLIENT_ID="$SPOTIFY_CLIENT_ID" \
-    SPOTIFY_CLIENT_SECRET="$SPOTIFY_CLIENT_SECRET" \
-    SPOTIFY_REFRESH_TOKEN="$SPOTIFY_REFRESH_TOKEN" \
-    SPOTIFY_REDIRECT_URI="$SPOTIFY_REDIRECT_URI" \
+# Inject build-time Spotify Soloist configuration if provided
+if [[ -n "$SPOTIFY_SOLOIST_API_KEY" ]]; then
+    mkdir -p "${ROOT_MNT}/etc/default"
+    printf 'SOLOIST_API_KEY=%s\n' "$SPOTIFY_SOLOIST_API_KEY" > "${ROOT_MNT}/etc/default/soloist"
+    chmod 600 "${ROOT_MNT}/etc/default/soloist"
+fi
+if [[ -n "$SPOTIFY_SOLOIST_API_KEY" || -n "$SPOTIFY_DEVICE_NAME" ]]; then
+    echo "[INFO] Applying build-time Spotify Soloist configuration..."
+    SPOTIFY_SOLOIST_API_KEY="$SPOTIFY_SOLOIST_API_KEY" \
     SPOTIFY_DEVICE_NAME="$SPOTIFY_DEVICE_NAME" \
     python3 - "$CONFIG_DEST" <<'PY'
 import os
@@ -763,10 +750,7 @@ import sys
 
 path = sys.argv[1]
 updates = {
-    "client_id": os.environ.get("SPOTIFY_CLIENT_ID", "").strip(),
-    "client_secret": os.environ.get("SPOTIFY_CLIENT_SECRET", "").strip(),
-    "refresh_token": os.environ.get("SPOTIFY_REFRESH_TOKEN", "").strip(),
-    "redirect_uri": os.environ.get("SPOTIFY_REDIRECT_URI", "").strip(),
+    "soloist_api_key": os.environ.get("SPOTIFY_SOLOIST_API_KEY", "").strip(),
     "device_name": os.environ.get("SPOTIFY_DEVICE_NAME", "").strip(),
 }
 updates = {k: v for k, v in updates.items() if v}

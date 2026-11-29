@@ -39,12 +39,24 @@ FORBIDDEN_SPOTIFY_PATTERNS = [
         re.compile(r"\bspotify_refresh_token\b"),
         "Use `spotify_soloist_api_key` (`SpotifyConfig.soloist_api_key`) instead of `spotify_refresh_token`.",
     ),
+    (
+        re.compile(r"\bSPOTIFY_(CLIENT_ID|CLIENT_SECRET|REFRESH_TOKEN)\b"),
+        "Use `SPOTIFY_SOLOIST_API_KEY` instead of legacy Spotify OAuth secrets.",
+    ),
 ]
 
 FORBIDDEN_STATUS_EMOJIS = re.compile(r"[✅❌⚠️🚀🎉🔥]")
 
-SCAN_DIRS = ("brain", "daemon/src", "gui/lib", "gui/test", "scripts", "systemd")
-SCAN_EXTS = {".py", ".rs", ".dart", ".sh", ".service", ".toml", ".md"}
+SCAN_DIRS = (
+    "brain",
+    "daemon/src",
+    "gui/lib",
+    "gui/test",
+    "scripts",
+    "systemd",
+    ".github/workflows",
+)
+SCAN_EXTS = {".py", ".rs", ".dart", ".sh", ".service", ".toml", ".md", ".yml"}
 
 
 def check_forbidden_patterns() -> list[str]:
