@@ -108,7 +108,6 @@
     <string name="paste_via_portal">スマホの Web ページから貼り付け</string>
     <string name="paste_via_portal_sub">ローカル Web ページを開いてスマホで QR をスキャン</string>
     <string name="get_soloist_key">Soloist API キーを取得</string>
-    <string name="download_soloist">Soloist をダウンロード</string>
     <string name="daqiao_status">Daqiao</string>
     <string name="running_processes">実行中のサービス</string>
     <string name="spotify_integration">Spotify</string>
