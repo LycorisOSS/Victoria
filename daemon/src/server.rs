@@ -423,8 +423,8 @@ impl IpcServer {
                                 println!("[INFO] OAuth succeeded for {provider}");
                                 let _ = tx_events.send(DaemonEvent::OAuthSuccess { provider });
                             }
-                            BrainCommand::StartSetupPortal => {
-                                let _ = tx_events.send(DaemonEvent::StartSetupPortal);
+                            BrainCommand::StartSetupPortal { page } => {
+                                let _ = tx_events.send(DaemonEvent::StartSetupPortal { page });
                             }
                             BrainCommand::StopSetupPortal => {
                                 let _ = tx_events.send(DaemonEvent::StopSetupPortal);

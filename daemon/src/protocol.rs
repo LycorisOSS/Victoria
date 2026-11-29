@@ -229,7 +229,10 @@ pub enum DaemonEvent {
     #[serde(rename = "oauth_success")]
     OAuthSuccess { provider: String },
     #[serde(rename = "start_setup_portal")]
-    StartSetupPortal,
+    StartSetupPortal {
+        #[serde(default)]
+        page: String,
+    },
     #[serde(rename = "stop_setup_portal")]
     StopSetupPortal,
     #[serde(rename = "setup_portal_status")]
@@ -391,7 +394,10 @@ pub enum BrainCommand {
     #[serde(rename = "oauth_success")]
     OAuthSuccess { provider: String },
     #[serde(rename = "start_setup_portal")]
-    StartSetupPortal,
+    StartSetupPortal {
+        #[serde(default)]
+        page: String,
+    },
     #[serde(rename = "stop_setup_portal")]
     StopSetupPortal,
     #[serde(rename = "setup_portal_status")]
