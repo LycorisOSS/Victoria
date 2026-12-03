@@ -18,7 +18,7 @@ Environment=HOME=/home/daqiao
 Environment=PATH=/opt/daqiao/venv/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
 NoNewPrivileges=true
 ProtectSystem=full
-ReadWritePaths=/etc/daqiao
+ReadWritePaths=/etc/daqiao -/etc/samba -/etc/ssh -/etc/default
 ProtectHome=false
 RestrictSUIDSGID=true
 ExecStart=/usr/local/bin/daqiao-brain --config /etc/daqiao/daqiao.toml connect
