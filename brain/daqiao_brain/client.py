@@ -62,6 +62,7 @@ class DaemonClient:
         self._wake_pending = False
         self._wake_pending_at = 0.0
         self._followup_until = 0.0
+        self._last_wake_gate_tts_at = 0.0
         self._enroll_prompts: list[tuple[str, str]] = []
         self._enroll_step = 0
 
@@ -479,6 +480,7 @@ class DaemonClient:
         self._wake_pending = False
         self._wake_pending_at = 0.0
         self._followup_until = 0.0
+        self._last_wake_gate_tts_at = 0.0
         self._enroll_prompts = []
         self._enroll_step = 0
         if send_disable and self._sock is not None:
@@ -622,11 +624,14 @@ class DaemonClient:
                     )
                 )
                 if self.tts_engine:
-                    threading.Thread(
-                        target=self._synthesize_and_play,
-                        args=(response,),
-                        daemon=True,
-                    ).start()
+                    now = time.monotonic()
+                    if now - self._last_wake_gate_tts_at >= 30.0:
+                        self._last_wake_gate_tts_at = now
+                        threading.Thread(
+                            target=self._synthesize_and_play,
+                            args=(response,),
+                            daemon=True,
+                        ).start()
                 return
 
         text = text.strip()

@@ -139,24 +139,6 @@ def enrollment_prompts_for(phrase: str) -> List[Tuple[str, str]]:
         ),
     ]
 
-    @property
-    def is_configured(self) -> bool:
-        return bool(self._variants)
-
-    def extract(self, text: str) -> Optional[str]:
-        """Return the text after the wake phrase, or None when it is absent."""
-        normalized = normalize_query(text, strip_diacritics=True)
-        for variant in self._variants:
-            if normalized == variant:
-                return ""
-            if normalized.startswith(variant + " "):
-                original_words = re.sub(r"[^\w\s]", "", text).split()
-                phrase_words = len(variant.split())
-                if len(original_words) < phrase_words:
-                    return None
-                return " ".join(original_words[phrase_words:]).strip()
-        return None
-
 
 class WakeWordListener:
     """Runs openWakeWord inference on a background thread."""

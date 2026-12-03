@@ -35,10 +35,12 @@ pub struct WakeGate {
     silent_frames: usize,
     captured_frames: usize,
     preroll: VecDeque<Vec<i16>>,
+    noise_floor: f32,
 }
 
 impl WakeGate {
     pub fn new(config: WakeGateConfig) -> Self {
+        let initial_noise = (config.stop_threshold * 0.2).max(50.0);
         Self {
             config,
             capturing: false,
@@ -46,6 +48,7 @@ impl WakeGate {
             silent_frames: 0,
             captured_frames: 0,
             preroll: VecDeque::new(),
+            noise_floor: initial_noise,
         }
     }
 
@@ -87,6 +90,9 @@ impl WakeGate {
                     self.preroll.pop_front();
                 }
             }
+            if rms < self.config.stop_threshold.max(self.noise_floor * 2.5) {
+                self.noise_floor = 0.95 * self.noise_floor + 0.05 * rms;
+            }
             return WakeGateOutput {
                 rms,
                 stream: true,
@@ -97,7 +103,8 @@ impl WakeGate {
         self.captured_frames += 1;
         self.samples.extend_from_slice(samples);
 
-        if rms >= self.config.stop_threshold {
+        let effective_stop = self.config.stop_threshold.max(self.noise_floor * 1.5);
+        if rms >= effective_stop {
             self.silent_frames = 0;
         } else {
             self.silent_frames += 1;
