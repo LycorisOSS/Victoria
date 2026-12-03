@@ -165,6 +165,36 @@ class SoloistClient(BaseSpotifyClient):
         playback = dec.get("playback") or {}
         pos = state.get("position") or {}
         title = identity.get("name") or ""
+        creators = dec.get("creators") or []
+        artists = [
+            c.get("entity", {})
+            .get("decorations", {})
+            .get("identity", {})
+            .get("name", "")
+            for c in creators
+            if isinstance(c, dict)
+        ]
+        artist = ", ".join(a for a in artists if a)
+        album = (
+            (dec.get("parent") or {})
+            .get("entity", {})
+            .get("decorations", {})
+            .get("identity", {})
+            .get("name", "")
+        )
+        covers = (dec.get("visual_identity") or {}).get("cover") or []
+        cover_by_size = {
+            c.get("size"): c.get("url", "")
+            for c in covers
+            if isinstance(c, dict) and c.get("url")
+        }
+        album_art_url = (
+            cover_by_size.get("large")
+            or cover_by_size.get("xlarge")
+            or cover_by_size.get("default")
+            or cover_by_size.get("small")
+            or next(iter(cover_by_size.values()), "")
+        )
         uri = item.get("uri") or ""
         track_id = uri.split(":")[-1] if uri.startswith("spotify:track:") else uri
         track = None
@@ -172,8 +202,9 @@ class SoloistClient(BaseSpotifyClient):
             track = Track(
                 id=track_id,
                 title=title,
-                artist="",
-                album="",
+                artist=artist,
+                album=album,
+                album_art_url=album_art_url,
                 duration_ms=int(playback.get("duration_ms") or 0),
                 uri=uri,
             )

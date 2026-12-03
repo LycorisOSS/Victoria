@@ -158,16 +158,24 @@ class _SpotifyCarThingActivityState extends State<SpotifyCarThingActivity> {
     _soloistSubscription = _soloist.stateEvents.listen((s) {
       if (!mounted) return;
       final trackId = _trackIdFromUri(s.trackUri);
+      final nextArt = (s.albumArtUrl != null && s.albumArtUrl!.isNotEmpty)
+          ? s.albumArtUrl
+          : _media.albumArtUrl;
+      final artChanged = nextArt != _media.albumArtUrl;
+      final hasTrack =
+          s.trackName != null && s.trackName!.isNotEmpty;
       setState(() {
         _media = MediaState(
           isConfigured: _media.isConfigured || s.canControl,
           isPlaying: s.isPlaying,
-          title: (s.trackName != null && s.trackName!.isNotEmpty)
-              ? s.trackName!
-              : _media.title,
-          artist: _media.artist,
-          album: _media.album,
-          albumArtUrl: _media.albumArtUrl,
+          title: hasTrack ? s.trackName! : _media.title,
+          artist: (s.artistName != null && s.artistName!.isNotEmpty)
+              ? s.artistName!
+              : _media.artist,
+          album: (s.albumName != null && s.albumName!.isNotEmpty)
+              ? s.albumName!
+              : _media.album,
+          albumArtUrl: nextArt,
           trackId: trackId ?? _media.trackId,
           progressMs: s.positionMs ?? _media.progressMs,
           durationMs: s.durationMs ?? _media.durationMs,
@@ -178,8 +186,16 @@ class _SpotifyCarThingActivityState extends State<SpotifyCarThingActivity> {
           receivedAt: DateTime.now(),
         );
         _volumeDraft = null;
+        if ((_media.accessToken == null || _media.accessToken!.isEmpty) &&
+            _hasActiveTrack &&
+            _currentModal == _CarThingModal.none) {
+          _currentModal = _CarThingModal.player;
+        }
       });
       _syncProgressTimer();
+      if (artChanged && nextArt != null) {
+        _updatePlayerAccentColor(nextArt);
+      }
     });
 
     _mediaSubscription = widget.daemonService.mediaEvents.listen((media) {
