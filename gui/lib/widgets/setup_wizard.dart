@@ -3698,9 +3698,10 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
 
   void _applyNasSettings() {
     final pass = _nasPassController.text.trim();
+    final share = _nasShareController.text.trim();
     widget.daemonService.updateConfig(
       nasEnabled: _nasEnabled,
-      nasShareName: _nasShareController.text.trim(),
+      nasShareName: share.isNotEmpty ? share : null,
       nasReadOnly: _nasReadOnly,
       nasGuestOk: _nasGuestOk,
       nasUsername: _nasUserController.text.trim(),
