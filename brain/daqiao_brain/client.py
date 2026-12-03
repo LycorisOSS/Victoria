@@ -740,13 +740,14 @@ class DaemonClient:
                             )
                         )
                         return
-                if "nas_share_name" in msg.payload:
+                raw_share = msg.payload.get("nas_share_name")
+                if raw_share is not None and (
+                    str(raw_share).strip() or msg.payload.get("nas_enabled")
+                ):
                     from .nas import validate_share_name
 
                     try:
-                        validate_share_name(
-                            str(msg.payload.get("nas_share_name") or "")
-                        )
+                        validate_share_name(str(raw_share or ""))
                     except ValueError as exc:
                         self._send_message(
                             IPCMessage(
