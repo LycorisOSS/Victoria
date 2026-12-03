@@ -209,4 +209,6 @@
     <string name="integration_nas_sub">SMB network file sharing</string>
     <string name="integration_webhost_title">Page hosting</string>
     <string name="integration_webhost_sub">Static site, SFTP, and SSH</string>
+    <string name="spotify_album_wallpaper">Album art wallpaper</string>
+    <string name="spotify_album_wallpaper_sub">Show playing album cover on home screen</string>
 </resources>

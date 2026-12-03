@@ -19,6 +19,7 @@ import '../services/daemon_client.dart';
 import '../services/daemon_config.dart';
 import '../services/weather_service.dart';
 import '../theme.dart';
+import 'album_wallpaper_view.dart';
 import 'backdrop_ambient_view.dart';
 import 'document_viewer.dart';
 import 'froggy_ambient_view.dart';
@@ -55,6 +56,8 @@ class _AssistantScreenState extends State<AssistantScreen> {
   bool _showSettings = false;
   bool _setupRequired = false;
   BackdropMode _backdropMode = BackdropMode.froggy;
+  bool _spotifyAlbumWallpaper = false;
+  MediaState _media = const MediaState();
   bool get _enableFroggy => _backdropMode != BackdropMode.minimalDark;
   bool _dimmed = false;
   bool _blanked = false;
@@ -75,6 +78,7 @@ class _AssistantScreenState extends State<AssistantScreen> {
   StreamSubscription<AssistantEvent>? _eventsSubscription;
   StreamSubscription<String>? _languageSubscription;
   StreamSubscription<UsbStorageState>? _usbSubscription;
+  StreamSubscription<MediaState>? _mediaSubscription;
   UsbStorageState? _usbBanner;
   Timer? _usbBannerTimer;
 
@@ -89,7 +93,9 @@ class _AssistantScreenState extends State<AssistantScreen> {
     super.initState();
     _checkFirstBoot();
     _backdropMode = loadBackdropMode();
+    _spotifyAlbumWallpaper = loadSpotifyAlbumWallpaper();
     _weatherService = WeatherService.fromConfig();
+    _media = widget.daemonService.currentMedia;
     _loadOutdoorWeather();
     _weatherPollTimer = Timer.periodic(
       const Duration(minutes: 30),
@@ -140,6 +146,9 @@ class _AssistantScreenState extends State<AssistantScreen> {
         setState(() => _usbBanner = null);
       }
     });
+    _mediaSubscription = widget.daemonService.mediaEvents.listen((media) {
+      if (mounted) setState(() => _media = media);
+    });
   }
 
   @override
@@ -154,6 +163,7 @@ class _AssistantScreenState extends State<AssistantScreen> {
     _eventsSubscription?.cancel();
     _languageSubscription?.cancel();
     _usbSubscription?.cancel();
+    _mediaSubscription?.cancel();
     _usbBannerTimer?.cancel();
     super.dispose();
   }
@@ -216,7 +226,15 @@ class _AssistantScreenState extends State<AssistantScreen> {
 
   void _toggleFroggy() {
     setState(() {
-      switch (_backdropMode) {
+      final artUrl = _media.currentTrack?.albumArtUrl ?? '';
+    if (_spotifyAlbumWallpaper && _media.isPlaying && artUrl.isNotEmpty) {
+      return AlbumWallpaperView(
+        imageUrl: artUrl,
+        overlayContent: content,
+      );
+    }
+
+    switch (_backdropMode) {
         case BackdropMode.froggy:
           _backdropMode = BackdropMode.googleBackdrop;
           break;
@@ -326,6 +344,7 @@ class _AssistantScreenState extends State<AssistantScreen> {
         setState(() {
           _showSettings = false;
           _backdropMode = loadBackdropMode();
+    _spotifyAlbumWallpaper = loadSpotifyAlbumWallpaper();
         });
       }
     }
@@ -740,6 +759,7 @@ class _AssistantScreenState extends State<AssistantScreen> {
       _setupRequired = false;
       _showSetupWizard = false;
       _backdropMode = loadBackdropMode();
+    _spotifyAlbumWallpaper = loadSpotifyAlbumWallpaper();
     });
   }
 
@@ -770,6 +790,14 @@ class _AssistantScreenState extends State<AssistantScreen> {
               child: _buildCenterContent(),
             ),
           );
+
+    final artUrl = _media.currentTrack?.albumArtUrl ?? '';
+    if (_spotifyAlbumWallpaper && _media.isPlaying && artUrl.isNotEmpty) {
+      return AlbumWallpaperView(
+        imageUrl: artUrl,
+        overlayContent: content,
+      );
+    }
 
     switch (_backdropMode) {
       case BackdropMode.minimalDark:

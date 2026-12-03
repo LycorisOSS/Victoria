@@ -140,6 +140,7 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
   String _selectedEngine = 'gemini';
   String _selectedSmartHome = 'homeassistant';
   bool _enableSpotify = true;
+  bool _spotifyAlbumWallpaper = false;
   BackdropMode _backdropMode = BackdropMode.froggy;
   late final AssistantSettings _savedSettings;
   late final String _wakePhrase;
@@ -229,6 +230,7 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
     });
     _savedSettings = loadAssistantSettings();
     _backdropMode = loadBackdropMode();
+    _spotifyAlbumWallpaper = loadSpotifyAlbumWallpaper();
     _wakePhrase = loadDisplaySettings().wakePhrase;
     _wakePhraseController.text = _wakePhrase;
     _selectedLanguage = widget.daemonService.language;
@@ -3581,6 +3583,29 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
         const SizedBox(height: 2),
         Material(
           color: const Color(0xFF1C1D21),
+          borderRadius: _groupMidRadius,
+          clipBehavior: Clip.antiAlias,
+          child: SwitchListTile(
+            value: _spotifyAlbumWallpaper,
+            onChanged: (value) {
+              setState(() => _spotifyAlbumWallpaper = value);
+              saveSpotifyAlbumWallpaper(value);
+            },
+            secondary: Icon(
+              Icons.album_outlined,
+              size: 20,
+              color: DaqiaoTheme.googleGreen,
+            ),
+            title: Text(_s('spotify_album_wallpaper', 'Album art wallpaper')),
+            subtitle: Text(_s(
+              'spotify_album_wallpaper_sub',
+              'Show playing album cover on home screen',
+            )),
+          ),
+        ),
+        const SizedBox(height: 2),
+        Material(
+          color: const Color(0xFF1C1D21),
           borderRadius: _groupBottomRadius,
           clipBehavior: Clip.antiAlias,
           child: InkWell(
@@ -3760,6 +3785,29 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
         const SizedBox(height: 2),
         Material(
           color: const Color(0xFF1C1D21),
+          borderRadius: _groupMidRadius,
+          clipBehavior: Clip.antiAlias,
+          child: SwitchListTile(
+            value: _spotifyAlbumWallpaper,
+            onChanged: (value) {
+              setState(() => _spotifyAlbumWallpaper = value);
+              saveSpotifyAlbumWallpaper(value);
+            },
+            secondary: Icon(
+              Icons.album_outlined,
+              size: 20,
+              color: DaqiaoTheme.googleGreen,
+            ),
+            title: Text(_s('spotify_album_wallpaper', 'Album art wallpaper')),
+            subtitle: Text(_s(
+              'spotify_album_wallpaper_sub',
+              'Show playing album cover on home screen',
+            )),
+          ),
+        ),
+        const SizedBox(height: 2),
+        Material(
+          color: const Color(0xFF1C1D21),
           borderRadius: _groupBottomRadius,
           clipBehavior: Clip.antiAlias,
           child: InkWell(
@@ -3883,6 +3931,29 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
             borderRadius: _groupMidRadius,
           ),
         ],
+        const SizedBox(height: 2),
+        Material(
+          color: const Color(0xFF1C1D21),
+          borderRadius: _groupMidRadius,
+          clipBehavior: Clip.antiAlias,
+          child: SwitchListTile(
+            value: _spotifyAlbumWallpaper,
+            onChanged: (value) {
+              setState(() => _spotifyAlbumWallpaper = value);
+              saveSpotifyAlbumWallpaper(value);
+            },
+            secondary: Icon(
+              Icons.album_outlined,
+              size: 20,
+              color: DaqiaoTheme.googleGreen,
+            ),
+            title: Text(_s('spotify_album_wallpaper', 'Album art wallpaper')),
+            subtitle: Text(_s(
+              'spotify_album_wallpaper_sub',
+              'Show playing album cover on home screen',
+            )),
+          ),
+        ),
         const SizedBox(height: 2),
         Material(
           color: const Color(0xFF1C1D21),

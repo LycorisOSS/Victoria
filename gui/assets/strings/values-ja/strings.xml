@@ -209,4 +209,6 @@
     <string name="integration_nas_sub">SMB ネットワークファイル共有</string>
     <string name="integration_webhost_title">ページホスティング</string>
     <string name="integration_webhost_sub">静的サイト、SFTP、SSH</string>
+    <string name="spotify_album_wallpaper">アルバムアート壁紙</string>
+    <string name="spotify_album_wallpaper_sub">再生中のアルバムカバーをホーム画面に表示</string>
 </resources>

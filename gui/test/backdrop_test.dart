@@ -3,9 +3,13 @@
 // SPDX-License-Identifier: Apache-2.0
 //
 
+import 'dart:typed_data';
+
+import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:daqiao_gui/services/backdrop_service.dart';
+import 'package:daqiao_gui/widgets/album_wallpaper_view.dart';
 
 void main() {
   test('parseBackdropHtml extracts googleusercontent URLs and bounds size', () {
@@ -28,5 +32,16 @@ void main() {
     expect(backdropModeFromString('google_backdrop'), BackdropMode.googleBackdrop);
     expect(backdropModeFromString('minimal_dark'), BackdropMode.minimalDark);
     expect(backdropModeFromString('unknown'), BackdropMode.froggy);
+  });
+
+  test('extractDominantAlbumColor picks colorful pixels over white', () {
+    // 1 white pixel + 2 deep blue pixels
+    final rgba = Uint8List.fromList([
+      255, 255, 255, 255,
+      20, 60, 220, 255,
+      20, 60, 220, 255,
+    ]);
+    final color = extractDominantAlbumColor(rgba);
+    expect(color.b, greaterThan(color.r));
   });
 }

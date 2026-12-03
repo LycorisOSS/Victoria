@@ -209,4 +209,6 @@
     <string name="integration_nas_sub">Chia sẻ tệp mạng SMB</string>
     <string name="integration_webhost_title">Lưu trữ trang web</string>
     <string name="integration_webhost_sub">Trang tĩnh, SFTP và SSH</string>
+    <string name="spotify_album_wallpaper">Hình nền bìa album</string>
+    <string name="spotify_album_wallpaper_sub">Hiện bìa album đang phát trên màn hình chính</string>
 </resources>
