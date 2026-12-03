@@ -65,7 +65,35 @@ void saveBackdropMode(BackdropMode mode) {
     if (!file.parent.existsSync()) {
       file.parent.createSync(recursive: true);
     }
-    file.writeAsStringSync(jsonEncode({'mode': backdropModeToString(mode)}));
+    final existing = _readBackdropPrefs();
+    existing['mode'] = backdropModeToString(mode);
+    file.writeAsStringSync(jsonEncode(existing));
+  } catch (_) {}
+}
+
+Map<String, dynamic> _readBackdropPrefs() {
+  try {
+    final file = _backdropPrefFile();
+    if (!file.existsSync()) return <String, dynamic>{};
+    final data = jsonDecode(file.readAsStringSync());
+    if (data is Map) return Map<String, dynamic>.from(data);
+  } catch (_) {}
+  return <String, dynamic>{};
+}
+
+bool loadSpotifyAlbumWallpaper() {
+  return _readBackdropPrefs()['spotify_album_wallpaper'] == true;
+}
+
+void saveSpotifyAlbumWallpaper(bool enabled) {
+  try {
+    final file = _backdropPrefFile();
+    if (!file.parent.existsSync()) {
+      file.parent.createSync(recursive: true);
+    }
+    final existing = _readBackdropPrefs();
+    existing['spotify_album_wallpaper'] = enabled;
+    file.writeAsStringSync(jsonEncode(existing));
   } catch (_) {}
 }
 
