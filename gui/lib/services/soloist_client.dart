@@ -18,6 +18,9 @@ class SoloistState {
   final int? durationMs;
   final String? trackUri;
   final String? trackName;
+  final String? artistName;
+  final String? albumName;
+  final String? albumArtUrl;
 
   const SoloistState({
     this.isConnected = false,
@@ -30,6 +33,9 @@ class SoloistState {
     this.durationMs,
     this.trackUri,
     this.trackName,
+    this.artistName,
+    this.albumName,
+    this.albumArtUrl,
   });
 
   bool get isPlaying => status == 'playing';
@@ -46,6 +52,9 @@ class SoloistState {
     int? durationMs,
     String? trackUri,
     String? trackName,
+    String? artistName,
+    String? albumName,
+    String? albumArtUrl,
   }) {
     return SoloistState(
       isConnected: isConnected ?? this.isConnected,
@@ -58,6 +67,9 @@ class SoloistState {
       durationMs: durationMs ?? this.durationMs,
       trackUri: trackUri ?? this.trackUri,
       trackName: trackName ?? this.trackName,
+      artistName: artistName ?? this.artistName,
+      albumName: albumName ?? this.albumName,
+      albumArtUrl: albumArtUrl ?? this.albumArtUrl,
     );
   }
 }
@@ -182,9 +194,12 @@ class SoloistClient {
           if (item is Map<String, dynamic>) {
             final parsed = _parseItem(item);
             _updateState(_state.copyWith(
-              trackUri: parsed.$1,
-              trackName: parsed.$2,
-              durationMs: parsed.$3,
+              trackUri: parsed.uri,
+              trackName: parsed.name,
+              durationMs: parsed.durationMs,
+              artistName: parsed.artist,
+              albumName: parsed.album,
+              albumArtUrl: parsed.artUrl,
             ));
           }
           break;
@@ -192,7 +207,7 @@ class SoloistClient {
           final item = data['item'];
           final parsed = item is Map<String, dynamic>
               ? _parseItem(item)
-              : (null, null, null);
+              : null;
           final pos = data['position'];
           final positionMs = pos is Map<String, dynamic> && pos['position_ms'] is num
               ? (pos['position_ms'] as num).round()
@@ -205,20 +220,37 @@ class SoloistClient {
             isActive: data['is_active'] as bool?,
             volume: vol is num ? vol.round() : null,
             positionMs: positionMs,
-            durationMs: parsed.$3 ?? _state.durationMs,
-            trackUri: parsed.$1 ?? _state.trackUri,
-            trackName: parsed.$2 ?? _state.trackName,
+            durationMs: parsed?.durationMs ?? _state.durationMs,
+            trackUri: parsed?.uri ?? _state.trackUri,
+            trackName: parsed?.name ?? _state.trackName,
+            artistName: parsed?.artist ?? _state.artistName,
+            albumName: parsed?.album ?? _state.albumName,
+            albumArtUrl: parsed?.artUrl ?? _state.albumArtUrl,
           ));
           break;
       }
     } catch (_) {}
   }
 
-  (String?, String?, int?) _parseItem(Map<String, dynamic> item) {
+  ({
+    String? uri,
+    String? name,
+    int? durationMs,
+    String? artist,
+    String? album,
+    String? artUrl,
+  }) _parseItem(Map<String, dynamic> item) {
     final trackUri = item['uri'] as String?;
     final dec = item['decorations'];
     if (dec is! Map<String, dynamic>) {
-      return (trackUri, null, null);
+      return (
+        uri: trackUri,
+        name: null,
+        durationMs: null,
+        artist: null,
+        album: null,
+        artUrl: null,
+      );
     }
     final id = dec['identity'];
     final trackName = id is Map<String, dynamic> ? id['name'] as String? : null;
@@ -226,7 +258,60 @@ class SoloistClient {
     final durationMs = pb is Map<String, dynamic> && pb['duration_ms'] is num
         ? (pb['duration_ms'] as num).round()
         : null;
-    return (trackUri, trackName, durationMs);
+
+    final creators = dec['creators'];
+    String? artistName;
+    if (creators is List) {
+      final names = <String>[];
+      for (final c in creators) {
+        if (c is Map<String, dynamic>) {
+          final ent = c['entity'];
+          final cDec = ent is Map<String, dynamic> ? ent['decorations'] : null;
+          final cId = cDec is Map<String, dynamic> ? cDec['identity'] : null;
+          final name = cId is Map<String, dynamic> ? cId['name'] as String? : null;
+          if (name != null && name.isNotEmpty) names.add(name);
+        }
+      }
+      if (names.isNotEmpty) artistName = names.join(', ');
+    }
+
+    final parent = dec['parent'];
+    final pEnt = parent is Map<String, dynamic> ? parent['entity'] : null;
+    final pDec = pEnt is Map<String, dynamic> ? pEnt['decorations'] : null;
+    final pId = pDec is Map<String, dynamic> ? pDec['identity'] : null;
+    final albumName = pId is Map<String, dynamic> ? pId['name'] as String? : null;
+
+    String? artUrl;
+    final vis = dec['visual_identity'];
+    final covers = vis is Map<String, dynamic> ? vis['cover'] : null;
+    if (covers is List) {
+      final bySize = <String, String>{};
+      String? fallback;
+      for (final c in covers) {
+        if (c is Map<String, dynamic>) {
+          final url = c['url'] as String?;
+          final size = c['size'] as String?;
+          if (url != null && url.isNotEmpty) {
+            fallback ??= url;
+            if (size != null) bySize[size] = url;
+          }
+        }
+      }
+      artUrl = bySize['large'] ??
+          bySize['xlarge'] ??
+          bySize['default'] ??
+          bySize['small'] ??
+          fallback;
+    }
+
+    return (
+      uri: trackUri,
+      name: trackName,
+      durationMs: durationMs,
+      artist: artistName,
+      album: albumName,
+      artUrl: artUrl,
+    );
   }
 
   bool _send(Map<String, dynamic> payload) {
