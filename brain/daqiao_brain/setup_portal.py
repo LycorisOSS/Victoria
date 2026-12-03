@@ -32,9 +32,9 @@ def render_spotify_portal_html(snapshot: Dict[str, Any]) -> str:
     """Render a Material Design 3 Spotify-styled page for pasting a Soloist key."""
     has_key = bool(snapshot.get("has_spotify_soloist_api_key"))
     badge = (
-        "<span class='badge ok'>Configured</span>"
+        "<span id='soloist_badge' class='badge ok'>Configured</span>"
         if has_key
-        else "<span class='badge'>Not set</span>"
+        else "<span id='soloist_badge' class='badge'>Not set</span>"
     )
     return f"""<!doctype html>
 <html lang="en">
@@ -225,6 +225,13 @@ async function configureSpotify() {{
       body: JSON.stringify({{spotify_soloist_api_key: key}})
     }});
     const data = await res.json();
+    if (data.ok) {{
+      const badge = document.getElementById('soloist_badge');
+      if (badge) {{
+        badge.className = 'badge ok';
+        badge.textContent = 'Configured';
+      }}
+    }}
     showToast(data.ok ? 'Spotify configured on Daqiao!' : (data.message || 'Save failed'));
   }} catch (e) {{
     showToast('Connection error: ' + e);
@@ -264,10 +271,11 @@ def render_portal_html(snapshot: Dict[str, Any]) -> str:
     has_ha_token = bool(snapshot.get("has_ha_token"))
     has_soloist_key = bool(snapshot.get("has_spotify_soloist_api_key"))
 
-    def badge(ok: bool) -> str:
+    def badge(ok: bool, extra_class: str = "") -> str:
+        cls = f" {extra_class}" if extra_class else ""
         if ok:
-            return "<span class='badge ok'>[Configured]</span>"
-        return "<span class='badge'>Not set</span>"
+            return f"<span class='badge ok{cls}'>[Configured]</span>"
+        return f"<span class='badge{cls}'>Not set</span>"
 
     def chip(group: str, val: str, label: str, current: str) -> str:
         active = " active" if current == val else ""
@@ -500,7 +508,7 @@ def render_portal_html(snapshot: Dict[str, Any]) -> str:
     <div class="card">
       <div class="card-head">
         <h2 class="card-title">Spotify Soloist</h2>
-        {badge(has_soloist_key)}
+        {badge(has_soloist_key, "soloist-badge")}
       </div>
       <p class="hint" style="margin-bottom:10px;">
         1. Open the Spotify Soloist Dashboard on your phone, generate a
@@ -510,7 +518,7 @@ def render_portal_html(snapshot: Dict[str, Any]) -> str:
         Open Spotify Soloist Dashboard
       </a>
       <div class="field">
-        <label>Soloist API Key {badge(has_soloist_key)}</label>
+        <label>Soloist API Key {badge(has_soloist_key, "soloist-badge")}</label>
         <input id="spotify_soloist_api_key" type="password" placeholder="spak_... (Leave blank to keep existing)">
       </div>
       <button type="button" class="btn btn-tonal" onclick="saveSoloistKey()">
@@ -608,6 +616,12 @@ async function saveSoloistKey() {{
       body: JSON.stringify({{spotify_soloist_api_key: key}})
     }});
     const data = await res.json();
+    if (data.ok) {{
+      document.querySelectorAll('.soloist-badge').forEach(el => {{
+        el.className = 'badge ok soloist-badge';
+        el.textContent = '[Configured]';
+      }});
+    }}
     showToast(data.message || (data.ok ? 'Spotify configured!' : 'Save failed'));
   }} catch (e) {{
     showToast('Connection error: ' + e);
