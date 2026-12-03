@@ -1000,6 +1000,8 @@ if [[ "$can_run_arm64" == "true" ]]; then
         espeak-ng \
         libgomp1 \
         libpulse0 \
+        pulseaudio \
+        pulseaudio-utils \
         nginx-light \
         openssh-server \
         samba \
@@ -1045,7 +1047,12 @@ echo "[INFO] Installing and enabling systemd services..."
 mkdir -p "${ROOT_MNT}/etc/systemd/system/multi-user.target.wants"
 if [[ -d "${REPO_ROOT}/systemd" ]]; then
     cp "${REPO_ROOT}/systemd/"*.service "${ROOT_MNT}/etc/systemd/system/"
+    if [[ -f "${REPO_ROOT}/systemd/pulse.pa" ]]; then
+        cp "${REPO_ROOT}/systemd/pulse.pa" "${ROOT_MNT}/etc/daqiao/pulse.pa"
+        chmod 644 "${ROOT_MNT}/etc/daqiao/pulse.pa"
+    fi
     ln -sf /etc/systemd/system/daqiao-audio.service "${ROOT_MNT}/etc/systemd/system/multi-user.target.wants/daqiao-audio.service"
+    ln -sf /etc/systemd/system/daqiao-pulse.service "${ROOT_MNT}/etc/systemd/system/multi-user.target.wants/daqiao-pulse.service"
     ln -sf /etc/systemd/system/daqiao-daemon.service "${ROOT_MNT}/etc/systemd/system/multi-user.target.wants/daqiao-daemon.service"
     ln -sf /etc/systemd/system/daqiao-brain.service "${ROOT_MNT}/etc/systemd/system/multi-user.target.wants/daqiao-brain.service"
     ln -sf /etc/systemd/system/daqiao-gui.service "${ROOT_MNT}/etc/systemd/system/multi-user.target.wants/daqiao-gui.service"
