@@ -58,6 +58,8 @@ class _AssistantScreenState extends State<AssistantScreen> {
   BackdropMode _backdropMode = BackdropMode.froggy;
   bool _spotifyAlbumWallpaper = false;
   bool _kodiEnabled = false;
+  bool _launchingKodi = false;
+  Timer? _kodiLaunchTimer;
   MediaState _media = const MediaState();
   bool get _enableFroggy => _backdropMode != BackdropMode.minimalDark;
   bool _dimmed = false;
@@ -167,6 +169,7 @@ class _AssistantScreenState extends State<AssistantScreen> {
     _usbSubscription?.cancel();
     _mediaSubscription?.cancel();
     _usbBannerTimer?.cancel();
+    _kodiLaunchTimer?.cancel();
     super.dispose();
   }
 
@@ -528,6 +531,38 @@ class _AssistantScreenState extends State<AssistantScreen> {
                   ),
                 ),
               if (_usbBanner != null) _buildUsbBanner(scheme, theme),
+              if (_launchingKodi)
+                Positioned.fill(
+                  child: TweenAnimationBuilder<double>(
+                    tween: Tween(begin: 0.0, end: 1.0),
+                    duration: const Duration(milliseconds: 380),
+                    curve: Curves.easeInOutCubic,
+                    builder: (context, opacity, child) => ColoredBox(
+                      color: Colors.black.withValues(alpha: opacity),
+                      child: Opacity(opacity: opacity, child: child),
+                    ),
+                    child: Center(
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(
+                            Icons.tv_rounded,
+                            size: 48,
+                            color: Colors.white.withValues(alpha: 0.9),
+                          ),
+                          const SizedBox(height: 12),
+                          Text(
+                            _s('kodi_launching', 'Starting Kodi...'),
+                            style: theme.textTheme.titleMedium?.copyWith(
+                              color: Colors.white.withValues(alpha: 0.85),
+                              fontWeight: FontWeight.w500,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
               if (_blanked)
                 Positioned.fill(
                   child: GestureDetector(
@@ -541,6 +576,22 @@ class _AssistantScreenState extends State<AssistantScreen> {
         ),
       ),
     );
+  }
+
+  void _launchKodi() {
+    if (_launchingKodi) return;
+    setState(() => _launchingKodi = true);
+    _kodiLaunchTimer?.cancel();
+    _kodiLaunchTimer = Timer(const Duration(milliseconds: 420), () {
+      if (!mounted) return;
+      widget.daemonService.sendKodiCommand('launch');
+      // Safety reset if running on a desktop where daqiao-gui is not stopped.
+      Future.delayed(const Duration(seconds: 4), () {
+        if (mounted && _launchingKodi) {
+          setState(() => _launchingKodi = false);
+        }
+      });
+    });
   }
 
   void _openDocumentViewer() {
@@ -912,8 +963,7 @@ class _AssistantScreenState extends State<AssistantScreen> {
                         _topIconButton(
                           icon: Icons.tv_rounded,
                           tooltip: _s('kodi_title', 'Kodi'),
-                          onPressed: () =>
-                              widget.daemonService.sendKodiCommand('launch'),
+                          onPressed: _launchKodi,
                         ),
                       _topIconButton(
                         icon: Icons.home_outlined,

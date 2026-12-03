@@ -215,4 +215,5 @@
     <string name="kodi_subtitle">Show Kodi launcher on home screen (disabled by default)</string>
     <string name="kodi_launch">Launch Kodi</string>
     <string name="integration_kodi_sub">DRM media center</string>
+    <string name="kodi_launching">Starting Kodi...</string>
 </resources>

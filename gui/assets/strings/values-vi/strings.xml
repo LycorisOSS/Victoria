@@ -215,4 +215,5 @@
     <string name="kodi_subtitle">Hiện nút mở Kodi trên màn hình chính (tắt mặc định)</string>
     <string name="kodi_launch">Mở Kodi</string>
     <string name="integration_kodi_sub">Trình phát đa phương tiện DRM</string>
+    <string name="kodi_launching">Đang mở Kodi...</string>
 </resources>

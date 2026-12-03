@@ -215,4 +215,5 @@
     <string name="kodi_subtitle">ホーム画面に Kodi 起動ボタンを表示（既定で無効）</string>
     <string name="kodi_launch">Kodi を起動</string>
     <string name="integration_kodi_sub">DRM メディアセンター</string>
+    <string name="kodi_launching">Kodi を起動中...</string>
 </resources>
