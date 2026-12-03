@@ -28,7 +28,17 @@ class _DocumentViewerSheetState extends State<DocumentViewerSheet> {
   bool _loadingContent = false;
 
   String _s(String key, String fallback, [Map<String, String>? args]) {
-    return AppStrings.tr(key, widget.daemonService.language, fallback, args);
+    var text = AppStrings.get(
+      widget.daemonService.language,
+      key,
+      fallback: fallback,
+    );
+    if (args != null) {
+      for (final entry in args.entries) {
+        text = text.replaceAll('{${entry.key}}', entry.value);
+      }
+    }
+    return text;
   }
 
   @override
