@@ -3485,13 +3485,13 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
   }
 
   Widget _buildWebhostCard(ThemeData theme, ColorScheme scheme) {
-    return Container(
-      padding: const EdgeInsets.all(18),
-      decoration: BoxDecoration(
-        color: const Color(0xFF1C1D21),
-        borderRadius: BorderRadius.circular(20),
-      ),
-      child: Column(
+    return Material(
+      color: const Color(0xFF1C1D21),
+      borderRadius: BorderRadius.circular(20),
+      clipBehavior: Clip.antiAlias,
+      child: Padding(
+        padding: const EdgeInsets.all(18),
+        child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
@@ -3617,6 +3617,7 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
             ),
           ],
         ],
+        ),
       ),
     );
   }
