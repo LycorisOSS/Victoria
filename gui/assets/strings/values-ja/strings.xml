@@ -182,4 +182,15 @@
     <string name="documents_page_of">{current} / {total} ページ</string>
     <string name="documents_none">ドキュメントはまだありません。USB ドライブを接続して PDF、DOCX、またはテキストを取り込んでください。</string>
     <string name="documents_pages">{count} ページ</string>
+    <string name="webhost_title">Web ホスティング</string>
+    <string name="webhost_subtitle">/srv/daqiao/www/html の静的サイトを配信（既定で無効）</string>
+    <string name="webhost_enable">Web サーバーを有効にする</string>
+    <string name="webhost_sftp_enable">SFTP デプロイ (chroot webhost)</string>
+    <string name="webhost_sftp_sub">シェルなしで /srv/daqiao/www への sftp/rsync を許可</string>
+    <string name="webhost_dev_ssh_enable">開発者 SSH (daqiao シェル)</string>
+    <string name="webhost_dev_ssh_sub">カスタムアプリ向けの鍵認証 SSH シェル</string>
+    <string name="webhost_port">ポート</string>
+    <string name="webhost_ssh_key">SSH 公開鍵</string>
+    <string name="apply_btn">適用</string>
+    <string name="setup_via_phone">スマホで設定</string>
 </resources>

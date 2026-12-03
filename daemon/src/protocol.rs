@@ -87,6 +87,16 @@ pub struct ConfigUpdatePayload {
     pub ha_token: Option<String>,
     #[serde(default)]
     pub spotify_soloist_api_key: Option<String>,
+    #[serde(default)]
+    pub webhost_enabled: Option<bool>,
+    #[serde(default)]
+    pub webhost_port: Option<u16>,
+    #[serde(default)]
+    pub webhost_sftp_enabled: Option<bool>,
+    #[serde(default)]
+    pub webhost_developer_ssh_enabled: Option<bool>,
+    #[serde(default)]
+    pub webhost_ssh_public_key: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]

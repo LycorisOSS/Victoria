@@ -977,7 +977,9 @@ if [[ "$can_run_arm64" == "true" ]]; then
         python3-pip \
         espeak-ng \
         libgomp1 \
-        libpulse0; then
+        libpulse0 \
+        nginx-light \
+        openssh-server; then
         echo "[ERROR] Failed to install runtime packages inside the image rootfs." >&2
         exit 1
     fi
@@ -988,6 +990,11 @@ if [[ "$can_run_arm64" == "true" ]]; then
     cp "${ROOT_MNT}/var/cache/apt/archives/"*.deb "${CACHE_DIR}/debs/" 2>/dev/null || true
 
     DEBIAN_FRONTEND=noninteractive chroot "${ROOT_MNT}" ldconfig 2>/dev/null || true
+    chroot "${ROOT_MNT}" /bin/sh -c 'id webhost >/dev/null 2>&1 || useradd --system --no-create-home --home-dir /srv/daqiao/www --shell /usr/sbin/nologin webhost'
+    mkdir -p "${ROOT_MNT}/srv/daqiao/www/html"
+    chown root:root "${ROOT_MNT}/srv/daqiao/www"
+    chmod 755 "${ROOT_MNT}/srv/daqiao/www"
+    chroot "${ROOT_MNT}" chown -R webhost:webhost /srv/daqiao/www/html
 
     umount -l "${ROOT_MNT}/sys" 2>/dev/null || true
     umount -l "${ROOT_MNT}/proc" 2>/dev/null || true

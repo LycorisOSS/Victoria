@@ -518,6 +518,27 @@ def render_portal_html(snapshot: Dict[str, Any]) -> str:
       </button>
     </div>
 
+    <div class="card">
+      <h2>Web Hosting &amp; SSH</h2>
+      <div class="field">
+        <label><input id="webhost_enabled" type="checkbox" style="width:auto;margin-right:8px;" {"checked" if snapshot.get("webhost_enabled") else ""}>Enable static web server</label>
+      </div>
+      <div class="field">
+        <label>Port</label>
+        <input id="webhost_port" type="number" value="{int(snapshot.get("webhost_port") or 8080)}">
+      </div>
+      <div class="field">
+        <label><input id="webhost_sftp_enabled" type="checkbox" style="width:auto;margin-right:8px;" {"checked" if snapshot.get("webhost_sftp_enabled") else ""}>Enable SFTP deploy (chrooted webhost user)</label>
+      </div>
+      <div class="field">
+        <label><input id="webhost_developer_ssh_enabled" type="checkbox" style="width:auto;margin-right:8px;" {"checked" if snapshot.get("webhost_developer_ssh_enabled") else ""}>Enable Developer SSH (daqiao shell)</label>
+      </div>
+      <div class="field">
+        <label>SSH Public Key {badge(bool(snapshot.get("has_webhost_ssh_public_key")))}</label>
+        <input id="webhost_ssh_public_key" type="text" placeholder="ssh-ed25519 AAAA... (Leave blank to keep existing)">
+      </div>
+    </div>
+
     <button type="submit" class="btn btn-primary">Save &amp; Apply</button>
   </form>
 </div>
@@ -561,9 +582,13 @@ function collectPayload() {{
     ollama_model: document.getElementById('ollama_model').value.trim(),
     openai_model: document.getElementById('openai_model').value.trim(),
     groq_model: document.getElementById('groq_model').value.trim(),
-    ha_url: document.getElementById('ha_url').value.trim()
+    ha_url: document.getElementById('ha_url').value.trim(),
+    webhost_enabled: document.getElementById('webhost_enabled').checked,
+    webhost_port: parseInt(document.getElementById('webhost_port').value || '8080', 10),
+    webhost_sftp_enabled: document.getElementById('webhost_sftp_enabled').checked,
+    webhost_developer_ssh_enabled: document.getElementById('webhost_developer_ssh_enabled').checked
   }};
-  ['gemini_api_key','openai_api_key','groq_api_key','ha_token','spotify_soloist_api_key'].forEach(id => {{
+  ['gemini_api_key','openai_api_key','groq_api_key','ha_token','spotify_soloist_api_key','webhost_ssh_public_key'].forEach(id => {{
     const v = document.getElementById(id).value.trim();
     if (v) out[id] = v;
   }});
@@ -596,6 +621,138 @@ async function saveAll(ev) {{
       method: 'POST',
       headers: {{'Content-Type': 'application/json'}},
       body: JSON.stringify(collectPayload())
+    }});
+    const data = await res.json();
+    showToast(data.message || (data.ok ? 'Saved!' : 'Save failed'));
+  }} catch (e) {{
+    showToast('Connection error: ' + e);
+  }}
+  return false;
+}}
+</script>
+</body>
+</html>"""
+
+
+def render_webhost_portal_html(snapshot: Dict[str, Any]) -> str:
+    """Render a dedicated Web Hosting & SSH setup page."""
+    lan_ip = html.escape(get_lan_ip(), quote=True)
+    port = int(snapshot.get("webhost_port") or 8080)
+    enabled = bool(snapshot.get("webhost_enabled"))
+    sftp_enabled = bool(snapshot.get("webhost_sftp_enabled"))
+    dev_ssh_enabled = bool(snapshot.get("webhost_developer_ssh_enabled"))
+    has_key = bool(snapshot.get("has_webhost_ssh_public_key"))
+    badge = (
+        "<span class='badge ok'>[Configured]</span>"
+        if has_key
+        else "<span class='badge'>Not set</span>"
+    )
+    return f"""<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Daqiao Web Hosting Setup</title>
+<style>
+  :root {{
+    --bg: #141218;
+    --surface: #1D1B20;
+    --outline: #49454F;
+    --text: #E6E0E9;
+    --muted: #CAC4D0;
+    --primary: #D0BCFF;
+    --on-primary: #381E72;
+  }}
+  * {{ box-sizing: border-box; margin: 0; padding: 0; }}
+  body {{
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    background: var(--bg); color: var(--text);
+    padding: 20px 16px 40px; line-height: 1.45;
+  }}
+  .wrap {{ max-width: 480px; margin: 0 auto; }}
+  h1 {{ font-size: 22px; font-weight: 600; margin-bottom: 6px; }}
+  .sub {{ color: var(--muted); font-size: 13px; margin-bottom: 18px; }}
+  .card {{
+    background: var(--surface); border: 1px solid var(--outline);
+    border-radius: 18px; padding: 16px; margin-bottom: 14px;
+  }}
+  .field {{ margin-bottom: 12px; }}
+  .field:last-child {{ margin-bottom: 0; }}
+  label {{ display: block; font-size: 13px; color: var(--muted); margin-bottom: 6px; }}
+  input[type=text], input[type=number] {{
+    width: 100%; background: var(--bg); color: var(--text);
+    border: 1px solid var(--outline); border-radius: 12px;
+    padding: 11px 12px; font-size: 14px; outline: none;
+  }}
+  input:focus {{ border-color: var(--primary); }}
+  .badge {{
+    display: inline-block; font-size: 11px; padding: 2px 7px; border-radius: 999px;
+    background: #2B2930; color: var(--muted); margin-left: 6px;
+  }}
+  .badge.ok {{ background: #1E3A2A; color: #81C995; }}
+  .btn {{
+    width: 100%; border: 0; border-radius: 999px; padding: 13px 16px;
+    font-size: 14px; font-weight: 600; cursor: pointer;
+    background: var(--primary); color: var(--on-primary);
+  }}
+  code {{ background: var(--bg); padding: 2px 6px; border-radius: 6px; font-size: 12px; }}
+  .toast {{
+    position: fixed; left: 50%; bottom: 20px; transform: translateX(-50%);
+    background: #322F35; color: #F5EFF7; padding: 10px 18px;
+    border-radius: 999px; font-size: 13px; display: none;
+  }}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Web Hosting &amp; SSH</h1>
+  <p class="sub">Static site root: <code>/srv/daqiao/www/html</code> &bull; URL: <code>http://{lan_ip}:{port}</code></p>
+  <form onsubmit="return saveWebhost(event)">
+    <div class="card">
+      <div class="field">
+        <label><input id="webhost_enabled" type="checkbox" style="width:auto;margin-right:8px;" {"checked" if enabled else ""}>Enable static web server</label>
+      </div>
+      <div class="field">
+        <label>Port</label>
+        <input id="webhost_port" type="number" value="{port}">
+      </div>
+      <div class="field">
+        <label><input id="webhost_sftp_enabled" type="checkbox" style="width:auto;margin-right:8px;" {"checked" if sftp_enabled else ""}>SFTP deploy (<code>sftp webhost@{lan_ip}:/html</code>)</label>
+      </div>
+      <div class="field">
+        <label><input id="webhost_developer_ssh_enabled" type="checkbox" style="width:auto;margin-right:8px;" {"checked" if dev_ssh_enabled else ""}>Developer SSH (<code>ssh daqiao@{lan_ip}</code>)</label>
+      </div>
+      <div class="field">
+        <label>SSH Public Key {badge}</label>
+        <input id="webhost_ssh_public_key" type="text" placeholder="ssh-ed25519 AAAA... (Leave blank to keep existing)">
+      </div>
+    </div>
+    <button type="submit" class="btn">Save &amp; Apply</button>
+  </form>
+</div>
+<div id="toast" class="toast"></div>
+<script>
+function showToast(msg) {{
+  const el = document.getElementById('toast');
+  el.textContent = msg;
+  el.style.display = 'block';
+  setTimeout(() => {{ el.style.display = 'none'; }}, 3000);
+}}
+async function saveWebhost(ev) {{
+  ev.preventDefault();
+  const body = {{
+    webhost_enabled: document.getElementById('webhost_enabled').checked,
+    webhost_port: parseInt(document.getElementById('webhost_port').value || '8080', 10),
+    webhost_sftp_enabled: document.getElementById('webhost_sftp_enabled').checked,
+    webhost_developer_ssh_enabled: document.getElementById('webhost_developer_ssh_enabled').checked
+  }};
+  const key = document.getElementById('webhost_ssh_public_key').value.trim();
+  if (key) body.webhost_ssh_public_key = key;
+  try {{
+    const res = await fetch('/api/save', {{
+      method: 'POST',
+      headers: {{'Content-Type': 'application/json'}},
+      body: JSON.stringify(body)
     }});
     const data = await res.json();
     showToast(data.message || (data.ok ? 'Saved!' : 'Save failed'));
@@ -663,6 +820,11 @@ class SetupPortalServer:
                 if self.path == "/spotify" or self.path.startswith("/spotify?"):
                     self._send_html(
                         200, render_spotify_portal_html(portal._get_snapshot())
+                    )
+                    return
+                if self.path == "/webhost" or self.path.startswith("/webhost?"):
+                    self._send_html(
+                        200, render_webhost_portal_html(portal._get_snapshot())
                     )
                     return
                 self.send_error(404)

@@ -123,3 +123,12 @@ device_name = "Daqiao Speaker"     # Target Spotify Connect playback device
 default_language = "vi"
 # Custom directory for fragmented community locale JSON files (optional)
 custom_locales_dir = ""
+
+[webhost]
+# Static web hosting server + optional SFTP / Developer SSH (disabled by default)
+enabled = false
+port = 8080
+root_dir = "/srv/daqiao/www"
+sftp_enabled = false
+developer_ssh_enabled = false
+ssh_public_key = ""

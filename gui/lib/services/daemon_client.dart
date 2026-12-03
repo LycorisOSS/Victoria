@@ -282,6 +282,11 @@ class DaemonService {
     String? haUrl,
     String? haToken,
     String? spotifySoloistApiKey,
+    bool? webhostEnabled,
+    int? webhostPort,
+    bool? webhostSftpEnabled,
+    bool? webhostDeveloperSshEnabled,
+    String? webhostSshPublicKey,
   }) {
     if (userName != null) {
       this.userName = userName;
@@ -320,6 +325,14 @@ class DaemonService {
         if (haToken != null) 'ha_token': haToken,
         if (spotifySoloistApiKey != null)
           'spotify_soloist_api_key': spotifySoloistApiKey,
+        if (webhostEnabled != null) 'webhost_enabled': webhostEnabled,
+        if (webhostPort != null) 'webhost_port': webhostPort,
+        if (webhostSftpEnabled != null)
+          'webhost_sftp_enabled': webhostSftpEnabled,
+        if (webhostDeveloperSshEnabled != null)
+          'webhost_developer_ssh_enabled': webhostDeveloperSshEnabled,
+        if (webhostSshPublicKey != null)
+          'webhost_ssh_public_key': webhostSshPublicKey,
       };
       _socket!.writeln(jsonEncode(payload));
     }
@@ -366,7 +379,9 @@ class DaemonService {
 
   void startSetupPortal({String? page}) {
     final suffix = (page != null && page.isNotEmpty) ? page : '';
-    final simPort = suffix == 'spotify' ? 13337 : 8888;
+    final simPort = suffix == 'spotify'
+        ? 13337
+        : (suffix == 'webhost' ? 13336 : 8888);
     if (simulate) {
       _setupPortalController.add({
         'active': true,

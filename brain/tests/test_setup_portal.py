@@ -66,6 +66,52 @@ class TestSetupPortal(unittest.TestCase):
             saved_payloads, [{"user_name": "Tuan", "llm_provider": "local"}]
         )
 
+    def test_webhost_portal_get_and_save(self):
+        with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
+            s.bind(("127.0.0.1", 0))
+            port = s.getsockname()[1]
+
+        saved_payloads = []
+
+        portal = SetupPortalServer(
+            port=port,
+            get_snapshot=lambda: {
+                "webhost_enabled": False,
+                "webhost_port": 8080,
+                "webhost_sftp_enabled": True,
+                "has_webhost_ssh_public_key": True,
+            },
+            on_save=lambda data: (saved_payloads.append(data) is None, "Saved!"),
+        )
+
+        try:
+            portal.start(timeout_seconds=30)
+            with urllib.request.urlopen(
+                f"http://127.0.0.1:{port}/webhost", timeout=3
+            ) as r:
+                self.assertEqual(r.status, 200)
+                body = r.read().decode("utf-8")
+                self.assertIn("Web Hosting &amp; SSH", body)
+                self.assertIn("[Configured]", body)
+
+            save_req = urllib.request.Request(
+                f"http://127.0.0.1:{port}/api/save",
+                data=json.dumps({"webhost_enabled": True, "webhost_port": 8090}).encode(
+                    "utf-8"
+                ),
+                headers={"Content-Type": "application/json"},
+                method="POST",
+            )
+            with urllib.request.urlopen(save_req, timeout=3) as r:
+                res = json.loads(r.read().decode("utf-8"))
+                self.assertTrue(res["ok"])
+        finally:
+            portal.stop()
+
+        self.assertEqual(
+            saved_payloads, [{"webhost_enabled": True, "webhost_port": 8090}]
+        )
+
 
 if __name__ == "__main__":
     unittest.main()

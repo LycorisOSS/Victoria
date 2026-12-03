@@ -49,6 +49,11 @@ class AssistantSettings {
   final String haUrl;
   final String haToken;
   final String spotifySoloistApiKey;
+  final bool webhostEnabled;
+  final int webhostPort;
+  final bool webhostSftpEnabled;
+  final bool webhostDeveloperSshEnabled;
+  final String webhostSshPublicKey;
 
   const AssistantSettings({
     this.userName = '',
@@ -68,6 +73,11 @@ class AssistantSettings {
     this.haUrl = 'http://localhost:8123',
     this.haToken = '',
     this.spotifySoloistApiKey = '',
+    this.webhostEnabled = false,
+    this.webhostPort = 8080,
+    this.webhostSftpEnabled = false,
+    this.webhostDeveloperSshEnabled = false,
+    this.webhostSshPublicKey = '',
   });
 
   bool get hasGeminiApiKey => geminiApiKey.isNotEmpty;
@@ -201,6 +211,11 @@ AssistantSettings parseAssistantConfigLines(List<String> lines) {
   var haUrl = 'http://localhost:8123';
   var haToken = '';
   var spotifySoloistApiKey = '';
+  var webhostEnabled = false;
+  var webhostPort = 8080;
+  var webhostSftpEnabled = false;
+  var webhostDeveloperSshEnabled = false;
+  var webhostSshPublicKey = '';
 
   var section = '';
   for (final rawLine in lines) {
@@ -277,6 +292,19 @@ AssistantSettings parseAssistantConfigLines(List<String> lines) {
           spotifySoloistApiKey = entry.value;
         }
         break;
+      case '[webhost]':
+        if (entry.key == 'enabled') {
+          webhostEnabled = entry.value.toLowerCase() == 'true';
+        } else if (entry.key == 'port') {
+          webhostPort = int.tryParse(entry.value) ?? 8080;
+        } else if (entry.key == 'sftp_enabled') {
+          webhostSftpEnabled = entry.value.toLowerCase() == 'true';
+        } else if (entry.key == 'developer_ssh_enabled') {
+          webhostDeveloperSshEnabled = entry.value.toLowerCase() == 'true';
+        } else if (entry.key == 'ssh_public_key') {
+          webhostSshPublicKey = entry.value;
+        }
+        break;
     }
   }
 
@@ -298,6 +326,11 @@ AssistantSettings parseAssistantConfigLines(List<String> lines) {
     haUrl: haUrl,
     haToken: haToken,
     spotifySoloistApiKey: spotifySoloistApiKey,
+    webhostEnabled: webhostEnabled,
+    webhostPort: webhostPort,
+    webhostSftpEnabled: webhostSftpEnabled,
+    webhostDeveloperSshEnabled: webhostDeveloperSshEnabled,
+    webhostSshPublicKey: webhostSshPublicKey,
   );
 }
 

@@ -192,6 +192,11 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
   bool _wifiEnabledBeforeAirplane = true;
   bool _bluetoothEnabledBeforeAirplane = true;
   bool _isScanningBt = false;
+  bool _webhostEnabled = false;
+  bool _webhostSftpEnabled = false;
+  bool _webhostDeveloperSshEnabled = false;
+  final _webhostPortController = TextEditingController(text: '8080');
+  final _webhostSshKeyController = TextEditingController();
   List<({String mac, String name, bool connected})> _btDevices = const [];
 
   StreamSubscription<Map<String, dynamic>>? _oauthPromptSub;
@@ -231,6 +236,11 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
     _ollamaHostController.text = _savedSettings.ollamaEndpoint;
     _ollamaModelController.text = _savedSettings.ollamaModel;
     _haUrlController.text = _savedSettings.haUrl;
+    _webhostEnabled = _savedSettings.webhostEnabled;
+    _webhostSftpEnabled = _savedSettings.webhostSftpEnabled;
+    _webhostDeveloperSshEnabled = _savedSettings.webhostDeveloperSshEnabled;
+    _webhostPortController.text = '${_savedSettings.webhostPort}';
+    _webhostSshKeyController.text = _savedSettings.webhostSshPublicKey;
 
     _audioLevelSub = widget.daemonService.audioLevels.listen((level) {
       if (!mounted) return;
@@ -345,6 +355,8 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
 
     _nameController.dispose();
     _wakePhraseController.dispose();
+    _webhostPortController.dispose();
+    _webhostSshKeyController.dispose();
     _geminiKeyController.dispose();
     _googleClientIdController.dispose();
     _googleClientSecretController.dispose();
@@ -3453,6 +3465,157 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
               ),
             ),
           ),
+          const SizedBox(height: 10),
+          _buildWebhostCard(theme, scheme),
+        ],
+      ),
+    );
+  }
+
+  void _applyWebhostSettings() {
+    final port = int.tryParse(_webhostPortController.text.trim()) ?? 8080;
+    final sshKey = _webhostSshKeyController.text.trim();
+    widget.daemonService.updateConfig(
+      webhostEnabled: _webhostEnabled,
+      webhostPort: port.clamp(1024, 65535),
+      webhostSftpEnabled: _webhostSftpEnabled,
+      webhostDeveloperSshEnabled: _webhostDeveloperSshEnabled,
+      webhostSshPublicKey: sshKey.isNotEmpty ? sshKey : null,
+    );
+  }
+
+  Widget _buildWebhostCard(ThemeData theme, ColorScheme scheme) {
+    return Container(
+      padding: const EdgeInsets.all(18),
+      decoration: BoxDecoration(
+        color: const Color(0xFF1C1D21),
+        borderRadius: BorderRadius.circular(20),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Icon(
+                Icons.language_rounded,
+                size: 20,
+                color: scheme.onSurfaceVariant,
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Text(
+                  _s('webhost_title', 'Web Hosting'),
+                  style: theme.textTheme.titleSmall?.copyWith(
+                    color: Colors.white,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 6),
+          Text(
+            _s(
+              'webhost_subtitle',
+              'Host static files from /srv/daqiao/www/html (disabled by default)',
+            ),
+            style: theme.textTheme.bodySmall?.copyWith(
+              color: scheme.onSurfaceVariant,
+            ),
+          ),
+          const SizedBox(height: 8),
+          SwitchListTile(
+            contentPadding: EdgeInsets.zero,
+            title: Text(
+              _s('webhost_enable', 'Enable web server'),
+              style: theme.textTheme.bodyMedium?.copyWith(color: Colors.white),
+            ),
+            value: _webhostEnabled,
+            onChanged: (val) => setState(() => _webhostEnabled = val),
+          ),
+          SwitchListTile(
+            contentPadding: EdgeInsets.zero,
+            title: Text(
+              _s('webhost_sftp_enable', 'SFTP deploy (chrooted webhost)'),
+              style: theme.textTheme.bodyMedium?.copyWith(color: Colors.white),
+            ),
+            subtitle: Text(
+              _s(
+                'webhost_sftp_sub',
+                'Allow sftp/rsync to /srv/daqiao/www without shell access',
+              ),
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: scheme.onSurfaceVariant,
+              ),
+            ),
+            value: _webhostSftpEnabled,
+            onChanged: (val) => setState(() => _webhostSftpEnabled = val),
+          ),
+          SwitchListTile(
+            contentPadding: EdgeInsets.zero,
+            title: Text(
+              _s('webhost_dev_ssh_enable', 'Developer SSH (daqiao shell)'),
+              style: theme.textTheme.bodyMedium?.copyWith(color: Colors.white),
+            ),
+            subtitle: Text(
+              _s(
+                'webhost_dev_ssh_sub',
+                'Key-only SSH shell access for custom apps',
+              ),
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: scheme.onSurfaceVariant,
+              ),
+            ),
+            value: _webhostDeveloperSshEnabled,
+            onChanged: (val) =>
+                setState(() => _webhostDeveloperSshEnabled = val),
+          ),
+          if (_webhostEnabled ||
+              _webhostSftpEnabled ||
+              _webhostDeveloperSshEnabled) ...[
+            const SizedBox(height: 8),
+            TextField(
+              controller: _webhostPortController,
+              keyboardType: TextInputType.number,
+              decoration: InputDecoration(
+                labelText: _s('webhost_port', 'Port'),
+                isDense: true,
+              ),
+            ),
+            const SizedBox(height: 10),
+            TextField(
+              controller: _webhostSshKeyController,
+              decoration: InputDecoration(
+                labelText: _s('webhost_ssh_key', 'SSH public key'),
+                hintText: 'ssh-ed25519 AAAA...',
+                isDense: true,
+              ),
+            ),
+            const SizedBox(height: 12),
+            Row(
+              children: [
+                FilledButton(
+                  onPressed: _applyWebhostSettings,
+                  child: Text(_s('apply_btn', 'Apply')),
+                ),
+                const SizedBox(width: 8),
+                OutlinedButton(
+                  onPressed: () =>
+                      widget.daemonService.startSetupPortal(page: 'webhost'),
+                  child: Text(_s('setup_via_phone', 'Phone Setup')),
+                ),
+              ],
+            ),
+          ] else ...[
+            const SizedBox(height: 6),
+            Align(
+              alignment: Alignment.centerLeft,
+              child: OutlinedButton(
+                onPressed: _applyWebhostSettings,
+                child: Text(_s('apply_btn', 'Apply')),
+              ),
+            ),
+          ],
         ],
       ),
     );

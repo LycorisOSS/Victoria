@@ -205,6 +205,16 @@ class I18nConfig:
 
 
 @dataclass
+class WebHostConfig:
+    enabled: bool = False
+    port: int = 8080
+    root_dir: str = "/srv/daqiao/www"
+    sftp_enabled: bool = False
+    developer_ssh_enabled: bool = False
+    ssh_public_key: str = ""
+
+
+@dataclass
 class AppConfig:
     daemon: DaemonConfig = field(default_factory=DaemonConfig)
     audio: AudioConfig = field(default_factory=AudioConfig)
@@ -220,6 +230,7 @@ class AppConfig:
     smarthome: SmartHomeConfig = field(default_factory=SmartHomeConfig)
     spotify: SpotifyConfig = field(default_factory=SpotifyConfig)
     i18n: I18nConfig = field(default_factory=I18nConfig)
+    webhost: WebHostConfig = field(default_factory=WebHostConfig)
     loaded_path: Optional[str] = None
 
     @classmethod
@@ -427,6 +438,21 @@ class AppConfig:
                 default_language=default_lang,
                 custom_locales_dir=i18n_data.get("custom_locales_dir", ""),
             ),
+            webhost=WebHostConfig(
+                enabled=bool(data.get("webhost", {}).get("enabled", False)),
+                port=int(data.get("webhost", {}).get("port", 8080) or 8080),
+                root_dir=str(
+                    data.get("webhost", {}).get("root_dir", "/srv/daqiao/www")
+                    or "/srv/daqiao/www"
+                ),
+                sftp_enabled=bool(data.get("webhost", {}).get("sftp_enabled", False)),
+                developer_ssh_enabled=bool(
+                    data.get("webhost", {}).get("developer_ssh_enabled", False)
+                ),
+                ssh_public_key=str(
+                    data.get("webhost", {}).get("ssh_public_key", "")
+                ).strip(),
+            ),
         )
 
     def apply_update(self, update: Dict[str, Any]) -> None:
@@ -475,6 +501,29 @@ class AppConfig:
             and update["spotify_soloist_api_key"] is not None
         ):
             self.spotify.soloist_api_key = update["spotify_soloist_api_key"]
+        if "webhost_enabled" in update and update["webhost_enabled"] is not None:
+            self.webhost.enabled = bool(update["webhost_enabled"])
+        if "webhost_port" in update and update["webhost_port"] is not None:
+            port_val = _safe_nonnegative_int(update["webhost_port"], self.webhost.port)
+            if 1024 <= port_val <= 65535:
+                self.webhost.port = port_val
+        if (
+            "webhost_sftp_enabled" in update
+            and update["webhost_sftp_enabled"] is not None
+        ):
+            self.webhost.sftp_enabled = bool(update["webhost_sftp_enabled"])
+        if (
+            "webhost_developer_ssh_enabled" in update
+            and update["webhost_developer_ssh_enabled"] is not None
+        ):
+            self.webhost.developer_ssh_enabled = bool(
+                update["webhost_developer_ssh_enabled"]
+            )
+        if (
+            "webhost_ssh_public_key" in update
+            and update["webhost_ssh_public_key"] is not None
+        ):
+            self.webhost.ssh_public_key = str(update["webhost_ssh_public_key"]).strip()
 
     def to_toml(self) -> str:
         lines = [
@@ -580,6 +629,14 @@ class AppConfig:
             "[i18n]",
             f"default_language = {_toml_string(self.i18n.default_language)}",
             f"custom_locales_dir = {_toml_string(self.i18n.custom_locales_dir)}",
+            "",
+            "[webhost]",
+            f"enabled = {str(self.webhost.enabled).lower()}",
+            f"port = {self.webhost.port}",
+            f"root_dir = {_toml_string(self.webhost.root_dir)}",
+            f"sftp_enabled = {str(self.webhost.sftp_enabled).lower()}",
+            f"developer_ssh_enabled = {str(self.webhost.developer_ssh_enabled).lower()}",
+            f"ssh_public_key = {_toml_string(self.webhost.ssh_public_key)}",
             "",
         ]
         return "\n".join(lines)
