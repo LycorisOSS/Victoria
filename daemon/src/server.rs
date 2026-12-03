@@ -501,12 +501,23 @@ impl IpcServer {
                             BrainCommand::DownloadBinary { id } => {
                                 let _ = tx_events.send(DaemonEvent::DownloadBinary { id });
                             }
-                            BrainCommand::DownloadBinaryStatus { id, state, message } => {
+                            BrainCommand::DownloadBinaryStatus {
+                                id,
+                                state,
+                                progress,
+                                speed_bps,
+                                message,
+                            } => {
                                 let _ = tx_events.send(DaemonEvent::DownloadBinaryStatus {
                                     id,
                                     state,
+                                    progress,
+                                    speed_bps,
                                     message,
                                 });
+                            }
+                            BrainCommand::KodiCommand { action } => {
+                                let _ = tx_events.send(DaemonEvent::KodiCommand { action });
                             }
                         }
                     }

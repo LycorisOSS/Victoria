@@ -109,6 +109,8 @@ pub struct ConfigUpdatePayload {
     pub nas_username: Option<String>,
     #[serde(default)]
     pub nas_password: Option<String>,
+    #[serde(default)]
+    pub kodi_enabled: Option<bool>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
@@ -317,8 +319,14 @@ pub enum DaemonEvent {
         id: String,
         state: String,
         #[serde(default)]
+        progress: u8,
+        #[serde(default)]
+        speed_bps: u64,
+        #[serde(default)]
         message: String,
     },
+    #[serde(rename = "kodi_command")]
+    KodiCommand { action: String },
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
@@ -525,8 +533,14 @@ pub enum BrainCommand {
         id: String,
         state: String,
         #[serde(default)]
+        progress: u8,
+        #[serde(default)]
+        speed_bps: u64,
+        #[serde(default)]
         message: String,
     },
+    #[serde(rename = "kodi_command")]
+    KodiCommand { action: String },
 }
 
 impl DaemonEvent {

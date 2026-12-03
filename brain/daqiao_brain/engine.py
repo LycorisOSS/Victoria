@@ -12,6 +12,7 @@ from .hooks import (
     AlarmHook,
     DocumentHook,
     HookRegistry,
+    KodiHook,
     NoteHook,
     OfflineKnowledgeHook,
     SmartHomeHook,
@@ -71,6 +72,7 @@ class AssistantEngine:
             self.hooks.register(UserNameHook(db=self.db))
             self.hooks.register(SmartHomeHook(manager=self.smarthome_manager))
             self.hooks.register(UsbMediaHook())
+            self.hooks.register(KodiHook(spotify_client=self.spotify_client))
             self.hooks.register(SpotifyHook(client=self.spotify_client))
             self.hooks.register(DocumentHook(db=self.db))
         else:
@@ -90,6 +92,7 @@ class AssistantEngine:
         if spotify_client is not None:
             self.spotify_client = spotify_client
             self.hooks.register(UsbMediaHook())
+            self.hooks.register(KodiHook(spotify_client=self.spotify_client))
             self.hooks.register(SpotifyHook(client=self.spotify_client))
 
     def process_query(

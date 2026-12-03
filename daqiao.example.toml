@@ -142,3 +142,7 @@ read_only = false
 guest_ok = false
 username = "daqiao"
 password = ""
+
+[kodi]
+# Kodi media center mode on DRM/GBM (disabled by default)
+enabled = false
