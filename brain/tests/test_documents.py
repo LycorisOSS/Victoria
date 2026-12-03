@@ -164,3 +164,23 @@ def test_get_document_content_and_dedupe(tmp_path):
     note_file.write_text("Hello world.", "utf-8")
     assert import_directory(db, tmp_path) == ["notes.txt"]
     assert import_directory(db, tmp_path) == []
+
+
+def test_hook_targets_named_document():
+    db = AssistantDB(":memory:")
+    db.add_document(
+        "/run/daqiao/usb/alpha.pdf",
+        "alpha.pdf",
+        [(0, "Alpha project budget is 1000.", 1)],
+    )
+    db.add_document(
+        "/run/daqiao/usb/beta.pdf",
+        "beta.pdf",
+        [(0, "Beta project budget is 2000.", 1)],
+    )
+    hook = DocumentHook(db=db)
+    context = {}
+    result = hook.execute("review beta.pdf", context)
+    assert result.handled is False
+    assert "Beta project" in context["documents"]
+    assert "Alpha project" not in context["documents"]

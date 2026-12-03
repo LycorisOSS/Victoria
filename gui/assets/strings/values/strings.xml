@@ -193,4 +193,20 @@
     <string name="webhost_ssh_key">SSH public key</string>
     <string name="apply_btn">Apply</string>
     <string name="setup_via_phone">Phone Setup</string>
+    <string name="nas_title">Network Storage (NAS)</string>
+    <string name="nas_subtitle">Share /srv/daqiao/nas over SMB/CIFS (disabled by default)</string>
+    <string name="nas_enable">Enable SMB file sharing</string>
+    <string name="nas_read_only">Read-only share</string>
+    <string name="nas_guest_ok">Allow guest access</string>
+    <string name="nas_share_name">Share name</string>
+    <string name="nas_username">Username</string>
+    <string name="nas_password">Password</string>
+    <string name="download_soloist">Download Soloist</string>
+    <string name="soloist_required_note">Soloist must be installed for Spotify to work</string>
+    <string name="integration_title">Integration</string>
+    <string name="integration_sub">NAS, Spotify, and page hosting</string>
+    <string name="integration_spotify_sub">Soloist and Spotify Connect</string>
+    <string name="integration_nas_sub">SMB network file sharing</string>
+    <string name="integration_webhost_title">Page hosting</string>
+    <string name="integration_webhost_sub">Static site, SFTP, and SSH</string>
 </resources>

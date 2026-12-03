@@ -979,7 +979,8 @@ if [[ "$can_run_arm64" == "true" ]]; then
         libgomp1 \
         libpulse0 \
         nginx-light \
-        openssh-server; then
+        openssh-server \
+        samba; then
         echo "[ERROR] Failed to install runtime packages inside the image rootfs." >&2
         exit 1
     fi
@@ -995,6 +996,12 @@ if [[ "$can_run_arm64" == "true" ]]; then
     chown root:root "${ROOT_MNT}/srv/daqiao/www"
     chmod 755 "${ROOT_MNT}/srv/daqiao/www"
     chroot "${ROOT_MNT}" chown -R webhost:webhost /srv/daqiao/www/html
+    mkdir -p "${ROOT_MNT}/srv/daqiao/nas"
+    chroot "${ROOT_MNT}" chown -R 1000:1000 /srv/daqiao/nas
+    if [[ -f "${ROOT_MNT}/etc/samba/smb.conf" ]] && ! grep -q "daqiao-shares.conf" "${ROOT_MNT}/etc/samba/smb.conf"; then
+        printf '\ninclude = /etc/samba/daqiao-shares.conf\n' >> "${ROOT_MNT}/etc/samba/smb.conf"
+    fi
+    chroot "${ROOT_MNT}" systemctl disable smbd nmbd 2>/dev/null || true
 
     umount -l "${ROOT_MNT}/sys" 2>/dev/null || true
     umount -l "${ROOT_MNT}/proc" 2>/dev/null || true

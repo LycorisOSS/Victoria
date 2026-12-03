@@ -215,6 +215,17 @@ class WebHostConfig:
 
 
 @dataclass
+class NasConfig:
+    enabled: bool = False
+    share_name: str = "daqiao"
+    mount_path: str = "/srv/daqiao/nas"
+    read_only: bool = False
+    guest_ok: bool = False
+    username: str = "daqiao"
+    password: str = ""
+
+
+@dataclass
 class AppConfig:
     daemon: DaemonConfig = field(default_factory=DaemonConfig)
     audio: AudioConfig = field(default_factory=AudioConfig)
@@ -231,6 +242,7 @@ class AppConfig:
     spotify: SpotifyConfig = field(default_factory=SpotifyConfig)
     i18n: I18nConfig = field(default_factory=I18nConfig)
     webhost: WebHostConfig = field(default_factory=WebHostConfig)
+    nas: NasConfig = field(default_factory=NasConfig)
     loaded_path: Optional[str] = None
 
     @classmethod
@@ -453,6 +465,22 @@ class AppConfig:
                     data.get("webhost", {}).get("ssh_public_key", "")
                 ).strip(),
             ),
+            nas=NasConfig(
+                enabled=bool(data.get("nas", {}).get("enabled", False)),
+                share_name=str(
+                    data.get("nas", {}).get("share_name", "daqiao") or "daqiao"
+                ).strip(),
+                mount_path=str(
+                    data.get("nas", {}).get("mount_path", "/srv/daqiao/nas")
+                    or "/srv/daqiao/nas"
+                ).strip(),
+                read_only=bool(data.get("nas", {}).get("read_only", False)),
+                guest_ok=bool(data.get("nas", {}).get("guest_ok", False)),
+                username=str(
+                    data.get("nas", {}).get("username", "daqiao") or "daqiao"
+                ).strip(),
+                password=str(data.get("nas", {}).get("password", "")),
+            ),
         )
 
     def apply_update(self, update: Dict[str, Any]) -> None:
@@ -524,6 +552,18 @@ class AppConfig:
             and update["webhost_ssh_public_key"] is not None
         ):
             self.webhost.ssh_public_key = str(update["webhost_ssh_public_key"]).strip()
+        if "nas_enabled" in update and update["nas_enabled"] is not None:
+            self.nas.enabled = bool(update["nas_enabled"])
+        if "nas_share_name" in update and update["nas_share_name"]:
+            self.nas.share_name = str(update["nas_share_name"]).strip()
+        if "nas_read_only" in update and update["nas_read_only"] is not None:
+            self.nas.read_only = bool(update["nas_read_only"])
+        if "nas_guest_ok" in update and update["nas_guest_ok"] is not None:
+            self.nas.guest_ok = bool(update["nas_guest_ok"])
+        if "nas_username" in update and update["nas_username"]:
+            self.nas.username = str(update["nas_username"]).strip()
+        if "nas_password" in update and update["nas_password"] is not None:
+            self.nas.password = str(update["nas_password"])
 
     def to_toml(self) -> str:
         lines = [
@@ -637,6 +677,15 @@ class AppConfig:
             f"sftp_enabled = {str(self.webhost.sftp_enabled).lower()}",
             f"developer_ssh_enabled = {str(self.webhost.developer_ssh_enabled).lower()}",
             f"ssh_public_key = {_toml_string(self.webhost.ssh_public_key)}",
+            "",
+            "[nas]",
+            f"enabled = {str(self.nas.enabled).lower()}",
+            f"share_name = {_toml_string(self.nas.share_name)}",
+            f"mount_path = {_toml_string(self.nas.mount_path)}",
+            f"read_only = {str(self.nas.read_only).lower()}",
+            f"guest_ok = {str(self.nas.guest_ok).lower()}",
+            f"username = {_toml_string(self.nas.username)}",
+            f"password = {_toml_string(self.nas.password)}",
             "",
         ]
         return "\n".join(lines)

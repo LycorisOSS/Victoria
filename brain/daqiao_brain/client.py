@@ -740,6 +740,21 @@ class DaemonClient:
                             )
                         )
                         return
+                if "nas_share_name" in msg.payload:
+                    from .nas import validate_share_name
+
+                    try:
+                        validate_share_name(
+                            str(msg.payload.get("nas_share_name") or "")
+                        )
+                    except ValueError as exc:
+                        self._send_message(
+                            IPCMessage(
+                                "config_response",
+                                {"success": False, "message": str(exc)},
+                            )
+                        )
+                        return
                 previous_provider = self.config.brain.default_provider
                 previous_wake_phrase = self.config.wake.phrase
                 self.config.apply_update(msg.payload)
@@ -759,6 +774,8 @@ class DaemonClient:
                     self._sync_soloist_service()
                 if any(k.startswith("webhost_") for k in msg.payload):
                     self._sync_webhost_service()
+                if any(k.startswith("nas_") for k in msg.payload):
+                    self._sync_nas_service()
                 self._send_message(
                     IPCMessage(
                         "config_response",
@@ -802,6 +819,39 @@ class DaemonClient:
             self._start_wake_enroll(str(msg.payload.get("phrase", "")))
         elif msg.msg_type == "wake_enroll_stop":
             self._stop_wake_enroll()
+        elif msg.msg_type == "download_binary":
+            binary_id = str(msg.payload.get("id", "") or "").strip()
+            if binary_id:
+                threading.Thread(
+                    target=self._handle_download_binary,
+                    args=(binary_id,),
+                    daemon=True,
+                ).start()
+
+    def _handle_download_binary(self, binary_id: str) -> None:
+        from .downloader import download_binary
+
+        self._send_message(
+            IPCMessage(
+                "download_binary_status",
+                {
+                    "id": binary_id,
+                    "state": "downloading",
+                    "message": f"Downloading {binary_id}...",
+                },
+            )
+        )
+        ok, message = download_binary(binary_id)
+        self._send_message(
+            IPCMessage(
+                "download_binary_status",
+                {
+                    "id": binary_id,
+                    "state": "installed" if ok else "error",
+                    "message": message,
+                },
+            )
+        )
 
     def _sync_webhost_service(self) -> None:
         """Apply [webhost] settings to nginx, sshd SFTP chroot, and systemd."""
@@ -813,6 +863,17 @@ class DaemonClient:
             WebHostManager().apply(self.config.webhost)
         except Exception as exc:
             logger.warning("Failed to apply webhost settings: %s", exc)
+
+    def _sync_nas_service(self) -> None:
+        """Apply [nas] settings to Samba and systemd."""
+        if not self.config:
+            return
+        from .nas import NasManager
+
+        try:
+            NasManager().apply(self.config.nas)
+        except Exception as exc:
+            logger.warning("Failed to apply NAS settings: %s", exc)
 
     def _sync_soloist_service(self) -> None:
         """Write Soloist API key env file and restart soloist.service on the appliance."""

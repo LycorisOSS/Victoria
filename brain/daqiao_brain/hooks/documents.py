@@ -5,8 +5,9 @@
 
 """Retrieval hook that feeds document excerpts into the LLM context."""
 
+import os
 import re
-from typing import Any
+from typing import Any, Optional
 
 from .base import BaseHook, HookResult
 
@@ -110,7 +111,10 @@ class DocumentHook(BaseHook):
                 response=f"Imported {len(imported)} document(s): {titles}",
             )
 
-        matches = db.search_documents(query, limit=3)
+        target_title = self._extract_target_title(query, db)
+        matches = db.search_documents(query, limit=3, document_title=target_title)
+        if not matches and target_title:
+            matches = db.search_documents("", limit=3, document_title=target_title)
         if not matches:
             return HookResult(handled=False)
 
@@ -123,3 +127,18 @@ class DocumentHook(BaseHook):
         context["documents"] = "\n\n".join(excerpts)
         # Not handled: the engine answers from the injected excerpts.
         return HookResult(handled=False)
+
+    @staticmethod
+    def _extract_target_title(query: str, db: Any) -> Optional[str]:
+        m = re.search(r"([\w.\- ]+\.(?:pdf|docx|txt|md))\b", query, re.IGNORECASE)
+        if m:
+            return m.group(1).strip()
+        q_lower = query.lower()
+        for doc in db.list_documents(limit=20):
+            title = str(doc.get("title", "")).strip()
+            if not title:
+                continue
+            stem = os.path.splitext(title)[0].lower()
+            if title.lower() in q_lower or (len(stem) >= 3 and stem in q_lower):
+                return title
+        return None

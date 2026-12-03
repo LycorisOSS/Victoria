@@ -54,6 +54,12 @@ class AssistantSettings {
   final bool webhostSftpEnabled;
   final bool webhostDeveloperSshEnabled;
   final String webhostSshPublicKey;
+  final bool nasEnabled;
+  final String nasShareName;
+  final bool nasReadOnly;
+  final bool nasGuestOk;
+  final String nasUsername;
+  final String nasPassword;
 
   const AssistantSettings({
     this.userName = '',
@@ -78,6 +84,12 @@ class AssistantSettings {
     this.webhostSftpEnabled = false,
     this.webhostDeveloperSshEnabled = false,
     this.webhostSshPublicKey = '',
+    this.nasEnabled = false,
+    this.nasShareName = 'daqiao',
+    this.nasReadOnly = false,
+    this.nasGuestOk = false,
+    this.nasUsername = 'daqiao',
+    this.nasPassword = '',
   });
 
   bool get hasGeminiApiKey => geminiApiKey.isNotEmpty;
@@ -216,6 +228,12 @@ AssistantSettings parseAssistantConfigLines(List<String> lines) {
   var webhostSftpEnabled = false;
   var webhostDeveloperSshEnabled = false;
   var webhostSshPublicKey = '';
+  var nasEnabled = false;
+  var nasShareName = 'daqiao';
+  var nasReadOnly = false;
+  var nasGuestOk = false;
+  var nasUsername = 'daqiao';
+  var nasPassword = '';
 
   var section = '';
   for (final rawLine in lines) {
@@ -305,6 +323,21 @@ AssistantSettings parseAssistantConfigLines(List<String> lines) {
           webhostSshPublicKey = entry.value;
         }
         break;
+      case '[nas]':
+        if (entry.key == 'enabled') {
+          nasEnabled = entry.value.toLowerCase() == 'true';
+        } else if (entry.key == 'share_name' && entry.value.isNotEmpty) {
+          nasShareName = entry.value;
+        } else if (entry.key == 'read_only') {
+          nasReadOnly = entry.value.toLowerCase() == 'true';
+        } else if (entry.key == 'guest_ok') {
+          nasGuestOk = entry.value.toLowerCase() == 'true';
+        } else if (entry.key == 'username' && entry.value.isNotEmpty) {
+          nasUsername = entry.value;
+        } else if (entry.key == 'password') {
+          nasPassword = entry.value;
+        }
+        break;
     }
   }
 
@@ -331,6 +364,12 @@ AssistantSettings parseAssistantConfigLines(List<String> lines) {
     webhostSftpEnabled: webhostSftpEnabled,
     webhostDeveloperSshEnabled: webhostDeveloperSshEnabled,
     webhostSshPublicKey: webhostSshPublicKey,
+    nasEnabled: nasEnabled,
+    nasShareName: nasShareName,
+    nasReadOnly: nasReadOnly,
+    nasGuestOk: nasGuestOk,
+    nasUsername: nasUsername,
+    nasPassword: nasPassword,
   );
 }
 

@@ -498,6 +498,16 @@ impl IpcServer {
                                     pages,
                                 });
                             }
+                            BrainCommand::DownloadBinary { id } => {
+                                let _ = tx_events.send(DaemonEvent::DownloadBinary { id });
+                            }
+                            BrainCommand::DownloadBinaryStatus { id, state, message } => {
+                                let _ = tx_events.send(DaemonEvent::DownloadBinaryStatus {
+                                    id,
+                                    state,
+                                    message,
+                                });
+                            }
                         }
                     }
                 }

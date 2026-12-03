@@ -14,6 +14,7 @@ from .builtin import (
 )
 from .documents import DocumentHook
 from .smarthome import SmartHomeHook, detect_language
+from .usb_media import UsbMediaHook, UsbMediaPlayer
 
 __all__ = [
     "AlarmHook",
@@ -26,6 +27,8 @@ __all__ = [
     "SmartHomeHook",
     "SystemInfoHook",
     "TimeHook",
+    "UsbMediaHook",
+    "UsbMediaPlayer",
     "UserNameHook",
     "detect_language",
 ]

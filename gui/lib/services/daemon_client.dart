@@ -168,6 +168,11 @@ class DaemonService {
   Stream<DocumentContent> get documentContentEvents =>
       _documentContentController.stream;
 
+  final _downloadBinaryController =
+      StreamController<Map<String, dynamic>>.broadcast();
+  Stream<Map<String, dynamic>> get downloadBinaryEvents =>
+      _downloadBinaryController.stream;
+
   bool get isConnected => _isConnected;
 
   String? lastQuery;
@@ -287,6 +292,12 @@ class DaemonService {
     bool? webhostSftpEnabled,
     bool? webhostDeveloperSshEnabled,
     String? webhostSshPublicKey,
+    bool? nasEnabled,
+    String? nasShareName,
+    bool? nasReadOnly,
+    bool? nasGuestOk,
+    String? nasUsername,
+    String? nasPassword,
   }) {
     if (userName != null) {
       this.userName = userName;
@@ -333,6 +344,12 @@ class DaemonService {
           'webhost_developer_ssh_enabled': webhostDeveloperSshEnabled,
         if (webhostSshPublicKey != null)
           'webhost_ssh_public_key': webhostSshPublicKey,
+        if (nasEnabled != null) 'nas_enabled': nasEnabled,
+        if (nasShareName != null) 'nas_share_name': nasShareName,
+        if (nasReadOnly != null) 'nas_read_only': nasReadOnly,
+        if (nasGuestOk != null) 'nas_guest_ok': nasGuestOk,
+        if (nasUsername != null) 'nas_username': nasUsername,
+        if (nasPassword != null) 'nas_password': nasPassword,
       };
       _socket!.writeln(jsonEncode(payload));
     }
@@ -353,6 +370,24 @@ class DaemonService {
   void requestDocumentContent(int id) {
     if (_socket != null && _isConnected) {
       _socket!.writeln(jsonEncode({'type': 'document_get', 'id': id}));
+    }
+  }
+
+  void downloadBinary(String id) {
+    if (simulate) {
+      Timer.run(() {
+        if (!_disposed) {
+          _downloadBinaryController.add({
+            'id': id,
+            'state': 'installed',
+            'message': 'Installed $id (simulated).',
+          });
+        }
+      });
+      return;
+    }
+    if (_socket != null && _isConnected) {
+      _socket!.writeln(jsonEncode({'type': 'download_binary', 'id': id}));
     }
   }
 
@@ -710,6 +745,10 @@ class DaemonService {
 
         case 'document_content':
           _documentContentController.add(DocumentContent.fromJson(json));
+          break;
+
+        case 'download_binary_status':
+          _downloadBinaryController.add(json);
           break;
       }
     } catch (_) {

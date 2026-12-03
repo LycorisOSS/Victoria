@@ -75,6 +75,10 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
 
   // Settings mode: null shows the category menu, otherwise the open section.
   int? _settingsSection;
+  String? _integrationSubpage;
+  String _soloistDownloadState = '';
+  String _soloistDownloadMessage = '';
+  StreamSubscription<Map<String, dynamic>>? _downloadBinarySub;
 
   static const List<({String title, String subtitle, IconData icon})>
       _settingsSections = [
@@ -117,6 +121,11 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
       title: 'About device',
       subtitle: 'Daqiao, OS, RAM, CPU, audio & USB',
       icon: Icons.perm_device_information_rounded,
+    ),
+    (
+      title: 'Integration',
+      subtitle: 'NAS, Spotify, and page hosting',
+      icon: Icons.extension_outlined,
     ),
   ];
 
@@ -197,6 +206,12 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
   bool _webhostDeveloperSshEnabled = false;
   final _webhostPortController = TextEditingController(text: '8080');
   final _webhostSshKeyController = TextEditingController();
+  bool _nasEnabled = false;
+  bool _nasReadOnly = false;
+  bool _nasGuestOk = false;
+  final _nasShareController = TextEditingController(text: 'daqiao');
+  final _nasUserController = TextEditingController(text: 'daqiao');
+  final _nasPassController = TextEditingController();
   List<({String mac, String name, bool connected})> _btDevices = const [];
 
   StreamSubscription<Map<String, dynamic>>? _oauthPromptSub;
@@ -241,6 +256,11 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
     _webhostDeveloperSshEnabled = _savedSettings.webhostDeveloperSshEnabled;
     _webhostPortController.text = '${_savedSettings.webhostPort}';
     _webhostSshKeyController.text = _savedSettings.webhostSshPublicKey;
+    _nasEnabled = _savedSettings.nasEnabled;
+    _nasReadOnly = _savedSettings.nasReadOnly;
+    _nasGuestOk = _savedSettings.nasGuestOk;
+    _nasShareController.text = _savedSettings.nasShareName;
+    _nasUserController.text = _savedSettings.nasUsername;
 
     _audioLevelSub = widget.daemonService.audioLevels.listen((level) {
       if (!mounted) return;
@@ -269,6 +289,20 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
         _setupPortalUrl = (active && url.isNotEmpty) ? url : null;
       });
     });
+
+    _downloadBinarySub =
+        widget.daemonService.downloadBinaryEvents.listen((event) {
+      if (!mounted) return;
+      if (event['id'] == 'soloist') {
+        setState(() {
+          _soloistDownloadState = event['state'] as String? ?? '';
+          _soloistDownloadMessage = event['message'] as String? ?? '';
+        });
+      }
+    });
+    if (File('/usr/local/bin/soloist').existsSync()) {
+      _soloistDownloadState = 'installed';
+    }
 
     _wakeEnrollSub = widget.daemonService.wakeEnrollEvents.listen((event) {
       if (!mounted) return;
@@ -346,6 +380,7 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
     _configResponseSub?.cancel();
     _setupPortalSub?.cancel();
     _wakeEnrollSub?.cancel();
+    _downloadBinarySub?.cancel();
     if (_wakeEnrolling) {
       widget.daemonService.stopWakeEnroll();
     }
@@ -357,6 +392,9 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
     _wakePhraseController.dispose();
     _webhostPortController.dispose();
     _webhostSshKeyController.dispose();
+    _nasShareController.dispose();
+    _nasUserController.dispose();
+    _nasPassController.dispose();
     _geminiKeyController.dispose();
     _googleClientIdController.dispose();
     _googleClientSecretController.dispose();
@@ -1386,6 +1424,8 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
         return _buildBackdropStep();
       case 7:
         return _buildAboutDeviceStep();
+      case 8:
+        return _buildIntegrationSection();
       default:
         return _buildBackdropStep();
     }
@@ -3290,73 +3330,7 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
             ),
           ],
           const SizedBox(height: 14),
-          Material(
-            color: const Color(0xFF1C1D21),
-            borderRadius: _enableSpotify ? topRadius : fullRadius,
-            clipBehavior: Clip.antiAlias,
-            child: SwitchListTile(
-              value: _enableSpotify,
-              onChanged: (value) => setState(() => _enableSpotify = value),
-              secondary: Icon(
-                Icons.music_note_outlined,
-                size: 20,
-                color: DaqiaoTheme.googleGreen,
-              ),
-              title: Text(_s('spotify', 'Spotify')),
-              subtitle: Text(_s('playback_control', 'Playback control')),
-            ),
-          ),
-          if (_enableSpotify) ...[
-            const SizedBox(height: 2),
-            Material(
-              color: const Color(0xFF1C1D21),
-              borderRadius: bottomRadius,
-              clipBehavior: Clip.antiAlias,
-              child: InkWell(
-                onTap: () {
-                  if (!widget.daemonService.isConnected) {
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(
-                        content: Text('Connect to the daemon to configure Spotify.'),
-                      ),
-                    );
-                    return;
-                  }
-                  widget.daemonService.startSetupPortal(page: 'spotify');
-                },
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 18,
-                    vertical: 14,
-                  ),
-                  child: Row(
-                    children: [
-                      Icon(
-                        Icons.qr_code_2_rounded,
-                        size: 20,
-                        color: DaqiaoTheme.googleGreen,
-                      ),
-                      const SizedBox(width: 14),
-                      Expanded(
-                        child: Text(
-                          _s('configure_spotify', 'Configure Spotify'),
-                          style: theme.textTheme.titleSmall?.copyWith(
-                            color: Colors.white,
-                            fontWeight: FontWeight.w600,
-                          ),
-                        ),
-                      ),
-                      Icon(
-                        Icons.chevron_right_rounded,
-                        size: 18,
-                        color: scheme.onSurfaceVariant,
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            ),
-          ],
+          ..._buildSpotifyGroup(theme, scheme),
           const SizedBox(height: 14),
           Material(
             color: const Color(0xFF1C1D21),
@@ -3465,8 +3439,10 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
               ),
             ),
           ),
-          const SizedBox(height: 10),
-          _buildWebhostCard(theme, scheme),
+          const SizedBox(height: 14),
+          ..._buildWebhostGroup(theme, scheme),
+          const SizedBox(height: 14),
+          ..._buildNasGroup(theme, scheme),
         ],
       ),
     );
@@ -3484,140 +3460,621 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
     );
   }
 
-  Widget _buildWebhostCard(ThemeData theme, ColorScheme scheme) {
-    return Material(
-      color: const Color(0xFF1C1D21),
-      borderRadius: BorderRadius.circular(20),
-      clipBehavior: Clip.antiAlias,
-      child: Padding(
-        padding: const EdgeInsets.all(18),
-        child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Icon(
-                Icons.language_rounded,
-                size: 20,
-                color: scheme.onSurfaceVariant,
+  static const _groupTopRadius = BorderRadius.vertical(
+    top: Radius.circular(20),
+    bottom: Radius.circular(6),
+  );
+  static const _groupMidRadius = BorderRadius.all(Radius.circular(6));
+  static const _groupBottomRadius = BorderRadius.vertical(
+    top: Radius.circular(6),
+    bottom: Radius.circular(20),
+  );
+  static const _groupFullRadius = BorderRadius.all(Radius.circular(20));
+
+  List<Widget> _buildSpotifyGroup(ThemeData theme, ColorScheme scheme) {
+    final isDownloading = _soloistDownloadState == 'downloading';
+    final isInstalled = _soloistDownloadState == 'installed';
+    final downloadSubtitle = _soloistDownloadMessage.isNotEmpty
+        ? _soloistDownloadMessage
+        : _s(
+            'soloist_required_note',
+            'Soloist must be installed for Spotify to work',
+          );
+
+    return [
+      Material(
+        color: const Color(0xFF1C1D21),
+        borderRadius: _enableSpotify ? _groupTopRadius : _groupFullRadius,
+        clipBehavior: Clip.antiAlias,
+        child: SwitchListTile(
+          value: _enableSpotify,
+          onChanged: (value) => setState(() => _enableSpotify = value),
+          secondary: Icon(
+            Icons.music_note_outlined,
+            size: 20,
+            color: DaqiaoTheme.googleGreen,
+          ),
+          title: Text(_s('spotify', 'Spotify')),
+          subtitle: Text(_s('playback_control', 'Playback control')),
+        ),
+      ),
+      if (_enableSpotify) ...[
+        const SizedBox(height: 2),
+        Material(
+          color: const Color(0xFF1C1D21),
+          borderRadius: _groupMidRadius,
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            onTap: isDownloading
+                ? null
+                : () {
+                    if (!widget.daemonService.isConnected) {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        const SnackBar(
+                          content: Text(
+                            'Connect to the daemon to download Soloist.',
+                          ),
+                        ),
+                      );
+                      return;
+                    }
+                    setState(() {
+                      _soloistDownloadState = 'downloading';
+                      _soloistDownloadMessage = 'Downloading Soloist...';
+                    });
+                    widget.daemonService.downloadBinary('soloist');
+                  },
+            child: Padding(
+              padding: const EdgeInsets.symmetric(
+                horizontal: 18,
+                vertical: 14,
               ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: Text(
-                  _s('webhost_title', 'Web Hosting'),
-                  style: theme.textTheme.titleSmall?.copyWith(
-                    color: Colors.white,
-                    fontWeight: FontWeight.w600,
+              child: Row(
+                children: [
+                  Icon(
+                    isInstalled
+                        ? Icons.check_circle_outline_rounded
+                        : Icons.download_rounded,
+                    size: 20,
+                    color: isInstalled
+                        ? DaqiaoTheme.googleGreen
+                        : scheme.onSurfaceVariant,
+                  ),
+                  const SizedBox(width: 14),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          _s('download_soloist', 'Download Soloist'),
+                          style: theme.textTheme.titleSmall?.copyWith(
+                            color: Colors.white,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                        Text(
+                          downloadSubtitle,
+                          style: theme.textTheme.bodySmall?.copyWith(
+                            color: scheme.onSurfaceVariant,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  if (isDownloading)
+                    const SizedBox(
+                      width: 18,
+                      height: 18,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    )
+                  else
+                    Icon(
+                      Icons.chevron_right_rounded,
+                      size: 18,
+                      color: scheme.onSurfaceVariant,
+                    ),
+                ],
+              ),
+            ),
+          ),
+        ),
+        const SizedBox(height: 2),
+        Material(
+          color: const Color(0xFF1C1D21),
+          borderRadius: _groupBottomRadius,
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            onTap: () {
+              if (!widget.daemonService.isConnected) {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  const SnackBar(
+                    content: Text('Connect to the daemon to configure Spotify.'),
+                  ),
+                );
+                return;
+              }
+              widget.daemonService.startSetupPortal(page: 'spotify');
+            },
+            child: Padding(
+              padding: const EdgeInsets.symmetric(
+                horizontal: 18,
+                vertical: 14,
+              ),
+              child: Row(
+                children: [
+                  Icon(
+                    Icons.qr_code_2_rounded,
+                    size: 20,
+                    color: DaqiaoTheme.googleGreen,
+                  ),
+                  const SizedBox(width: 14),
+                  Expanded(
+                    child: Text(
+                      _s('configure_spotify', 'Configure Spotify'),
+                      style: theme.textTheme.titleSmall?.copyWith(
+                        color: Colors.white,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ),
+                  Icon(
+                    Icons.chevron_right_rounded,
+                    size: 18,
+                    color: scheme.onSurfaceVariant,
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ],
+    ];
+  }
+
+  void _applyNasSettings() {
+    final pass = _nasPassController.text.trim();
+    widget.daemonService.updateConfig(
+      nasEnabled: _nasEnabled,
+      nasShareName: _nasShareController.text.trim(),
+      nasReadOnly: _nasReadOnly,
+      nasGuestOk: _nasGuestOk,
+      nasUsername: _nasUserController.text.trim(),
+      nasPassword: pass.isNotEmpty ? pass : null,
+    );
+  }
+
+  List<Widget> _buildWebhostGroup(ThemeData theme, ColorScheme scheme) {
+    final expanded =
+        _webhostEnabled || _webhostSftpEnabled || _webhostDeveloperSshEnabled;
+    return [
+      Material(
+        color: const Color(0xFF1C1D21),
+        borderRadius: _groupTopRadius,
+        clipBehavior: Clip.antiAlias,
+        child: SwitchListTile(
+          value: _webhostEnabled,
+          onChanged: (val) {
+            setState(() => _webhostEnabled = val);
+            _applyWebhostSettings();
+          },
+          secondary: Icon(
+            Icons.language_rounded,
+            size: 20,
+            color: scheme.onSurfaceVariant,
+          ),
+          title: Text(_s('webhost_title', 'Web Hosting')),
+          subtitle: Text(_s(
+            'webhost_subtitle',
+            'Host static files from /srv/daqiao/www/html (disabled by default)',
+          )),
+        ),
+      ),
+      const SizedBox(height: 2),
+      Material(
+        color: const Color(0xFF1C1D21),
+        borderRadius: _groupMidRadius,
+        clipBehavior: Clip.antiAlias,
+        child: SwitchListTile(
+          value: _webhostSftpEnabled,
+          onChanged: (val) {
+            setState(() => _webhostSftpEnabled = val);
+            _applyWebhostSettings();
+          },
+          secondary: Icon(
+            Icons.upload_file_outlined,
+            size: 20,
+            color: scheme.onSurfaceVariant,
+          ),
+          title: Text(_s('webhost_sftp_enable', 'SFTP deploy (chrooted webhost)')),
+          subtitle: Text(_s(
+            'webhost_sftp_sub',
+            'Allow sftp/rsync to /srv/daqiao/www without shell access',
+          )),
+        ),
+      ),
+      const SizedBox(height: 2),
+      Material(
+        color: const Color(0xFF1C1D21),
+        borderRadius: expanded ? _groupMidRadius : _groupBottomRadius,
+        clipBehavior: Clip.antiAlias,
+        child: SwitchListTile(
+          value: _webhostDeveloperSshEnabled,
+          onChanged: (val) {
+            setState(() => _webhostDeveloperSshEnabled = val);
+            _applyWebhostSettings();
+          },
+          secondary: Icon(
+            Icons.terminal_rounded,
+            size: 20,
+            color: scheme.onSurfaceVariant,
+          ),
+          title: Text(_s('webhost_dev_ssh_enable', 'Developer SSH (daqiao shell)')),
+          subtitle: Text(_s(
+            'webhost_dev_ssh_sub',
+            'Key-only SSH shell access for custom apps',
+          )),
+        ),
+      ),
+      if (expanded) ...[
+        const SizedBox(height: 2),
+        _buildInputField(
+          controller: _webhostPortController,
+          label: _s('webhost_port', 'Port'),
+          hint: '8080',
+          borderRadius: _groupMidRadius,
+        ),
+        const SizedBox(height: 2),
+        _buildInputField(
+          controller: _webhostSshKeyController,
+          label: _s('webhost_ssh_key', 'SSH public key'),
+          hint: 'ssh-ed25519 AAAA...',
+          borderRadius: _groupMidRadius,
+        ),
+        const SizedBox(height: 2),
+        Material(
+          color: const Color(0xFF1C1D21),
+          borderRadius: _groupMidRadius,
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            onTap: _applyWebhostSettings,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
+              child: Row(
+                children: [
+                  Icon(Icons.save_outlined, size: 20, color: scheme.primary),
+                  const SizedBox(width: 14),
+                  Expanded(
+                    child: Text(
+                      _s('apply_btn', 'Apply'),
+                      style: theme.textTheme.titleSmall?.copyWith(
+                        color: Colors.white,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+        const SizedBox(height: 2),
+        Material(
+          color: const Color(0xFF1C1D21),
+          borderRadius: _groupBottomRadius,
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            onTap: () => widget.daemonService.startSetupPortal(page: 'webhost'),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
+              child: Row(
+                children: [
+                  Icon(
+                    Icons.qr_code_2_rounded,
+                    size: 20,
+                    color: scheme.onSurfaceVariant,
+                  ),
+                  const SizedBox(width: 14),
+                  Expanded(
+                    child: Text(
+                      _s('setup_via_phone', 'Phone Setup'),
+                      style: theme.textTheme.titleSmall?.copyWith(
+                        color: Colors.white,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ),
+                  Icon(
+                    Icons.chevron_right_rounded,
+                    size: 18,
+                    color: scheme.onSurfaceVariant,
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ],
+    ];
+  }
+
+  List<Widget> _buildNasGroup(ThemeData theme, ColorScheme scheme) {
+    return [
+      Material(
+        color: const Color(0xFF1C1D21),
+        borderRadius: _nasEnabled ? _groupTopRadius : _groupFullRadius,
+        clipBehavior: Clip.antiAlias,
+        child: SwitchListTile(
+          value: _nasEnabled,
+          onChanged: (val) {
+            setState(() => _nasEnabled = val);
+            _applyNasSettings();
+          },
+          secondary: Icon(
+            Icons.dns_outlined,
+            size: 20,
+            color: scheme.onSurfaceVariant,
+          ),
+          title: Text(_s('nas_title', 'Network Storage (NAS)')),
+          subtitle: Text(_s(
+            'nas_subtitle',
+            'Share /srv/daqiao/nas over SMB/CIFS (disabled by default)',
+          )),
+        ),
+      ),
+      if (_nasEnabled) ...[
+        const SizedBox(height: 2),
+        Material(
+          color: const Color(0xFF1C1D21),
+          borderRadius: _groupMidRadius,
+          clipBehavior: Clip.antiAlias,
+          child: SwitchListTile(
+            value: _nasReadOnly,
+            onChanged: (val) {
+              setState(() => _nasReadOnly = val);
+              _applyNasSettings();
+            },
+            secondary: Icon(
+              Icons.lock_outline_rounded,
+              size: 20,
+              color: scheme.onSurfaceVariant,
+            ),
+            title: Text(_s('nas_read_only', 'Read-only share')),
+          ),
+        ),
+        const SizedBox(height: 2),
+        Material(
+          color: const Color(0xFF1C1D21),
+          borderRadius: _groupMidRadius,
+          clipBehavior: Clip.antiAlias,
+          child: SwitchListTile(
+            value: _nasGuestOk,
+            onChanged: (val) {
+              setState(() => _nasGuestOk = val);
+              _applyNasSettings();
+            },
+            secondary: Icon(
+              Icons.group_outlined,
+              size: 20,
+              color: scheme.onSurfaceVariant,
+            ),
+            title: Text(_s('nas_guest_ok', 'Allow guest access')),
+          ),
+        ),
+        const SizedBox(height: 2),
+        _buildInputField(
+          controller: _nasShareController,
+          label: _s('nas_share_name', 'Share name'),
+          hint: 'daqiao',
+          borderRadius: _groupMidRadius,
+        ),
+        if (!_nasGuestOk) ...[
+          const SizedBox(height: 2),
+          _buildInputField(
+            controller: _nasUserController,
+            label: _s('nas_username', 'Username'),
+            hint: 'daqiao',
+            borderRadius: _groupMidRadius,
+          ),
+          const SizedBox(height: 2),
+          _buildInputField(
+            controller: _nasPassController,
+            label: _s('nas_password', 'Password'),
+            obscureText: true,
+            borderRadius: _groupMidRadius,
+          ),
+        ],
+        const SizedBox(height: 2),
+        Material(
+          color: const Color(0xFF1C1D21),
+          borderRadius: _groupBottomRadius,
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            onTap: _applyNasSettings,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
+              child: Row(
+                children: [
+                  Icon(Icons.save_outlined, size: 20, color: scheme.primary),
+                  const SizedBox(width: 14),
+                  Expanded(
+                    child: Text(
+                      _s('apply_btn', 'Apply'),
+                      style: theme.textTheme.titleSmall?.copyWith(
+                        color: Colors.white,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ],
+    ];
+  }
+
+  Widget _buildIntegrationSection() {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+
+    if (_integrationSubpage != null) {
+      final List<Widget> subContent;
+      switch (_integrationSubpage) {
+        case 'spotify':
+          subContent = _buildSpotifyGroup(theme, scheme);
+          break;
+        case 'nas':
+          subContent = _buildNasGroup(theme, scheme);
+          break;
+        case 'webhost':
+        default:
+          subContent = _buildWebhostGroup(theme, scheme);
+          break;
+      }
+
+      return SingleChildScrollView(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Material(
+              color: const Color(0xFF1C1D21),
+              borderRadius: _groupFullRadius,
+              clipBehavior: Clip.antiAlias,
+              child: InkWell(
+                onTap: () => setState(() => _integrationSubpage = null),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 16,
+                    vertical: 12,
+                  ),
+                  child: Row(
+                    children: [
+                      const Icon(
+                        Icons.arrow_back_rounded,
+                        size: 20,
+                        color: Colors.white,
+                      ),
+                      const SizedBox(width: 12),
+                      Text(
+                        _s('integration_title', 'Integration'),
+                        style: theme.textTheme.titleSmall?.copyWith(
+                          color: Colors.white,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ],
                   ),
                 ),
               ),
-            ],
-          ),
-          const SizedBox(height: 6),
-          Text(
-            _s(
-              'webhost_subtitle',
-              'Host static files from /srv/daqiao/www/html (disabled by default)',
             ),
+            const SizedBox(height: 14),
+            ...subContent,
+          ],
+        ),
+      );
+    }
+
+    Widget menuRow({
+      required String id,
+      required IconData icon,
+      required Color iconColor,
+      required String title,
+      required String subtitle,
+      required BorderRadius borderRadius,
+    }) {
+      return Material(
+        color: const Color(0xFF1C1D21),
+        borderRadius: borderRadius,
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: () => setState(() => _integrationSubpage = id),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
+            child: Row(
+              children: [
+                Icon(icon, size: 22, color: iconColor),
+                const SizedBox(width: 14),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        title,
+                        style: theme.textTheme.titleSmall?.copyWith(
+                          color: Colors.white,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                      Text(
+                        subtitle,
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: scheme.onSurfaceVariant,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                Icon(
+                  Icons.chevron_right_rounded,
+                  size: 20,
+                  color: scheme.onSurfaceVariant,
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+    }
+
+    return SingleChildScrollView(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            _s('integration_title', 'Integration'),
+            style: theme.textTheme.titleMedium?.copyWith(
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            _s('integration_sub', 'NAS, Spotify, and page hosting'),
             style: theme.textTheme.bodySmall?.copyWith(
               color: scheme.onSurfaceVariant,
             ),
           ),
-          const SizedBox(height: 8),
-          SwitchListTile(
-            contentPadding: EdgeInsets.zero,
-            title: Text(
-              _s('webhost_enable', 'Enable web server'),
-              style: theme.textTheme.bodyMedium?.copyWith(color: Colors.white),
-            ),
-            value: _webhostEnabled,
-            onChanged: (val) => setState(() => _webhostEnabled = val),
+          const SizedBox(height: 14),
+          menuRow(
+            id: 'spotify',
+            icon: Icons.music_note_outlined,
+            iconColor: DaqiaoTheme.googleGreen,
+            title: _s('spotify', 'Spotify'),
+            subtitle: _s('integration_spotify_sub', 'Soloist and Spotify Connect'),
+            borderRadius: _groupTopRadius,
           ),
-          SwitchListTile(
-            contentPadding: EdgeInsets.zero,
-            title: Text(
-              _s('webhost_sftp_enable', 'SFTP deploy (chrooted webhost)'),
-              style: theme.textTheme.bodyMedium?.copyWith(color: Colors.white),
-            ),
-            subtitle: Text(
-              _s(
-                'webhost_sftp_sub',
-                'Allow sftp/rsync to /srv/daqiao/www without shell access',
-              ),
-              style: theme.textTheme.bodySmall?.copyWith(
-                color: scheme.onSurfaceVariant,
-              ),
-            ),
-            value: _webhostSftpEnabled,
-            onChanged: (val) => setState(() => _webhostSftpEnabled = val),
+          const SizedBox(height: 2),
+          menuRow(
+            id: 'nas',
+            icon: Icons.dns_outlined,
+            iconColor: scheme.onSurfaceVariant,
+            title: _s('nas_title', 'Network Storage (NAS)'),
+            subtitle: _s('integration_nas_sub', 'SMB network file sharing'),
+            borderRadius: _groupMidRadius,
           ),
-          SwitchListTile(
-            contentPadding: EdgeInsets.zero,
-            title: Text(
-              _s('webhost_dev_ssh_enable', 'Developer SSH (daqiao shell)'),
-              style: theme.textTheme.bodyMedium?.copyWith(color: Colors.white),
+          const SizedBox(height: 2),
+          menuRow(
+            id: 'webhost',
+            icon: Icons.language_rounded,
+            iconColor: scheme.onSurfaceVariant,
+            title: _s('integration_webhost_title', 'Page hosting'),
+            subtitle: _s(
+              'integration_webhost_sub',
+              'Static site, SFTP, and SSH',
             ),
-            subtitle: Text(
-              _s(
-                'webhost_dev_ssh_sub',
-                'Key-only SSH shell access for custom apps',
-              ),
-              style: theme.textTheme.bodySmall?.copyWith(
-                color: scheme.onSurfaceVariant,
-              ),
-            ),
-            value: _webhostDeveloperSshEnabled,
-            onChanged: (val) =>
-                setState(() => _webhostDeveloperSshEnabled = val),
+            borderRadius: _groupBottomRadius,
           ),
-          if (_webhostEnabled ||
-              _webhostSftpEnabled ||
-              _webhostDeveloperSshEnabled) ...[
-            const SizedBox(height: 8),
-            TextField(
-              controller: _webhostPortController,
-              keyboardType: TextInputType.number,
-              decoration: InputDecoration(
-                labelText: _s('webhost_port', 'Port'),
-                isDense: true,
-              ),
-            ),
-            const SizedBox(height: 10),
-            TextField(
-              controller: _webhostSshKeyController,
-              decoration: InputDecoration(
-                labelText: _s('webhost_ssh_key', 'SSH public key'),
-                hintText: 'ssh-ed25519 AAAA...',
-                isDense: true,
-              ),
-            ),
-            const SizedBox(height: 12),
-            Row(
-              children: [
-                FilledButton(
-                  onPressed: _applyWebhostSettings,
-                  child: Text(_s('apply_btn', 'Apply')),
-                ),
-                const SizedBox(width: 8),
-                OutlinedButton(
-                  onPressed: () =>
-                      widget.daemonService.startSetupPortal(page: 'webhost'),
-                  child: Text(_s('setup_via_phone', 'Phone Setup')),
-                ),
-              ],
-            ),
-          ] else ...[
-            const SizedBox(height: 6),
-            Align(
-              alignment: Alignment.centerLeft,
-              child: OutlinedButton(
-                onPressed: _applyWebhostSettings,
-                child: Text(_s('apply_btn', 'Apply')),
-              ),
-            ),
-          ],
         ],
-        ),
       ),
     );
   }

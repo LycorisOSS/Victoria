@@ -193,4 +193,20 @@
     <string name="webhost_ssh_key">SSH 公開鍵</string>
     <string name="apply_btn">適用</string>
     <string name="setup_via_phone">スマホで設定</string>
+    <string name="nas_title">ネットワーク共有 (NAS)</string>
+    <string name="nas_subtitle">/srv/daqiao/nas を SMB/CIFS で共有（既定で無効）</string>
+    <string name="nas_enable">SMB ファイル共有を有効にする</string>
+    <string name="nas_read_only">読み取り専用</string>
+    <string name="nas_guest_ok">ゲストアクセスを許可</string>
+    <string name="nas_share_name">共有名</string>
+    <string name="nas_username">ユーザー名</string>
+    <string name="nas_password">パスワード</string>
+    <string name="download_soloist">Soloist をダウンロード</string>
+    <string name="soloist_required_note">Spotify を利用するには Soloist のインストールが必要です</string>
+    <string name="integration_title">連携</string>
+    <string name="integration_sub">NAS、Spotify、Web ホスティング</string>
+    <string name="integration_spotify_sub">Soloist と Spotify Connect</string>
+    <string name="integration_nas_sub">SMB ネットワークファイル共有</string>
+    <string name="integration_webhost_title">ページホスティング</string>
+    <string name="integration_webhost_sub">静的サイト、SFTP、SSH</string>
 </resources>
