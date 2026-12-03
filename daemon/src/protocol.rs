@@ -97,6 +97,18 @@ pub struct ConfigUpdatePayload {
     pub webhost_developer_ssh_enabled: Option<bool>,
     #[serde(default)]
     pub webhost_ssh_public_key: Option<String>,
+    #[serde(default)]
+    pub nas_enabled: Option<bool>,
+    #[serde(default)]
+    pub nas_share_name: Option<String>,
+    #[serde(default)]
+    pub nas_read_only: Option<bool>,
+    #[serde(default)]
+    pub nas_guest_ok: Option<bool>,
+    #[serde(default)]
+    pub nas_username: Option<String>,
+    #[serde(default)]
+    pub nas_password: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
@@ -298,6 +310,15 @@ pub enum DaemonEvent {
         #[serde(default)]
         pages: Vec<serde_json::Value>,
     },
+    #[serde(rename = "download_binary")]
+    DownloadBinary { id: String },
+    #[serde(rename = "download_binary_status")]
+    DownloadBinaryStatus {
+        id: String,
+        state: String,
+        #[serde(default)]
+        message: String,
+    },
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
@@ -496,6 +517,15 @@ pub enum BrainCommand {
         source_path: String,
         #[serde(default)]
         pages: Vec<serde_json::Value>,
+    },
+    #[serde(rename = "download_binary")]
+    DownloadBinary { id: String },
+    #[serde(rename = "download_binary_status")]
+    DownloadBinaryStatus {
+        id: String,
+        state: String,
+        #[serde(default)]
+        message: String,
     },
 }
 

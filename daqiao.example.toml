@@ -132,3 +132,13 @@ root_dir = "/srv/daqiao/www"
 sftp_enabled = false
 developer_ssh_enabled = false
 ssh_public_key = ""
+
+[nas]
+# SMB/CIFS network file sharing (disabled by default)
+enabled = false
+share_name = "daqiao"
+mount_path = "/srv/daqiao/nas"
+read_only = false
+guest_ok = false
+username = "daqiao"
+password = ""

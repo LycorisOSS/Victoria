@@ -631,28 +631,63 @@ class AssistantDB:
                 conn.execute("SELECT 1 FROM documents LIMIT 1").fetchone() is not None
             )
 
-    def search_documents(self, query: str, limit: int = 3) -> list[dict]:
+    def search_documents(
+        self,
+        query: str,
+        limit: int = 3,
+        document_title: Optional[str] = None,
+    ) -> list[dict]:
         """Keyword search over document chunks. Returns best matches first."""
         terms = [t for t in normalize_query(query).split() if len(t) > 2]
-        if not terms:
-            return []
-        # Prefix-match each term so "refund" also hits "refunds"; FTS ranks the
-        # rows, so the best chunk still comes first.
-        match = " OR ".join(f'"{t.replace(chr(34), "")}"*' for t in terms)
+        title_filter = (document_title or "").strip().lower()
         with self._connect() as conn:
-            try:
+            if not terms:
+                if not title_filter:
+                    return []
                 rows = conn.execute(
                     """
                     SELECT c.content, c.page, d.title, d.source_path
-                    FROM document_chunks_fts f
-                    JOIN document_chunks c ON c.id = f.rowid
+                    FROM document_chunks c
                     JOIN documents d ON d.id = c.document_id
-                    WHERE document_chunks_fts MATCH ?
-                    ORDER BY rank
+                    WHERE LOWER(d.title) LIKE ?
+                    ORDER BY c.chunk_index ASC
                     LIMIT ?
                     """,
-                    (match, limit),
+                    (f"%{title_filter}%", limit),
                 ).fetchall()
+                return [dict(r) for r in rows]
+
+            # Prefix-match each term so "refund" also hits "refunds"; FTS ranks the
+            # rows, so the best chunk still comes first.
+            match = " OR ".join(f'"{t.replace(chr(34), "")}"*' for t in terms)
+            try:
+                if title_filter:
+                    rows = conn.execute(
+                        """
+                        SELECT c.content, c.page, d.title, d.source_path
+                        FROM document_chunks_fts f
+                        JOIN document_chunks c ON c.id = f.rowid
+                        JOIN documents d ON d.id = c.document_id
+                        WHERE document_chunks_fts MATCH ?
+                          AND LOWER(d.title) LIKE ?
+                        ORDER BY rank
+                        LIMIT ?
+                        """,
+                        (match, f"%{title_filter}%", limit),
+                    ).fetchall()
+                else:
+                    rows = conn.execute(
+                        """
+                        SELECT c.content, c.page, d.title, d.source_path
+                        FROM document_chunks_fts f
+                        JOIN document_chunks c ON c.id = f.rowid
+                        JOIN documents d ON d.id = c.document_id
+                        WHERE document_chunks_fts MATCH ?
+                        ORDER BY rank
+                        LIMIT ?
+                        """,
+                        (match, limit),
+                    ).fetchall()
             except sqlite3.OperationalError:
                 return []
         return [dict(r) for r in rows]

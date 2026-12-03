@@ -193,4 +193,20 @@
     <string name="webhost_ssh_key">Khóa công khai SSH</string>
     <string name="apply_btn">Áp dụng</string>
     <string name="setup_via_phone">Cài đặt qua điện thoại</string>
+    <string name="nas_title">Lưu trữ mạng (NAS)</string>
+    <string name="nas_subtitle">Chia sẻ /srv/daqiao/nas qua SMB/CIFS (tắt mặc định)</string>
+    <string name="nas_enable">Bật chia sẻ tệp SMB</string>
+    <string name="nas_read_only">Chỉ đọc</string>
+    <string name="nas_guest_ok">Cho phép truy cập khách</string>
+    <string name="nas_share_name">Tên chia sẻ</string>
+    <string name="nas_username">Tên người dùng</string>
+    <string name="nas_password">Mật khẩu</string>
+    <string name="download_soloist">Tải Soloist</string>
+    <string name="soloist_required_note">Cần cài đặt Soloist để Spotify hoạt động</string>
+    <string name="integration_title">Tích hợp</string>
+    <string name="integration_sub">NAS, Spotify và lưu trữ web</string>
+    <string name="integration_spotify_sub">Soloist và Spotify Connect</string>
+    <string name="integration_nas_sub">Chia sẻ tệp mạng SMB</string>
+    <string name="integration_webhost_title">Lưu trữ trang web</string>
+    <string name="integration_webhost_sub">Trang tĩnh, SFTP và SSH</string>
 </resources>
