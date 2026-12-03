@@ -133,3 +133,34 @@ def test_engine_answers_from_document(tmp_path):
     assert "thirty days" in system_text.lower()
     # History must be dropped when excerpts are present.
     assert all(m["role"] != "assistant" for m in captured["messages"])
+
+
+def test_get_document_content_and_dedupe(tmp_path):
+    db = AssistantDB(":memory:")
+    doc_id = db.add_document(
+        "/run/daqiao/usb/guide.pdf",
+        "guide.pdf",
+        [
+            (0, "Page one intro.", 1),
+            (1, "Page one details.", 1),
+            (2, "Page two summary.", 2),
+        ],
+    )
+    assert db.has_document_path("/run/daqiao/usb/guide.pdf")
+    assert not db.has_document_path("/run/daqiao/usb/other.pdf")
+
+    content = db.get_document_content(doc_id)
+    assert content is not None
+    assert content["title"] == "guide.pdf"
+    assert len(content["pages"]) == 2
+    assert content["pages"][0]["page"] == 1
+    assert "Page one intro." in content["pages"][0]["text"]
+    assert "Page one details." in content["pages"][0]["text"]
+    assert content["pages"][1]["page"] == 2
+    assert content["pages"][1]["text"] == "Page two summary."
+    assert db.get_document_content(9999) is None
+
+    note_file = tmp_path / "notes.txt"
+    note_file.write_text("Hello world.", "utf-8")
+    assert import_directory(db, tmp_path) == ["notes.txt"]
+    assert import_directory(db, tmp_path) == []

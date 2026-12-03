@@ -11,6 +11,96 @@ import 'package:flutter/foundation.dart';
 
 import '../models/assistant_state.dart';
 
+class UsbStorageState {
+  final bool mounted;
+  final String device;
+  final String mountPoint;
+  final int docCount;
+  final int audioCount;
+
+  const UsbStorageState({
+    this.mounted = false,
+    this.device = '',
+    this.mountPoint = '',
+    this.docCount = 0,
+    this.audioCount = 0,
+  });
+
+  factory UsbStorageState.fromJson(Map<String, dynamic> json) {
+    return UsbStorageState(
+      mounted: json['mounted'] as bool? ?? false,
+      device: json['device'] as String? ?? '',
+      mountPoint: json['mount_point'] as String? ?? '',
+      docCount: (json['doc_count'] as num?)?.toInt() ?? 0,
+      audioCount: (json['audio_count'] as num?)?.toInt() ?? 0,
+    );
+  }
+}
+
+class DocumentSummary {
+  final int id;
+  final String title;
+  final String sourcePath;
+  final int pageCount;
+
+  const DocumentSummary({
+    required this.id,
+    required this.title,
+    this.sourcePath = '',
+    this.pageCount = 0,
+  });
+
+  factory DocumentSummary.fromJson(Map<String, dynamic> json) {
+    return DocumentSummary(
+      id: (json['id'] as num?)?.toInt() ?? 0,
+      title: json['title'] as String? ?? '',
+      sourcePath: json['source_path'] as String? ?? '',
+      pageCount: (json['page_count'] as num?)?.toInt() ?? 0,
+    );
+  }
+}
+
+class DocumentPage {
+  final int page;
+  final String text;
+
+  const DocumentPage({required this.page, required this.text});
+
+  factory DocumentPage.fromJson(Map<String, dynamic> json) {
+    return DocumentPage(
+      page: (json['page'] as num?)?.toInt() ?? 0,
+      text: json['text'] as String? ?? '',
+    );
+  }
+}
+
+class DocumentContent {
+  final int id;
+  final String title;
+  final String sourcePath;
+  final List<DocumentPage> pages;
+
+  const DocumentContent({
+    required this.id,
+    required this.title,
+    this.sourcePath = '',
+    this.pages = const [],
+  });
+
+  factory DocumentContent.fromJson(Map<String, dynamic> json) {
+    final rawPages = json['pages'] as List<dynamic>? ?? const [];
+    return DocumentContent(
+      id: (json['id'] as num?)?.toInt() ?? 0,
+      title: json['title'] as String? ?? '',
+      sourcePath: json['source_path'] as String? ?? '',
+      pages: rawPages
+          .whereType<Map<String, dynamic>>()
+          .map(DocumentPage.fromJson)
+          .toList(),
+    );
+  }
+}
+
 class DaemonService {
   final String host;
   final int port;
@@ -65,12 +155,27 @@ class DaemonService {
   Stream<Map<String, dynamic>> get wakeEnrollEvents =>
       _wakeEnrollController.stream;
 
+  final _usbStorageController = StreamController<UsbStorageState>.broadcast();
+  Stream<UsbStorageState> get usbStorageEvents => _usbStorageController.stream;
+
+  final _documentsController =
+      StreamController<List<DocumentSummary>>.broadcast();
+  Stream<List<DocumentSummary>> get documentsEvents =>
+      _documentsController.stream;
+
+  final _documentContentController =
+      StreamController<DocumentContent>.broadcast();
+  Stream<DocumentContent> get documentContentEvents =>
+      _documentContentController.stream;
+
   bool get isConnected => _isConnected;
 
   String? lastQuery;
   String? lastResponse;
   AssistantState currentState = AssistantState.idle;
   MediaState currentMedia = const MediaState();
+  UsbStorageState currentUsb = const UsbStorageState();
+  List<DocumentSummary> documents = [];
   String? userName;
   String _language;
   String get language => _language;
@@ -223,6 +328,18 @@ class DaemonService {
   void importDocuments() {
     if (_socket != null && _isConnected) {
       _socket!.writeln(jsonEncode({'type': 'documents_import'}));
+    }
+  }
+
+  void requestDocuments() {
+    if (_socket != null && _isConnected) {
+      _socket!.writeln(jsonEncode({'type': 'documents_list'}));
+    }
+  }
+
+  void requestDocumentContent(int id) {
+    if (_socket != null && _isConnected) {
+      _socket!.writeln(jsonEncode({'type': 'document_get', 'id': id}));
     }
   }
 
@@ -560,6 +677,24 @@ class DaemonService {
 
         case 'wake_enroll_status':
           _wakeEnrollController.add(json);
+          break;
+
+        case 'usb_storage_changed':
+          currentUsb = UsbStorageState.fromJson(json);
+          _usbStorageController.add(currentUsb);
+          break;
+
+        case 'documents':
+          final rawDocs = json['documents'] as List<dynamic>? ?? const [];
+          documents = rawDocs
+              .whereType<Map<String, dynamic>>()
+              .map(DocumentSummary.fromJson)
+              .toList();
+          _documentsController.add(List.unmodifiable(documents));
+          break;
+
+        case 'document_content':
+          _documentContentController.add(DocumentContent.fromJson(json));
           break;
       }
     } catch (_) {

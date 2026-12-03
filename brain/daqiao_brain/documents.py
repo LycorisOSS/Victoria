@@ -122,6 +122,8 @@ def import_directory(db, directory: Path, max_files: int = 20) -> List[str]:
             path = Path(root) / name
             if not is_supported(path):
                 continue
+            if hasattr(db, "has_document_path") and db.has_document_path(str(path)):
+                continue
             try:
                 if import_document(db, path) is not None:
                     imported.append(path.name)

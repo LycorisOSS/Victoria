@@ -171,4 +171,15 @@
     <string name="sign_in_google">Sign in with Google</string>
     <string name="model_label">Model</string>
     <string name="backdrop_choose_home">Choose what appears behind the clock on the home screen.</string>
+    <string name="usb_connected_title">USB connected</string>
+    <string name="usb_docs_count">{count} docs</string>
+    <string name="usb_audio_count">{count} audio</string>
+    <string name="usb_ready">USB drive ready</string>
+    <string name="usb_view_docs">View</string>
+    <string name="documents_title">Documents</string>
+    <string name="documents_view_sub">Read imported PDF, DOCX, or text files</string>
+    <string name="documents_empty_content">No readable text in this document.</string>
+    <string name="documents_page_of">Page {current} of {total}</string>
+    <string name="documents_none">No documents imported yet. Plug in a USB drive to import PDF, DOCX, or text files.</string>
+    <string name="documents_pages">{count} pages</string>
 </resources>

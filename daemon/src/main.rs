@@ -370,6 +370,47 @@ async fn main() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
         }
     });
 
+    let usb_event_tx = event_tx.clone();
+    tokio::spawn(async move {
+        let state_path = std::path::Path::new("/run/daqiao/usb-state.json");
+        let mut last_raw = String::new();
+        let mut usb_interval = tokio::time::interval(Duration::from_secs(1));
+        loop {
+            usb_interval.tick().await;
+            let raw = match std::fs::read_to_string(state_path) {
+                Ok(content) => content,
+                Err(_) => String::new(),
+            };
+            if raw.is_empty() || raw == last_raw {
+                continue;
+            }
+            if let Ok(val) = serde_json::from_str::<serde_json::Value>(&raw) {
+                last_raw = raw;
+                let mounted = val.get("mounted").and_then(|v| v.as_bool()).unwrap_or(false);
+                let device = val
+                    .get("device")
+                    .and_then(|v| v.as_str())
+                    .unwrap_or("")
+                    .to_string();
+                let mount_point = val
+                    .get("mount_point")
+                    .and_then(|v| v.as_str())
+                    .unwrap_or("")
+                    .to_string();
+                let doc_count = val.get("doc_count").and_then(|v| v.as_u64()).unwrap_or(0) as usize;
+                let audio_count =
+                    val.get("audio_count").and_then(|v| v.as_u64()).unwrap_or(0) as usize;
+                let _ = usb_event_tx.send(DaemonEvent::UsbStorageChanged {
+                    mounted,
+                    device,
+                    mount_point,
+                    doc_count,
+                    audio_count,
+                });
+            }
+        }
+    });
+
     server.run().await?;
     Ok(())
 }

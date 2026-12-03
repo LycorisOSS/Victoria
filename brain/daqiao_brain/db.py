@@ -579,6 +579,52 @@ class AssistantDB:
             ).fetchall()
         return [dict(r) for r in rows]
 
+    def get_document_content(self, doc_id: int) -> Optional[dict]:
+        """Return document metadata and extracted pages for the viewer."""
+        with self._connect() as conn:
+            doc = conn.execute(
+                """
+                SELECT id, title, source_path, page_count, created_at
+                FROM documents WHERE id = ?
+                """,
+                (doc_id,),
+            ).fetchone()
+            if doc is None:
+                return None
+            rows = conn.execute(
+                """
+                SELECT chunk_index, content, page
+                FROM document_chunks
+                WHERE document_id = ?
+                ORDER BY chunk_index ASC
+                """,
+                (doc_id,),
+            ).fetchall()
+        pages_map: dict[int, list[str]] = {}
+        for row in rows:
+            page_num = int(row["page"] or 0)
+            pages_map.setdefault(page_num, []).append(row["content"])
+        pages = [
+            {"page": page_num, "text": "\n\n".join(parts)}
+            for page_num, parts in pages_map.items()
+        ]
+        return {
+            "id": int(doc["id"]),
+            "title": doc["title"],
+            "source_path": doc["source_path"],
+            "pages": pages,
+        }
+
+    def has_document_path(self, source_path: str) -> bool:
+        with self._connect() as conn:
+            return (
+                conn.execute(
+                    "SELECT 1 FROM documents WHERE source_path = ? LIMIT 1",
+                    (source_path,),
+                ).fetchone()
+                is not None
+            )
+
     def has_documents(self) -> bool:
         with self._connect() as conn:
             return (

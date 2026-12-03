@@ -19,6 +19,7 @@ import '../services/daemon_config.dart';
 import '../services/wifi_service.dart';
 import 'wifi_picker.dart';
 import '../theme.dart';
+import 'document_viewer.dart';
 import 'link_share.dart';
 
 part 'setup_oauth_overlays.dart';
@@ -3378,6 +3379,63 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
                           Text(
                             _s('import_usb_sub',
                                 'Import PDF, DOCX, or text files from a USB drive'),
+                            style: theme.textTheme.bodySmall?.copyWith(
+                              color: scheme.onSurfaceVariant,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    Icon(
+                      Icons.chevron_right_rounded,
+                      size: 20,
+                      color: scheme.onSurfaceVariant,
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+          const SizedBox(height: 10),
+          Material(
+            color: const Color(0xFF1C1D21),
+            borderRadius: fullRadius,
+            clipBehavior: Clip.antiAlias,
+            child: InkWell(
+              onTap: () => showModalBottomSheet<void>(
+                context: context,
+                isScrollControlled: true,
+                backgroundColor: Colors.transparent,
+                builder: (_) =>
+                    DocumentViewerSheet(daemonService: widget.daemonService),
+              ),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 18,
+                  vertical: 14,
+                ),
+                child: Row(
+                  children: [
+                    Icon(
+                      Icons.description_outlined,
+                      size: 20,
+                      color: scheme.onSurfaceVariant,
+                    ),
+                    const SizedBox(width: 14),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            _s('documents_title', 'Documents'),
+                            style: theme.textTheme.titleSmall?.copyWith(
+                              color: Colors.white,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                          Text(
+                            _s('documents_view_sub',
+                                'Read imported PDF, DOCX, or text files'),
                             style: theme.textTheme.bodySmall?.copyWith(
                               color: scheme.onSurfaceVariant,
                             ),
