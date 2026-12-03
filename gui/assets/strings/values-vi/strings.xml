@@ -182,4 +182,15 @@
     <string name="documents_page_of">Trang {current} / {total}</string>
     <string name="documents_none">Chưa có tài liệu nào. Cắm ổ USB để nhập tệp PDF, DOCX hoặc văn bản.</string>
     <string name="documents_pages">{count} trang</string>
+    <string name="webhost_title">Lưu trữ Web</string>
+    <string name="webhost_subtitle">Phục vụ tệp tĩnh từ /srv/daqiao/www/html (tắt mặc định)</string>
+    <string name="webhost_enable">Bật máy chủ web</string>
+    <string name="webhost_sftp_enable">Triển khai SFTP (webhost chroot)</string>
+    <string name="webhost_sftp_sub">Cho phép sftp/rsync vào /srv/daqiao/www không cần shell</string>
+    <string name="webhost_dev_ssh_enable">SSH nhà phát triển (shell daqiao)</string>
+    <string name="webhost_dev_ssh_sub">Truy cập SSH chỉ bằng khóa cho ứng dụng tùy chỉnh</string>
+    <string name="webhost_port">Cổng</string>
+    <string name="webhost_ssh_key">Khóa công khai SSH</string>
+    <string name="apply_btn">Áp dụng</string>
+    <string name="setup_via_phone">Cài đặt qua điện thoại</string>
 </resources>

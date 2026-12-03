@@ -1,0 +1,18 @@
+#
+# SPDX-FileCopyrightText: LycorisOSS
+# SPDX-License-Identifier: Apache-2.0
+#
+
+[Unit]
+Description=Daqiao Static Web Hosting Server
+After=network.target
+ConditionPathExists=/etc/daqiao/webhost-nginx.conf
+
+[Service]
+Type=simple
+ExecStart=/usr/sbin/nginx -c /etc/daqiao/webhost-nginx.conf -g "daemon off;"
+Restart=on-failure
+RestartSec=3
+
+[Install]
+WantedBy=multi-user.target

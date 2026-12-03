@@ -725,6 +725,21 @@ class DaemonClient:
                 self._send_message(IPCMessage("utterance_rejected", {}))
         elif msg.msg_type == "config_update":
             if self.config:
+                if "webhost_ssh_public_key" in msg.payload:
+                    from .webhost import validate_ssh_public_key
+
+                    try:
+                        validate_ssh_public_key(
+                            str(msg.payload.get("webhost_ssh_public_key") or "")
+                        )
+                    except ValueError as exc:
+                        self._send_message(
+                            IPCMessage(
+                                "config_response",
+                                {"success": False, "message": str(exc)},
+                            )
+                        )
+                        return
                 previous_provider = self.config.brain.default_provider
                 previous_wake_phrase = self.config.wake.phrase
                 self.config.apply_update(msg.payload)
@@ -742,6 +757,8 @@ class DaemonClient:
                 self._sync_local_llm(previous_provider)
                 if "spotify_soloist_api_key" in msg.payload:
                     self._sync_soloist_service()
+                if any(k.startswith("webhost_") for k in msg.payload):
+                    self._sync_webhost_service()
                 self._send_message(
                     IPCMessage(
                         "config_response",
@@ -785,6 +802,17 @@ class DaemonClient:
             self._start_wake_enroll(str(msg.payload.get("phrase", "")))
         elif msg.msg_type == "wake_enroll_stop":
             self._stop_wake_enroll()
+
+    def _sync_webhost_service(self) -> None:
+        """Apply [webhost] settings to nginx, sshd SFTP chroot, and systemd."""
+        if not self.config:
+            return
+        from .webhost import WebHostManager
+
+        try:
+            WebHostManager().apply(self.config.webhost)
+        except Exception as exc:
+            logger.warning("Failed to apply webhost settings: %s", exc)
 
     def _sync_soloist_service(self) -> None:
         """Write Soloist API key env file and restart soloist.service on the appliance."""
@@ -940,6 +968,11 @@ class DaemonClient:
             "has_groq_api_key": bool(cfg.providers.groq.api_key),
             "has_ha_token": bool(cfg.smarthome.ha_token),
             "has_spotify_soloist_api_key": bool(cfg.spotify.soloist_api_key),
+            "webhost_enabled": cfg.webhost.enabled,
+            "webhost_port": cfg.webhost.port,
+            "webhost_sftp_enabled": cfg.webhost.sftp_enabled,
+            "webhost_developer_ssh_enabled": cfg.webhost.developer_ssh_enabled,
+            "has_webhost_ssh_public_key": bool(cfg.webhost.ssh_public_key),
         }
 
     def _portal_save(self, payload: Dict[str, Any]) -> tuple[bool, str]:
@@ -950,7 +983,12 @@ class DaemonClient:
 
     def _start_setup_portal(self, page: str = "") -> None:
         self._stop_setup_portal()
-        port = 13337 if page == "spotify" else 8888
+        if page == "spotify":
+            port = 13337
+        elif page == "webhost":
+            port = 13336
+        else:
+            port = 8888
 
         portal = SetupPortalServer(
             port=port,

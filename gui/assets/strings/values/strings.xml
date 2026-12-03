@@ -182,4 +182,15 @@
     <string name="documents_page_of">Page {current} of {total}</string>
     <string name="documents_none">No documents imported yet. Plug in a USB drive to import PDF, DOCX, or text files.</string>
     <string name="documents_pages">{count} pages</string>
+    <string name="webhost_title">Web Hosting</string>
+    <string name="webhost_subtitle">Host static files from /srv/daqiao/www/html (disabled by default)</string>
+    <string name="webhost_enable">Enable web server</string>
+    <string name="webhost_sftp_enable">SFTP deploy (chrooted webhost)</string>
+    <string name="webhost_sftp_sub">Allow sftp/rsync to /srv/daqiao/www without shell access</string>
+    <string name="webhost_dev_ssh_enable">Developer SSH (daqiao shell)</string>
+    <string name="webhost_dev_ssh_sub">Key-only SSH shell access for custom apps</string>
+    <string name="webhost_port">Port</string>
+    <string name="webhost_ssh_key">SSH public key</string>
+    <string name="apply_btn">Apply</string>
+    <string name="setup_via_phone">Phone Setup</string>
 </resources>
