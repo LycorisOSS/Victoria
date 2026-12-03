@@ -171,4 +171,15 @@
     <string name="sign_in_google">Google でサインイン</string>
     <string name="model_label">モデル</string>
     <string name="backdrop_choose_home">時計の背後に表示する背景を選択します。</string>
+    <string name="usb_connected_title">USB を接続しました</string>
+    <string name="usb_docs_count">{count} 件のドキュメント</string>
+    <string name="usb_audio_count">{count} 件の音声</string>
+    <string name="usb_ready">USB ドライブの準備ができました</string>
+    <string name="usb_view_docs">表示</string>
+    <string name="documents_title">ドキュメント</string>
+    <string name="documents_view_sub">取り込んだ PDF・DOCX・テキストを読む</string>
+    <string name="documents_empty_content">このドキュメントには読み取れるテキストがありません。</string>
+    <string name="documents_page_of">{current} / {total} ページ</string>
+    <string name="documents_none">ドキュメントはまだありません。USB ドライブを接続して PDF、DOCX、またはテキストを取り込んでください。</string>
+    <string name="documents_pages">{count} ページ</string>
 </resources>

@@ -20,6 +20,7 @@ import '../services/daemon_config.dart';
 import '../services/weather_service.dart';
 import '../theme.dart';
 import 'backdrop_ambient_view.dart';
+import 'document_viewer.dart';
 import 'froggy_ambient_view.dart';
 import 'glowing_border.dart';
 import 'setup_wizard.dart';
@@ -73,6 +74,9 @@ class _AssistantScreenState extends State<AssistantScreen> {
   int _currentPage = 0;
   StreamSubscription<AssistantEvent>? _eventsSubscription;
   StreamSubscription<String>? _languageSubscription;
+  StreamSubscription<UsbStorageState>? _usbSubscription;
+  UsbStorageState? _usbBanner;
+  Timer? _usbBannerTimer;
 
   void _checkFirstBoot() {
     final complete = widget.skipFirstRunSetup || SetupState.isComplete();
@@ -123,6 +127,19 @@ class _AssistantScreenState extends State<AssistantScreen> {
     _languageSubscription = widget.daemonService.languageEvents.listen((_) {
       if (mounted) setState(() {});
     });
+    _usbSubscription = widget.daemonService.usbStorageEvents.listen((usb) {
+      if (!mounted) return;
+      _usbBannerTimer?.cancel();
+      if (usb.mounted) {
+        _registerActivity(wake: true);
+        setState(() => _usbBanner = usb);
+        _usbBannerTimer = Timer(const Duration(seconds: 10), () {
+          if (mounted) setState(() => _usbBanner = null);
+        });
+      } else {
+        setState(() => _usbBanner = null);
+      }
+    });
   }
 
   @override
@@ -136,6 +153,8 @@ class _AssistantScreenState extends State<AssistantScreen> {
     _pageController.dispose();
     _eventsSubscription?.cancel();
     _languageSubscription?.cancel();
+    _usbSubscription?.cancel();
+    _usbBannerTimer?.cancel();
     super.dispose();
   }
 
@@ -494,6 +513,7 @@ class _AssistantScreenState extends State<AssistantScreen> {
                     ),
                   ),
                 ),
+              if (_usbBanner != null) _buildUsbBanner(scheme, theme),
               if (_blanked)
                 Positioned.fill(
                   child: GestureDetector(
@@ -502,6 +522,84 @@ class _AssistantScreenState extends State<AssistantScreen> {
                     child: const ColoredBox(color: Colors.black),
                   ),
                 ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  void _openDocumentViewer() {
+    setState(() => _usbBanner = null);
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (_) => DocumentViewerSheet(daemonService: widget.daemonService),
+    );
+  }
+
+  Widget _buildUsbBanner(ColorScheme scheme, ThemeData theme) {
+    final usb = _usbBanner!;
+    final parts = <String>[];
+    if (usb.docCount > 0) {
+      parts.add(
+        _s('usb_docs_count', '{count} docs', {'count': '${usb.docCount}'}),
+      );
+    }
+    if (usb.audioCount > 0) {
+      parts.add(
+        _s('usb_audio_count', '{count} audio', {'count': '${usb.audioCount}'}),
+      );
+    }
+    final detail = parts.isEmpty
+        ? _s('usb_ready', 'USB drive ready')
+        : parts.join(' • ');
+
+    return Positioned(
+      top: 18,
+      left: 20,
+      right: 20,
+      child: Material(
+        color: const Color(0xFF1A1C20),
+        elevation: 6,
+        borderRadius: BorderRadius.circular(18),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+          child: Row(
+            children: [
+              Icon(Icons.usb_rounded, size: 20, color: scheme.primary),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      _s('usb_connected_title', 'USB connected'),
+                      style: theme.textTheme.labelLarge?.copyWith(
+                        color: Colors.white,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    Text(
+                      detail,
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: scheme.onSurfaceVariant,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              TextButton(
+                onPressed: _openDocumentViewer,
+                child: Text(_s('usb_view_docs', 'View')),
+              ),
+              IconButton(
+                icon: const Icon(Icons.close_rounded, size: 18),
+                color: scheme.onSurfaceVariant,
+                onPressed: () => setState(() => _usbBanner = null),
+              ),
             ],
           ),
         ),

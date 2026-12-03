@@ -254,6 +254,40 @@ pub enum DaemonEvent {
         #[serde(default)]
         done: bool,
     },
+    #[serde(rename = "usb_storage_changed")]
+    UsbStorageChanged {
+        mounted: bool,
+        #[serde(default)]
+        device: String,
+        #[serde(default)]
+        mount_point: String,
+        #[serde(default)]
+        doc_count: usize,
+        #[serde(default)]
+        audio_count: usize,
+    },
+    #[serde(rename = "get_usb_status")]
+    GetUsbStatus,
+    #[serde(rename = "documents_import")]
+    DocumentsImport,
+    #[serde(rename = "documents_list")]
+    DocumentsList,
+    #[serde(rename = "documents")]
+    Documents {
+        #[serde(default)]
+        documents: Vec<serde_json::Value>,
+    },
+    #[serde(rename = "document_get")]
+    DocumentGet { id: i64 },
+    #[serde(rename = "document_content")]
+    DocumentContent {
+        id: i64,
+        title: String,
+        #[serde(default)]
+        source_path: String,
+        #[serde(default)]
+        pages: Vec<serde_json::Value>,
+    },
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
@@ -418,6 +452,40 @@ pub enum BrainCommand {
         learned_alias: String,
         #[serde(default)]
         done: bool,
+    },
+    #[serde(rename = "usb_storage_changed")]
+    UsbStorageChanged {
+        mounted: bool,
+        #[serde(default)]
+        device: String,
+        #[serde(default)]
+        mount_point: String,
+        #[serde(default)]
+        doc_count: usize,
+        #[serde(default)]
+        audio_count: usize,
+    },
+    #[serde(rename = "get_usb_status")]
+    GetUsbStatus,
+    #[serde(rename = "documents_import")]
+    DocumentsImport,
+    #[serde(rename = "documents_list")]
+    DocumentsList,
+    #[serde(rename = "documents")]
+    Documents {
+        #[serde(default)]
+        documents: Vec<serde_json::Value>,
+    },
+    #[serde(rename = "document_get")]
+    DocumentGet { id: i64 },
+    #[serde(rename = "document_content")]
+    DocumentContent {
+        id: i64,
+        title: String,
+        #[serde(default)]
+        source_path: String,
+        #[serde(default)]
+        pages: Vec<serde_json::Value>,
     },
 }
 
@@ -778,5 +846,25 @@ mod tests {
             }
             _ => panic!("Unexpected command variant"),
         }
+    }
+
+    #[test]
+    fn test_usb_and_document_protocol_roundtrip() {
+        let usb = DaemonEvent::UsbStorageChanged {
+            mounted: true,
+            device: "/dev/sda1".to_string(),
+            mount_point: "/run/daqiao/usb".to_string(),
+            doc_count: 2,
+            audio_count: 5,
+        };
+        let line = usb.to_line().unwrap();
+        assert!(line.contains("\"type\":\"usb_storage_changed\""));
+        assert!(line.contains("\"doc_count\":2"));
+
+        let import_cmd = BrainCommand::from_line("{\"type\":\"documents_import\"}\n").unwrap();
+        assert!(matches!(import_cmd, BrainCommand::DocumentsImport));
+
+        let get_cmd = BrainCommand::from_line("{\"type\":\"document_get\",\"id\":7}\n").unwrap();
+        assert!(matches!(get_cmd, BrainCommand::DocumentGet { id: 7 }));
     }
 }

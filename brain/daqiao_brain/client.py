@@ -753,6 +753,21 @@ class DaemonClient:
             self._handle_documents_import()
         elif msg.msg_type == "documents_list":
             self._send_documents_list()
+        elif msg.msg_type == "document_get":
+            try:
+                doc_id = int(msg.payload.get("id", 0))
+            except (TypeError, ValueError):
+                doc_id = 0
+            if doc_id > 0:
+                self._send_document_content(doc_id)
+        elif msg.msg_type == "usb_storage_changed":
+            if (
+                msg.payload.get("mounted")
+                and int(msg.payload.get("doc_count", 0) or 0) > 0
+            ):
+                threading.Thread(
+                    target=self._auto_import_usb_documents, daemon=True
+                ).start()
         elif msg.msg_type == "start_setup_portal":
             page = str(msg.payload.get("page", "") or "").strip("/")
             self._start_setup_portal(page=page)
@@ -871,6 +886,32 @@ class DaemonClient:
     def _send_documents_list(self) -> None:
         docs = self.engine.db.list_documents(limit=20)
         self._send_message(IPCMessage("documents", {"documents": docs}))
+
+    def _send_document_content(self, doc_id: int) -> None:
+        content = self.engine.db.get_document_content(doc_id)
+        if content is None:
+            return
+        self._send_message(IPCMessage("document_content", content))
+
+    def _auto_import_usb_documents(self) -> None:
+        from pathlib import Path
+
+        from .documents import import_directory
+
+        usb_root = Path("/run/daqiao/usb")
+        if not usb_root.is_dir():
+            return
+        try:
+            imported = import_directory(self.engine.db, usb_root)
+            if imported:
+                logger.info(
+                    "[INFO] Auto-imported %d USB document(s): %s",
+                    len(imported),
+                    ", ".join(imported),
+                )
+                self._send_documents_list()
+        except Exception:
+            logger.warning("USB document auto-import failed", exc_info=True)
 
     def _portal_snapshot(self) -> Dict[str, Any]:
         cfg = self.config

@@ -455,6 +455,49 @@ impl IpcServer {
                                     done,
                                 });
                             }
+                            BrainCommand::UsbStorageChanged {
+                                mounted,
+                                device,
+                                mount_point,
+                                doc_count,
+                                audio_count,
+                            } => {
+                                let _ = tx_events.send(DaemonEvent::UsbStorageChanged {
+                                    mounted,
+                                    device,
+                                    mount_point,
+                                    doc_count,
+                                    audio_count,
+                                });
+                            }
+                            BrainCommand::GetUsbStatus => {
+                                let _ = tx_events.send(DaemonEvent::GetUsbStatus);
+                            }
+                            BrainCommand::DocumentsImport => {
+                                let _ = tx_events.send(DaemonEvent::DocumentsImport);
+                            }
+                            BrainCommand::DocumentsList => {
+                                let _ = tx_events.send(DaemonEvent::DocumentsList);
+                            }
+                            BrainCommand::Documents { documents } => {
+                                let _ = tx_events.send(DaemonEvent::Documents { documents });
+                            }
+                            BrainCommand::DocumentGet { id } => {
+                                let _ = tx_events.send(DaemonEvent::DocumentGet { id });
+                            }
+                            BrainCommand::DocumentContent {
+                                id,
+                                title,
+                                source_path,
+                                pages,
+                            } => {
+                                let _ = tx_events.send(DaemonEvent::DocumentContent {
+                                    id,
+                                    title,
+                                    source_path,
+                                    pages,
+                                });
+                            }
                         }
                     }
                 }

@@ -171,4 +171,15 @@
     <string name="sign_in_google">Đăng nhập Google</string>
     <string name="model_label">Model</string>
     <string name="backdrop_choose_home">Chọn hình nền phía sau đồng hồ.</string>
+    <string name="usb_connected_title">Đã kết nối USB</string>
+    <string name="usb_docs_count">{count} tài liệu</string>
+    <string name="usb_audio_count">{count} tệp nhạc</string>
+    <string name="usb_ready">Ổ USB đã sẵn sàng</string>
+    <string name="usb_view_docs">Xem</string>
+    <string name="documents_title">Tài liệu</string>
+    <string name="documents_view_sub">Đọc tệp PDF, DOCX hoặc văn bản đã nhập</string>
+    <string name="documents_empty_content">Không có văn bản đọc được trong tài liệu này.</string>
+    <string name="documents_page_of">Trang {current} / {total}</string>
+    <string name="documents_none">Chưa có tài liệu nào. Cắm ổ USB để nhập tệp PDF, DOCX hoặc văn bản.</string>
+    <string name="documents_pages">{count} trang</string>
 </resources>

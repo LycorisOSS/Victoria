@@ -10,6 +10,22 @@ set -u
 
 MOUNT_POINT=/run/daqiao/usb
 ENV_FILE=/run/daqiao-usb.env
+STATE_FILE=/run/daqiao/usb-state.json
+
+write_state() {
+    local mounted="$1"
+    local dev="$2"
+    local docs=0
+    local audio=0
+    if [[ "$mounted" == "true" && -d "$MOUNT_POINT" ]]; then
+        docs=$(find "$MOUNT_POINT" -maxdepth 4 -type f \( -iname '*.pdf' -o -iname '*.docx' -o -iname '*.txt' -o -iname '*.md' \) 2>/dev/null | wc -l)
+        audio=$(find "$MOUNT_POINT" -maxdepth 4 -type f \( -iname '*.mp3' -o -iname '*.wav' -o -iname '*.flac' -o -iname '*.ogg' -o -iname '*.m4a' \) 2>/dev/null | wc -l)
+    fi
+    mkdir -p /run/daqiao
+    printf '{"mounted":%s,"device":"%s","mount_point":"%s","doc_count":%d,"audio_count":%d}\n' \
+        "$mounted" "$dev" "$MOUNT_POINT" "$docs" "$audio" > "${STATE_FILE}.tmp"
+    mv "${STATE_FILE}.tmp" "$STATE_FILE"
+}
 
 # udev cannot pass the device name to a systemd unit, so record it first.
 if [[ "${1:-}" == "--request" ]]; then
@@ -26,6 +42,7 @@ if [[ "$action" == "remove" ]]; then
         umount "$MOUNT_POINT" 2>/dev/null || umount -l "$MOUNT_POINT" 2>/dev/null || true
         echo "[INFO] Unmounted $MOUNT_POINT after device removal"
     fi
+    write_state "false" "$device"
     exit 0
 fi
 
@@ -47,3 +64,4 @@ if ! mount -o ro,nodev,nosuid,noexec "$device" "$MOUNT_POINT"; then
     exit 1
 fi
 echo "[INFO] Mounted $device at $MOUNT_POINT (read-only)"
+write_state "true" "$device"
