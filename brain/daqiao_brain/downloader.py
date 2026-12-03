@@ -25,7 +25,7 @@ def _soloist_arch() -> Optional[str]:
     if machine in ("aarch64", "arm64"):
         return "arm64"
     if machine in ("x86_64", "amd64"):
-        return "amd64"
+        return "x86_64"
     return None
 
 

@@ -38,6 +38,11 @@ def validate_ssh_public_key(key: str) -> str:
 
 
 def render_nginx_config(port: int, site_dir: Path) -> str:
+    if not (1 <= int(port) <= 65535):
+        raise ValueError(f"Invalid HTTP port: {port}")
+    site_str = str(site_dir)
+    if any(ch in site_str for ch in ("\n", "\r", ";", "{", "}")):
+        raise ValueError("Invalid characters in webhost site directory")
     return "\n".join(
         [
             "worker_processes 1;",
