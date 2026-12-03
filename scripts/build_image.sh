@@ -981,6 +981,7 @@ if [[ "$can_run_arm64" == "true" ]]; then
         nginx-light \
         openssh-server \
         samba \
+        ffmpeg \
         kodi; then
         echo "[ERROR] Failed to install runtime packages inside the image rootfs." >&2
         exit 1
