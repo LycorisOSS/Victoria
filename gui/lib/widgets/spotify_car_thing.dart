@@ -1143,6 +1143,27 @@ class _SpotifyCarThingActivityState extends State<SpotifyCarThingActivity> {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
     final token = _media.accessToken ?? '';
+    final soloistState = _soloist.currentState;
+    final soloistReady = token.isEmpty && _media.isConfigured && soloistState.isConnected;
+    final deviceName = soloistState.deviceName.isNotEmpty
+        ? soloistState.deviceName
+        : (_media.deviceName ?? 'Daqiao Speaker');
+
+    final String title;
+    final String subtitle;
+    if (token.isNotEmpty) {
+      title = _s('spotify_no_playlists', 'No playlists');
+      subtitle = 'Check your Spotify account and try again.';
+    } else if (soloistReady && soloistState.loggedIn) {
+      title = 'Connected to $deviceName';
+      subtitle = 'Start playback from your Spotify app or ask Daqiao.';
+    } else if (soloistReady) {
+      title = 'Waiting for Spotify Connect';
+      subtitle = 'Open Spotify on your phone or computer and connect to "$deviceName".';
+    } else {
+      title = _s('spotify_session_unavailable', 'Spotify session unavailable');
+      subtitle = 'Reconfigure Spotify in Setup.';
+    }
 
     return Center(
       child: Padding(
@@ -1151,25 +1172,24 @@ class _SpotifyCarThingActivityState extends State<SpotifyCarThingActivity> {
           mainAxisSize: MainAxisSize.min,
           children: [
             Icon(
-              Icons.library_music_outlined,
+              soloistReady
+                  ? Icons.speaker_group_outlined
+                  : Icons.library_music_outlined,
               size: 44,
-              color: scheme.onSurfaceVariant,
+              color: soloistReady
+                  ? const Color(0xFF1DB954)
+                  : scheme.onSurfaceVariant,
             ),
             const SizedBox(height: 12),
             Text(
-              token.isEmpty
-                  ? _s('spotify_session_unavailable',
-                      'Spotify session unavailable')
-                  : _s('spotify_no_playlists', 'No playlists'),
+              title,
               style: theme.textTheme.titleMedium?.copyWith(
                 fontWeight: FontWeight.w600,
               ),
             ),
             const SizedBox(height: 4),
             Text(
-              token.isEmpty
-                  ? 'Reconfigure Spotify in Setup.'
-                  : 'Check your Spotify account and try again.',
+              subtitle,
               textAlign: TextAlign.center,
               style: theme.textTheme.bodySmall?.copyWith(
                 color: scheme.onSurfaceVariant,
@@ -1184,7 +1204,7 @@ class _SpotifyCarThingActivityState extends State<SpotifyCarThingActivity> {
                 },
                 child: const Text('Retry'),
               )
-            else if (widget.onConfigure != null)
+            else if (!soloistReady && widget.onConfigure != null)
               FilledButton(
                 onPressed: widget.onConfigure,
                 style: FilledButton.styleFrom(

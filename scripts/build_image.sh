@@ -734,11 +734,14 @@ IPC_AUTH_TOKEN=$(openssl rand -hex 16 2>/dev/null || tr -dc 'a-f0-9' < /dev/uran
 sed -i "s/auth_token = \"\"/auth_token = \"${IPC_AUTH_TOKEN}\"/g" "$CONFIG_DEST"
 
 # Inject build-time Spotify Soloist configuration if provided
+mkdir -p "${ROOT_MNT}/etc/default"
 if [[ -n "$SPOTIFY_SOLOIST_API_KEY" ]]; then
-    mkdir -p "${ROOT_MNT}/etc/default"
     printf 'SOLOIST_API_KEY=%s\n' "$SPOTIFY_SOLOIST_API_KEY" > "${ROOT_MNT}/etc/default/soloist"
-    chmod 600 "${ROOT_MNT}/etc/default/soloist"
+else
+    : > "${ROOT_MNT}/etc/default/soloist"
 fi
+chmod 600 "${ROOT_MNT}/etc/default/soloist"
+chown 1000:1000 "${ROOT_MNT}/etc/default/soloist"
 if [[ -n "$SPOTIFY_SOLOIST_API_KEY" || -n "$SPOTIFY_DEVICE_NAME" ]]; then
     echo "[INFO] Applying build-time Spotify Soloist configuration..."
     SPOTIFY_SOLOIST_API_KEY="$SPOTIFY_SOLOIST_API_KEY" \

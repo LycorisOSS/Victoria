@@ -935,12 +935,24 @@ class DaemonClient:
                 check=False,
             )
         try:
-            subprocess.run(
-                ["sudo", "-n", "systemctl", "restart", "soloist.service"],
+            res = subprocess.run(
+                ["systemctl", "restart", "soloist.service"],
                 capture_output=True,
                 timeout=5,
                 check=False,
             )
+            if res.returncode != 0:
+                res = subprocess.run(
+                    ["sudo", "-n", "systemctl", "restart", "soloist.service"],
+                    capture_output=True,
+                    timeout=5,
+                    check=False,
+                )
+            if res.returncode != 0:
+                logger.warning(
+                    "Failed to restart soloist.service: %s",
+                    (res.stderr or b"").decode("utf-8", errors="replace").strip(),
+                )
         except Exception:
             logger.warning("Failed to restart soloist.service", exc_info=True)
 
