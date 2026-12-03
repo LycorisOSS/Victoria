@@ -860,6 +860,25 @@ polkit.addRule(function(action, subject) {
 EOF
 chmod 644 "${ROOT_MNT}/etc/polkit-1/rules.d/50-daqiao-network.rules"
 
+# Allow daqiao-brain to start/stop/restart appliance service units under NoNewPrivileges=true
+cat << 'EOF' > "${ROOT_MNT}/etc/polkit-1/rules.d/50-daqiao-systemd.rules"
+polkit.addRule(function(action, subject) {
+    if (action.id === "org.freedesktop.systemd1.manage-units" &&
+        subject.user === "daqiao") {
+        var unit = action.lookup("unit");
+        if (unit === "daqiao-kodi.service" ||
+            unit === "daqiao-webhost.service" ||
+            unit === "soloist.service" ||
+            unit === "ssh.service" ||
+            unit === "smbd.service" ||
+            unit === "nmbd.service") {
+            return polkit.Result.YES;
+        }
+    }
+});
+EOF
+chmod 644 "${ROOT_MNT}/etc/polkit-1/rules.d/50-daqiao-systemd.rules"
+
 # Mask getty on tty1 so systemd never claims tty1 or terminates the GUI kiosk service
 ln -sf /dev/null "${ROOT_MNT}/etc/systemd/system/getty@tty1.service"
 
