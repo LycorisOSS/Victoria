@@ -130,9 +130,6 @@ class DocumentHook(BaseHook):
 
     @staticmethod
     def _extract_target_title(query: str, db: Any) -> Optional[str]:
-        m = re.search(r"([\w.\- ]+\.(?:pdf|docx|txt|md))\b", query, re.IGNORECASE)
-        if m:
-            return m.group(1).strip()
         q_lower = query.lower()
         for doc in db.list_documents(limit=20):
             title = str(doc.get("title", "")).strip()
@@ -141,4 +138,7 @@ class DocumentHook(BaseHook):
             stem = os.path.splitext(title)[0].lower()
             if title.lower() in q_lower or (len(stem) >= 3 and stem in q_lower):
                 return title
+        m = re.search(r"([\w.\-]+\.(?:pdf|docx|txt|md))\b", query, re.IGNORECASE)
+        if m:
+            return m.group(1).strip()
         return None

@@ -226,15 +226,7 @@ class _AssistantScreenState extends State<AssistantScreen> {
 
   void _toggleFroggy() {
     setState(() {
-      final artUrl = _media.currentTrack?.albumArtUrl ?? '';
-    if (_spotifyAlbumWallpaper && _media.isPlaying && artUrl.isNotEmpty) {
-      return AlbumWallpaperView(
-        imageUrl: artUrl,
-        overlayContent: content,
-      );
-    }
-
-    switch (_backdropMode) {
+      switch (_backdropMode) {
         case BackdropMode.froggy:
           _backdropMode = BackdropMode.googleBackdrop;
           break;
@@ -791,7 +783,7 @@ class _AssistantScreenState extends State<AssistantScreen> {
             ),
           );
 
-    final artUrl = _media.currentTrack?.albumArtUrl ?? '';
+    final artUrl = _media.albumArtUrl ?? '';
     if (_spotifyAlbumWallpaper && _media.isPlaying && artUrl.isNotEmpty) {
       return AlbumWallpaperView(
         imageUrl: artUrl,
