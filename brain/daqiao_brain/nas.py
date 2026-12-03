@@ -31,6 +31,10 @@ def render_samba_share(cfg: NasConfig) -> str:
     share_name = validate_share_name(cfg.share_name)
     mount_path = (cfg.mount_path or "/srv/daqiao/nas").strip()
     username = (cfg.username or "daqiao").strip()
+    if any(ch in mount_path for ch in ("\n", "\r")) or any(
+        ch in username for ch in ("\n", "\r")
+    ):
+        raise ValueError("NAS mount path and username must be single-line")
     read_only = "yes" if cfg.read_only else "no"
     guest_ok = "yes" if cfg.guest_ok else "no"
     lines = [

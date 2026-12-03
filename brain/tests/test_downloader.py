@@ -8,11 +8,18 @@ import tarfile
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
-from daqiao_brain.downloader import download_binary
+from daqiao_brain.downloader import _soloist_arch, download_binary
 
 
 class TestDownloader(unittest.TestCase):
+    def test_soloist_arch_maps_x86_64(self):
+        with patch("platform.machine", return_value="x86_64"):
+            self.assertEqual(_soloist_arch(), "x86_64")
+        with patch("platform.machine", return_value="aarch64"):
+            self.assertEqual(_soloist_arch(), "arm64")
+
     def test_unknown_component_rejected(self):
         ok, msg = download_binary("unknown-bin")
         self.assertFalse(ok)
