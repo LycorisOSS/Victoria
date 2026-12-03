@@ -211,4 +211,8 @@
     <string name="integration_webhost_sub">Static site, SFTP, and SSH</string>
     <string name="spotify_album_wallpaper">Album art wallpaper</string>
     <string name="spotify_album_wallpaper_sub">Show playing album cover on home screen</string>
+    <string name="kodi_title">Kodi</string>
+    <string name="kodi_subtitle">Show Kodi launcher on home screen (disabled by default)</string>
+    <string name="kodi_launch">Launch Kodi</string>
+    <string name="integration_kodi_sub">DRM media center</string>
 </resources>

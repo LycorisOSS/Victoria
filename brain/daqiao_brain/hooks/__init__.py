@@ -13,6 +13,7 @@ from .builtin import (
     UserNameHook,
 )
 from .documents import DocumentHook
+from .kodi import KodiHook, control_kodi
 from .smarthome import SmartHomeHook, detect_language
 from .usb_media import UsbMediaHook, UsbMediaPlayer
 
@@ -22,6 +23,7 @@ __all__ = [
     "DocumentHook",
     "HookRegistry",
     "HookResult",
+    "KodiHook",
     "NoteHook",
     "OfflineKnowledgeHook",
     "SmartHomeHook",
@@ -30,5 +32,6 @@ __all__ = [
     "UsbMediaHook",
     "UsbMediaPlayer",
     "UserNameHook",
+    "control_kodi",
     "detect_language",
 ]

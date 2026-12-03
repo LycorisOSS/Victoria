@@ -211,4 +211,8 @@
     <string name="integration_webhost_sub">Trang tĩnh, SFTP và SSH</string>
     <string name="spotify_album_wallpaper">Hình nền bìa album</string>
     <string name="spotify_album_wallpaper_sub">Hiện bìa album đang phát trên màn hình chính</string>
+    <string name="kodi_title">Kodi</string>
+    <string name="kodi_subtitle">Hiện nút mở Kodi trên màn hình chính (tắt mặc định)</string>
+    <string name="kodi_launch">Mở Kodi</string>
+    <string name="integration_kodi_sub">Trình phát đa phương tiện DRM</string>
 </resources>

@@ -980,7 +980,8 @@ if [[ "$can_run_arm64" == "true" ]]; then
         libpulse0 \
         nginx-light \
         openssh-server \
-        samba; then
+        samba \
+        kodi; then
         echo "[ERROR] Failed to install runtime packages inside the image rootfs." >&2
         exit 1
     fi
@@ -1002,6 +1003,7 @@ if [[ "$can_run_arm64" == "true" ]]; then
         printf '\ninclude = /etc/samba/daqiao-shares.conf\n' >> "${ROOT_MNT}/etc/samba/smb.conf"
     fi
     chroot "${ROOT_MNT}" systemctl disable smbd nmbd 2>/dev/null || true
+    chroot "${ROOT_MNT}" systemctl disable daqiao-kodi 2>/dev/null || true
 
     umount -l "${ROOT_MNT}/sys" 2>/dev/null || true
     umount -l "${ROOT_MNT}/proc" 2>/dev/null || true

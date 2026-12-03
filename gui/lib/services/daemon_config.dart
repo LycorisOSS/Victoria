@@ -60,6 +60,7 @@ class AssistantSettings {
   final bool nasGuestOk;
   final String nasUsername;
   final String nasPassword;
+  final bool kodiEnabled;
 
   const AssistantSettings({
     this.userName = '',
@@ -90,6 +91,7 @@ class AssistantSettings {
     this.nasGuestOk = false,
     this.nasUsername = 'daqiao',
     this.nasPassword = '',
+    this.kodiEnabled = false,
   });
 
   bool get hasGeminiApiKey => geminiApiKey.isNotEmpty;
@@ -234,6 +236,7 @@ AssistantSettings parseAssistantConfigLines(List<String> lines) {
   var nasGuestOk = false;
   var nasUsername = 'daqiao';
   var nasPassword = '';
+  var kodiEnabled = false;
 
   var section = '';
   for (final rawLine in lines) {
@@ -338,6 +341,11 @@ AssistantSettings parseAssistantConfigLines(List<String> lines) {
           nasPassword = entry.value;
         }
         break;
+      case '[kodi]':
+        if (entry.key == 'enabled') {
+          kodiEnabled = entry.value.toLowerCase() == 'true';
+        }
+        break;
     }
   }
 
@@ -370,6 +378,7 @@ AssistantSettings parseAssistantConfigLines(List<String> lines) {
     nasGuestOk: nasGuestOk,
     nasUsername: nasUsername,
     nasPassword: nasPassword,
+    kodiEnabled: kodiEnabled,
   );
 }
 

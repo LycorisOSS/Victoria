@@ -226,6 +226,11 @@ class NasConfig:
 
 
 @dataclass
+class KodiConfig:
+    enabled: bool = False
+
+
+@dataclass
 class AppConfig:
     daemon: DaemonConfig = field(default_factory=DaemonConfig)
     audio: AudioConfig = field(default_factory=AudioConfig)
@@ -243,6 +248,7 @@ class AppConfig:
     i18n: I18nConfig = field(default_factory=I18nConfig)
     webhost: WebHostConfig = field(default_factory=WebHostConfig)
     nas: NasConfig = field(default_factory=NasConfig)
+    kodi: KodiConfig = field(default_factory=KodiConfig)
     loaded_path: Optional[str] = None
 
     @classmethod
@@ -481,6 +487,9 @@ class AppConfig:
                 ).strip(),
                 password=str(data.get("nas", {}).get("password", "")),
             ),
+            kodi=KodiConfig(
+                enabled=bool(data.get("kodi", {}).get("enabled", False)),
+            ),
         )
 
     def apply_update(self, update: Dict[str, Any]) -> None:
@@ -564,6 +573,8 @@ class AppConfig:
             self.nas.username = str(update["nas_username"]).strip()
         if "nas_password" in update and update["nas_password"] is not None:
             self.nas.password = str(update["nas_password"])
+        if "kodi_enabled" in update and update["kodi_enabled"] is not None:
+            self.kodi.enabled = bool(update["kodi_enabled"])
 
     def to_toml(self) -> str:
         lines = [
@@ -686,6 +697,9 @@ class AppConfig:
             f"guest_ok = {str(self.nas.guest_ok).lower()}",
             f"username = {_toml_string(self.nas.username)}",
             f"password = {_toml_string(self.nas.password)}",
+            "",
+            "[kodi]",
+            f"enabled = {str(self.kodi.enabled).lower()}",
             "",
         ]
         return "\n".join(lines)

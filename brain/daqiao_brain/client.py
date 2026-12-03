@@ -827,6 +827,25 @@ class DaemonClient:
                     args=(binary_id,),
                     daemon=True,
                 ).start()
+        elif msg.msg_type == "kodi_command":
+            action = str(msg.payload.get("action", "") or "").strip()
+            if action:
+                from .hooks.kodi import control_kodi
+
+                if action.lower() == "launch" and getattr(
+                    self.engine, "spotify_client", None
+                ):
+                    try:
+                        self.engine.spotify_client.pause()
+                    except Exception:
+                        pass
+                ok, message = control_kodi(action)
+                self._send_message(
+                    IPCMessage(
+                        "config_response",
+                        {"success": ok, "message": message},
+                    )
+                )
 
     def _handle_download_binary(self, binary_id: str) -> None:
         from .downloader import download_binary
@@ -837,17 +856,36 @@ class DaemonClient:
                 {
                     "id": binary_id,
                     "state": "downloading",
+                    "progress": 0,
+                    "speed_bps": 0,
                     "message": f"Downloading {binary_id}...",
                 },
             )
         )
-        ok, message = download_binary(binary_id)
+
+        def emit_progress(pct: int, speed_bps: int) -> None:
+            self._send_message(
+                IPCMessage(
+                    "download_binary_status",
+                    {
+                        "id": binary_id,
+                        "state": "downloading",
+                        "progress": pct,
+                        "speed_bps": speed_bps,
+                        "message": f"Downloading {binary_id}...",
+                    },
+                )
+            )
+
+        ok, message = download_binary(binary_id, on_progress=emit_progress)
         self._send_message(
             IPCMessage(
                 "download_binary_status",
                 {
                     "id": binary_id,
                     "state": "installed" if ok else "error",
+                    "progress": 100 if ok else 0,
+                    "speed_bps": 0,
                     "message": message,
                 },
             )

@@ -12,9 +12,10 @@ import shutil
 import subprocess
 import tarfile
 import tempfile
+import time
 import urllib.request
 from pathlib import Path
-from typing import Optional, Tuple
+from typing import Callable, Optional, Tuple
 
 logger = logging.getLogger(__name__)
 
@@ -58,6 +59,7 @@ def download_binary(
     binary_id: str,
     dest_dir: Optional[Path] = None,
     url_override: Optional[str] = None,
+    on_progress: Optional[Callable[[int, int], None]] = None,
 ) -> Tuple[bool, str]:
     """Download and install an optional binary by id. Returns (ok, message)."""
     name = (binary_id or "").strip().lower()
@@ -78,7 +80,34 @@ def download_binary(
         with tempfile.TemporaryDirectory() as tmp:
             archive_path = Path(tmp) / "soloist.tar.gz"
             with urllib.request.urlopen(url, timeout=60) as resp:
-                archive_path.write_bytes(resp.read())
+                total_bytes = int(resp.headers.get("Content-Length") or 0)
+                downloaded = 0
+                start_ts = time.monotonic()
+                last_emit_ts = start_ts
+                last_pct = -1
+                with open(archive_path, "wb") as out:
+                    while True:
+                        chunk = resp.read(65536)
+                        if not chunk:
+                            break
+                        out.write(chunk)
+                        downloaded += len(chunk)
+                        if on_progress:
+                            now = time.monotonic()
+                            elapsed = max(now - start_ts, 0.001)
+                            speed_bps = int(downloaded / elapsed)
+                            pct = (
+                                min(100, int(downloaded * 100 / total_bytes))
+                                if total_bytes > 0
+                                else 0
+                            )
+                            if (pct - last_pct >= 5) or (now - last_emit_ts >= 0.5):
+                                last_pct = pct
+                                last_emit_ts = now
+                                on_progress(pct, speed_bps)
+            if on_progress:
+                elapsed = max(time.monotonic() - start_ts, 0.001)
+                on_progress(100, int(downloaded / elapsed))
 
             extracted_path = Path(tmp) / "soloist"
             extracted = False

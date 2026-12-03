@@ -298,6 +298,7 @@ class DaemonService {
     bool? nasGuestOk,
     String? nasUsername,
     String? nasPassword,
+    bool? kodiEnabled,
   }) {
     if (userName != null) {
       this.userName = userName;
@@ -350,6 +351,7 @@ class DaemonService {
         if (nasGuestOk != null) 'nas_guest_ok': nasGuestOk,
         if (nasUsername != null) 'nas_username': nasUsername,
         if (nasPassword != null) 'nas_password': nasPassword,
+        if (kodiEnabled != null) 'kodi_enabled': kodiEnabled,
       };
       _socket!.writeln(jsonEncode(payload));
     }
@@ -370,6 +372,12 @@ class DaemonService {
   void requestDocumentContent(int id) {
     if (_socket != null && _isConnected) {
       _socket!.writeln(jsonEncode({'type': 'document_get', 'id': id}));
+    }
+  }
+
+  void sendKodiCommand(String action) {
+    if (_socket != null && _isConnected) {
+      _socket!.writeln(jsonEncode({'type': 'kodi_command', 'action': action}));
     }
   }
 

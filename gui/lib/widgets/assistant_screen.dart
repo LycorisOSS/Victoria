@@ -57,6 +57,7 @@ class _AssistantScreenState extends State<AssistantScreen> {
   bool _setupRequired = false;
   BackdropMode _backdropMode = BackdropMode.froggy;
   bool _spotifyAlbumWallpaper = false;
+  bool _kodiEnabled = false;
   MediaState _media = const MediaState();
   bool get _enableFroggy => _backdropMode != BackdropMode.minimalDark;
   bool _dimmed = false;
@@ -94,6 +95,7 @@ class _AssistantScreenState extends State<AssistantScreen> {
     _checkFirstBoot();
     _backdropMode = loadBackdropMode();
     _spotifyAlbumWallpaper = loadSpotifyAlbumWallpaper();
+    _kodiEnabled = loadAssistantSettings().kodiEnabled;
     _weatherService = WeatherService.fromConfig();
     _media = widget.daemonService.currentMedia;
     _loadOutdoorWeather();
@@ -337,6 +339,7 @@ class _AssistantScreenState extends State<AssistantScreen> {
           _showSettings = false;
           _backdropMode = loadBackdropMode();
     _spotifyAlbumWallpaper = loadSpotifyAlbumWallpaper();
+    _kodiEnabled = loadAssistantSettings().kodiEnabled;
         });
       }
     }
@@ -752,6 +755,7 @@ class _AssistantScreenState extends State<AssistantScreen> {
       _showSetupWizard = false;
       _backdropMode = loadBackdropMode();
     _spotifyAlbumWallpaper = loadSpotifyAlbumWallpaper();
+    _kodiEnabled = loadAssistantSettings().kodiEnabled;
     });
   }
 
@@ -904,6 +908,13 @@ class _AssistantScreenState extends State<AssistantScreen> {
                   Wrap(
                     spacing: 8,
                     children: [
+                      if (_kodiEnabled)
+                        _topIconButton(
+                          icon: Icons.tv_rounded,
+                          tooltip: _s('kodi_title', 'Kodi'),
+                          onPressed: () =>
+                              widget.daemonService.sendKodiCommand('launch'),
+                        ),
                       _topIconButton(
                         icon: Icons.home_outlined,
                         tooltip: AppStrings.get(

@@ -1,0 +1,23 @@
+#
+# SPDX-FileCopyrightText: LycorisOSS
+# SPDX-License-Identifier: Apache-2.0
+#
+
+[Unit]
+Description=Daqiao Kodi Media Center (DRM/GBM)
+After=daqiao-audio.service network.target
+
+[Service]
+Type=simple
+User=daqiao
+TTYPath=/dev/tty1
+StandardInput=tty
+StandardOutput=journal
+StandardError=journal
+ExecStartPre=+/bin/systemctl stop daqiao-gui.service
+ExecStart=/usr/bin/kodi-standalone
+ExecStopPost=+/bin/systemctl start daqiao-gui.service
+Restart=no
+
+[Install]
+WantedBy=multi-user.target

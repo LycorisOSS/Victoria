@@ -77,6 +77,8 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
   int? _settingsSection;
   String? _integrationSubpage;
   String _soloistDownloadState = '';
+  int _soloistDownloadProgress = 0;
+  int _soloistDownloadSpeedBps = 0;
   String _soloistDownloadMessage = '';
   StreamSubscription<Map<String, dynamic>>? _downloadBinarySub;
 
@@ -213,6 +215,7 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
   final _nasShareController = TextEditingController(text: 'daqiao');
   final _nasUserController = TextEditingController(text: 'daqiao');
   final _nasPassController = TextEditingController();
+  bool _kodiEnabled = false;
   List<({String mac, String name, bool connected})> _btDevices = const [];
 
   StreamSubscription<Map<String, dynamic>>? _oauthPromptSub;
@@ -263,6 +266,7 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
     _nasGuestOk = _savedSettings.nasGuestOk;
     _nasShareController.text = _savedSettings.nasShareName;
     _nasUserController.text = _savedSettings.nasUsername;
+    _kodiEnabled = _savedSettings.kodiEnabled;
 
     _audioLevelSub = widget.daemonService.audioLevels.listen((level) {
       if (!mounted) return;
@@ -298,6 +302,10 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
       if (event['id'] == 'soloist') {
         setState(() {
           _soloistDownloadState = event['state'] as String? ?? '';
+          _soloistDownloadProgress =
+              (event['progress'] as num?)?.toInt() ?? _soloistDownloadProgress;
+          _soloistDownloadSpeedBps =
+              (event['speed_bps'] as num?)?.toInt() ?? 0;
           _soloistDownloadMessage = event['message'] as String? ?? '';
         });
       }
@@ -578,6 +586,7 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
       'sec_services_title',
       'sec_backdrop_title',
       'sec_about_title',
+      'integration_title',
     ];
     return _s(keys[index], _settingsSections[index].title);
   }
@@ -592,6 +601,7 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
       'sec_services_sub',
       'sec_backdrop_sub',
       'sec_about_sub',
+      'integration_sub',
     ];
     return _s(keys[index], _settingsSections[index].subtitle);
   }
@@ -3445,6 +3455,8 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
           ..._buildWebhostGroup(theme, scheme),
           const SizedBox(height: 14),
           ..._buildNasGroup(theme, scheme),
+          const SizedBox(height: 14),
+          ..._buildKodiGroup(theme, scheme),
         ],
       ),
     );
@@ -3473,15 +3485,36 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
   );
   static const _groupFullRadius = BorderRadius.all(Radius.circular(20));
 
+  static String _formatDownloadRate(int bps) {
+    if (bps >= 1024 * 1024) {
+      return '${(bps / (1024 * 1024)).toStringAsFixed(1)} MB/s';
+    }
+    if (bps >= 1024) {
+      return '${(bps / 1024).toStringAsFixed(0)} KB/s';
+    }
+    return '$bps B/s';
+  }
+
   List<Widget> _buildSpotifyGroup(ThemeData theme, ColorScheme scheme) {
     final isDownloading = _soloistDownloadState == 'downloading';
     final isInstalled = _soloistDownloadState == 'installed';
-    final downloadSubtitle = _soloistDownloadMessage.isNotEmpty
-        ? _soloistDownloadMessage
-        : _s(
-            'soloist_required_note',
-            'Soloist must be installed for Spotify to work',
-          );
+    String downloadSubtitle;
+    if (isDownloading) {
+      final pctText = _soloistDownloadProgress > 0
+          ? '$_soloistDownloadProgress%'
+          : '...';
+      final rateText = _soloistDownloadSpeedBps > 0
+          ? ' • ${_formatDownloadRate(_soloistDownloadSpeedBps)}'
+          : '';
+      downloadSubtitle = 'Downloading Soloist... $pctText$rateText';
+    } else if (_soloistDownloadMessage.isNotEmpty) {
+      downloadSubtitle = _soloistDownloadMessage;
+    } else {
+      downloadSubtitle = _s(
+        'soloist_required_note',
+        'Soloist must be installed for Spotify to work',
+      );
+    }
 
     return [
       Material(
@@ -3522,6 +3555,8 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
                     }
                     setState(() {
                       _soloistDownloadState = 'downloading';
+                      _soloistDownloadProgress = 0;
+                      _soloistDownloadSpeedBps = 0;
                       _soloistDownloadMessage = 'Downloading Soloist...';
                     });
                     widget.daemonService.downloadBinary('soloist');
@@ -3564,10 +3599,15 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
                     ),
                   ),
                   if (isDownloading)
-                    const SizedBox(
+                    SizedBox(
                       width: 18,
                       height: 18,
-                      child: CircularProgressIndicator(strokeWidth: 2),
+                      child: CircularProgressIndicator(
+                        value: _soloistDownloadProgress > 0
+                            ? _soloistDownloadProgress / 100.0
+                            : null,
+                        strokeWidth: 2,
+                      ),
                     )
                   else
                     Icon(
@@ -3985,6 +4025,71 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
     ];
   }
 
+  List<Widget> _buildKodiGroup(ThemeData theme, ColorScheme scheme) {
+    return [
+      Material(
+        color: const Color(0xFF1C1D21),
+        borderRadius: _kodiEnabled ? _groupTopRadius : _groupFullRadius,
+        clipBehavior: Clip.antiAlias,
+        child: SwitchListTile(
+          value: _kodiEnabled,
+          onChanged: (val) {
+            setState(() => _kodiEnabled = val);
+            widget.daemonService.updateConfig(kodiEnabled: val);
+          },
+          secondary: Icon(
+            Icons.tv_rounded,
+            size: 20,
+            color: scheme.onSurfaceVariant,
+          ),
+          title: Text(_s('kodi_title', 'Kodi')),
+          subtitle: Text(_s(
+            'kodi_subtitle',
+            'Show Kodi launcher on home screen (disabled by default)',
+          )),
+        ),
+      ),
+      if (_kodiEnabled) ...[
+        const SizedBox(height: 2),
+        Material(
+          color: const Color(0xFF1C1D21),
+          borderRadius: _groupBottomRadius,
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            onTap: () => widget.daemonService.sendKodiCommand('launch'),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
+              child: Row(
+                children: [
+                  Icon(
+                    Icons.play_arrow_rounded,
+                    size: 20,
+                    color: scheme.primary,
+                  ),
+                  const SizedBox(width: 14),
+                  Expanded(
+                    child: Text(
+                      _s('kodi_launch', 'Launch Kodi'),
+                      style: theme.textTheme.titleSmall?.copyWith(
+                        color: Colors.white,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ),
+                  Icon(
+                    Icons.chevron_right_rounded,
+                    size: 18,
+                    color: scheme.onSurfaceVariant,
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ],
+    ];
+  }
+
   Widget _buildIntegrationSection() {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
@@ -3997,6 +4102,9 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
           break;
         case 'nas':
           subContent = _buildNasGroup(theme, scheme);
+          break;
+        case 'kodi':
+          subContent = _buildKodiGroup(theme, scheme);
           break;
         case 'webhost':
         default:
@@ -4143,6 +4251,15 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
               'integration_webhost_sub',
               'Static site, SFTP, and SSH',
             ),
+            borderRadius: _groupMidRadius,
+          ),
+          const SizedBox(height: 2),
+          menuRow(
+            id: 'kodi',
+            icon: Icons.tv_rounded,
+            iconColor: scheme.onSurfaceVariant,
+            title: _s('kodi_title', 'Kodi'),
+            subtitle: _s('integration_kodi_sub', 'DRM media center'),
             borderRadius: _groupBottomRadius,
           ),
         ],

@@ -30,12 +30,17 @@ class TestDownloader(unittest.TestCase):
                 info.size = len(payload)
                 tar.addfile(info, io.BytesIO(payload))
 
+            progress_events = []
             ok, msg = download_binary(
                 "soloist",
                 dest_dir=dest,
                 url_override=archive.as_uri(),
+                on_progress=lambda pct, bps: progress_events.append((pct, bps)),
             )
             self.assertTrue(ok, msg)
             installed = dest / "soloist"
             self.assertTrue(installed.is_file())
             self.assertEqual(installed.read_bytes(), payload)
+            self.assertTrue(progress_events)
+            self.assertEqual(progress_events[-1][0], 100)
+            self.assertGreater(progress_events[-1][1], 0)
