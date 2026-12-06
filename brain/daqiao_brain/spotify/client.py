@@ -3,8 +3,12 @@
 # SPDX-License-Identifier: Apache-2.0
 #
 
+import base64
 import json
 import logging
+import urllib.error
+import urllib.parse
+import urllib.request
 from abc import ABC, abstractmethod
 from typing import Any, Dict, Optional
 
@@ -80,6 +84,256 @@ class UnconfiguredSpotifyClient(BaseSpotifyClient):
         return False
 
 
+class SpotifyWebClient(BaseSpotifyClient):
+    """Client for Spotify Web API."""
+
+    def __init__(
+        self,
+        client_id: str = "",
+        client_secret: str = "",
+        access_token: str = "",
+        refresh_token: str = "",
+        redirect_uri: str = "http://127.0.0.1:13337/spotify/callback",
+        device_name: str = "Daqiao Speaker",
+    ) -> None:
+        self.client_id = client_id
+        self.client_secret = client_secret
+        self.access_token = access_token
+        self.refresh_token = refresh_token
+        self.redirect_uri = redirect_uri
+        self.device_name = device_name
+        self.base_url = "https://api.spotify.com/v1"
+        self._target_device_id: Optional[str] = None
+
+    @property
+    def is_configured(self) -> bool:
+        return bool(self.access_token or (self.refresh_token and self.client_id))
+
+    def _ensure_access_token(self) -> bool:
+        if self.access_token:
+            return True
+
+        if self.refresh_token and self.client_id:
+            try:
+                fields = {
+                    "grant_type": "refresh_token",
+                    "refresh_token": self.refresh_token,
+                }
+                headers = {"Content-Type": "application/x-www-form-urlencoded"}
+                if self.client_secret:
+                    auth_str = f"{self.client_id}:{self.client_secret}"
+                    b64_auth = base64.b64encode(auth_str.encode("utf-8")).decode(
+                        "utf-8"
+                    )
+                    headers["Authorization"] = f"Basic {b64_auth}"
+                else:
+                    fields["client_id"] = self.client_id
+                data = urllib.parse.urlencode(fields).encode("utf-8")
+                req = urllib.request.Request(
+                    "https://accounts.spotify.com/api/token",
+                    data=data,
+                    headers=headers,
+                    method="POST",
+                )
+                with urllib.request.urlopen(req, timeout=5.0) as resp:
+                    if resp.status == 200:
+                        payload = json.loads(resp.read().decode("utf-8"))
+                        self.access_token = payload.get("access_token", "")
+                        return bool(self.access_token)
+            except Exception as e:
+                logger.warning("Failed to refresh Spotify access token: %s", e)
+
+        return False
+
+    def _headers(self) -> Dict[str, str]:
+        return {
+            "Authorization": f"Bearer {self.access_token}",
+            "Content-Type": "application/json",
+        }
+
+    @staticmethod
+    def _parse_response(resp: Any) -> Optional[Any]:
+        if resp.status == 204:
+            return {}
+        if resp.status in (200, 201):
+            content = resp.read().decode("utf-8", errors="replace").strip()
+            if not content:
+                return {}
+            try:
+                return json.loads(content)
+            except json.JSONDecodeError:
+                return {}
+        return None
+
+    def _request(
+        self, endpoint: str, method: str = "GET", data: Optional[Dict[str, Any]] = None
+    ) -> Optional[Any]:
+        if not self._ensure_access_token():
+            return None
+
+        url = f"{self.base_url}{endpoint}"
+        body = json.dumps(data).encode("utf-8") if data is not None else None
+        req = urllib.request.Request(
+            url, data=body, headers=self._headers(), method=method
+        )
+        try:
+            with urllib.request.urlopen(req, timeout=4.0) as resp:
+                return self._parse_response(resp)
+        except urllib.error.HTTPError as e:
+            if e.code == 401 and self.refresh_token:
+                self.access_token = ""
+                if self._ensure_access_token():
+                    req = urllib.request.Request(
+                        url, data=body, headers=self._headers(), method=method
+                    )
+                    try:
+                        with urllib.request.urlopen(req, timeout=4.0) as resp2:
+                            return self._parse_response(resp2)
+                    except Exception:
+                        pass
+            logger.warning("Spotify Web API error on %s: %s", url, e)
+        except Exception as e:
+            logger.warning("Spotify Web API error on %s: %s", url, e)
+        return None
+
+    def search_track_uri(self, query: str) -> Optional[str]:
+        search_res = self._request(
+            f"/search?q={urllib.parse.quote(query)}&type=track&limit=1"
+        )
+        tracks = search_res.get("tracks", {}).get("items", []) if search_res else []
+        if tracks:
+            return tracks[0].get("uri")
+        return None
+
+    def get_device_id(self) -> Optional[str]:
+        if self._target_device_id:
+            return self._target_device_id
+        data = self._request("/me/player/devices")
+        if data and "devices" in data:
+            for dev in data["devices"]:
+                if (
+                    self.device_name
+                    and self.device_name.lower() in dev.get("name", "").lower()
+                ):
+                    self._target_device_id = dev.get("id")
+                    return self._target_device_id
+                if dev.get("is_active"):
+                    self._target_device_id = dev.get("id")
+            if data["devices"] and not self._target_device_id:
+                self._target_device_id = data["devices"][0].get("id")
+        return self._target_device_id
+
+    def play(self, query: Optional[str] = None) -> bool:
+        if not self.is_configured:
+            return False
+        payload: Dict[str, Any] = {}
+        if query:
+            uri = (
+                query if query.startswith("spotify:") else self.search_track_uri(query)
+            )
+            if uri:
+                payload["uris"] = [uri]
+        dev_id = self.get_device_id()
+        endpoint = (
+            f"/me/player/play?device_id={dev_id}" if dev_id else "/me/player/play"
+        )
+        res = self._request(endpoint, method="PUT", data=payload)
+        return res is not None
+
+    def pause(self) -> bool:
+        if not self.is_configured:
+            return False
+        dev_id = self.get_device_id()
+        endpoint = (
+            f"/me/player/pause?device_id={dev_id}" if dev_id else "/me/player/pause"
+        )
+        res = self._request(endpoint, method="PUT")
+        return res is not None
+
+    def resume(self) -> bool:
+        if not self.is_configured:
+            return False
+        dev_id = self.get_device_id()
+        endpoint = (
+            f"/me/player/play?device_id={dev_id}" if dev_id else "/me/player/play"
+        )
+        res = self._request(endpoint, method="PUT")
+        return res is not None
+
+    def next_track(self) -> bool:
+        if not self.is_configured:
+            return False
+        dev_id = self.get_device_id()
+        endpoint = (
+            f"/me/player/next?device_id={dev_id}" if dev_id else "/me/player/next"
+        )
+        res = self._request(endpoint, method="POST")
+        return res is not None
+
+    def previous_track(self) -> bool:
+        if not self.is_configured:
+            return False
+        dev_id = self.get_device_id()
+        endpoint = (
+            f"/me/player/previous?device_id={dev_id}"
+            if dev_id
+            else "/me/player/previous"
+        )
+        res = self._request(endpoint, method="POST")
+        return res is not None
+
+    def get_playback_state(self) -> PlaybackState:
+        if not self.is_configured:
+            return PlaybackState(is_configured=False, is_playing=False)
+        self._ensure_access_token()
+        data = self._request("/me/player/currently-playing")
+        if not data or "item" not in data:
+            return PlaybackState(
+                is_configured=True,
+                is_playing=False,
+                device_id=self.get_device_id() or "",
+                access_token=self.access_token,
+            )
+        item = data["item"]
+        track = Track(
+            id=item.get("id", ""),
+            title=item.get("name", "Unknown Track"),
+            artist=", ".join(a.get("name", "") for a in item.get("artists", [])),
+            album=item.get("album", {}).get("name", ""),
+            album_art_url=(
+                item.get("album", {}).get("images", [{}])[0].get("url", "")
+                if item.get("album", {}).get("images")
+                else ""
+            ),
+            duration_ms=item.get("duration_ms", 0),
+            uri=item.get("uri", ""),
+        )
+        device = data.get("device") or {}
+        return PlaybackState(
+            is_configured=True,
+            is_playing=data.get("is_playing", False),
+            current_track=track,
+            progress_ms=data.get("progress_ms", 0),
+            volume_percent=int(device.get("volume_percent") or 0),
+            device_name=str(device.get("name") or ""),
+            device_id=str(device.get("id") or self.get_device_id() or ""),
+            access_token=self.access_token,
+        )
+
+    def set_volume(self, volume_percent: int) -> bool:
+        if not self.is_configured:
+            return False
+        vol = max(0, min(100, volume_percent))
+        dev_id = self.get_device_id()
+        endpoint = (
+            f"/me/player/volume?volume_percent={vol}&device_id={dev_id}"
+            if dev_id
+            else f"/me/player/volume?volume_percent={vol}"
+        )
+        res = self._request(endpoint, method="PUT")
+        return res is not None
+
+
 class SoloistClient(BaseSpotifyClient):
     """Client for Spotify Soloist local WebSocket API."""
 
@@ -88,10 +342,12 @@ class SoloistClient(BaseSpotifyClient):
         ws_url: str = "ws://127.0.0.1:9455",
         device_name: str = "Daqiao Speaker",
         timeout: float = 3.0,
+        web_client: Optional[SpotifyWebClient] = None,
     ) -> None:
         self.ws_url = ws_url
         self.device_name = device_name
         self.timeout = timeout
+        self.web_client = web_client
 
     def _send_command(
         self, command: str, extra: Optional[Dict[str, Any]] = None
@@ -129,8 +385,15 @@ class SoloistClient(BaseSpotifyClient):
     def play(self, query: Optional[str] = None) -> bool:
         self._send_command("activate")
         extra = None
-        if query and query.startswith("spotify:"):
-            extra = {"uri": query}
+        if query:
+            if query.startswith("spotify:"):
+                extra = {"uri": query}
+            elif self.web_client and self.web_client.is_configured:
+                uri = self.web_client.search_track_uri(query)
+                if uri:
+                    extra = {"uri": uri}
+                else:
+                    return self.web_client.play(query)
         return self._send_command("play", extra) is not None
 
     def pause(self) -> bool:
@@ -149,14 +412,22 @@ class SoloistClient(BaseSpotifyClient):
         vol = max(0, min(100, int(volume_percent)))
         return self._send_command("set_volume", {"volume": vol}) is not None
 
+    def _web_token(self) -> str:
+        if self.web_client and self.web_client.is_configured:
+            self.web_client._ensure_access_token()
+            return self.web_client.access_token
+        return ""
+
     def get_playback_state(self) -> PlaybackState:
         state = self._send_command("get_state")
+        access_token = self._web_token()
         if not state or state.get("type") != "playback_state":
             return PlaybackState(
                 is_configured=True,
                 is_playing=False,
                 current_track=None,
                 device_name=self.device_name,
+                access_token=access_token,
             )
 
         item = state.get("item") or {}
@@ -215,4 +486,5 @@ class SoloistClient(BaseSpotifyClient):
             progress_ms=int(pos.get("position_ms") or 0),
             device_name=self.device_name,
             volume_percent=int(state.get("volume") or 0),
+            access_token=access_token,
         )

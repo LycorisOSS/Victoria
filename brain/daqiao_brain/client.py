@@ -1118,6 +1118,10 @@ class DaemonClient:
             "has_groq_api_key": bool(cfg.providers.groq.api_key),
             "has_ha_token": bool(cfg.smarthome.ha_token),
             "has_spotify_soloist_api_key": bool(cfg.spotify.soloist_api_key),
+            "has_spotify_oauth": bool(
+                cfg.spotify.client_id and cfg.spotify.refresh_token
+            ),
+            "spotify_client_id": cfg.spotify.client_id,
             "audio_playback_device": cfg.audio.playback_device,
             "webhost_enabled": cfg.webhost.enabled,
             "webhost_port": cfg.webhost.port,
@@ -1145,6 +1149,11 @@ class DaemonClient:
             port=port,
             get_snapshot=self._portal_snapshot,
             on_save=self._portal_save,
+            get_secret=lambda k: (
+                self.config.spotify.client_secret
+                if self.config and k == "spotify_client_secret"
+                else ""
+            ),
         )
         try:
             url = portal.start()

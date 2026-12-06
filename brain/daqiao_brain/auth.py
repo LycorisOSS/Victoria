@@ -145,6 +145,45 @@ def build_spotify_auth_url(client_id: str, redirect_uri: str) -> str:
         "client_id": client_id,
         "response_type": "code",
         "redirect_uri": redirect_uri,
-        "scope": "user-read-playback-state user-modify-playback-state",
+        "scope": (
+            "user-read-playback-state user-modify-playback-state "
+            "user-read-currently-playing playlist-read-private "
+            "playlist-read-collaborative user-read-recently-played "
+            "user-library-read"
+        ),
     }
     return f"https://accounts.spotify.com/authorize?{urllib.parse.urlencode(params)}"
+
+
+def exchange_spotify_code(
+    client_id: str, client_secret: str, code: str, redirect_uri: str
+) -> Optional[Dict[str, Any]]:
+    """Exchange a Spotify OAuth authorization code for tokens."""
+    fields = {
+        "grant_type": "authorization_code",
+        "code": code,
+        "redirect_uri": redirect_uri,
+    }
+    headers = {"Content-Type": "application/x-www-form-urlencoded"}
+    if client_secret:
+        import base64
+
+        b64 = base64.b64encode(f"{client_id}:{client_secret}".encode("utf-8")).decode(
+            "utf-8"
+        )
+        headers["Authorization"] = f"Basic {b64}"
+    else:
+        fields["client_id"] = client_id
+    req = urllib.request.Request(
+        "https://accounts.spotify.com/api/token",
+        data=urllib.parse.urlencode(fields).encode("utf-8"),
+        headers=headers,
+        method="POST",
+    )
+    try:
+        with urllib.request.urlopen(req, timeout=10) as resp:
+            if resp.status == 200:
+                return json.loads(resp.read().decode("utf-8"))
+    except Exception as exc:
+        logger.warning("Failed to exchange Spotify auth code: %s", exc)
+    return None

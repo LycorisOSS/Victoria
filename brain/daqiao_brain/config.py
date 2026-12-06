@@ -194,6 +194,9 @@ class SmartHomeConfig:
 @dataclass
 class SpotifyConfig:
     soloist_api_key: str = ""
+    client_id: str = ""
+    client_secret: str = ""
+    refresh_token: str = ""
     device_name: str = "Daqiao Speaker"
     soloist_ws_url: str = "ws://127.0.0.1:9455"
 
@@ -447,6 +450,9 @@ class AppConfig:
             ),
             spotify=SpotifyConfig(
                 soloist_api_key=spotify_data.get("soloist_api_key", ""),
+                client_id=spotify_data.get("client_id", ""),
+                client_secret=spotify_data.get("client_secret", ""),
+                refresh_token=spotify_data.get("refresh_token", ""),
                 device_name=spotify_data.get("device_name", "Daqiao Speaker"),
                 soloist_ws_url=spotify_data.get(
                     "soloist_ws_url", "ws://127.0.0.1:9455"
@@ -545,6 +551,18 @@ class AppConfig:
             and update["spotify_soloist_api_key"] is not None
         ):
             self.spotify.soloist_api_key = update["spotify_soloist_api_key"]
+        if "spotify_client_id" in update and update["spotify_client_id"] is not None:
+            self.spotify.client_id = str(update["spotify_client_id"]).strip()
+        if (
+            "spotify_client_secret" in update
+            and update["spotify_client_secret"] is not None
+        ):
+            self.spotify.client_secret = str(update["spotify_client_secret"]).strip()
+        if (
+            "spotify_refresh_token" in update
+            and update["spotify_refresh_token"] is not None
+        ):
+            self.spotify.refresh_token = str(update["spotify_refresh_token"]).strip()
         if "webhost_enabled" in update and update["webhost_enabled"] is not None:
             self.webhost.enabled = bool(update["webhost_enabled"])
         if "webhost_port" in update and update["webhost_port"] is not None:
@@ -681,6 +699,9 @@ class AppConfig:
             "",
             "[spotify]",
             f"soloist_api_key = {_toml_string(self.spotify.soloist_api_key)}",
+            f"client_id = {_toml_string(self.spotify.client_id)}",
+            f"client_secret = {_toml_string(self.spotify.client_secret)}",
+            f"refresh_token = {_toml_string(self.spotify.refresh_token)}",
             f"device_name = {_toml_string(self.spotify.device_name)}",
             f"soloist_ws_url = {_toml_string(self.spotify.soloist_ws_url)}",
             "",

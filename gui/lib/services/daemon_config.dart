@@ -49,6 +49,9 @@ class AssistantSettings {
   final String haUrl;
   final String haToken;
   final String spotifySoloistApiKey;
+  final String spotifyClientId;
+  final String spotifyClientSecret;
+  final String spotifyRefreshToken;
   final bool webhostEnabled;
   final int webhostPort;
   final bool webhostSftpEnabled;
@@ -81,6 +84,9 @@ class AssistantSettings {
     this.haUrl = 'http://localhost:8123',
     this.haToken = '',
     this.spotifySoloistApiKey = '',
+    this.spotifyClientId = '',
+    this.spotifyClientSecret = '',
+    this.spotifyRefreshToken = '',
     this.webhostEnabled = false,
     this.webhostPort = 8080,
     this.webhostSftpEnabled = false,
@@ -106,6 +112,8 @@ class AssistantSettings {
       ollamaEndpoint != 'http://localhost:11434/v1';
   bool get hasHaToken => haToken.isNotEmpty;
   bool get hasSpotifySoloistApiKey => spotifySoloistApiKey.isNotEmpty;
+  bool get hasSpotifyWebApi =>
+      spotifyClientId.isNotEmpty && spotifyRefreshToken.isNotEmpty;
 
   String get guiLanguage {
     final base = language.toLowerCase().split('-').first;
@@ -227,6 +235,9 @@ AssistantSettings parseAssistantConfigLines(List<String> lines) {
   var haUrl = 'http://localhost:8123';
   var haToken = '';
   var spotifySoloistApiKey = '';
+  var spotifyClientId = '';
+  var spotifyClientSecret = '';
+  var spotifyRefreshToken = '';
   var webhostEnabled = false;
   var webhostPort = 8080;
   var webhostSftpEnabled = false;
@@ -314,6 +325,12 @@ AssistantSettings parseAssistantConfigLines(List<String> lines) {
       case '[spotify]':
         if (entry.key == 'soloist_api_key') {
           spotifySoloistApiKey = entry.value;
+        } else if (entry.key == 'client_id') {
+          spotifyClientId = entry.value;
+        } else if (entry.key == 'client_secret') {
+          spotifyClientSecret = entry.value;
+        } else if (entry.key == 'refresh_token') {
+          spotifyRefreshToken = entry.value;
         }
         break;
       case '[audio]':
@@ -375,6 +392,9 @@ AssistantSettings parseAssistantConfigLines(List<String> lines) {
     haUrl: haUrl,
     haToken: haToken,
     spotifySoloistApiKey: spotifySoloistApiKey,
+    spotifyClientId: spotifyClientId,
+    spotifyClientSecret: spotifyClientSecret,
+    spotifyRefreshToken: spotifyRefreshToken,
     webhostEnabled: webhostEnabled,
     webhostPort: webhostPort,
     webhostSftpEnabled: webhostSftpEnabled,

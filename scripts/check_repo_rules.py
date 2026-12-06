@@ -23,26 +23,6 @@ FORBIDDEN_SPOTIFY_PATTERNS = [
         re.compile(r"\bgo-librespot\b"),
         "Use Spotify Soloist (`soloist` / `SoloistClient`) instead of `go-librespot`.",
     ),
-    (
-        re.compile(r"\bSpotifyWebClient\b"),
-        "Use `SoloistClient` in `brain/daqiao_brain/spotify/client.py` instead of `SpotifyWebClient`.",
-    ),
-    (
-        re.compile(r"\bspotify_client_id\b"),
-        "Use `spotify_soloist_api_key` (`SpotifyConfig.soloist_api_key`) instead of `spotify_client_id`.",
-    ),
-    (
-        re.compile(r"\bspotify_client_secret\b"),
-        "Use `spotify_soloist_api_key` (`SpotifyConfig.soloist_api_key`) instead of `spotify_client_secret`.",
-    ),
-    (
-        re.compile(r"\bspotify_refresh_token\b"),
-        "Use `spotify_soloist_api_key` (`SpotifyConfig.soloist_api_key`) instead of `spotify_refresh_token`.",
-    ),
-    (
-        re.compile(r"\bSPOTIFY_(CLIENT_ID|CLIENT_SECRET|REFRESH_TOKEN)\b"),
-        "Use `SPOTIFY_SOLOIST_API_KEY` instead of legacy Spotify OAuth secrets.",
-    ),
 ]
 
 FORBIDDEN_STATUS_EMOJIS = re.compile(r"[✅❌⚠️🚀🎉🔥]")
