@@ -872,6 +872,7 @@ polkit.addRule(function(action, subject) {
         if (unit === "daqiao-kodi.service" ||
             unit === "daqiao-webhost.service" ||
             unit === "soloist.service" ||
+            unit === "daqiao-audio-hotplug.service" ||
             unit === "ssh.service" ||
             unit === "smbd.service" ||
             unit === "nmbd.service") {
@@ -1010,6 +1011,10 @@ if [[ "$can_run_arm64" == "true" ]]; then
         echo "[ERROR] Failed to install runtime packages inside the image rootfs." >&2
         exit 1
     fi
+
+    # Disable global user pulseaudio units so only daqiao-pulse.service runs.
+    rm -f "${ROOT_MNT}/etc/systemd/user/default.target.wants/pulseaudio.service" \
+          "${ROOT_MNT}/etc/systemd/user/sockets.target.wants/pulseaudio.socket"
 
     # Preserve downloaded deb packages in rootfs and host build cache
     mkdir -p "${ROOT_MNT}/opt/daqiao/packages" "${CACHE_DIR}/debs"

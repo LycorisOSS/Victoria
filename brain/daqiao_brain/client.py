@@ -758,6 +758,7 @@ class DaemonClient:
                         return
                 previous_provider = self.config.brain.default_provider
                 previous_wake_phrase = self.config.wake.phrase
+                previous_playback_device = self.config.audio.playback_device
                 self.config.apply_update(msg.payload)
                 if self.config.wake.phrase != previous_wake_phrase:
                     self._start_wake_word()
@@ -773,6 +774,11 @@ class DaemonClient:
                 self._sync_local_llm(previous_provider)
                 if "spotify_soloist_api_key" in msg.payload:
                     self._sync_soloist_service()
+                if (
+                    "audio_playback_device" in msg.payload
+                    or self.config.audio.playback_device != previous_playback_device
+                ):
+                    self._sync_audio_output()
                 if any(k.startswith("webhost_") for k in msg.payload):
                     self._sync_webhost_service()
                 if any(k.startswith("nas_") for k in msg.payload):
@@ -956,6 +962,38 @@ class DaemonClient:
         except Exception:
             logger.warning("Failed to restart soloist.service", exc_info=True)
 
+    def _sync_audio_output(self) -> None:
+        """Rebuild ALSA playback config and restart audio services."""
+        if not os.path.exists("/etc/systemd/system/daqiao-audio-hotplug.service"):
+            return
+        try:
+            res = subprocess.run(
+                ["systemctl", "start", "daqiao-audio-hotplug.service"],
+                capture_output=True,
+                timeout=15,
+                check=False,
+            )
+            if res.returncode != 0:
+                res = subprocess.run(
+                    [
+                        "sudo",
+                        "-n",
+                        "systemctl",
+                        "start",
+                        "daqiao-audio-hotplug.service",
+                    ],
+                    capture_output=True,
+                    timeout=15,
+                    check=False,
+                )
+            if res.returncode != 0:
+                logger.warning(
+                    "Failed to apply audio output: %s",
+                    (res.stderr or b"").decode("utf-8", errors="replace").strip(),
+                )
+        except Exception:
+            logger.warning("Failed to apply audio output", exc_info=True)
+
     def _sync_local_llm(self, previous_provider: str) -> None:
         """Start or stop the bundled LLM server when the provider changes."""
         if not self.config:
@@ -1080,6 +1118,7 @@ class DaemonClient:
             "has_groq_api_key": bool(cfg.providers.groq.api_key),
             "has_ha_token": bool(cfg.smarthome.ha_token),
             "has_spotify_soloist_api_key": bool(cfg.spotify.soloist_api_key),
+            "audio_playback_device": cfg.audio.playback_device,
             "webhost_enabled": cfg.webhost.enabled,
             "webhost_port": cfg.webhost.port,
             "webhost_sftp_enabled": cfg.webhost.sftp_enabled,

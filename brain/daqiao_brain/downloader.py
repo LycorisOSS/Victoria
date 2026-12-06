@@ -15,7 +15,7 @@ import tempfile
 import time
 import urllib.request
 from pathlib import Path
-from typing import Callable, Optional, Tuple
+from typing import Any, Callable, Optional, Tuple
 
 logger = logging.getLogger(__name__)
 
@@ -55,6 +55,33 @@ def is_binary_installed(binary_id: str) -> bool:
     return False
 
 
+def _soloist_etag_path() -> Path:
+    return Path.home() / ".local" / "share" / "daqiao" / "soloist.etag"
+
+
+def _remote_release_tag(headers: Any) -> str:
+    return (headers.get("ETag") or headers.get("Last-Modified") or "").strip()
+
+
+def _has_newer_soloist_release(url: str) -> Optional[str]:
+    """Return a remote release tag if newer than local, or None when current."""
+    etag_path = _soloist_etag_path()
+    local_tag = (
+        etag_path.read_text(encoding="utf-8").strip() if etag_path.is_file() else ""
+    )
+    if not local_tag:
+        return None
+    try:
+        req = urllib.request.Request(url, method="HEAD")
+        with urllib.request.urlopen(req, timeout=10) as resp:
+            remote_tag = _remote_release_tag(resp.headers)
+            if remote_tag and remote_tag != local_tag:
+                return remote_tag
+    except Exception:
+        return None
+    return None
+
+
 def download_binary(
     binary_id: str,
     dest_dir: Optional[Path] = None,
@@ -74,12 +101,18 @@ def download_binary(
         url_override
         or f"https://soloist-builds.spotifycdn.com/soloist_release_{arch}.tar.gz"
     )
+    if dest_dir is None and url_override is None and is_binary_installed("soloist"):
+        if _has_newer_soloist_release(url) is None:
+            return True, "Soloist is already installed."
+
     system_target = Path("/usr/local/bin/soloist")
+    remote_tag = ""
 
     try:
         with tempfile.TemporaryDirectory() as tmp:
             archive_path = Path(tmp) / "soloist.tar.gz"
             with urllib.request.urlopen(url, timeout=60) as resp:
+                remote_tag = _remote_release_tag(resp.headers)
                 total_bytes = int(resp.headers.get("Content-Length") or 0)
                 downloaded = 0
                 start_ts = time.monotonic()
@@ -160,6 +193,14 @@ def download_binary(
     except Exception as exc:
         logger.warning("Failed to download soloist from %s: %s", url, exc)
         return False, f"Download failed: {exc}"
+
+    if dest_dir is None and remote_tag:
+        try:
+            etag_path = _soloist_etag_path()
+            etag_path.parent.mkdir(parents=True, exist_ok=True)
+            etag_path.write_text(remote_tag, encoding="utf-8")
+        except OSError:
+            pass
 
     if os.path.exists("/etc/systemd/system/soloist.service"):
         for cmd in (
