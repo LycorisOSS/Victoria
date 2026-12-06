@@ -10,8 +10,11 @@ import json
 import logging
 import socket
 import threading
+import urllib.parse
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from typing import Any, Callable, Dict, Optional, Tuple
+
+from .auth import build_spotify_auth_url, exchange_spotify_code
 
 logger = logging.getLogger(__name__)
 
@@ -29,13 +32,22 @@ def get_lan_ip() -> str:
 
 
 def render_spotify_portal_html(snapshot: Dict[str, Any]) -> str:
-    """Render a Material Design 3 Spotify-styled page for pasting a Soloist key."""
+    """Render a Material Design 3 Spotify-styled page for Soloist and Web API OAuth."""
     has_key = bool(snapshot.get("has_spotify_soloist_api_key"))
+    has_oauth = bool(snapshot.get("has_spotify_oauth"))
+    client_id = html.escape(str(snapshot.get("spotify_client_id", "")), quote=True)
     badge = (
         "<span id='soloist_badge' class='badge ok'>Configured</span>"
         if has_key
         else "<span id='soloist_badge' class='badge'>Not set</span>"
     )
+    oauth_badge = (
+        "<span id='oauth_badge' class='badge ok'>Connected</span>"
+        if has_oauth
+        else "<span id='oauth_badge' class='badge'>Not set</span>"
+    )
+    reset_soloist_disp = "block" if has_key else "none"
+    reset_oauth_disp = "block" if (has_oauth or client_id) else "none"
     return f"""<!doctype html>
 <html lang="en">
 <head>
@@ -185,25 +197,52 @@ def render_spotify_portal_html(snapshot: Dict[str, Any]) -> str:
     </div>
 
     <div class="step">
-      <div class="step-label">Step 1</div>
-      <p>Open the Spotify Developer Dashboard on your phone and copy your Soloist API key (<code>spak_...</code>).</p>
-      <a class="btn btn-tonal" href="https://developer.spotify.com/dashboard/soloist" target="_blank" rel="noopener">
+      <div class="step-label">Step 1 — Soloist Speaker</div>
+      <p>Open the Spotify Developer Dashboard, copy your Soloist API key (<code>spak_...</code>), and send it to Daqiao.</p>
+      <a class="btn btn-tonal" href="https://developer.spotify.com/dashboard/soloist" target="_blank" rel="noopener" style="margin-bottom:10px;">
         Open Spotify Developer
       </a>
+      <input id="soloist_key" type="password" placeholder="spak_... (Leave blank to keep existing)" autocomplete="off">
+      <button type="button" class="btn btn-primary" onclick="configureSpotify()">
+        Save Soloist Key
+      </button>
+      <button id="reset_soloist_btn" type="button" class="btn btn-tonal" style="margin-top:8px;display:{reset_soloist_disp};" onclick="resetSoloist()">
+        Delete / Reset Soloist Key
+      </button>
     </div>
 
     <div class="step" style="margin-bottom:0;">
-      <div class="step-label">Step 2</div>
-      <p>Paste your Soloist API key below and send it back to Daqiao.</p>
-      <input id="soloist_key" type="password" placeholder="spak_..." autocomplete="off">
-      <button type="button" class="btn btn-primary" onclick="configureSpotify()">
-        Configure Spotify
+      <div class="head" style="margin-bottom:8px;">
+        <div class="step-label" style="margin-bottom:0;">Step 2 — Dashboard &amp; Search (Web API)</div>
+        {oauth_badge}
+      </div>
+      <p>Add Redirect URI <code id="cb_hint">http://127.0.0.1:13337/spotify/callback</code> in your Spotify app, enter Client ID &amp; Secret, then authorize.</p>
+      <input id="sp_client_id" type="text" placeholder="Spotify Client ID" value="{client_id}" autocomplete="off">
+      <input id="sp_client_secret" type="password" placeholder="Spotify Client Secret (Leave blank to keep)" autocomplete="off">
+      <button type="button" class="btn btn-primary" onclick="startSpotifyOAuth()">
+        Authorize with Spotify
+      </button>
+      <div style="margin-top:12px;">
+        <p>If Spotify redirected to <code>127.0.0.1</code> on your phone, paste the full callback URL below:</p>
+        <input id="sp_callback_url" type="text" placeholder="http://127.0.0.1:13337/spotify/callback?code=..." autocomplete="off">
+        <button type="button" class="btn btn-tonal" onclick="exchangeCallbackUrl()">
+          Complete OAuth from URL
+        </button>
+      </div>
+      <button id="reset_oauth_btn" type="button" class="btn btn-tonal" style="margin-top:8px;display:{reset_oauth_disp};" onclick="resetOAuth()">
+        Delete / Reset Web API OAuth
       </button>
     </div>
   </div>
 </div>
 <div id="toast" class="toast"></div>
 <script>
+const cbEl = document.getElementById('cb_hint');
+if (cbEl) cbEl.textContent = location.origin + '/spotify/callback';
+if (new URLSearchParams(location.search).get('connected') === '1') {{
+  setTimeout(() => showToast('Spotify Web API connected!'), 150);
+}}
+
 function showToast(msg) {{
   const t = document.getElementById('toast');
   t.textContent = msg;
@@ -231,8 +270,110 @@ async function configureSpotify() {{
         badge.className = 'badge ok';
         badge.textContent = 'Configured';
       }}
+      const btn = document.getElementById('reset_soloist_btn');
+      if (btn) btn.style.display = 'block';
     }}
-    showToast(data.ok ? 'Spotify configured on Daqiao!' : (data.message || 'Save failed'));
+    showToast(data.ok ? 'Spotify Soloist configured on Daqiao!' : (data.message || 'Save failed'));
+  }} catch (e) {{
+    showToast('Connection error: ' + e);
+  }}
+}}
+
+async function resetSoloist() {{
+  try {{
+    const res = await fetch('/api/save', {{
+      method: 'POST',
+      headers: {{'Content-Type': 'application/json'}},
+      body: JSON.stringify({{spotify_soloist_api_key: ''}})
+    }});
+    const data = await res.json();
+    if (data.ok) {{
+      document.getElementById('soloist_key').value = '';
+      const badge = document.getElementById('soloist_badge');
+      if (badge) {{ badge.className = 'badge'; badge.textContent = 'Not set'; }}
+      const btn = document.getElementById('reset_soloist_btn');
+      if (btn) btn.style.display = 'none';
+    }}
+    showToast(data.ok ? 'Soloist key cleared.' : (data.message || 'Reset failed'));
+  }} catch (e) {{
+    showToast('Connection error: ' + e);
+  }}
+}}
+
+async function saveOAuthFields() {{
+  const cid = document.getElementById('sp_client_id').value.trim();
+  const secret = document.getElementById('sp_client_secret').value.trim();
+  const payload = {{}};
+  if (cid) payload.spotify_client_id = cid;
+  if (secret) payload.spotify_client_secret = secret;
+  if (Object.keys(payload).length > 0) {{
+    await fetch('/api/save', {{
+      method: 'POST',
+      headers: {{'Content-Type': 'application/json'}},
+      body: JSON.stringify(payload)
+    }});
+  }}
+  return cid;
+}}
+
+async function startSpotifyOAuth() {{
+  const cid = await saveOAuthFields();
+  if (!cid) {{
+    showToast('Enter your Spotify Client ID first.');
+    return;
+  }}
+  const redirectUri = encodeURIComponent(location.origin + '/spotify/callback');
+  location.href = '/spotify/auth?redirect_uri=' + redirectUri;
+}}
+
+async function exchangeCallbackUrl() {{
+  const raw = document.getElementById('sp_callback_url').value.trim();
+  if (!raw) {{
+    showToast('Paste the callback URL or code first.');
+    return;
+  }}
+  await saveOAuthFields();
+  try {{
+    const res = await fetch('/api/spotify/exchange', {{
+      method: 'POST',
+      headers: {{'Content-Type': 'application/json'}},
+      body: JSON.stringify({{callback_url: raw, redirect_uri: location.origin + '/spotify/callback'}})
+    }});
+    const data = await res.json();
+    if (data.ok) {{
+      const badge = document.getElementById('oauth_badge');
+      if (badge) {{ badge.className = 'badge ok'; badge.textContent = 'Connected'; }}
+      const btn = document.getElementById('reset_oauth_btn');
+      if (btn) btn.style.display = 'block';
+    }}
+    showToast(data.message || (data.ok ? 'Spotify Web API connected!' : 'OAuth failed'));
+  }} catch (e) {{
+    showToast('Connection error: ' + e);
+  }}
+}}
+
+async function resetOAuth() {{
+  try {{
+    const res = await fetch('/api/save', {{
+      method: 'POST',
+      headers: {{'Content-Type': 'application/json'}},
+      body: JSON.stringify({{
+        spotify_client_id: '',
+        spotify_client_secret: '',
+        spotify_refresh_token: ''
+      }})
+    }});
+    const data = await res.json();
+    if (data.ok) {{
+      document.getElementById('sp_client_id').value = '';
+      document.getElementById('sp_client_secret').value = '';
+      document.getElementById('sp_callback_url').value = '';
+      const badge = document.getElementById('oauth_badge');
+      if (badge) {{ badge.className = 'badge'; badge.textContent = 'Not set'; }}
+      const btn = document.getElementById('reset_oauth_btn');
+      if (btn) btn.style.display = 'none';
+    }}
+    showToast(data.ok ? 'Spotify Web API cleared.' : (data.message || 'Reset failed'));
   }} catch (e) {{
     showToast('Connection error: ' + e);
   }}
@@ -788,10 +929,12 @@ class SetupPortalServer:
         port: int,
         get_snapshot: Callable[[], Dict[str, Any]],
         on_save: Callable[[Dict[str, Any]], Tuple[bool, str]],
+        get_secret: Optional[Callable[[str], str]] = None,
     ):
         self.port = port
         self._get_snapshot = get_snapshot
         self._on_save = on_save
+        self._get_secret = get_secret
         self._server: Optional[ThreadingHTTPServer] = None
         self._timer: Optional[threading.Timer] = None
 
@@ -836,6 +979,53 @@ class SetupPortalServer:
                         200, render_spotify_portal_html(portal._get_snapshot())
                     )
                     return
+                if self.path.startswith("/spotify/auth"):
+                    parsed = urllib.parse.urlparse(self.path)
+                    qs = urllib.parse.parse_qs(parsed.query)
+                    snap = portal._get_snapshot()
+                    cid = str(snap.get("spotify_client_id", "")).strip()
+                    host = self.headers.get("Host") or f"127.0.0.1:{portal.port}"
+                    default_cb = f"http://{host}/spotify/callback"
+                    redirect_uri = (qs.get("redirect_uri") or [default_cb])[0]
+                    if not cid:
+                        self.send_response(302)
+                        self.send_header("Location", "/spotify")
+                        self.end_headers()
+                        return
+                    self.send_response(302)
+                    self.send_header(
+                        "Location", build_spotify_auth_url(cid, redirect_uri)
+                    )
+                    self.end_headers()
+                    return
+                if self.path.startswith("/spotify/callback"):
+                    parsed = urllib.parse.urlparse(self.path)
+                    qs = urllib.parse.parse_qs(parsed.query)
+                    code = (qs.get("code") or [""])[0]
+                    host = self.headers.get("Host") or f"127.0.0.1:{portal.port}"
+                    redirect_uri = f"http://{host}/spotify/callback"
+                    if code:
+                        snap = portal._get_snapshot()
+                        cid = str(snap.get("spotify_client_id", "")).strip()
+                        secret = (
+                            portal._get_secret("spotify_client_secret")
+                            if portal._get_secret
+                            else ""
+                        )
+                        tokens = exchange_spotify_code(cid, secret, code, redirect_uri)
+                        if tokens and tokens.get("refresh_token"):
+                            portal._on_save(
+                                {"spotify_refresh_token": tokens["refresh_token"]}
+                            )
+                            self.send_response(302)
+                            self.send_header("Location", "/spotify?connected=1")
+                            self.end_headers()
+                            return
+                    self._send_html(
+                        400,
+                        "<h2>Spotify OAuth failed</h2><p>Missing code or token exchange failed. <a href='/spotify'>Back</a></p>",
+                    )
+                    return
                 if self.path == "/webhost" or self.path.startswith("/webhost?"):
                     self._send_html(
                         200, render_webhost_portal_html(portal._get_snapshot())
@@ -848,6 +1038,51 @@ class SetupPortalServer:
                     data = self._read_json()
                     ok, msg = portal._on_save(data)
                     self._send_json(200 if ok else 400, {"ok": ok, "message": msg})
+                    return
+                if self.path == "/api/spotify/exchange":
+                    data = self._read_json()
+                    raw_cb = str(data.get("callback_url") or "").strip()
+                    redirect_uri = str(
+                        data.get("redirect_uri")
+                        or f"http://127.0.0.1:{portal.port}/spotify/callback"
+                    )
+                    code = raw_cb
+                    if "code=" in raw_cb:
+                        parsed = urllib.parse.urlparse(raw_cb)
+                        qs = urllib.parse.parse_qs(parsed.query)
+                        code = (qs.get("code") or [""])[0]
+                        if parsed.scheme and parsed.netloc and parsed.path:
+                            redirect_uri = (
+                                f"{parsed.scheme}://{parsed.netloc}{parsed.path}"
+                            )
+                    snap = portal._get_snapshot()
+                    cid = str(snap.get("spotify_client_id", "")).strip()
+                    secret = (
+                        portal._get_secret("spotify_client_secret")
+                        if portal._get_secret
+                        else ""
+                    )
+                    if not cid or not code:
+                        self._send_json(
+                            400, {"ok": False, "message": "Missing Client ID or code."}
+                        )
+                        return
+                    tokens = exchange_spotify_code(cid, secret, code, redirect_uri)
+                    if tokens and tokens.get("refresh_token"):
+                        portal._on_save(
+                            {"spotify_refresh_token": tokens["refresh_token"]}
+                        )
+                        self._send_json(
+                            200, {"ok": True, "message": "Spotify Web API connected!"}
+                        )
+                        return
+                    self._send_json(
+                        400,
+                        {
+                            "ok": False,
+                            "message": "Token exchange failed. Check Client ID, Secret, and Redirect URI.",
+                        },
+                    )
                     return
                 self.send_error(404)
 

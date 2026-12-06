@@ -287,6 +287,9 @@ class DaemonService {
     String? haUrl,
     String? haToken,
     String? spotifySoloistApiKey,
+    String? spotifyClientId,
+    String? spotifyClientSecret,
+    String? spotifyRefreshToken,
     bool? webhostEnabled,
     int? webhostPort,
     bool? webhostSftpEnabled,
@@ -338,6 +341,11 @@ class DaemonService {
         if (haToken != null) 'ha_token': haToken,
         if (spotifySoloistApiKey != null)
           'spotify_soloist_api_key': spotifySoloistApiKey,
+        if (spotifyClientId != null) 'spotify_client_id': spotifyClientId,
+        if (spotifyClientSecret != null)
+          'spotify_client_secret': spotifyClientSecret,
+        if (spotifyRefreshToken != null)
+          'spotify_refresh_token': spotifyRefreshToken,
         if (webhostEnabled != null) 'webhost_enabled': webhostEnabled,
         if (webhostPort != null) 'webhost_port': webhostPort,
         if (webhostSftpEnabled != null)

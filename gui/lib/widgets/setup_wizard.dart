@@ -110,11 +110,6 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
       icon: Icons.record_voice_over_outlined,
     ),
     (
-      title: 'Services',
-      subtitle: 'Spotify and smart home',
-      icon: Icons.hub_outlined,
-    ),
-    (
       title: 'Backdrop',
       subtitle: 'Ambient home screen style',
       icon: Icons.wallpaper_outlined,
@@ -126,7 +121,7 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
     ),
     (
       title: 'Integration',
-      subtitle: 'NAS, Spotify, and page hosting',
+      subtitle: 'NAS, Spotify, Smart Home & hosting',
       icon: Icons.extension_outlined,
     ),
   ];
@@ -197,8 +192,6 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
   bool _isSaving = false;
   Timer? _oauthSuccessTimer;
   Timer? _saveTimer;
-  final TextEditingController _settingsSearchController = TextEditingController();
-  String _settingsSearchQuery = '';
   _DeviceAboutInfo? _deviceInfo;
   bool _loadingDeviceInfo = false;
   String? _connectivitySubmenu;
@@ -212,7 +205,7 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
   bool _webhostSftpEnabled = false;
   bool _webhostDeveloperSshEnabled = false;
   final _webhostPortController = TextEditingController(text: '8080');
-  final _webhostSshKeyController = TextEditingController();
+  bool _spotifyResetPending = false;
   bool _nasEnabled = false;
   bool _nasReadOnly = false;
   bool _nasGuestOk = false;
@@ -264,7 +257,6 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
     _webhostSftpEnabled = _savedSettings.webhostSftpEnabled;
     _webhostDeveloperSshEnabled = _savedSettings.webhostDeveloperSshEnabled;
     _webhostPortController.text = '${_savedSettings.webhostPort}';
-    _webhostSshKeyController.text = _savedSettings.webhostSshPublicKey;
     _nasEnabled = _savedSettings.nasEnabled;
     _nasReadOnly = _savedSettings.nasReadOnly;
     _selectedAudioOutput = _savedSettings.audioPlaybackDevice;
@@ -407,7 +399,6 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
     _nameController.dispose();
     _wakePhraseController.dispose();
     _webhostPortController.dispose();
-    _webhostSshKeyController.dispose();
     _nasShareController.dispose();
     _nasUserController.dispose();
     _nasPassController.dispose();
@@ -423,7 +414,6 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
     _haUrlController.dispose();
     _haTokenController.dispose();
     _wifiPasswordController.dispose();
-    _settingsSearchController.dispose();
 
     super.dispose();
   }
@@ -589,7 +579,6 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
       'sec_audio_title',
       'sec_engine_title',
       'sec_voice_match_title',
-      'sec_services_title',
       'sec_backdrop_title',
       'sec_about_title',
       'integration_title',
@@ -604,7 +593,6 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
       'sec_audio_sub',
       'sec_engine_sub',
       'sec_voice_match_sub',
-      'sec_services_sub',
       'sec_backdrop_sub',
       'sec_about_sub',
       'integration_sub',
@@ -1165,53 +1153,6 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
                   ),
                 ),
               ),
-              Container(
-                height: 48,
-                margin: const EdgeInsets.only(bottom: 14),
-                decoration: BoxDecoration(
-                  color: const Color(0xFF0E0E12),
-                  borderRadius: BorderRadius.circular(24),
-                  border: Border.all(
-                    color: scheme.outlineVariant.withValues(alpha: 0.45),
-                  ),
-                ),
-                padding: const EdgeInsets.symmetric(horizontal: 16),
-                child: Row(
-                  children: [
-                    Icon(
-                      Icons.search_rounded,
-                      size: 20,
-                      color: scheme.onSurfaceVariant,
-                    ),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: TextField(
-                        controller: _settingsSearchController,
-                        style: theme.textTheme.bodyMedium,
-                        decoration: InputDecoration(
-                          border: InputBorder.none,
-                          isDense: true,
-                          hintText: _s('search_settings', 'Search settings'),
-                          hintStyle: theme.textTheme.bodyMedium?.copyWith(
-                            color: scheme.onSurfaceVariant,
-                          ),
-                        ),
-                        onChanged: (v) =>
-                            setState(() => _settingsSearchQuery = v),
-                      ),
-                    ),
-                    if (_settingsSearchQuery.isNotEmpty)
-                      IconButton(
-                        icon: const Icon(Icons.close_rounded, size: 18),
-                        visualDensity: VisualDensity.compact,
-                        onPressed: () {
-                          _settingsSearchController.clear();
-                          setState(() => _settingsSearchQuery = '');
-                        },
-                      ),
-                  ],
-                ),
-              ),
               Expanded(
                 child: _buildSettingsList(theme, scheme, open, compact: false),
               ),
@@ -1220,27 +1161,21 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
         ),
         const SizedBox(width: 28),
         Expanded(
-          child: Align(
-            alignment: Alignment.topLeft,
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 860),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  if (open != 7) ...[
-                    Text(
-                      _sectionTitle(open),
-                      style: theme.textTheme.headlineMedium?.copyWith(
-                        fontWeight: FontWeight.w600,
-                        color: Colors.white,
-                      ),
-                    ),
-                    const SizedBox(height: 16),
-                  ],
-                  Expanded(child: _buildSettingsSection(open)),
-                ],
-              ),
-            ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              if (open != 6) ...[
+                Text(
+                  _sectionTitle(open),
+                  style: theme.textTheme.headlineMedium?.copyWith(
+                    fontWeight: FontWeight.w600,
+                    color: Colors.white,
+                  ),
+                ),
+                const SizedBox(height: 16),
+              ],
+              Expanded(child: _buildSettingsSection(open)),
+            ],
           ),
         ),
       ],
@@ -1310,32 +1245,22 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
       Color(0xFF4DD0E1),
       Color(0xFFB0BEC5),
     ];
-    final q = _settingsSearchQuery.trim().toLowerCase();
-    final visibleIndices = <int>[
-      for (var i = 0; i < _settingsSections.length; i++)
-        if (q.isEmpty ||
-            _settingsSections[i].title.toLowerCase().contains(q) ||
-            _settingsSections[i].subtitle.toLowerCase().contains(q))
-          i,
-    ];
-    const groupEnds = {3, 6, 7};
+    const groupEnds = {3, 5, 6};
 
     return ListView.builder(
       physics: const BouncingScrollPhysics(
         parent: AlwaysScrollableScrollPhysics(),
       ),
       padding: EdgeInsets.zero,
-      itemCount: visibleIndices.length,
-      itemBuilder: (context, pos) {
-        final index = visibleIndices[pos];
+      itemCount: _settingsSections.length,
+      itemBuilder: (context, index) {
         final section = _settingsSections[index];
         final active = !compact && index == selected;
         final badgeColor = badgePalette[index % badgePalette.length];
 
-        final isFirstInGroup = pos == 0 ||
-            (q.isEmpty && groupEnds.contains(visibleIndices[pos - 1]));
-        final isLastInGroup = pos == visibleIndices.length - 1 ||
-            (q.isEmpty && groupEnds.contains(index));
+        final isFirstInGroup = index == 0 || groupEnds.contains(index - 1);
+        final isLastInGroup =
+            index == _settingsSections.length - 1 || groupEnds.contains(index);
 
         final topRadius = Radius.circular(isFirstInGroup ? 22 : 6);
         final bottomRadius = Radius.circular(isLastInGroup ? 22 : 6);
@@ -1438,12 +1363,10 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
       case 4:
         return _buildVoiceMatchStep();
       case 5:
-        return _buildServicesStep();
-      case 6:
         return _buildBackdropStep();
-      case 7:
+      case 6:
         return _buildAboutDeviceStep();
-      case 8:
+      case 7:
         return _buildIntegrationSection();
       default:
         return _buildBackdropStep();
@@ -3350,23 +3273,186 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
     );
   }
 
+  List<Widget> _buildHomeAssistantGroup(ThemeData theme, ColorScheme scheme) {
+    return [
+      Container(
+        padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
+        decoration: BoxDecoration(
+          color: const Color(0xFF1C1D21),
+          borderRadius:
+              _selectedSmartHome == 'homeassistant' ? _groupTopRadius : _groupFullRadius,
+        ),
+        child: Row(
+          children: [
+            Icon(
+              Icons.home_outlined,
+              size: 20,
+              color: scheme.onSurfaceVariant,
+            ),
+            const SizedBox(width: 14),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    _s('smart_home_provider', 'Smart home provider'),
+                    style: theme.textTheme.titleSmall?.copyWith(
+                      color: Colors.white,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                  Text(
+                    _selectedSmartHome == 'homeassistant'
+                        ? 'Home Assistant'
+                        : _selectedSmartHome,
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: scheme.onSurfaceVariant,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+      if (_selectedSmartHome == 'homeassistant') ...[
+        const SizedBox(height: 2),
+        _buildInputField(
+          controller: _haUrlController,
+          label: _s('ha_url', 'Home Assistant URL'),
+          hint: 'http://localhost:8123',
+          borderRadius: _groupMidRadius,
+        ),
+        const SizedBox(height: 2),
+        _buildInputField(
+          controller: _haTokenController,
+          label: _s('access_token', 'Access token'),
+          hint: _savedSettings.hasHaToken
+              ? _s('configured_keep', 'Configured; leave blank to keep')
+              : null,
+          obscureText: true,
+          borderRadius: _groupBottomRadius,
+          helpKey: 'ha_token',
+        ),
+      ],
+    ];
+  }
+
+  List<Widget> _buildDocumentsGroup(ThemeData theme, ColorScheme scheme) {
+    return [
+      Material(
+        color: const Color(0xFF1C1D21),
+        borderRadius: _groupFullRadius,
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: widget.daemonService.importDocuments,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(
+              horizontal: 18,
+              vertical: 14,
+            ),
+            child: Row(
+              children: [
+                Icon(
+                  Icons.usb_rounded,
+                  size: 20,
+                  color: scheme.onSurfaceVariant,
+                ),
+                const SizedBox(width: 14),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        _s('import_usb', 'Import from USB'),
+                        style: theme.textTheme.titleSmall?.copyWith(
+                          color: Colors.white,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                      Text(
+                        _s('import_usb_sub',
+                            'Import PDF, DOCX, or text files from a USB drive'),
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: scheme.onSurfaceVariant,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                Icon(
+                  Icons.chevron_right_rounded,
+                  size: 20,
+                  color: scheme.onSurfaceVariant,
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+      const SizedBox(height: 10),
+      Material(
+        color: const Color(0xFF1C1D21),
+        borderRadius: _groupFullRadius,
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: () => showModalBottomSheet<void>(
+            context: context,
+            isScrollControlled: true,
+            backgroundColor: Colors.transparent,
+            builder: (_) =>
+                DocumentViewerSheet(daemonService: widget.daemonService),
+          ),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(
+              horizontal: 18,
+              vertical: 14,
+            ),
+            child: Row(
+              children: [
+                Icon(
+                  Icons.description_outlined,
+                  size: 20,
+                  color: scheme.onSurfaceVariant,
+                ),
+                const SizedBox(width: 14),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        _s('documents_title', 'Documents'),
+                        style: theme.textTheme.titleSmall?.copyWith(
+                          color: Colors.white,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                      Text(
+                        _s('documents_view_sub',
+                            'Read imported PDF, DOCX, or text files'),
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: scheme.onSurfaceVariant,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                Icon(
+                  Icons.chevron_right_rounded,
+                  size: 20,
+                  color: scheme.onSurfaceVariant,
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    ];
+  }
+
   Widget _buildServicesStep() {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
-    const topRadius = BorderRadius.only(
-      topLeft: Radius.circular(20),
-      topRight: Radius.circular(20),
-      bottomLeft: Radius.circular(6),
-      bottomRight: Radius.circular(6),
-    );
-    const midRadius = BorderRadius.all(Radius.circular(6));
-    const bottomRadius = BorderRadius.only(
-      topLeft: Radius.circular(6),
-      topRight: Radius.circular(6),
-      bottomLeft: Radius.circular(20),
-      bottomRight: Radius.circular(20),
-    );
-    const fullRadius = BorderRadius.all(Radius.circular(20));
 
     return SingleChildScrollView(
       physics: const BouncingScrollPhysics(
@@ -3385,176 +3471,11 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
             ),
             const SizedBox(height: 12),
           ],
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
-            decoration: BoxDecoration(
-              color: const Color(0xFF1C1D21),
-              borderRadius:
-                  _selectedSmartHome == 'homeassistant' ? topRadius : fullRadius,
-            ),
-            child: Row(
-              children: [
-                Icon(
-                  Icons.home_outlined,
-                  size: 20,
-                  color: scheme.onSurfaceVariant,
-                ),
-                const SizedBox(width: 14),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        _s('smart_home_provider', 'Smart home provider'),
-                        style: theme.textTheme.titleSmall?.copyWith(
-                          color: Colors.white,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                      Text(
-                        _selectedSmartHome == 'homeassistant'
-                            ? 'Home Assistant'
-                            : _selectedSmartHome,
-                        style: theme.textTheme.bodySmall?.copyWith(
-                          color: scheme.onSurfaceVariant,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ],
-            ),
-          ),
-          if (_selectedSmartHome == 'homeassistant') ...[
-            const SizedBox(height: 2),
-            _buildInputField(
-              controller: _haUrlController,
-              label: _s('ha_url', 'Home Assistant URL'),
-              hint: 'http://localhost:8123',
-              borderRadius: midRadius,
-            ),
-            const SizedBox(height: 2),
-            _buildInputField(
-              controller: _haTokenController,
-              label: _s('access_token', 'Access token'),
-              hint: _savedSettings.hasHaToken
-                  ? _s('configured_keep', 'Configured; leave blank to keep')
-                  : null,
-              obscureText: true,
-              borderRadius: bottomRadius,
-              helpKey: 'ha_token',
-            ),
-          ],
+          ..._buildHomeAssistantGroup(theme, scheme),
           const SizedBox(height: 14),
           ..._buildSpotifyGroup(theme, scheme),
           const SizedBox(height: 14),
-          Material(
-            color: const Color(0xFF1C1D21),
-            borderRadius: fullRadius,
-            clipBehavior: Clip.antiAlias,
-            child: InkWell(
-              onTap: widget.daemonService.importDocuments,
-              child: Padding(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 18,
-                  vertical: 14,
-                ),
-                child: Row(
-                  children: [
-                    Icon(
-                      Icons.usb_rounded,
-                      size: 20,
-                      color: scheme.onSurfaceVariant,
-                    ),
-                    const SizedBox(width: 14),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            _s('import_usb', 'Import from USB'),
-                            style: theme.textTheme.titleSmall?.copyWith(
-                              color: Colors.white,
-                              fontWeight: FontWeight.w600,
-                            ),
-                          ),
-                          Text(
-                            _s('import_usb_sub',
-                                'Import PDF, DOCX, or text files from a USB drive'),
-                            style: theme.textTheme.bodySmall?.copyWith(
-                              color: scheme.onSurfaceVariant,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                    Icon(
-                      Icons.chevron_right_rounded,
-                      size: 20,
-                      color: scheme.onSurfaceVariant,
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          ),
-          const SizedBox(height: 10),
-          Material(
-            color: const Color(0xFF1C1D21),
-            borderRadius: fullRadius,
-            clipBehavior: Clip.antiAlias,
-            child: InkWell(
-              onTap: () => showModalBottomSheet<void>(
-                context: context,
-                isScrollControlled: true,
-                backgroundColor: Colors.transparent,
-                builder: (_) =>
-                    DocumentViewerSheet(daemonService: widget.daemonService),
-              ),
-              child: Padding(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 18,
-                  vertical: 14,
-                ),
-                child: Row(
-                  children: [
-                    Icon(
-                      Icons.description_outlined,
-                      size: 20,
-                      color: scheme.onSurfaceVariant,
-                    ),
-                    const SizedBox(width: 14),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            _s('documents_title', 'Documents'),
-                            style: theme.textTheme.titleSmall?.copyWith(
-                              color: Colors.white,
-                              fontWeight: FontWeight.w600,
-                            ),
-                          ),
-                          Text(
-                            _s('documents_view_sub',
-                                'Read imported PDF, DOCX, or text files'),
-                            style: theme.textTheme.bodySmall?.copyWith(
-                              color: scheme.onSurfaceVariant,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                    Icon(
-                      Icons.chevron_right_rounded,
-                      size: 20,
-                      color: scheme.onSurfaceVariant,
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          ),
+          ..._buildDocumentsGroup(theme, scheme),
           const SizedBox(height: 14),
           ..._buildWebhostGroup(theme, scheme),
           const SizedBox(height: 14),
@@ -3568,13 +3489,11 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
 
   void _applyWebhostSettings() {
     final port = int.tryParse(_webhostPortController.text.trim()) ?? 8080;
-    final sshKey = _webhostSshKeyController.text.trim();
     widget.daemonService.updateConfig(
       webhostEnabled: _webhostEnabled,
       webhostPort: port.clamp(1024, 65535),
       webhostSftpEnabled: _webhostSftpEnabled,
       webhostDeveloperSshEnabled: _webhostDeveloperSshEnabled,
-      webhostSshPublicKey: sshKey.isNotEmpty ? sshKey : null,
     );
   }
 
@@ -3602,6 +3521,10 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
   List<Widget> _buildSpotifyGroup(ThemeData theme, ColorScheme scheme) {
     final isDownloading = _soloistDownloadState == 'downloading';
     final isInstalled = _soloistDownloadState == 'installed';
+    final hasConfiguredSpotify = !_spotifyResetPending &&
+        (_savedSettings.hasSpotifySoloistApiKey ||
+            _savedSettings.hasSpotifyWebApi ||
+            widget.daemonService.currentMedia.isConfigured);
     String downloadSubtitle;
     if (isDownloading) {
       final pctText = _soloistDownloadProgress > 0
@@ -3752,7 +3675,8 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
         const SizedBox(height: 2),
         Material(
           color: const Color(0xFF1C1D21),
-          borderRadius: _groupBottomRadius,
+          borderRadius:
+              hasConfiguredSpotify ? _groupMidRadius : _groupBottomRadius,
           clipBehavior: Clip.antiAlias,
           child: InkWell(
             onTap: () {
@@ -3780,12 +3704,27 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
                   ),
                   const SizedBox(width: 14),
                   Expanded(
-                    child: Text(
-                      _s('configure_spotify', 'Configure Spotify'),
-                      style: theme.textTheme.titleSmall?.copyWith(
-                        color: Colors.white,
-                        fontWeight: FontWeight.w600,
-                      ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          hasConfiguredSpotify
+                              ? _s('repair_spotify', 'Re-pair Spotify')
+                              : _s('configure_spotify', 'Configure Spotify'),
+                          style: theme.textTheme.titleSmall?.copyWith(
+                            color: Colors.white,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                        Text(
+                          hasConfiguredSpotify
+                              ? 'Configured • Scan QR on phone to update'
+                              : 'Scan QR on phone to link Soloist and Web API',
+                          style: theme.textTheme.bodySmall?.copyWith(
+                            color: scheme.onSurfaceVariant,
+                          ),
+                        ),
+                      ],
                     ),
                   ),
                   Icon(
@@ -3798,6 +3737,63 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
             ),
           ),
         ),
+        if (hasConfiguredSpotify) ...[
+          const SizedBox(height: 2),
+          Material(
+            color: const Color(0xFF1C1D21),
+            borderRadius: _groupBottomRadius,
+            clipBehavior: Clip.antiAlias,
+            child: InkWell(
+              onTap: () {
+                if (!widget.daemonService.isConnected) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    const SnackBar(
+                      content: Text('Connect to the daemon to reset Spotify.'),
+                    ),
+                  );
+                  return;
+                }
+                widget.daemonService.updateConfig(
+                  spotifySoloistApiKey: '',
+                  spotifyClientId: '',
+                  spotifyClientSecret: '',
+                  spotifyRefreshToken: '',
+                );
+                setState(() => _spotifyResetPending = true);
+                ScaffoldMessenger.of(context).showSnackBar(
+                  const SnackBar(
+                    content: Text('Spotify configuration cleared.'),
+                  ),
+                );
+              },
+              child: Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 18,
+                  vertical: 14,
+                ),
+                child: Row(
+                  children: [
+                    Icon(
+                      Icons.delete_outline_rounded,
+                      size: 20,
+                      color: scheme.error,
+                    ),
+                    const SizedBox(width: 14),
+                    Expanded(
+                      child: Text(
+                        _s('reset_spotify', 'Delete / reset Spotify'),
+                        style: theme.textTheme.titleSmall?.copyWith(
+                          color: scheme.error,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ],
       ],
     ];
   }
@@ -3896,11 +3892,53 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
           borderRadius: _groupMidRadius,
         ),
         const SizedBox(height: 2),
-        _buildInputField(
-          controller: _webhostSshKeyController,
-          label: _s('webhost_ssh_key', 'SSH public key'),
-          hint: 'ssh-ed25519 AAAA...',
+        Material(
+          color: const Color(0xFF1C1D21),
           borderRadius: _groupMidRadius,
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            onTap: () => widget.daemonService.startSetupPortal(page: 'webhost'),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
+              child: Row(
+                children: [
+                  Icon(
+                    Icons.vpn_key_outlined,
+                    size: 20,
+                    color: scheme.onSurfaceVariant,
+                  ),
+                  const SizedBox(width: 14),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          _s('webhost_ssh_key', 'SSH public key'),
+                          style: theme.textTheme.titleSmall?.copyWith(
+                            color: Colors.white,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                        Text(
+                          _savedSettings.webhostSshPublicKey.isNotEmpty
+                              ? 'Configured • Manage via phone setup portal'
+                              : 'Configure via phone setup portal',
+                          style: theme.textTheme.bodySmall?.copyWith(
+                            color: scheme.onSurfaceVariant,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  Icon(
+                    Icons.qr_code_2_rounded,
+                    size: 18,
+                    color: scheme.onSurfaceVariant,
+                  ),
+                ],
+              ),
+            ),
+          ),
         ),
         const SizedBox(height: 2),
         Material(
@@ -4207,6 +4245,12 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
         case 'spotify':
           subContent = _buildSpotifyGroup(theme, scheme);
           break;
+        case 'homeassistant':
+          subContent = _buildHomeAssistantGroup(theme, scheme);
+          break;
+        case 'documents':
+          subContent = _buildDocumentsGroup(theme, scheme);
+          break;
         case 'nas':
           subContent = _buildNasGroup(theme, scheme);
           break;
@@ -4357,6 +4401,27 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
             subtitle: _s(
               'integration_webhost_sub',
               'Static site, SFTP, and SSH',
+            ),
+            borderRadius: _groupMidRadius,
+          ),
+          const SizedBox(height: 2),
+          menuRow(
+            id: 'homeassistant',
+            icon: Icons.home_outlined,
+            iconColor: scheme.onSurfaceVariant,
+            title: _s('smart_home_provider', 'Smart home'),
+            subtitle: 'Home Assistant',
+            borderRadius: _groupMidRadius,
+          ),
+          const SizedBox(height: 2),
+          menuRow(
+            id: 'documents',
+            icon: Icons.description_outlined,
+            iconColor: scheme.onSurfaceVariant,
+            title: _s('documents_title', 'Documents'),
+            subtitle: _s(
+              'documents_view_sub',
+              'Import from USB and read documents',
             ),
             borderRadius: _groupMidRadius,
           ),

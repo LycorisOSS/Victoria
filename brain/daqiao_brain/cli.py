@@ -33,6 +33,7 @@ from .speech import create_stt_engine, create_tts_engine
 from .spotify import (
     BaseSpotifyClient,
     SoloistClient,
+    SpotifyWebClient,
     UnconfiguredSpotifyClient,
 )
 
@@ -197,20 +198,41 @@ def build_providers_for_engine(
         sh_client = UnconfiguredSmartHomeClient()
     sh_manager = SmartHomeManager(client=sh_client, db=db)
 
-    # Spotify Soloist Client
+    # Spotify Soloist + optional Web API Client
     soloist_api_key = (
         config.spotify.soloist_api_key if config else ""
     ) or os.environ.get("SPOTIFY_SOLOIST_API_KEY", "")
+    spotify_cid = (config.spotify.client_id if config else "") or os.environ.get(
+        "SPOTIFY_CLIENT_ID", ""
+    )
+    spotify_secret = (config.spotify.client_secret if config else "") or os.environ.get(
+        "SPOTIFY_CLIENT_SECRET", ""
+    )
+    spotify_refresh = (
+        config.spotify.refresh_token if config else ""
+    ) or os.environ.get("SPOTIFY_REFRESH_TOKEN", "")
     spotify_device = (config.spotify.device_name if config else "") or "Daqiao Speaker"
     soloist_ws_url = (
         config.spotify.soloist_ws_url if config else ""
     ) or "ws://127.0.0.1:9455"
 
+    web_client: SpotifyWebClient | None = None
+    if spotify_cid and spotify_refresh:
+        web_client = SpotifyWebClient(
+            client_id=spotify_cid,
+            client_secret=spotify_secret,
+            refresh_token=spotify_refresh,
+            device_name=spotify_device,
+        )
+
     if soloist_api_key:
         sp_client = SoloistClient(
             ws_url=soloist_ws_url,
             device_name=spotify_device,
+            web_client=web_client,
         )
+    elif web_client is not None:
+        sp_client = web_client
     else:
         sp_client = UnconfiguredSpotifyClient()
 
