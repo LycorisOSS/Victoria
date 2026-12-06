@@ -420,6 +420,23 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
 
   Future<void> _loadDeviceInfo() async {
     if (_loadingDeviceInfo) return;
+    if (widget.daemonService.simulate) {
+      setState(() {
+        _loadingDeviceInfo = false;
+        _deviceInfo = const _DeviceAboutInfo(
+          model: 'Daqiao Simulator',
+          osVersion: 'Linux (Simulated)',
+          kernel: 'Simulated',
+          cpu: 'Simulated CPU',
+          ram: '4.0 GB',
+          storage: 'Simulated',
+          processes: 'daqiao-daemon, daqiao-brain, soloist (simulated)',
+          audioDevices: ['Auto (Simulated)'],
+          usbDevices: ['No external USB devices'],
+        );
+      });
+      return;
+    }
     setState(() => _loadingDeviceInfo = true);
 
     String readFirstLine(String path) {
@@ -756,6 +773,18 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
 
   Future<void> _scanWifi() async {
     if (!WifiService.isSupported || _isScanningWifi) return;
+    if (widget.daemonService.simulate) {
+      setState(() {
+        _isScanningWifi = false;
+        _wifiError = false;
+        _wifiNetworks = const [
+          WifiNetwork(ssid: 'Daqiao-Home', signal: 88, security: 'WPA2', inUse: true),
+          WifiNetwork(ssid: 'Guest-WiFi', signal: 62, security: 'WPA2'),
+        ];
+        _wifiStatus = null;
+      });
+      return;
+    }
     setState(() {
       _isScanningWifi = true;
       _wifiStatus = null;
@@ -808,6 +837,14 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
       _wifiError = false;
       _wifiStatus = 'Connecting to ${network.ssid}...';
     });
+    if (widget.daemonService.simulate) {
+      setState(() {
+        _isConnectingWifi = false;
+        _wifiError = false;
+        _wifiStatus = 'Connected to ${network.ssid}';
+      });
+      return;
+    }
     final error = await WifiService.connect(
       network.ssid,
       _wifiPasswordController.text,
@@ -2560,6 +2597,7 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
         _airplaneMode = false;
       }
     });
+    if (widget.daemonService.simulate) return;
     try {
       await Process.run('nmcli', ['radio', 'wifi', enabled ? 'on' : 'off'])
           .timeout(const Duration(seconds: 3));
@@ -2573,6 +2611,7 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
         _airplaneMode = false;
       }
     });
+    if (widget.daemonService.simulate) return;
     try {
       await Process.run(
         'rfkill',
@@ -2610,6 +2649,7 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
   }
 
   Future<void> _setRadio(String type, bool on) async {
+    if (widget.daemonService.simulate) return;
     try {
       if (type == 'wifi') {
         await Process.run('nmcli', ['radio', 'wifi', on ? 'on' : 'off'])
@@ -2623,6 +2663,15 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
 
   Future<void> _scanBluetooth() async {
     if (_isScanningBt) return;
+    if (widget.daemonService.simulate) {
+      setState(() {
+        _btDevices = const [
+          (mac: '00:11:22:33:44:55', name: 'Simulated Speaker', connected: true),
+        ];
+        _isScanningBt = false;
+      });
+      return;
+    }
     setState(() => _isScanningBt = true);
     final found = <({String mac, String name, bool connected})>[];
     try {
@@ -2657,6 +2706,17 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
   }
 
   Future<void> _toggleBtConnect(String mac, bool currentlyConnected) async {
+    if (widget.daemonService.simulate) {
+      setState(() {
+        _btDevices = [
+          for (final d in _btDevices)
+            d.mac == mac
+                ? (mac: d.mac, name: d.name, connected: !currentlyConnected)
+                : d,
+        ];
+      });
+      return;
+    }
     try {
       await Process.run(
         'bluetoothctl',
