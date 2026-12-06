@@ -144,10 +144,14 @@ class DisplaySettings {
   });
 }
 
+String? activeConfigPath;
+
 List<String>? _readConfigLines({String? configPath}) {
   final home = Platform.environment['HOME'] ?? '';
+  final effectivePath =
+      (configPath != null && configPath.isNotEmpty) ? configPath : activeConfigPath;
   final candidates = <String>[
-    if (configPath != null && configPath.isNotEmpty) configPath,
+    if (effectivePath != null && effectivePath.isNotEmpty) effectivePath,
     'daqiao.toml',
     if (home.isNotEmpty) '$home/.config/daqiao/daqiao.toml',
     '/etc/daqiao/daqiao.toml',

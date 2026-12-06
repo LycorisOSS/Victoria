@@ -42,6 +42,7 @@ Future<void> main(List<String> args) async {
     }
   }
 
+  activeConfigPath = configPath;
   final settings = loadDaemonConnectionSettings(configPath: configPath);
   final displaySettings = loadDisplaySettings(configPath: configPath);
   final assistantSettings = loadAssistantSettings(configPath: configPath);
@@ -53,6 +54,9 @@ Future<void> main(List<String> args) async {
     initialLanguage: assistantSettings.guiLanguage,
     simulate: simulateMode,
   );
+  if (assistantSettings.userName.isNotEmpty) {
+    daemonService.userName = assistantSettings.userName;
+  }
   daemonService.start();
 
   if (Platform.environment['DAQIAO_DEBUG_KEYS'] == '1' ||
