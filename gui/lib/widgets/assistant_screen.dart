@@ -510,6 +510,27 @@ class _AssistantScreenState extends State<AssistantScreen> {
                                                           widget.daemonService,
                                                       onOpenSpotify: () =>
                                                           _openSpotifyActivity(),
+                                                      onOpenKodi: _kodiEnabled
+                                                          ? _launchKodi
+                                                          : null,
+                                                      onOpenTimers:
+                                                          _openTimerSheet,
+                                                      onOpenDocuments: () =>
+                                                          showModalBottomSheet<
+                                                              void>(
+                                                        context: context,
+                                                        isScrollControlled:
+                                                            true,
+                                                        backgroundColor:
+                                                            Colors.transparent,
+                                                        builder: (_) =>
+                                                            DocumentViewerSheet(
+                                                          daemonService: widget
+                                                              .daemonService,
+                                                        ),
+                                                      ),
+                                                      onOpenSettings:
+                                                          _openSettingsActivity,
                                                     ),
                                                   ),
                                                 ),
