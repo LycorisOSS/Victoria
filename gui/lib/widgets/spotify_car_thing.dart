@@ -1923,13 +1923,6 @@ class _SpotifyCarThingActivityState extends State<SpotifyCarThingActivity> {
         decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(4),
           color: const Color(0xFF1F2937),
-          boxShadow: [
-            BoxShadow(
-              color: Colors.black.withValues(alpha: 0.48),
-              blurRadius: 28,
-              offset: const Offset(0, 14),
-            ),
-          ],
         ),
         clipBehavior: Clip.antiAlias,
         child: playlist.isLikedSongs
