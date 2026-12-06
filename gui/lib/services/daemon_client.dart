@@ -299,6 +299,7 @@ class DaemonService {
     String? nasUsername,
     String? nasPassword,
     bool? kodiEnabled,
+    String? audioPlaybackDevice,
   }) {
     if (userName != null) {
       this.userName = userName;
@@ -348,6 +349,8 @@ class DaemonService {
         if (nasEnabled != null) 'nas_enabled': nasEnabled,
         if (nasShareName != null) 'nas_share_name': nasShareName,
         if (nasReadOnly != null) 'nas_read_only': nasReadOnly,
+        if (audioPlaybackDevice != null)
+          'audio_playback_device': audioPlaybackDevice,
         if (nasGuestOk != null) 'nas_guest_ok': nasGuestOk,
         if (nasUsername != null) 'nas_username': nasUsername,
         if (nasPassword != null) 'nas_password': nasPassword,

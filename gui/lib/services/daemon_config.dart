@@ -61,6 +61,7 @@ class AssistantSettings {
   final String nasUsername;
   final String nasPassword;
   final bool kodiEnabled;
+  final String audioPlaybackDevice;
 
   const AssistantSettings({
     this.userName = '',
@@ -92,6 +93,7 @@ class AssistantSettings {
     this.nasUsername = 'daqiao',
     this.nasPassword = '',
     this.kodiEnabled = false,
+    this.audioPlaybackDevice = 'auto',
   });
 
   bool get hasGeminiApiKey => geminiApiKey.isNotEmpty;
@@ -237,6 +239,7 @@ AssistantSettings parseAssistantConfigLines(List<String> lines) {
   var nasUsername = 'daqiao';
   var nasPassword = '';
   var kodiEnabled = false;
+  var audioPlaybackDevice = 'auto';
 
   var section = '';
   for (final rawLine in lines) {
@@ -313,6 +316,11 @@ AssistantSettings parseAssistantConfigLines(List<String> lines) {
           spotifySoloistApiKey = entry.value;
         }
         break;
+      case '[audio]':
+        if (entry.key == 'playback_device' && entry.value.isNotEmpty) {
+          audioPlaybackDevice = entry.value;
+        }
+        break;
       case '[webhost]':
         if (entry.key == 'enabled') {
           webhostEnabled = entry.value.toLowerCase() == 'true';
@@ -379,6 +387,7 @@ AssistantSettings parseAssistantConfigLines(List<String> lines) {
     nasUsername: nasUsername,
     nasPassword: nasPassword,
     kodiEnabled: kodiEnabled,
+    audioPlaybackDevice: audioPlaybackDevice,
   );
 }
 

@@ -493,6 +493,13 @@ class AppConfig:
         )
 
     def apply_update(self, update: Dict[str, Any]) -> None:
+        if (
+            "audio_playback_device" in update
+            and update["audio_playback_device"] is not None
+        ):
+            self.audio.playback_device = (
+                str(update["audio_playback_device"]).strip() or "auto"
+            )
         if "user_name" in update and update["user_name"] is not None:
             self.user.name = str(update["user_name"]).strip()
         if "wake_phrase" in update and update["wake_phrase"]:

@@ -152,6 +152,10 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
   double _micLevel = 0.0;
   bool _audioIsVirtual = false;
   bool _audioUnavailable = false;
+  String _selectedAudioOutput = 'auto';
+  List<({String value, String label})> _audioOutputOptions = const [
+    (value: 'auto', label: 'Auto'),
+  ];
 
   StreamSubscription<AudioLevel>? _audioLevelSub;
 
@@ -263,6 +267,8 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
     _webhostSshKeyController.text = _savedSettings.webhostSshPublicKey;
     _nasEnabled = _savedSettings.nasEnabled;
     _nasReadOnly = _savedSettings.nasReadOnly;
+    _selectedAudioOutput = _savedSettings.audioPlaybackDevice;
+    _loadAudioOutputs();
     _nasGuestOk = _savedSettings.nasGuestOk;
     _nasShareController.text = _savedSettings.nasShareName;
     _nasUserController.text = _savedSettings.nasUsername;
@@ -717,6 +723,7 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
       haToken: _haTokenController.text.trim().isNotEmpty
           ? _haTokenController.text.trim()
           : null,
+      audioPlaybackDevice: _selectedAudioOutput,
     );
     widget.daemonService.setLanguage(_selectedLanguage);
     _saveTimer?.cancel();
@@ -2522,8 +2529,105 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
             ),
           ),
         ),
+        const SizedBox(height: 14),
+        Container(
+          padding: const EdgeInsets.all(18),
+          decoration: BoxDecoration(
+            color: const Color(0xFF1C1D21),
+            borderRadius: BorderRadius.circular(20),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Icon(
+                    Icons.speaker_outlined,
+                    size: 20,
+                    color: scheme.primary,
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          _s('audio_output', 'Audio output'),
+                          style: theme.textTheme.titleSmall?.copyWith(
+                            color: Colors.white,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                        Text(
+                          _s('audio_output_sub',
+                              'Select which speaker card plays audio'),
+                          style: theme.textTheme.bodySmall?.copyWith(
+                            color: scheme.onSurfaceVariant,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  IconButton(
+                    onPressed: _loadAudioOutputs,
+                    icon: const Icon(Icons.refresh_rounded, size: 18),
+                    tooltip: _s('refresh', 'Refresh'),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 12),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  for (final opt in _audioOutputOptions)
+                    ChoiceChip(
+                      label: Text(opt.label),
+                      selected: _selectedAudioOutput == opt.value,
+                      onSelected: (_) {
+                        setState(() => _selectedAudioOutput = opt.value);
+                      },
+                    ),
+                ],
+              ),
+            ],
+          ),
+        ),
       ],
     );
+  }
+
+  Future<void> _loadAudioOutputs() async {
+    final options = <({String value, String label})>[
+      (value: 'auto', label: 'Auto'),
+    ];
+    if (!widget.daemonService.simulate &&
+        !Platform.environment.containsKey('FLUTTER_TEST')) {
+      try {
+        final res = await Process.run('aplay', ['-l'])
+            .timeout(const Duration(seconds: 3));
+        if (res.exitCode == 0) {
+          final seen = <String>{};
+          final pattern = RegExp(r'^card\s+(\d+):\s+\S+\s+\[([^\]]+)\]');
+          for (final line in res.stdout.toString().split('\n')) {
+            final match = pattern.firstMatch(line.trim());
+            if (match == null) continue;
+            final card = match.group(1)!;
+            final name = match.group(2)!.trim();
+            final value = 'hw:$card,0';
+            if (seen.add(value)) {
+              options.add((value: value, label: '$name (card $card)'));
+            }
+          }
+        }
+      } catch (_) {}
+    }
+    if (_selectedAudioOutput != 'auto' &&
+        !options.any((o) => o.value == _selectedAudioOutput)) {
+      options.add((value: _selectedAudioOutput, label: _selectedAudioOutput));
+    }
+    if (!mounted) return;
+    setState(() => _audioOutputOptions = options);
   }
 
   Future<void> _toggleWifi(bool enabled) async {
@@ -3509,6 +3613,8 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
       downloadSubtitle = 'Downloading Soloist... $pctText$rateText';
     } else if (_soloistDownloadMessage.isNotEmpty) {
       downloadSubtitle = _soloistDownloadMessage;
+    } else if (isInstalled) {
+      downloadSubtitle = _s('soloist_installed', 'Installed');
     } else {
       downloadSubtitle = _s(
         'soloist_required_note',
@@ -3540,7 +3646,7 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
           borderRadius: _groupMidRadius,
           clipBehavior: Clip.antiAlias,
           child: InkWell(
-            onTap: isDownloading
+            onTap: (isDownloading || isInstalled)
                 ? null
                 : () {
                     if (!widget.daemonService.isConnected) {
@@ -3609,7 +3715,7 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
                         strokeWidth: 2,
                       ),
                     )
-                  else
+                  else if (!isInstalled)
                     Icon(
                       Icons.chevron_right_rounded,
                       size: 18,
