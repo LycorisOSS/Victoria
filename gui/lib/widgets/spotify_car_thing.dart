@@ -575,6 +575,7 @@ class _SpotifyCarThingActivityState extends State<SpotifyCarThingActivity> {
   }
 
   Future<void> _loadPlaylistTracks(_CarThingPlaylist playlist) async {
+    if (_isLoadingTracks && _selectedPlaylist?.id == playlist.id) return;
     _updatePlaylistAccentColor(playlist);
     final token = _media.accessToken ?? '';
     if (token.isEmpty || playlist.tracks.isNotEmpty) {
@@ -651,16 +652,22 @@ class _SpotifyCarThingActivityState extends State<SpotifyCarThingActivity> {
       );
 
       if (mounted) {
+        final loaded = _CarThingPlaylist(
+          id: playlist.id,
+          name: playlist.name,
+          owner: playlist.owner,
+          imageUrl: playlist.imageUrl,
+          uri: playlist.uri,
+          isLikedSongs: playlist.isLikedSongs,
+          tracks: tracks,
+        );
+        List<_CarThingPlaylist> cacheIn(List<_CarThingPlaylist> list) => [
+              for (final p in list) p.id == loaded.id ? loaded : p,
+            ];
         setState(() {
-          _selectedPlaylist = _CarThingPlaylist(
-            id: playlist.id,
-            name: playlist.name,
-            owner: playlist.owner,
-            imageUrl: playlist.imageUrl,
-            uri: playlist.uri,
-            isLikedSongs: playlist.isLikedSongs,
-            tracks: tracks,
-          );
+          _selectedPlaylist = loaded;
+          _activePlaylists = cacheIn(_activePlaylists);
+          _trendingItems = cacheIn(_trendingItems);
           _isLoadingTracks = false;
         });
       }
@@ -2147,22 +2154,24 @@ class _SpotifyCarThingActivityState extends State<SpotifyCarThingActivity> {
                       children: [
                         SizedBox(
                           width: coverSize,
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              buildCover(coverSize),
-                              const SizedBox(height: 18),
-                              Text(
-                                playlist.owner,
-                                maxLines: 2,
-                                overflow: TextOverflow.ellipsis,
-                                style: TextStyle(
-                                  color: Colors.white.withValues(alpha: 0.72),
-                                  fontSize: 14,
-                                  height: 1.4,
+                          child: SingleChildScrollView(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                buildCover(coverSize),
+                                const SizedBox(height: 18),
+                                Text(
+                                  playlist.owner,
+                                  maxLines: 2,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(
+                                    color: Colors.white.withValues(alpha: 0.72),
+                                    fontSize: 14,
+                                    height: 1.4,
+                                  ),
                                 ),
-                              ),
-                            ],
+                              ],
+                            ),
                           ),
                         ),
                         const SizedBox(width: 52),
