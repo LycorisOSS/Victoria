@@ -18,6 +18,7 @@ import '../services/backdrop_service.dart';
 import '../services/daemon_client.dart';
 import '../services/daemon_config.dart';
 import '../services/weather_service.dart';
+import '../services/wifi_service.dart';
 import '../theme.dart';
 import 'album_wallpaper_view.dart';
 import 'backdrop_ambient_view.dart';
@@ -58,6 +59,8 @@ class _AssistantScreenState extends State<AssistantScreen> {
   BackdropMode _backdropMode = BackdropMode.froggy;
   bool _spotifyAlbumWallpaper = false;
   bool _kodiEnabled = false;
+  bool _wifiOnline = true;
+  Timer? _wifiStatusTimer;
   bool _launchingKodi = false;
   Timer? _kodiLaunchTimer;
   MediaState _media = const MediaState();
@@ -140,6 +143,7 @@ class _AssistantScreenState extends State<AssistantScreen> {
     _usbSubscription = widget.daemonService.usbStorageEvents.listen((usb) {
       if (!mounted) return;
       _usbBannerTimer?.cancel();
+    _wifiStatusTimer?.cancel();
       if (usb.mounted) {
         _registerActivity(wake: true);
         setState(() => _usbBanner = usb);
@@ -153,6 +157,22 @@ class _AssistantScreenState extends State<AssistantScreen> {
     _mediaSubscription = widget.daemonService.mediaEvents.listen((media) {
       if (mounted) setState(() => _media = media);
     });
+    if (!widget.daemonService.simulate &&
+        !Platform.environment.containsKey('FLUTTER_TEST') &&
+        WifiService.isSupported) {
+      _refreshWifiStatus();
+      _wifiStatusTimer = Timer.periodic(
+        const Duration(seconds: 30),
+        (_) => _refreshWifiStatus(),
+      );
+    }
+  }
+
+  Future<void> _refreshWifiStatus() async {
+    final status = await WifiService.checkStatus();
+    if (mounted && status.isOnline != _wifiOnline) {
+      setState(() => _wifiOnline = status.isOnline);
+    }
   }
 
   @override
@@ -169,6 +189,7 @@ class _AssistantScreenState extends State<AssistantScreen> {
     _usbSubscription?.cancel();
     _mediaSubscription?.cancel();
     _usbBannerTimer?.cancel();
+    _wifiStatusTimer?.cancel();
     _kodiLaunchTimer?.cancel();
     super.dispose();
   }
@@ -705,18 +726,7 @@ class _AssistantScreenState extends State<AssistantScreen> {
             children: [
               Align(
                 alignment: Alignment.centerLeft,
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    _ConnectionPill(daemonService: widget.daemonService),
-                    const SizedBox(width: 6),
-                    _topIconButton(
-                      icon: Icons.wifi,
-                      tooltip: 'Wi-Fi',
-                      onPressed: () => WifiPickerSheet.show(context),
-                    ),
-                  ],
-                ),
+                child: _wifiStatusButton(),
               ),
               if (!_showSetupWizard && !_showSettings)
                 SegmentedButton<int>(
@@ -767,11 +777,31 @@ class _AssistantScreenState extends State<AssistantScreen> {
     );
   }
 
+  Widget _wifiStatusButton() {
+    final scheme = Theme.of(context).colorScheme;
+    final online = _wifiOnline;
+    return _topIconButton(
+      icon: online ? Icons.wifi : Icons.wifi_off_rounded,
+      tooltip: online ? 'Wi-Fi connected' : 'Wi-Fi disconnected',
+      color: online ? DaqiaoTheme.googleGreen : scheme.error,
+      borderColor: online ? DaqiaoTheme.googleGreen : scheme.error,
+      onPressed: () async {
+        await WifiPickerSheet.show(context);
+        if (!widget.daemonService.simulate &&
+            !Platform.environment.containsKey('FLUTTER_TEST') &&
+            WifiService.isSupported) {
+          await _refreshWifiStatus();
+        }
+      },
+    );
+  }
+
   Widget _topIconButton({
     required IconData icon,
     required String tooltip,
     required VoidCallback onPressed,
     Color? color,
+    Color? borderColor,
   }) {
     final scheme = Theme.of(context).colorScheme;
     return IconButton(
@@ -785,7 +815,11 @@ class _AssistantScreenState extends State<AssistantScreen> {
         minimumSize: const Size(40, 40),
         padding: EdgeInsets.zero,
         tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-        shape: const CircleBorder(),
+        shape: CircleBorder(
+          side: borderColor != null
+              ? BorderSide(color: borderColor, width: 1.5)
+              : BorderSide.none,
+        ),
       ),
       icon: Icon(icon),
     );
@@ -877,24 +911,6 @@ class _AssistantScreenState extends State<AssistantScreen> {
       padding: const EdgeInsets.fromLTRB(32, 24, 32, 28),
       child: Column(
         children: [
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              _ConnectionPill(daemonService: widget.daemonService),
-              _GlassPill(
-                icon: Icons.mic_none_rounded,
-                iconColor: DaqiaoTheme.googleRed,
-                child: Text(
-                  '"${widget.displaySettings.wakePhrase}"',
-                  style: TextStyle(
-                    color: Colors.white.withValues(alpha: 0.85),
-                    fontSize: 12,
-                    fontWeight: FontWeight.w500,
-                  ),
-                ),
-              ),
-            ],
-          ),
           const Spacer(),
           Row(
             crossAxisAlignment: CrossAxisAlignment.end,
@@ -972,11 +988,7 @@ class _AssistantScreenState extends State<AssistantScreen> {
                         tooltip: 'Timers',
                         onPressed: _openTimerSheet,
                       ),
-                      _topIconButton(
-                        icon: Icons.wifi,
-                        tooltip: 'Wi-Fi',
-                        onPressed: () => WifiPickerSheet.show(context),
-                      ),
+                      _wifiStatusButton(),
                       _topIconButton(
                         icon: Icons.settings_outlined,
                         tooltip: 'Settings (8)',
