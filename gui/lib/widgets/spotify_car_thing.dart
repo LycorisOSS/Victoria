@@ -17,6 +17,8 @@ import '../services/lyrics_service.dart';
 import '../services/soloist_client.dart';
 import '../services/spotify_api.dart';
 
+import 'album_wallpaper_view.dart';
+
 part 'spotify_home_widget.dart';
 
 enum _CarThingModal { none, player, playlist, searchInput }
@@ -96,6 +98,7 @@ class _SpotifyCarThingActivityState extends State<SpotifyCarThingActivity> {
   final ValueNotifier<double> _progress = ValueNotifier<double>(0.0);
   bool _isLiked = false;
   int? _volumeDraft;
+  DateTime? _lastSoloistPositionAt;
   final Set<String> _followedPlaylistIds = {};
   bool _showLyrics = false;
   bool _playerCardExpanded = true;
@@ -166,6 +169,17 @@ class _SpotifyCarThingActivityState extends State<SpotifyCarThingActivity> {
           : _media.albumArtUrl;
       final artChanged = nextArt != _media.albumArtUrl;
       final hasTrack = s.trackName != null && s.trackName!.isNotEmpty;
+      final now = DateTime.now();
+      final posFresh =
+          s.positionUpdatedAt != null &&
+          s.positionUpdatedAt != _lastSoloistPositionAt;
+      if (posFresh) {
+        _lastSoloistPositionAt = s.positionUpdatedAt;
+      }
+      final nextProgressMs = posFresh
+          ? (s.positionMs ?? _media.progressMs)
+          : (trackChanged ? 0 : _media.progressAt(now));
+      final nextReceivedAt = posFresh ? s.positionUpdatedAt! : now;
       setState(() {
         _media = MediaState(
           isConfigured: _media.isConfigured || s.canControl,
@@ -179,7 +193,7 @@ class _SpotifyCarThingActivityState extends State<SpotifyCarThingActivity> {
               : _media.album,
           albumArtUrl: nextArt,
           trackId: nextTrackId,
-          progressMs: s.positionMs ?? _media.progressMs,
+          progressMs: nextProgressMs,
           durationMs: s.durationMs ?? _media.durationMs,
           volumePercent: s.volume ?? _media.volumePercent,
           deviceId: _media.deviceId,
@@ -187,7 +201,7 @@ class _SpotifyCarThingActivityState extends State<SpotifyCarThingActivity> {
               ? s.deviceName
               : _media.deviceName,
           accessToken: _media.accessToken,
-          receivedAt: DateTime.now(),
+          receivedAt: nextReceivedAt,
         );
         _volumeDraft = null;
         if ((_media.accessToken == null || _media.accessToken!.isEmpty) &&
@@ -212,6 +226,41 @@ class _SpotifyCarThingActivityState extends State<SpotifyCarThingActivity> {
 
     _mediaSubscription = widget.daemonService.mediaEvents.listen((media) {
       if (!mounted) return;
+      final soloistHasTrack =
+          _soloist.isConnected &&
+          (_soloist.currentState.isPlaying ||
+              (_soloist.currentState.trackName?.isNotEmpty ?? false));
+      if (media.title == 'No Media Playing' && soloistHasTrack) {
+        final tokenChanged =
+            media.accessToken != null &&
+            media.accessToken!.isNotEmpty &&
+            media.accessToken != _media.accessToken;
+        if (tokenChanged) {
+          setState(() {
+            _media = MediaState(
+              isConfigured: _media.isConfigured || media.isConfigured,
+              isPlaying: _media.isPlaying,
+              title: _media.title,
+              artist: _media.artist,
+              album: _media.album,
+              albumArtUrl: _media.albumArtUrl,
+              trackId: _media.trackId,
+              progressMs: _media.progressMs,
+              durationMs: _media.durationMs,
+              volumePercent: _media.volumePercent,
+              deviceId: media.deviceId.isNotEmpty
+                  ? media.deviceId
+                  : _media.deviceId,
+              deviceName: _media.deviceName,
+              accessToken: media.accessToken,
+              receivedAt: _media.receivedAt,
+            );
+          });
+          _loadSpotifyPlaylists(media.accessToken!);
+          _loadPlayerQueue(media.accessToken!);
+        }
+        return;
+      }
       final tokenChanged =
           media.accessToken != null && media.accessToken != _media.accessToken;
       final trackChanged = media.trackId != _media.trackId;
@@ -493,16 +542,11 @@ class _SpotifyCarThingActivityState extends State<SpotifyCarThingActivity> {
     }
   }
 
-  Future<Color?> _extractDominantColor(String url) async {
-    try {
-      final scheme = await ColorScheme.fromImageProvider(
-        provider: NetworkImage(url),
-        brightness: Brightness.dark,
-      );
-      return scheme.primaryContainer;
-    } catch (_) {
-      return null;
-    }
+  Future<Color?> _extractDominantColor(String url) {
+    return fetchDominantAlbumColor(
+      url,
+      fallback: const Color(0xFF162238),
+    );
   }
 
   Future<void> _updatePlaylistAccentColor(_CarThingPlaylist playlist) async {
@@ -806,6 +850,7 @@ class _SpotifyCarThingActivityState extends State<SpotifyCarThingActivity> {
       _currentModal = _CarThingModal.player;
     });
     _syncProgressTimer();
+    _updatePlayerAccentColor(track.albumArtUrl);
   }
 
   Future<void> _applySpotifyVolume(String token, int rawPercent) async {
@@ -2266,12 +2311,12 @@ class _SpotifyCarThingActivityState extends State<SpotifyCarThingActivity> {
 
   Widget _buildPlayerScreen() {
     final theme = Theme.of(context);
-    final topColor = Color.lerp(_playerAccentColor, Colors.black, 0.74)!;
-    final bottomColor = Color.lerp(_playerAccentColor, Colors.black, 0.56)!;
+    final topColor = Color.lerp(_playerAccentColor, Colors.black, 0.58)!;
+    final bottomColor = Color.lerp(_playerAccentColor, Colors.black, 0.38)!;
     final cardColor = Color.lerp(
       _playerAccentColor,
       Colors.black,
-      0.26,
+      0.16,
     )!.withValues(alpha: 0.92);
     final token = _media.accessToken ?? '';
     final trackId = _media.trackId ?? '';

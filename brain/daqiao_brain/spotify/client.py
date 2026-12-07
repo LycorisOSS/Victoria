@@ -362,14 +362,21 @@ class SoloistClient(BaseSpotifyClient):
         if extra:
             payload.update(extra)
 
+        expected_type = (
+            "playback_state"
+            if command == "get_state"
+            else "auth_state"
+            if command == "get_auth_state"
+            else "command_result"
+        )
         try:
             with connect(self.ws_url, open_timeout=self.timeout) as ws:
                 ws.send(json.dumps(payload))
-                for _ in range(5):
+                for _ in range(8):
                     raw = ws.recv(timeout=self.timeout)
                     data = json.loads(raw)
                     msg_type = data.get("type")
-                    if msg_type in ("command_result", "playback_state", "auth_state"):
+                    if msg_type == expected_type:
                         return data
                     if msg_type == "error":
                         logger.warning(

@@ -169,7 +169,7 @@ class BackdropService {
       if (url.isEmpty) continue;
       final eqIdx = url.indexOf('=');
       if (eqIdx > 0) {
-        url = '${url.substring(0, eqIdx)}=w1024-h600-p-k-no-nd-mv';
+        url = '${url.substring(0, eqIdx)}=w1920-h1080-p-k-no-nd-mv';
       }
       if (seen.add(url)) {
         results.add(BackdropPhoto(url: url));

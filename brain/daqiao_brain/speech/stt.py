@@ -118,9 +118,11 @@ class FasterWhisperSTTEngine(BaseSTTEngine):
             )
             kept = []
             for s in segments:
+                # faster-whisper skips a segment only when both signals agree;
+                # either one alone also fires on quiet real speech.
                 no_speech_prob = getattr(s, "no_speech_prob", 0.0)
                 avg_logprob = getattr(s, "avg_logprob", 0.0)
-                if no_speech_prob > 0.6 or avg_logprob < -1.0:
+                if no_speech_prob > 0.6 and avg_logprob < -1.0:
                     continue
                 if s.text and s.text.strip():
                     kept.append(s.text.strip())
@@ -129,15 +131,24 @@ class FasterWhisperSTTEngine(BaseSTTEngine):
             return ""
 
     def transcribe_bytes(self, pcm_bytes: bytes, sample_rate: int = 16000) -> str:
-        if not self._model:
+        if not self._model or not pcm_bytes:
             return ""
+        # The daemon already sends a RIFF/WAVE container; wrapping it again
+        # injects the header as audio and corrupts the transcription.
+        already_wav = pcm_bytes[:4] == b"RIFF"
         with tempfile.NamedTemporaryFile(suffix=".wav", delete=True) as tmp:
-            with wave.open(tmp.name, "wb") as wf:
-                wf.setnchannels(1)
-                wf.setsampwidth(2)
-                wf.setframerate(sample_rate)
-                wf.writeframes(pcm_bytes)
-            return self.transcribe_file(tmp.name)
+            path = tmp.name
+            if already_wav:
+                tmp.write(pcm_bytes)
+                tmp.flush()
+            else:
+                tmp.close()
+                with wave.open(path, "wb") as wf:
+                    wf.setnchannels(1)
+                    wf.setsampwidth(2)
+                    wf.setframerate(sample_rate)
+                    wf.writeframes(pcm_bytes)
+            return self.transcribe_file(path)
 
 
 def create_stt_engine(

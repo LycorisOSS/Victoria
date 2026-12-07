@@ -327,9 +327,16 @@ class AppConfig:
 
         default_lang = (
             i18n_data.get("default_language")
-            or speech_data.get("language")
             or os.environ.get("DAQIAO_LANGUAGE")
+            or speech_data.get("language")
             or "vi"
+        )
+        # Speech recognition/synthesis has its own language; only fall back to
+        # the UI language when it is not configured explicitly.
+        speech_lang = (
+            speech_data.get("language")
+            or os.environ.get("DAQIAO_LANGUAGE")
+            or default_lang
         )
 
         weather_units = str(weather_data.get("units", "metric")).lower()
@@ -455,7 +462,7 @@ class AppConfig:
                 stt_model_path=speech_data.get("stt_model_path", ""),
                 tts_engine=speech_data.get("tts_engine", "piper"),
                 tts_model_path=speech_data.get("tts_model_path", ""),
-                language=default_lang,
+                language=speech_lang,
             ),
             smarthome=SmartHomeConfig(
                 provider=smarthome_data.get("provider", "homeassistant"),

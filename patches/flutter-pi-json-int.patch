@@ -1,0 +1,24 @@
+diff --git a/src/platformchannel.c b/src/platformchannel.c
+index 4bc13be..3f2a506 100644
+--- a/src/platformchannel.c
++++ b/src/platformchannel.c
+@@ -432,2 +432,9 @@ int platch_write_value_to_buffer_std(struct std_value *value, uint8_t **pbuffer)
+ }
++static int platch_format_json_number(char *buffer, size_t size, double value) {
++    if (value >= -9007199254740992.0 && value <= 9007199254740991.0 && (double) (long long) value == value) {
++        return snprintf(buffer, size, "%lld", (long long) value);
++    }
++    return snprintf(buffer, size, "%.17g", value);
++}
++
+ size_t platch_calc_value_size_json(struct json_value *value) {
+@@ -439,3 +446,3 @@ size_t platch_calc_value_size_json(struct json_value *value) {
+         case kJsonFalse: return 5;
+-        case kJsonNumber:; char numBuffer[32]; return sprintf(numBuffer, "%g", value->number_value);
++        case kJsonNumber:; char numBuffer[32]; return platch_format_json_number(numBuffer, sizeof(numBuffer), value->number_value);
+         case kJsonString:
+@@ -484,3 +491,3 @@ int platch_write_value_to_buffer_json(struct json_value *value, uint8_t **pbuffe
+         case kJsonFalse: *pbuffer += sprintf((char *) *pbuffer, "false"); break;
+-        case kJsonNumber: *pbuffer += sprintf((char *) *pbuffer, "%g", value->number_value); break;
++        case kJsonNumber: *pbuffer += platch_format_json_number((char *) *pbuffer, 32, value->number_value); break;
+         case kJsonString:

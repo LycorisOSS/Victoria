@@ -15,7 +15,75 @@ from .db import normalize_query
 
 logger = logging.getLogger(__name__)
 
-_GREETINGS = ("hey", "hi", "hello", "ok", "okay", "chao", "alo")
+_GREETINGS = ("hey", "hi", "hello", "ok", "okay", "chao", "alo", "hay")
+
+# Consonant classes merged for phoneme matching; the rest is dropped.
+_PHONETIC_KEY = str.maketrans(
+    {"c": "k", "q": "k", "x": "k", "g": "j", "v": "f", "z": "s"}
+)
+_VOWELS = frozenset("aeiouy")
+# Minimum letters in a candidate phrase before a fuzzy match is considered.
+_MIN_FUZZY_LETTERS = 5
+
+
+def _phonetic_skeleton(text: str) -> str:
+    """Consonant skeleton: drop vowels, merge k/c/q/x, g/j, f/v, z/s."""
+    letters = re.sub(r"[^a-z]", "", text.translate(_PHONETIC_KEY))
+    skeleton: list[str] = []
+    for ch in letters:
+        if ch in _VOWELS:
+            continue
+        if not skeleton or skeleton[-1] != ch:
+            skeleton.append(ch)
+    return "".join(skeleton)
+
+
+def _soundex(text: str) -> str:
+    word = re.sub(r"[^a-z]", "", text)
+    if not word:
+        return ""
+    codes = {
+        "b": "1",
+        "f": "1",
+        "p": "1",
+        "v": "1",
+        "c": "2",
+        "g": "2",
+        "j": "2",
+        "k": "2",
+        "q": "2",
+        "s": "2",
+        "x": "2",
+        "z": "2",
+        "d": "3",
+        "t": "3",
+        "l": "4",
+        "m": "5",
+        "n": "5",
+        "r": "6",
+    }
+    out: list[str] = []
+    prev = codes.get(word[0], "")
+    for ch in word[1:]:
+        code = codes.get(ch, "")
+        if code and code != prev:
+            out.append(code)
+        if code:
+            prev = code
+    return word[0].upper() + "".join(out) + "000"
+
+
+def _within_one_edit(a: str, b: str) -> bool:
+    if abs(len(a) - len(b)) > 1:
+        return False
+    prev = list(range(len(b) + 1))
+    for i, ca in enumerate(a, 1):
+        cur = [i]
+        for j, cb in enumerate(b, 1):
+            cur.append(min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + (ca != cb)))
+        prev = cur
+    return prev[-1] <= 1
+
 
 _BUILTIN_PHONETIC_ALIASES = {
     "daqiao": (
@@ -75,6 +143,11 @@ class WakePhraseMatcher:
             key=len,
             reverse=True,
         )
+        # Fuzzy keys tolerate Whisper spelling the phrase differently
+        # ("decky out", "Duckie Owl", "Dekial").
+        self._core_skeleton = _phonetic_skeleton(core)
+        self._core_soundex = _soundex(core)
+        self._fuzzy_enabled = len(re.sub(r"[^a-z]", "", core)) >= _MIN_FUZZY_LETTERS
 
     def add_alias(self, alias: str) -> Optional[str]:
         norm = normalize_query(alias, strip_diacritics=True)
@@ -119,11 +192,39 @@ class WakePhraseMatcher:
             if normalized == variant:
                 return ""
             if normalized.startswith(variant + " "):
-                original_words = re.sub(r"[^\w\s]", "", text).split()
-                phrase_words = len(variant.split())
-                if len(original_words) < phrase_words:
-                    return None
-                return " ".join(original_words[phrase_words:]).strip()
+                return self._strip_words(text, len(variant.split()))
+        if self._fuzzy_enabled:
+            return self._extract_fuzzy(text, normalized)
+        return None
+
+    @staticmethod
+    def _strip_words(text: str, phrase_words: int) -> Optional[str]:
+        original_words = re.sub(r"[^\w\s]", "", text).split()
+        if len(original_words) < phrase_words:
+            return None
+        return " ".join(original_words[phrase_words:]).strip()
+
+    def _extract_fuzzy(self, text: str, normalized: str) -> Optional[str]:
+        """Phonetic fallback for a wake phrase Whisper spelled differently."""
+        words = normalized.split()
+        if not words or words[0] not in _GREETINGS:
+            return None
+        core_words = words[1:]
+        # Prefer the longest candidate: "decky out" must swallow both words.
+        for take in range(min(3, len(core_words)), 0, -1):
+            candidate = " ".join(core_words[:take])
+            if len(re.sub(r"[^a-z]", "", candidate)) < _MIN_FUZZY_LETTERS:
+                continue
+            skeleton = _phonetic_skeleton(candidate)
+            soundex = _soundex(candidate)
+            if (
+                len(skeleton) >= 2
+                and skeleton[:2] == self._core_skeleton[:2]
+                and soundex[:2] == self._core_soundex[:2]
+                and _within_one_edit(skeleton, self._core_skeleton)
+                and _within_one_edit(soundex, self._core_soundex)
+            ):
+                return self._strip_words(text, take + 1)
         return None
 
 

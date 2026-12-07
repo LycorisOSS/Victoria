@@ -146,6 +146,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
         hysteresis_ratio: audio_cfg.hysteresis_ratio,
         adaptive_noise: audio_cfg.adaptive_noise,
         noise_adapt_rate: 0.05,
+        max_adaptive_threshold_ratio: audio_cfg.max_adaptive_threshold_ratio,
     };
 
     let wake_gate_config = WakeGateConfig {
@@ -277,18 +278,19 @@ async fn main() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
                                 confidence: 1.0,
                             });
                         }
-                        Some(WakeGateEvent::Utterance(utterance)) => {
+                        Some(WakeGateEvent::Utterance { samples, more }) => {
                             println!(
-                                "[INFO] Wake word utterance finished ({} samples)",
-                                utterance.len()
+                                "[INFO] Wake word utterance finished ({} samples, continuation={})",
+                                samples.len(),
+                                more
                             );
-                            if !utterance.is_empty() {
-                                let wav_bytes =
-                                    audio::encode_pcm_to_wav(&utterance, sample_rate, 1);
+                            if !samples.is_empty() {
+                                let wav_bytes = audio::encode_pcm_to_wav(&samples, sample_rate, 1);
                                 let b64 = BASE64_STANDARD.encode(&wav_bytes);
                                 let _ = event_tx_clone.send(DaemonEvent::UtteranceAudio {
                                     format: "wav".to_string(),
                                     data_base64: b64,
+                                    continuation: more,
                                 });
                             }
                         }
@@ -354,8 +356,14 @@ async fn main() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
                 }
 
                 if res.ended {
-                    println!("[INFO] Utterance finished (silence or timeout detected).");
-                    preroll_buffer.clear();
+                    println!(
+                        "[INFO] Utterance finished ({} samples, continuation={}).",
+                        utterance_samples.len(),
+                        res.continued
+                    );
+                    if !res.continued {
+                        preroll_buffer.clear();
+                    }
 
                     if let Some(ref q) = test_query {
                         let _ = event_tx_clone.send(DaemonEvent::TextQuery { text: q.clone() });
@@ -366,6 +374,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
                         let _ = event_tx_clone.send(DaemonEvent::UtteranceAudio {
                             format: "wav".to_string(),
                             data_base64: b64,
+                            continuation: res.continued,
                         });
                     } else {
                         println!("[WARN] Trigger ended without captured audio");
@@ -383,10 +392,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
         let mut usb_interval = tokio::time::interval(Duration::from_secs(1));
         loop {
             usb_interval.tick().await;
-            let raw = match std::fs::read_to_string(state_path) {
-                Ok(content) => content,
-                Err(_) => String::new(),
-            };
+            let raw = std::fs::read_to_string(state_path).unwrap_or_default();
             if raw.is_empty() || raw == last_raw {
                 continue;
             }
