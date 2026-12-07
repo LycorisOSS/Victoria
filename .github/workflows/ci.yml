@@ -36,6 +36,9 @@ jobs:
       - name: Run cargo test
         run: cargo test --locked --manifest-path daemon/Cargo.toml
 
+      - name: Run cargo clippy
+        run: cargo clippy --locked --manifest-path daemon/Cargo.toml --all-targets
+
   test-python:
     name: Test Python brain
     runs-on: ubuntu-latest
@@ -56,8 +59,13 @@ jobs:
           pip install ruff pytest
           pip install -e brain/
 
-      - name: Run ruff check
-        run: ruff check brain/ scripts/
+      - name: Run ruff check and format
+        run: |
+          ruff check brain/ scripts/
+          ruff format --check brain/ scripts/
+
+      - name: Check shell scripts
+        run: bash -n scripts/*.sh
 
       - name: Run repository guardrails
         run: python3 scripts/check_repo_rules.py
@@ -83,6 +91,11 @@ jobs:
           cd gui
           flutter pub get
 
+      - name: Run Flutter analyze
+        run: |
+          cd gui
+          flutter analyze --no-pub --no-fatal-infos
+
       - name: Run Flutter tests
         run: |
           cd gui
@@ -92,3 +105,19 @@ jobs:
         run: |
           cd gui
           flutter build bundle --no-pub
+
+  formal-verify:
+    name: Formal verification
+    runs-on: ubuntu-latest
+    continue-on-error: true
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Run playback arbitration model check
+        run: python3 .agents/skills/playback-arbitration/check_model.py
