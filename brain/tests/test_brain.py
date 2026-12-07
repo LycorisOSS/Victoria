@@ -598,6 +598,56 @@ class TestDaqiaoBrain(unittest.TestCase):
 
         client.stop()
 
+    def test_rejected_utterance_resumes_spotify(self):
+        from daqiao_brain.client import DaemonClient
+
+        spotify = MagicMock()
+        spotify.get_playback_state.return_value = MagicMock(is_playing=True)
+        spotify.pause.return_value = True
+        engine = AssistantEngine(db=self.db)
+        engine.spotify_client = spotify
+        client = DaemonClient(engine=engine, config=AppConfig())
+        client._send_message = MagicMock()
+        client.stt_engine = None
+        client.tts_engine = None
+
+        # A wake was detected and Spotify was paused for the assistant.
+        client._wake_pending = True
+        client._wake_pending_at = time.monotonic()
+        client._pause_spotify_for_assistant()
+        spotify.pause.assert_called_once()
+
+        # Silence arrived: the wake capture is rejected with no transcript.
+        client._handle_message(
+            IPCMessage("utterance_audio", {"data_base64": "", "continuation": False})
+        )
+        self.assertFalse(client._wake_pending)
+        # Cleared capture must not leave Spotify paused for the next 15 s.
+        spotify.resume.assert_called_once()
+
+        client.stop()
+
+    def test_followup_expiry_resumes_spotify(self):
+        from daqiao_brain.client import DaemonClient
+
+        spotify = MagicMock()
+        spotify.get_playback_state.return_value = MagicMock(is_playing=True)
+        spotify.pause.return_value = True
+        engine = AssistantEngine(db=self.db)
+        engine.spotify_client = spotify
+        client = DaemonClient(engine=engine, config=AppConfig())
+        client._send_message = MagicMock()
+        client._wake_listener = None
+        client._pause_spotify_for_assistant()
+
+        # The wake prompt opened a follow-up window that then expired.
+        client._followup_until = time.monotonic() - 1.0
+        client._handle_message(IPCMessage("audio_frame", {"data_base64": ""}))
+        self.assertEqual(client._followup_until, 0.0)
+        spotify.resume.assert_called_once()
+
+        client.stop()
+
     def test_provider_order_follows_configured_default(self):
         from daqiao_brain.cli import build_providers_for_engine
 
