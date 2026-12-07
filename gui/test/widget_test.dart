@@ -14,6 +14,7 @@ import 'package:daqiao_gui/models/weather_data.dart';
 import 'package:daqiao_gui/services/daemon_client.dart';
 import 'package:daqiao_gui/services/daemon_config.dart';
 import 'package:daqiao_gui/services/froggy_catalog.dart';
+import 'package:daqiao_gui/services/lyrics_service.dart';
 import 'package:daqiao_gui/widgets/assistant_screen.dart';
 import 'package:daqiao_gui/widgets/setup_wizard.dart';
 import 'package:daqiao_gui/widgets/spotify_car_thing.dart';
@@ -593,6 +594,51 @@ void main() {
       expect(tester.takeException(), isNull);
       svc.dispose();
     }
+  });
+
+  test('MediaState.fromJson handles doubles and malformed current_track', () {
+    final m = MediaState.fromJson({
+      'is_configured': true,
+      'is_playing': true,
+      'progress_ms': 1234.5,
+      'volume_percent': 60.0,
+      'current_track': 'invalid',
+    });
+    expect(m.progressMs, 1234);
+    expect(m.volumePercent, 60);
+    expect(m.title, 'No Media Playing');
+  });
+
+  test('parseLrcLines expands multi-timestamp LRC lines', () {
+    final lines = parseLrcLines('[00:12.00][01:05.00]Chorus line');
+    expect(lines.length, 2);
+    expect(lines[0].text, 'Chorus line');
+    expect(lines[1].text, 'Chorus line');
+  });
+
+  testWidgets('SpotifyCarThingActivity fits 480x320 browse and player', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(480, 320);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    final svc = DaemonService(simulate: true, initialLanguage: 'en-US');
+    for (final startInPlayer in [false, true]) {
+      await tester.pumpWidget(
+        MaterialApp(
+          home: SpotifyCarThingActivity(
+            daemonService: svc,
+            startInPlayer: startInPlayer,
+            onConfigure: () {},
+          ),
+        ),
+      );
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(tester.takeException(), isNull);
+    }
+    svc.dispose();
   });
 }
 

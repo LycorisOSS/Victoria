@@ -418,10 +418,21 @@ class SoloistClient(BaseSpotifyClient):
             return self.web_client.access_token
         return ""
 
+    @staticmethod
+    def _as_dict(value: Any) -> Dict[str, Any]:
+        return value if isinstance(value, dict) else {}
+
+    @staticmethod
+    def _safe_int(value: Any, default: int = 0) -> int:
+        try:
+            return int(value) if value is not None else default
+        except (TypeError, ValueError):
+            return default
+
     def get_playback_state(self) -> PlaybackState:
         state = self._send_command("get_state")
         access_token = self._web_token()
-        if not state or state.get("type") != "playback_state":
+        if not isinstance(state, dict) or state.get("type") != "playback_state":
             return PlaybackState(
                 is_configured=True,
                 is_playing=False,
@@ -430,32 +441,40 @@ class SoloistClient(BaseSpotifyClient):
                 access_token=access_token,
             )
 
-        item = state.get("item") or {}
-        dec = item.get("decorations") or {}
-        identity = dec.get("identity") or {}
-        playback = dec.get("playback") or {}
-        pos = state.get("position") or {}
-        title = identity.get("name") or ""
-        creators = dec.get("creators") or []
+        item = self._as_dict(state.get("item"))
+        dec = self._as_dict(item.get("decorations"))
+        identity = self._as_dict(dec.get("identity"))
+        playback = self._as_dict(dec.get("playback"))
+        pos = self._as_dict(state.get("position"))
+        title = str(identity.get("name") or "")
+        creators = dec.get("creators")
+        if not isinstance(creators, list):
+            creators = []
         artists = [
-            c.get("entity", {})
-            .get("decorations", {})
-            .get("identity", {})
-            .get("name", "")
+            str(
+                self._as_dict(
+                    self._as_dict(
+                        self._as_dict(c.get("entity")).get("decorations")
+                    ).get("identity")
+                ).get("name")
+                or ""
+            )
             for c in creators
             if isinstance(c, dict)
         ]
         artist = ", ".join(a for a in artists if a)
-        album = (
-            (dec.get("parent") or {})
-            .get("entity", {})
-            .get("decorations", {})
-            .get("identity", {})
-            .get("name", "")
+        parent_entity = self._as_dict(self._as_dict(dec.get("parent")).get("entity"))
+        album = str(
+            self._as_dict(
+                self._as_dict(parent_entity.get("decorations")).get("identity")
+            ).get("name")
+            or ""
         )
-        covers = (dec.get("visual_identity") or {}).get("cover") or []
+        covers = self._as_dict(dec.get("visual_identity")).get("cover")
+        if not isinstance(covers, list):
+            covers = []
         cover_by_size = {
-            c.get("size"): c.get("url", "")
+            c.get("size"): str(c.get("url") or "")
             for c in covers
             if isinstance(c, dict) and c.get("url")
         }
@@ -466,7 +485,8 @@ class SoloistClient(BaseSpotifyClient):
             or cover_by_size.get("small")
             or next(iter(cover_by_size.values()), "")
         )
-        uri = item.get("uri") or ""
+        raw_uri = item.get("uri")
+        uri = raw_uri if isinstance(raw_uri, str) else ""
         track_id = uri.split(":")[-1] if uri.startswith("spotify:track:") else uri
         track = None
         if title:
@@ -476,15 +496,15 @@ class SoloistClient(BaseSpotifyClient):
                 artist=artist,
                 album=album,
                 album_art_url=album_art_url,
-                duration_ms=int(playback.get("duration_ms") or 0),
+                duration_ms=self._safe_int(playback.get("duration_ms"), 0),
                 uri=uri,
             )
         return PlaybackState(
             is_configured=True,
             is_playing=state.get("status") == "playing",
             current_track=track,
-            progress_ms=int(pos.get("position_ms") or 0),
+            progress_ms=self._safe_int(pos.get("position_ms"), 0),
             device_name=self.device_name,
-            volume_percent=int(state.get("volume") or 0),
+            volume_percent=self._safe_int(state.get("volume"), 0),
             access_token=access_token,
         )

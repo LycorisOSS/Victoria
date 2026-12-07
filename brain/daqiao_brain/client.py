@@ -387,10 +387,11 @@ class DaemonClient:
 
     def _start_media_poller(self) -> None:
         self._stop_media_poller()
-        self._media_poll_stop.clear()
+        stop_event = threading.Event()
+        self._media_poll_stop = stop_event
         self._last_media_sig = None
         self._media_poll_thread = threading.Thread(
-            target=self._poll_media_loop, daemon=True
+            target=self._poll_media_loop, args=(stop_event,), daemon=True
         )
         self._media_poll_thread.start()
 
@@ -401,8 +402,9 @@ class DaemonClient:
             thread.join(timeout=1.0)
         self._media_poll_thread = None
 
-    def _poll_media_loop(self) -> None:
-        while self._running and not self._media_poll_stop.is_set():
+    def _poll_media_loop(self, stop_event: Optional[threading.Event] = None) -> None:
+        ev = stop_event or self._media_poll_stop
+        while self._running and not ev.is_set():
             client = getattr(self.engine, "spotify_client", None)
             if client is not None and getattr(client, "is_configured", False):
                 try:
@@ -1363,7 +1365,10 @@ class DaemonClient:
                 self._enqueue_tts(response, priority=1)
             return
 
-        if result.source == "spotify":
+        if result.source == "spotify" or (
+            isinstance(getattr(result, "metadata", None), dict)
+            and "playback" in result.metadata
+        ):
             self._suppress_spotify_resume = True
         self._send_message(
             IPCMessage(

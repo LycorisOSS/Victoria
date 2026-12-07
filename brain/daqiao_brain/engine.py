@@ -40,6 +40,7 @@ class TurnResult:
     source: str
     latency_ms: float
     confidence: float = 1.0
+    metadata: Optional[Dict[str, Any]] = None
 
 
 class AssistantEngine:
@@ -119,6 +120,7 @@ class AssistantEngine:
                 response=hook_res.response,
                 source="hook",
                 latency_ms=1.0,
+                metadata=hook_res.data,
             )
 
         cached = self.db.get_cached_answer(query_str)
