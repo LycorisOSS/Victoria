@@ -175,6 +175,13 @@ def step(s: State) -> list[tuple[str, State]]:
 
     # 6. brain/daqiao_brain/client.py: wake_pending timeout (>15s in audio_frame)
     if s.wake_pending:
+        can_resume = (
+            not s.followup_active
+            and not s.is_playing
+            and s.pending_playback_done == 0
+            and s.spotify_paused_for_assistant
+            and not s.suppress_spotify_resume
+        )
         transitions.append(
             (
                 "WakeCaptureTimeout",
@@ -185,9 +192,21 @@ def step(s: State) -> list[tuple[str, State]]:
                     pending_playback_done=s.pending_playback_done,
                     wake_pending=False,
                     followup_active=s.followup_active,
-                    spotify_playing=s.spotify_playing,
-                    spotify_paused_for_assistant=s.spotify_paused_for_assistant,
-                    suppress_spotify_resume=s.suppress_spotify_resume,
+                    spotify_playing=True if can_resume else s.spotify_playing,
+                    spotify_paused_for_assistant=False
+                    if (
+                        not s.followup_active
+                        and not s.is_playing
+                        and s.pending_playback_done == 0
+                    )
+                    else s.spotify_paused_for_assistant,
+                    suppress_spotify_resume=False
+                    if (
+                        not s.followup_active
+                        and not s.is_playing
+                        and s.pending_playback_done == 0
+                    )
+                    else s.suppress_spotify_resume,
                 ),
             )
         )

@@ -731,6 +731,7 @@ class DaemonClient:
                     target=self._resume_spotify_after_assistant, daemon=True
                 ).start()
         elif msg.msg_type == "audio_frame":
+            timed_out = False
             with self._wake_lock:
                 if (
                     self._wake_pending
@@ -738,7 +739,12 @@ class DaemonClient:
                 ):
                     logger.warning("Wake capture timed out; resuming wake listening")
                     self._wake_pending = False
+                    timed_out = True
                 pending = self._wake_pending
+            if timed_out and time.monotonic() > self._followup_until:
+                threading.Thread(
+                    target=self._resume_spotify_after_assistant, daemon=True
+                ).start()
             if self._wake_listener is not None and not pending:
                 timestamp = msg.payload.get("timestamp", 0.0)
                 if timestamp and time.time() - float(timestamp) > 1.0:

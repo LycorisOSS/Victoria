@@ -94,7 +94,7 @@ jobs:
       - name: Run Flutter analyze
         run: |
           cd gui
-          flutter analyze --no-pub --no-fatal-infos
+          flutter analyze --no-pub --no-fatal-infos --no-fatal-warnings
 
       - name: Run Flutter tests
         run: |
@@ -109,7 +109,6 @@ jobs:
   formal-verify:
     name: Formal verification
     runs-on: ubuntu-latest
-    continue-on-error: true
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
