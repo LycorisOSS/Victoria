@@ -605,6 +605,9 @@ impl IpcServer {
                             BrainCommand::KodiCommand { action } => {
                                 let _ = tx_events.send(DaemonEvent::KodiCommand { action });
                             }
+                            BrainCommand::TextQuery { text } => {
+                                let _ = tx_events.send(DaemonEvent::TextQuery { text });
+                            }
                         }
                     }
                 }
