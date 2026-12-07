@@ -1075,7 +1075,10 @@ class _SpotifyCarThingActivityState extends State<SpotifyCarThingActivity> {
           padding: const EdgeInsets.symmetric(vertical: 16),
           child: ConstrainedBox(
             constraints: BoxConstraints(
-              minHeight: (constraints.maxHeight - 32).clamp(0.0, double.infinity),
+              minHeight: (constraints.maxHeight - 32).clamp(
+                0.0,
+                double.infinity,
+              ),
             ),
             child: IntrinsicHeight(
               child: Column(
