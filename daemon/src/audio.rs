@@ -126,9 +126,9 @@ impl AlsaAudioDriver {
                 Ok(None) => true,
                 _ => {
                     if let Some(mut child) = self.child.take() {
-                let _ = child.kill();
-                let _ = child.wait();
-            }
+                        let _ = child.kill();
+                        let _ = child.wait();
+                    }
                     false
                 }
             }

@@ -66,7 +66,9 @@ class WeatherService {
           _resolvedLat = lat;
           _resolvedLon = lon;
           _resolvedCity = (city != null && city.isNotEmpty) ? city : null;
-          debugPrint('[INFO] IP weather location: ${_resolvedCity ?? "unknown"} ($lat, $lon)');
+          debugPrint(
+            '[INFO] IP weather location: ${_resolvedCity ?? "unknown"} ($lat, $lon)',
+          );
         }
       }
     } catch (_) {}
@@ -90,7 +92,9 @@ class WeatherService {
       );
 
       final request = await _httpClient.getUrl(uri);
-      final response = await request.close().timeout(const Duration(seconds: 10));
+      final response = await request.close().timeout(
+        const Duration(seconds: 10),
+      );
 
       if (response.statusCode != 200) {
         return _cachedWeather;

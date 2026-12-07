@@ -3,23 +3,14 @@
 // SPDX-License-Identifier: Apache-2.0
 //
 
-enum AssistantState {
-  idle,
-  listening,
-  thinking,
-  speaking,
-}
+enum AssistantState { idle, listening, thinking, speaking }
 
 class AssistantEvent {
   final AssistantState state;
   final String? query;
   final String? response;
 
-  const AssistantEvent({
-    required this.state,
-    this.query,
-    this.response,
-  });
+  const AssistantEvent({required this.state, this.query, this.response});
 }
 
 class AudioLevel {
@@ -112,7 +103,9 @@ class MediaState {
       title: track?['title'] as String? ?? 'No Media Playing',
       artist: track?['artist'] as String? ?? 'Spotify',
       album: track?['album'] as String? ?? '',
-      albumArtUrl: (rawArtUrl != null && rawArtUrl.isNotEmpty) ? rawArtUrl : null,
+      albumArtUrl: (rawArtUrl != null && rawArtUrl.isNotEmpty)
+          ? rawArtUrl
+          : null,
       trackId: track?['id'] as String?,
       progressMs: json['progress_ms'] as int? ?? 0,
       durationMs: track?['duration_ms'] as int? ?? 180000,

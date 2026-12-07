@@ -110,8 +110,7 @@ class _DocumentViewerSheetState extends State<DocumentViewerSheet> {
                 const SizedBox(width: 8),
                 Expanded(
                   child: Text(
-                    _activeDoc?.title ??
-                        _s('documents_title', 'Documents'),
+                    _activeDoc?.title ?? _s('documents_title', 'Documents'),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: theme.textTheme.titleMedium?.copyWith(
@@ -134,10 +133,7 @@ class _DocumentViewerSheetState extends State<DocumentViewerSheet> {
               ],
             ),
             const SizedBox(height: 8),
-            SizedBox(
-              height: 300,
-              child: _buildBody(theme, scheme),
-            ),
+            SizedBox(height: 300, child: _buildBody(theme, scheme)),
           ],
         ),
       ),
@@ -246,11 +242,7 @@ class _DocumentViewerSheetState extends State<DocumentViewerSheet> {
               padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
               child: Row(
                 children: [
-                  Icon(
-                    Icons.article_outlined,
-                    size: 20,
-                    color: scheme.primary,
-                  ),
+                  Icon(Icons.article_outlined, size: 20, color: scheme.primary),
                   const SizedBox(width: 12),
                   Expanded(
                     child: Column(
