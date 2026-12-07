@@ -69,11 +69,18 @@ def check_forbidden_patterns() -> list[str]:
 
 def check_xml_string_parity() -> list[str]:
     strings_dir = REPO_ROOT / "gui/assets/strings"
-    locales = {
-        "en": strings_dir / "values/strings.xml",
-        "vi": strings_dir / "values-vi/strings.xml",
-        "ja": strings_dir / "values-ja/strings.xml",
-    }
+    locales: dict[str, Path] = {}
+    for entry in sorted(strings_dir.iterdir()):
+        if not entry.is_dir():
+            continue
+        if entry.name == "values":
+            locales["en"] = entry / "strings.xml"
+        elif entry.name.startswith("values-"):
+            locales[entry.name.removeprefix("values-")] = entry / "strings.xml"
+
+    if "en" not in locales:
+        return ["Missing localization file: gui/assets/strings/values/strings.xml"]
+
     key_sets: dict[str, set[str]] = {}
     for lang, path in locales.items():
         if not path.exists():

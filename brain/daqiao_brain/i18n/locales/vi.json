@@ -1,4 +1,5 @@
 {
+  "language": "Vietnamese",
   "smarthome": {
     "not_configured": "Nhà thông minh chưa được cấu hình. Vui lòng thiết lập kết nối Home Assistant hoặc MQTT trong daqiao.toml.",
     "device_not_found": "Tôi không tìm thấy thiết bị phù hợp.",

@@ -21,10 +21,11 @@ from typing import Any
 REPO_ROOT = Path(__file__).resolve().parents[1]
 LOCALES_DIR = REPO_ROOT / "brain" / "daqiao_brain" / "i18n" / "locales"
 STRINGS_DIR = REPO_ROOT / "gui" / "assets" / "strings"
+PUBSPEC_PATH = REPO_ROOT / "gui" / "pubspec.yaml"
 
-TARGETS = {
-    "vi": ("Vietnamese", "values-vi"),
-    "ja": ("Japanese", "values-ja"),
+DEFAULT_LANGUAGE_NAMES = {
+    "vi": "Vietnamese",
+    "ja": "Japanese",
 }
 
 API_URL = "https://models.github.ai/inference/chat/completions"
@@ -34,6 +35,8 @@ DEFAULT_MODEL = "openai/gpt-4o-mini"
 def flatten_dict(data: dict[str, Any], prefix: str = "") -> dict[str, str]:
     out: dict[str, str] = {}
     for k, v in data.items():
+        if not prefix and k == "language":
+            continue
         key = f"{prefix}.{k}" if prefix else str(k)
         if isinstance(v, dict):
             out.update(flatten_dict(v, key))
@@ -69,6 +72,7 @@ def parse_android_strings(path: Path) -> dict[str, str]:
 def write_android_strings(
     path: Path, ordered_keys: list[str], values: dict[str, str]
 ) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
     root = ET.Element("resources")
     for key in ordered_keys:
         if key in values:
@@ -77,6 +81,39 @@ def write_android_strings(
     ET.indent(root, space="    ")
     xml_bytes = ET.tostring(root, encoding="utf-8", xml_declaration=True)
     path.write_bytes(xml_bytes + b"\n")
+
+
+def ensure_pubspec_asset(values_dir: str) -> bool:
+    if not PUBSPEC_PATH.is_file():
+        return False
+    entry = f"    - assets/strings/{values_dir}/"
+    text = PUBSPEC_PATH.read_text(encoding="utf-8")
+    if entry in text:
+        return False
+    lines = text.splitlines()
+    insert_at = None
+    for idx, line in enumerate(lines):
+        if line.strip().startswith("- assets/strings/values"):
+            insert_at = idx + 1
+    if insert_at is None:
+        return False
+    lines.insert(insert_at, entry)
+    PUBSPEC_PATH.write_text("\n".join(lines) + "\n", encoding="utf-8")
+    return True
+
+
+def discover_targets() -> dict[str, tuple[str, str]]:
+    targets: dict[str, tuple[str, str]] = {}
+    for locale_path in sorted(LOCALES_DIR.glob("*.json")):
+        code = locale_path.stem.lower()
+        if code == "en":
+            continue
+        data = json.loads(locale_path.read_text(encoding="utf-8"))
+        lang_name = str(
+            data.get("language") or DEFAULT_LANGUAGE_NAMES.get(code) or code
+        ).strip()
+        targets[code] = (lang_name, f"values-{code}")
+    return targets
 
 
 def translate_batch(
@@ -152,14 +189,24 @@ def main() -> int:
     en_xml_keys = list(en_xml_map.keys())
 
     changed = False
-    for lang_code, (lang_name, values_dir) in TARGETS.items():
+    for lang_code, (lang_name, values_dir) in discover_targets().items():
         # 1. Python JSON locales
         locale_path = LOCALES_DIR / f"{lang_code}.json"
         locale_data = json.loads(locale_path.read_text(encoding="utf-8"))
+        if "language" not in locale_data:
+            locale_data = {"language": lang_name, **locale_data}
+            if not args.dry_run:
+                locale_path.write_text(
+                    json.dumps(locale_data, ensure_ascii=False, indent=2) + "\n",
+                    encoding="utf-8",
+                )
+                changed = True
         locale_flat = flatten_dict(locale_data)
         missing_json = {k: v for k, v in en_flat.items() if k not in locale_flat}
         if missing_json:
-            print(f"[INFO] {locale_path.name}: {len(missing_json)} missing key(s)")
+            print(
+                f"[INFO] {locale_path.name} ({lang_name}): {len(missing_json)} missing key(s)"
+            )
             if not args.dry_run:
                 translated = translate_batch(missing_json, lang_name, token, args.model)
                 for k, v in translated.items():
@@ -174,12 +221,15 @@ def main() -> int:
         xml_path = STRINGS_DIR / values_dir / "strings.xml"
         xml_map = parse_android_strings(xml_path)
         missing_xml = {k: v for k, v in en_xml_map.items() if k not in xml_map}
-        if missing_xml:
-            print(f"[INFO] {values_dir}/strings.xml: {len(missing_xml)} missing key(s)")
+        if missing_xml or not xml_path.is_file():
+            print(
+                f"[INFO] {values_dir}/strings.xml ({lang_name}): {len(missing_xml)} missing key(s)"
+            )
             if not args.dry_run:
                 translated = translate_batch(missing_xml, lang_name, token, args.model)
                 xml_map.update(translated)
                 write_android_strings(xml_path, en_xml_keys, xml_map)
+                ensure_pubspec_asset(values_dir)
                 changed = True
 
     if not changed:

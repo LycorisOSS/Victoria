@@ -13,12 +13,36 @@ class AppStrings {
     return _loadFuture ??= _loadAll();
   }
 
-  static Future<void> _loadAll() async {
-    const locales = {
+  static List<String> get availableLanguages =>
+      List.unmodifiable(_bundles.keys.toList()..sort());
+
+  static Future<Map<String, String>> _discoverLocales() async {
+    const fallback = {
       'en': 'assets/strings/values/strings.xml',
       'vi': 'assets/strings/values-vi/strings.xml',
       'ja': 'assets/strings/values-ja/strings.xml',
     };
+    try {
+      final manifest = await AssetManifest.loadFromAssetBundle(rootBundle);
+      final discovered = <String, String>{};
+      final pattern = RegExp(
+        r'^assets/strings/values(?:-([a-zA-Z0-9_]+))?/strings\.xml$',
+      );
+      for (final asset in manifest.listAssets()) {
+        final match = pattern.firstMatch(asset);
+        if (match != null) {
+          final code = (match.group(1) ?? 'en').toLowerCase();
+          discovered[code] = asset;
+        }
+      }
+      return discovered.isNotEmpty ? discovered : fallback;
+    } catch (_) {
+      return fallback;
+    }
+  }
+
+  static Future<void> _loadAll() async {
+    final locales = await _discoverLocales();
     for (final entry in locales.entries) {
       try {
         final raw = await rootBundle.loadString(entry.value);
