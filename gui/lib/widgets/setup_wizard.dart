@@ -227,6 +227,7 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
   final _nasPassController = TextEditingController();
   bool _kodiEnabled = false;
   List<({String mac, String name, bool connected})> _btDevices = const [];
+  String? _btError;
 
   StreamSubscription<Map<String, dynamic>>? _oauthPromptSub;
   StreamSubscription<String>? _oauthSuccessSub;
@@ -848,12 +849,16 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
       });
       return;
     }
-    final networks = await WifiService.scan();
+    final hasAdapter = await WifiService.hasWifiAdapter();
+    final networks = hasAdapter ? await WifiService.scan() : <WifiNetwork>[];
     if (!mounted) return;
     setState(() {
       _isScanningWifi = false;
       _wifiNetworks = networks;
-      if (networks.isEmpty) {
+      if (!hasAdapter) {
+        _wifiError = true;
+        _wifiStatus = 'No Wi-Fi adapter found.';
+      } else if (networks.isEmpty) {
         _wifiStatus = status.isOnline ? status.summary : 'No networks found';
       }
     });
@@ -2186,24 +2191,137 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
       );
     }
 
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(
-          'Wi-Fi',
-          style: theme.textTheme.titleMedium?.copyWith(
-            fontWeight: FontWeight.w600,
-          ),
-        ),
-        const SizedBox(height: 4),
-        Text(
-          'Connect the appliance to a network.',
-          style: theme.textTheme.bodySmall?.copyWith(
-            color: scheme.onSurfaceVariant,
-          ),
-        ),
-        const SizedBox(height: 10),
-        Container(
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final compact = constraints.maxHeight < 360;
+        final listBox = _wifiNetworks.isEmpty
+            ? Container(
+                decoration: BoxDecoration(
+                  color: const Color(0xFF1C1D21),
+                  borderRadius: BorderRadius.circular(20),
+                ),
+                child: Center(
+                  child: Text(
+                    _isScanningWifi
+                        ? 'Scanning for networks...'
+                        : 'No networks',
+                    style: theme.textTheme.bodyMedium?.copyWith(
+                      color: scheme.onSurfaceVariant,
+                    ),
+                  ),
+                ),
+              )
+            : ListView.builder(
+                padding: EdgeInsets.zero,
+                itemCount: _wifiNetworks.length,
+                itemBuilder: (context, index) {
+                  final network = _wifiNetworks[index];
+                  final selected = _selectedWifi?.ssid == network.ssid;
+                  final radius = BorderRadius.only(
+                    topLeft: Radius.circular(index == 0 ? 20 : 6),
+                    topRight: Radius.circular(index == 0 ? 20 : 6),
+                    bottomLeft: Radius.circular(
+                      index == _wifiNetworks.length - 1 ? 20 : 6,
+                    ),
+                    bottomRight: Radius.circular(
+                      index == _wifiNetworks.length - 1 ? 20 : 6,
+                    ),
+                  );
+                  return Padding(
+                    padding: EdgeInsets.only(
+                      bottom: index == _wifiNetworks.length - 1 ? 0 : 2,
+                    ),
+                    child: Material(
+                      color: selected
+                          ? scheme.secondaryContainer
+                          : const Color(0xFF1C1D21),
+                      borderRadius: radius,
+                      clipBehavior: Clip.antiAlias,
+                      child: InkWell(
+                        onTap: () async {
+                          _selectWifi(network);
+                          if (widget.settingsMode) {
+                            if (!network.isOpen) {
+                              await _openEditPreferenceDialog(
+                                controller: _wifiPasswordController,
+                                title: network.ssid,
+                                hint: 'Wi-Fi password',
+                                obscureText: true,
+                              );
+                            }
+                            if (mounted &&
+                                (network.isOpen ||
+                                    _wifiPasswordController.text.isNotEmpty)) {
+                              _connectWifi();
+                            }
+                          }
+                        },
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 18,
+                            vertical: 14,
+                          ),
+                          child: Row(
+                            children: [
+                              Icon(
+                                wifiSignalIcon(network.signal),
+                                size: 20,
+                                color: selected
+                                    ? scheme.onSecondaryContainer
+                                    : scheme.onSurfaceVariant,
+                              ),
+                              const SizedBox(width: 14),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      network.ssid,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: theme.textTheme.titleSmall
+                                          ?.copyWith(
+                                            color: selected
+                                                ? scheme.onSecondaryContainer
+                                                : Colors.white,
+                                            fontWeight: FontWeight.w600,
+                                          ),
+                                    ),
+                                    Text(
+                                      network.isOpen ? 'Open' : 'Secured',
+                                      style: theme.textTheme.bodySmall
+                                          ?.copyWith(
+                                            color: selected
+                                                ? scheme.onSecondaryContainer
+                                                      .withValues(alpha: 0.78)
+                                                : scheme.onSurfaceVariant,
+                                          ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                              if (selected)
+                                Icon(
+                                  Icons.check_circle,
+                                  size: 20,
+                                  color: scheme.onSecondaryContainer,
+                                )
+                              else if (!network.isOpen)
+                                Icon(
+                                  Icons.lock_outline,
+                                  size: 18,
+                                  color: scheme.onSurfaceVariant,
+                                ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
+                  );
+                },
+              );
+
+        final headerCard = Container(
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
           decoration: BoxDecoration(
             color: const Color(0xFF1C1D21),
@@ -2250,161 +2368,84 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
               ),
             ],
           ),
-        ),
-        const SizedBox(height: 12),
-        Expanded(
-          child: _wifiNetworks.isEmpty
-              ? Container(
-                  decoration: BoxDecoration(
-                    color: const Color(0xFF1C1D21),
-                    borderRadius: BorderRadius.circular(20),
+        );
+
+        final selectedControls = (!widget.settingsMode && _selectedWifi != null)
+            ? <Widget>[
+                const SizedBox(height: 8),
+                if (!_selectedWifi!.isOpen)
+                  _buildInputField(
+                    controller: _wifiPasswordController,
+                    label: 'Password',
+                    obscureText: true,
                   ),
-                  child: Center(
-                    child: Text(
-                      _isScanningWifi
-                          ? 'Scanning for networks...'
-                          : 'No networks',
-                      style: theme.textTheme.bodyMedium?.copyWith(
-                        color: scheme.onSurfaceVariant,
-                      ),
-                    ),
-                  ),
-                )
-              : ListView.builder(
-                  padding: EdgeInsets.zero,
-                  itemCount: _wifiNetworks.length,
-                  itemBuilder: (context, index) {
-                    final network = _wifiNetworks[index];
-                    final selected = _selectedWifi?.ssid == network.ssid;
-                    final radius = BorderRadius.only(
-                      topLeft: Radius.circular(index == 0 ? 20 : 6),
-                      topRight: Radius.circular(index == 0 ? 20 : 6),
-                      bottomLeft: Radius.circular(
-                        index == _wifiNetworks.length - 1 ? 20 : 6,
-                      ),
-                      bottomRight: Radius.circular(
-                        index == _wifiNetworks.length - 1 ? 20 : 6,
-                      ),
-                    );
-                    return Padding(
-                      padding: EdgeInsets.only(
-                        bottom: index == _wifiNetworks.length - 1 ? 0 : 2,
-                      ),
-                      child: Material(
-                        color: selected
-                            ? scheme.secondaryContainer
-                            : const Color(0xFF1C1D21),
-                        borderRadius: radius,
-                        clipBehavior: Clip.antiAlias,
-                        child: InkWell(
-                          onTap: () async {
-                            _selectWifi(network);
-                            if (widget.settingsMode) {
-                              if (!network.isOpen) {
-                                await _openEditPreferenceDialog(
-                                  controller: _wifiPasswordController,
-                                  title: network.ssid,
-                                  hint: 'Wi-Fi password',
-                                  obscureText: true,
-                                );
-                              }
-                              if (mounted &&
-                                  (network.isOpen ||
-                                      _wifiPasswordController
-                                          .text
-                                          .isNotEmpty)) {
-                                _connectWifi();
-                              }
-                            }
-                          },
-                          child: Padding(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 18,
-                              vertical: 14,
-                            ),
-                            child: Row(
-                              children: [
-                                Icon(
-                                  wifiSignalIcon(network.signal),
-                                  size: 20,
-                                  color: selected
-                                      ? scheme.onSecondaryContainer
-                                      : scheme.onSurfaceVariant,
-                                ),
-                                const SizedBox(width: 14),
-                                Expanded(
-                                  child: Column(
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.start,
-                                    children: [
-                                      Text(
-                                        network.ssid,
-                                        maxLines: 1,
-                                        overflow: TextOverflow.ellipsis,
-                                        style: theme.textTheme.titleSmall
-                                            ?.copyWith(
-                                              color: selected
-                                                  ? scheme.onSecondaryContainer
-                                                  : Colors.white,
-                                              fontWeight: FontWeight.w600,
-                                            ),
-                                      ),
-                                      Text(
-                                        network.isOpen ? 'Open' : 'Secured',
-                                        style: theme.textTheme.bodySmall
-                                            ?.copyWith(
-                                              color: selected
-                                                  ? scheme.onSecondaryContainer
-                                                        .withValues(alpha: 0.78)
-                                                  : scheme.onSurfaceVariant,
-                                            ),
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                                if (selected)
-                                  Icon(
-                                    Icons.check_circle,
-                                    size: 20,
-                                    color: scheme.onSecondaryContainer,
-                                  )
-                                else if (!network.isOpen)
-                                  Icon(
-                                    Icons.lock_outline,
-                                    size: 18,
-                                    color: scheme.onSurfaceVariant,
-                                  ),
-                              ],
-                            ),
-                          ),
-                        ),
-                      ),
-                    );
-                  },
+                const SizedBox(height: 8),
+                FilledButton.icon(
+                  onPressed: _isConnectingWifi ? null : _connectWifi,
+                  icon: _isConnectingWifi
+                      ? const SizedBox(
+                          width: 14,
+                          height: 14,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        )
+                      : const Icon(Icons.wifi, size: 18),
+                  label: Text(_isConnectingWifi ? 'Connecting' : 'Connect'),
                 ),
-        ),
-        if (!widget.settingsMode && _selectedWifi != null) ...[
-          const SizedBox(height: 8),
-          if (!_selectedWifi!.isOpen)
-            _buildInputField(
-              controller: _wifiPasswordController,
-              label: 'Password',
-              obscureText: true,
+              ]
+            : const <Widget>[];
+
+        if (compact) {
+          return SingleChildScrollView(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'Wi-Fi',
+                  style: theme.textTheme.titleMedium?.copyWith(
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  'Connect the appliance to a network.',
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: scheme.onSurfaceVariant,
+                  ),
+                ),
+                const SizedBox(height: 10),
+                headerCard,
+                const SizedBox(height: 12),
+                SizedBox(height: 120, child: listBox),
+                ...selectedControls,
+              ],
             ),
-          const SizedBox(height: 8),
-          FilledButton.icon(
-            onPressed: _isConnectingWifi ? null : _connectWifi,
-            icon: _isConnectingWifi
-                ? const SizedBox(
-                    width: 14,
-                    height: 14,
-                    child: CircularProgressIndicator(strokeWidth: 2),
-                  )
-                : const Icon(Icons.wifi, size: 18),
-            label: Text(_isConnectingWifi ? 'Connecting' : 'Connect'),
-          ),
-        ],
-      ],
+          );
+        }
+
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              'Wi-Fi',
+              style: theme.textTheme.titleMedium?.copyWith(
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+            const SizedBox(height: 4),
+            Text(
+              'Connect the appliance to a network.',
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: scheme.onSurfaceVariant,
+              ),
+            ),
+            const SizedBox(height: 10),
+            headerCard,
+            const SizedBox(height: 12),
+            Expanded(child: listBox),
+            ...selectedControls,
+          ],
+        );
+      },
     );
   }
 
@@ -2703,17 +2744,30 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
   Future<void> _toggleBluetooth(bool enabled) async {
     setState(() {
       _bluetoothEnabled = enabled;
+      _btError = null;
       if (enabled && _airplaneMode) {
         _airplaneMode = false;
       }
     });
     if (widget.daemonService.simulate) return;
     try {
-      await Process.run('rfkill', [
+      final res = await Process.run('rfkill', [
         enabled ? 'unblock' : 'block',
         'bluetooth',
       ]).timeout(const Duration(seconds: 3));
-    } catch (_) {}
+      if (res.exitCode != 0 && mounted) {
+        setState(() {
+          _bluetoothEnabled = !enabled;
+          _btError = 'Bluetooth radio control failed (rfkill exit ${res.exitCode}).';
+        });
+      }
+    } catch (_) {
+      if (!mounted) return;
+      setState(() {
+        _bluetoothEnabled = !enabled;
+        _btError = 'Bluetooth tools (rfkill/bluetoothctl) are not available.';
+      });
+    }
   }
 
   Future<void> _toggleAirplaneMode(bool enabled) async {
@@ -2777,13 +2831,27 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
       });
       return;
     }
-    setState(() => _isScanningBt = true);
+    setState(() {
+      _isScanningBt = true;
+      _btError = null;
+    });
     final found = <({String mac, String name, bool connected})>[];
+    String? btErr;
     try {
+      try {
+        await Process.run('bluetoothctl', [
+          '--timeout',
+          '4',
+          'scan',
+          'on',
+        ]).timeout(const Duration(seconds: 5));
+      } catch (_) {}
       final res = await Process.run('bluetoothctl', [
         'devices',
       ]).timeout(const Duration(seconds: 3));
-      if (res.exitCode == 0) {
+      if (res.exitCode != 0) {
+        btErr = 'Bluetooth scan failed (bluetoothctl exit ${res.exitCode}).';
+      } else {
         for (final line in (res.stdout as String).split('\n')) {
           final m = RegExp(r'^Device\s+([0-9A-Fa-f:]{17})\s+(.+)$')
               .firstMatch(line.trim());
@@ -2805,10 +2873,13 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
           }
         }
       }
-    } catch (_) {}
+    } catch (_) {
+      btErr = 'Bluetooth tools (bluetoothctl) are not available.';
+    }
     if (!mounted) return;
     setState(() {
       _btDevices = found;
+      _btError = btErr;
       _isScanningBt = false;
     });
   }
@@ -2826,11 +2897,26 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
       return;
     }
     try {
-      await Process.run('bluetoothctl', [
+      if (!currentlyConnected) {
+        await Process.run('bluetoothctl', ['pair', mac])
+            .timeout(const Duration(seconds: 6));
+        await Process.run('bluetoothctl', ['trust', mac])
+            .timeout(const Duration(seconds: 3));
+      }
+      final res = await Process.run('bluetoothctl', [
         currentlyConnected ? 'disconnect' : 'connect',
         mac,
       ]).timeout(const Duration(seconds: 5));
-    } catch (_) {}
+      if (res.exitCode != 0 && mounted) {
+        setState(() {
+          _btError = 'Bluetooth ${currentlyConnected ? 'disconnect' : 'connect'} failed.';
+        });
+      }
+    } catch (_) {
+      if (mounted) {
+        setState(() => _btError = 'Bluetooth tools (bluetoothctl) are not available.');
+      }
+    }
     await _scanBluetooth();
   }
 
@@ -2980,9 +3066,11 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
                       child: Text(
                         _isScanningBt
                             ? 'Scanning Bluetooth devices...'
-                            : 'No paired Bluetooth devices found',
+                            : (_btError ?? 'No Bluetooth devices found'),
                         style: theme.textTheme.bodyMedium?.copyWith(
-                          color: scheme.onSurfaceVariant,
+                          color: _btError != null
+                              ? scheme.error
+                              : scheme.onSurfaceVariant,
                         ),
                       ),
                     ),

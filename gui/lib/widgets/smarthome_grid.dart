@@ -170,6 +170,7 @@ class _SmartHomeGridWidgetState extends State<SmartHomeGridWidget> {
 
     await showModalBottomSheet<void>(
       context: context,
+      isScrollControlled: true,
       builder: (sheetContext) {
         final sheetTheme = Theme.of(sheetContext);
         final sheetScheme = sheetTheme.colorScheme;
@@ -182,7 +183,7 @@ class _SmartHomeGridWidgetState extends State<SmartHomeGridWidget> {
             }
 
             return SafeArea(
-              child: Padding(
+              child: SingleChildScrollView(
                 padding: const EdgeInsets.fromLTRB(24, 0, 24, 24),
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
@@ -351,7 +352,7 @@ class _SmartHomeGridWidgetState extends State<SmartHomeGridWidget> {
                           maxCrossAxisExtent: 240,
                           crossAxisSpacing: 12,
                           mainAxisSpacing: 12,
-                          childAspectRatio: 1.35,
+                          mainAxisExtent: 128,
                         ),
                     itemCount: devices.length,
                     itemBuilder: (context, index) {

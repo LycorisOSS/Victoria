@@ -45,3 +45,21 @@ class TestUsbMedia(unittest.TestCase):
             list_res = hook.execute("list music on usb", {})
             self.assertTrue(list_res.handled)
             self.assertIn("lofi.mp3", list_res.response)
+
+    def test_play_stop_track_and_next_track_skip(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            bad = root / "a_bad.mp3"
+            good = root / "stop.mp3"
+            bad.write_bytes(b"mp3")
+            good.write_bytes(b"mp3")
+
+            player = UsbMediaPlayer(usb_root=root)
+            player.play = MagicMock(side_effect=lambda p: p == good)
+            hook = UsbMediaHook(player=player)
+
+            res_play = hook.execute("play stop", {})
+            self.assertEqual(res_play.response, "Playing stop.mp3.")
+
+            res_next = hook.execute("next usb track", {})
+            self.assertEqual(res_next.response, "Playing stop.mp3.")

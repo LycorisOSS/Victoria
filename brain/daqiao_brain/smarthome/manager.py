@@ -139,6 +139,13 @@ class SmartHomeManager:
                     name=device.name,
                     temp=device.state,
                 )
+            elif device.device_type == "lock":
+                st_key = (
+                    "smarthome.locked"
+                    if device.state == "locked"
+                    else "smarthome.unlocked"
+                )
+                response_text = t(st_key, lang=lang, name=device.name)
             else:
                 st_key = (
                     "smarthome.turned_on"

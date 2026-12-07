@@ -79,6 +79,15 @@ class WifiService {
     );
   }
 
+  static Future<bool> hasWifiAdapter() async {
+    if (!isSupported) return false;
+    final res = await _run(['-t', '-f', 'TYPE', 'device']);
+    if (res == null || res.exitCode != 0) return false;
+    return const LineSplitter()
+        .convert(res.stdout.toString())
+        .any((line) => line.trim() == 'wifi');
+  }
+
   static Future<List<WifiNetwork>> scan() async {
     if (!isSupported) return [];
     final result = await _run([
@@ -99,8 +108,8 @@ class WifiService {
       if (fields.length < 4) continue;
 
       final inUse = fields[0].trim() == '*';
-      final ssid = fields[1];
-      if (ssid.isEmpty) continue;
+      final rawSsid = fields[1];
+      final ssid = rawSsid.isEmpty ? '<Hidden Network>' : rawSsid;
 
       final network = WifiNetwork(
         ssid: ssid,
@@ -133,7 +142,11 @@ class WifiService {
     if (!isSupported) return 'Wi-Fi tools are not available on this device.';
 
     if (password.isEmpty) {
-      final result = await _run(['device', 'wifi', 'connect', ssid]);
+      final upperSec = security.toUpperCase();
+      if (upperSec.isNotEmpty && upperSec != '--') {
+        return 'Password is required for $ssid.';
+      }
+      final result = await _run(['device', 'wifi', 'connect', '--', ssid]);
       return _error(result, ssid, password);
     }
 
@@ -146,31 +159,50 @@ class WifiService {
         !upper.contains('WPA2');
     final keyMgmt = wpa3Only ? 'sae' : 'wpa-psk';
 
-    await _run(['connection', 'delete', ssid]);
-    final added = await _run([
-      'connection',
-      'add',
-      'type',
-      'wifi',
-      'ifname',
-      '*',
-      'con-name',
-      ssid,
-      'ssid',
-      ssid,
-      'connection.autoconnect',
-      'yes',
-      'wifi-sec.key-mgmt',
-      keyMgmt,
-      'wifi-sec.psk',
-      password,
-      'wifi-sec.psk-flags',
-      '0',
-    ]);
-    final addError = _error(added, ssid, password);
-    if (addError != null) return addError;
+    final existing = await _run(['connection', 'show', '--', ssid]);
+    if (existing != null && existing.exitCode == 0) {
+      final modified = await _run([
+        'connection',
+        'modify',
+        '--',
+        ssid,
+        'connection.autoconnect',
+        'yes',
+        'wifi-sec.key-mgmt',
+        keyMgmt,
+        'wifi-sec.psk',
+        password,
+        'wifi-sec.psk-flags',
+        '0',
+      ]);
+      final modError = _error(modified, ssid, password);
+      if (modError != null) return modError;
+    } else {
+      final added = await _run([
+        'connection',
+        'add',
+        'type',
+        'wifi',
+        'ifname',
+        '*',
+        'con-name',
+        ssid,
+        'ssid',
+        ssid,
+        'connection.autoconnect',
+        'yes',
+        'wifi-sec.key-mgmt',
+        keyMgmt,
+        'wifi-sec.psk',
+        password,
+        'wifi-sec.psk-flags',
+        '0',
+      ]);
+      final addError = _error(added, ssid, password);
+      if (addError != null) return addError;
+    }
 
-    final activated = await _run(['connection', 'up', ssid]);
+    final activated = await _run(['connection', 'up', '--', ssid]);
     return _error(activated, ssid, password);
   }
 

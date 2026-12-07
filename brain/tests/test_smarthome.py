@@ -286,6 +286,49 @@ class TestSmartHome(unittest.TestCase):
         self.assertEqual(res_en.source, "hook")
         self.assertIn("not configured", res_en.response)
 
+    def test_smarthome_hardening_nulls_boundaries_and_lock_query(self):
+        from daqiao_brain.smarthome.client import Device
+        from daqiao_brain.smarthome.live import HomeAssistantLiveClient
+        from daqiao_brain.smarthome.parser import SmartHomeIntent
+
+        self.assertIsNone(self.parser.parse("Turn off the machine"))
+        self.assertIsNone(self.parser.parse("Status of the garden"))
+
+        with patch.object(
+            self.client,
+            "_request",
+            return_value=[
+                {"entity_id": "light.test", "state": "on", "attributes": None}
+            ],
+        ):
+            devs = self.client.list_devices()
+            self.assertEqual(len(devs), 1)
+            self.assertEqual(devs[0].name, "light.test")
+
+        live = HomeAssistantLiveClient("http://ha.local", "tok", lambda *_: None)
+        live._handle_event("not-a-dict")  # type: ignore[arg-type]
+
+        lock = Device(
+            id="lock.front_door",
+            name="Front Door",
+            device_type="lock",
+            state="locked",
+            room="entrance",
+        )
+        with patch.object(self.client, "get_device", return_value=lock):
+            ok, reply = self.manager.execute_intent(
+                SmartHomeIntent(
+                    action="query",
+                    device_id="lock.front_door",
+                    device_type="lock",
+                    room="entrance",
+                    raw_query="is the front door locked?",
+                ),
+                lang="en",
+            )
+            self.assertTrue(ok)
+            self.assertIn("Locked", reply)
+
 
 if __name__ == "__main__":
     unittest.main()

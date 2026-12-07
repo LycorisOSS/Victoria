@@ -89,7 +89,10 @@ class SmartHomeIntentParser:
         elif "cua" in folded or "door" in folded or "entrance" in folded:
             room = "entrance"
 
-        if any(w in folded for w in ["den", "light", "bong den"]):
+        def has_term(term: str) -> bool:
+            return bool(re.search(rf"\b{re.escape(term)}\b", folded))
+
+        if any(has_term(w) for w in ["den", "light", "bong den"]):
             device_type = "light"
             if room == "living_room":
                 device_id = "light.living_room"
@@ -100,15 +103,15 @@ class SmartHomeIntentParser:
             else:
                 device_id = "light.living_room"  # default target
         elif any(
-            w in folded
+            has_term(w)
             for w in ["dieu hoa", "may lanh", "ac", "air conditioner", "climate"]
         ):
             device_type = "climate"
             device_id = "climate.ac"
-        elif any(w in folded for w in ["cua", "door", "khoa", "lock"]):
+        elif any(has_term(w) for w in ["cua", "door", "khoa", "lock"]):
             device_type = "lock"
             device_id = "lock.front_door"
-        elif any(w in folded for w in ["nhiet do", "temperature", "do am"]):
+        elif any(has_term(w) for w in ["nhiet do", "temperature", "do am"]):
             device_type = "sensor"
             device_id = "sensor.temperature"
 
