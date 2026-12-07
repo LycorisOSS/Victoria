@@ -1198,11 +1198,8 @@ class DaemonClient:
         self._sync_local_llm(previous_provider)
         if "spotify_soloist_api_key" in payload:
             self._sync_soloist_service()
-        if (
-            "audio_playback_device" in payload
-            or self.config.audio.playback_device != previous_playback_device
-        ):
-            self._sync_audio_output()
+        if self.config.audio.playback_device != previous_playback_device:
+            threading.Timer(0.4, self._sync_audio_output).start()
         if any(k.startswith("webhost_") for k in payload):
             self._sync_webhost_service()
         if any(k.startswith("nas_") for k in payload):
