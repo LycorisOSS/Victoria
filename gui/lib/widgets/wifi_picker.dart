@@ -67,12 +67,16 @@ class _WifiPickerSheetState extends State<WifiPickerSheet> {
       });
       return;
     }
-    final networks = await WifiService.scan();
+    final hasAdapter = await WifiService.hasWifiAdapter();
+    final networks = hasAdapter ? await WifiService.scan() : <WifiNetwork>[];
     if (!mounted) return;
     setState(() {
       _scanning = false;
       _networks = networks;
-      if (networks.isEmpty) {
+      if (!hasAdapter) {
+        _status = 'No Wi-Fi adapter found.';
+        _isError = true;
+      } else if (networks.isEmpty) {
         _status = status.isOnline ? status.summary : 'No networks found';
       }
     });
@@ -132,7 +136,10 @@ class _WifiPickerSheetState extends State<WifiPickerSheet> {
             child: const Text('Cancel'),
           ),
           FilledButton(
-            onPressed: () => Navigator.of(context).pop(controller.text),
+            onPressed: () {
+              if (!network.isOpen && controller.text.isEmpty) return;
+              Navigator.of(context).pop(controller.text);
+            },
             child: const Text('Connect'),
           ),
         ],

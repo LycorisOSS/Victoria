@@ -76,10 +76,11 @@ class UsbMediaPlayer:
         tracks = self.list_tracks()
         if not tracks:
             return None
-        next_idx = (self._index + 1) % len(tracks)
-        target = tracks[next_idx]
-        if self.play(target):
-            return target
+        for offset in range(1, len(tracks) + 1):
+            idx = (self._index + offset) % len(tracks)
+            target = tracks[idx]
+            if self.play(target):
+                return target
         return None
 
     def stop(self) -> bool:
@@ -134,15 +135,21 @@ class UsbMediaHook(BaseHook):
 
     def execute(self, query: str, context: dict[str, Any]) -> HookResult:
         q = query.lower()
-        if any(w in q for w in _STOP_WORDS):
+        if self.player.is_playing and any(w in q for w in _STOP_WORDS):
             stopped = self.player.stop()
             msg = "Stopped USB audio." if stopped else "No USB audio is playing."
             return HookResult(handled=True, response=msg)
 
         if any(w in q for w in _NEXT_WORDS):
+            tracks = self.player.list_tracks()
+            if not tracks:
+                return HookResult(handled=True, response="No audio tracks on USB.")
             track = self.player.next_track()
             if track is None:
-                return HookResult(handled=True, response="No audio tracks on USB.")
+                return HookResult(
+                    handled=True,
+                    response="No audio player available or track failed to play.",
+                )
             return HookResult(handled=True, response=f"Playing {track.name}.")
 
         if any(w in q for w in _LIST_WORDS):

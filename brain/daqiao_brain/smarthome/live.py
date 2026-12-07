@@ -142,8 +142,11 @@ class HomeAssistantLiveClient:
                             raw = websocket.recv(timeout=1.0)
                         except TimeoutError:
                             continue
-                        message = json.loads(raw)
-                        if message.get("type") == "event":
+                        try:
+                            message = json.loads(raw)
+                        except json.JSONDecodeError:
+                            continue
+                        if isinstance(message, dict) and message.get("type") == "event":
                             self._handle_event(message.get("event") or {})
             except Exception as exc:
                 logger.warning("Home Assistant live connection failed: %s", exc)
@@ -151,15 +154,18 @@ class HomeAssistantLiveClient:
             stop_event.wait(self.reconnect_delay)
 
     def _handle_event(self, event: Dict[str, Any]) -> None:
-        if event.get("event_type") != "state_changed":
+        if not isinstance(event, dict) or event.get("event_type") != "state_changed":
             return
-        data = event.get("data") or {}
+        data = event.get("data")
+        if not isinstance(data, dict):
+            return
         entity_id = data.get("entity_id")
-        new_state = data.get("new_state") or {}
-        if not entity_id or not new_state:
+        new_state = data.get("new_state")
+        if not entity_id or not isinstance(new_state, dict):
             return
         state = new_state.get("state", "unknown")
-        attributes = new_state.get("attributes") or {}
+        raw_attrs = new_state.get("attributes")
+        attributes = raw_attrs if isinstance(raw_attrs, dict) else {}
         try:
             self.on_state(entity_id, state, attributes)
         except Exception:

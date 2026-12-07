@@ -133,7 +133,15 @@ class _DocumentViewerSheetState extends State<DocumentViewerSheet> {
               ],
             ),
             const SizedBox(height: 8),
-            SizedBox(height: 300, child: _buildBody(theme, scheme)),
+            ConstrainedBox(
+              constraints: BoxConstraints(
+                maxHeight: (MediaQuery.sizeOf(context).height * 0.6).clamp(
+                  140.0,
+                  300.0,
+                ),
+              ),
+              child: _buildBody(theme, scheme),
+            ),
           ],
         ),
       ),

@@ -99,11 +99,16 @@ class HomeAssistantClient(BaseSmartHomeClient):
             return []
         devices = []
         for item in data:
-            entity_id = item.get("entity_id", "")
+            if not isinstance(item, dict):
+                continue
+            entity_id = item.get("entity_id") or ""
+            if not isinstance(entity_id, str) or not entity_id:
+                continue
             domain = entity_id.split(".")[0] if "." in entity_id else "switch"
             if domain not in SUPPORTED_DEVICE_DOMAINS:
                 continue
-            attrs = item.get("attributes", {})
+            raw_attrs = item.get("attributes")
+            attrs = raw_attrs if isinstance(raw_attrs, dict) else {}
             friendly_name = attrs.get("friendly_name", entity_id)
             devices.append(
                 Device(

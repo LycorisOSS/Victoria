@@ -16,7 +16,9 @@ import 'package:daqiao_gui/services/daemon_config.dart';
 import 'package:daqiao_gui/services/froggy_catalog.dart';
 import 'package:daqiao_gui/services/lyrics_service.dart';
 import 'package:daqiao_gui/widgets/assistant_screen.dart';
+import 'package:daqiao_gui/widgets/document_viewer.dart';
 import 'package:daqiao_gui/widgets/setup_wizard.dart';
+import 'package:daqiao_gui/widgets/smarthome_grid.dart';
 import 'package:daqiao_gui/widgets/spotify_car_thing.dart';
 
 void main() {
@@ -638,6 +640,34 @@ void main() {
       await tester.pump(const Duration(milliseconds: 100));
       expect(tester.takeException(), isNull);
     }
+    svc.dispose();
+  });
+
+  testWidgets('SmartHomeGridWidget and DocumentViewerSheet fit small screens', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(320, 480);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    final svc = DaemonService(simulate: true, initialLanguage: 'en-US');
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(body: SmartHomeGridWidget(daemonService: svc)),
+      ),
+    );
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(tester.takeException(), isNull);
+
+    tester.view.physicalSize = const Size(480, 320);
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(body: DocumentViewerSheet(daemonService: svc)),
+      ),
+    );
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(tester.takeException(), isNull);
     svc.dispose();
   });
 }
