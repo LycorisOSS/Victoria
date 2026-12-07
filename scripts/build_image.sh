@@ -536,6 +536,11 @@ mkdir -p "${ROOT_MNT}/usr/local/bin"
 if [[ -n "$DAEMON_BIN" && -f "$DAEMON_BIN" ]]; then
     cp "$DAEMON_BIN" "${ROOT_MNT}/usr/local/bin/daqiao-daemon"
     chmod 755 "${ROOT_MNT}/usr/local/bin/daqiao-daemon"
+    SPLASH_BIN="$(dirname "$DAEMON_BIN")/daqiao-splash"
+    if [[ -f "$SPLASH_BIN" ]]; then
+        cp "$SPLASH_BIN" "${ROOT_MNT}/usr/local/bin/daqiao-splash"
+        chmod 755 "${ROOT_MNT}/usr/local/bin/daqiao-splash"
+    fi
 fi
 
 # 1b. Python Brain service launcher (works immediately with system Python, upgrades to venv once ready)
@@ -1089,6 +1094,7 @@ if [[ -d "${REPO_ROOT}/systemd" ]]; then
         cp "${REPO_ROOT}/systemd/pulse.pa" "${ROOT_MNT}/etc/daqiao/pulse.pa"
         chmod 644 "${ROOT_MNT}/etc/daqiao/pulse.pa"
     fi
+    ln -sf /etc/systemd/system/daqiao-splash.service "${ROOT_MNT}/etc/systemd/system/multi-user.target.wants/daqiao-splash.service"
     ln -sf /etc/systemd/system/daqiao-audio.service "${ROOT_MNT}/etc/systemd/system/multi-user.target.wants/daqiao-audio.service"
     ln -sf /etc/systemd/system/daqiao-pulse.service "${ROOT_MNT}/etc/systemd/system/multi-user.target.wants/daqiao-pulse.service"
     ln -sf /etc/systemd/system/daqiao-daemon.service "${ROOT_MNT}/etc/systemd/system/multi-user.target.wants/daqiao-daemon.service"
