@@ -1,0 +1,55 @@
+#
+# SPDX-FileCopyrightText: LycorisOSS
+# SPDX-License-Identifier: Apache-2.0
+#
+
+name: Translate Strings
+
+on:
+  push:
+    branches:
+      - master
+    paths:
+      - brain/daqiao_brain/i18n/locales/en.json
+      - gui/assets/strings/values/strings.xml
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pull-requests: write
+  models: read
+
+jobs:
+  translate:
+    name: Translate missing localization keys
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Translate missing strings via GitHub Models
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: python3 scripts/translate_strings.py
+
+      - name: Validate translations and repo guardrails
+        run: |
+          pip install pytest
+          python3 scripts/check_repo_rules.py
+          PYTHONPATH=brain pytest brain/tests/test_i18n.py
+
+      - name: Create localization pull request
+        uses: peter-evans/create-pull-request@v7
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+          commit-message: "i18n: Update Vietnamese and Japanese translations"
+          branch: bot/translate-strings
+          delete-branch: true
+          title: "i18n: Update Vietnamese and Japanese translations"
+          body: |
+            Automated localization update generated from English source strings via GitHub Models.

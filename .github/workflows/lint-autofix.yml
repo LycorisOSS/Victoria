@@ -1,0 +1,65 @@
+#
+# SPDX-FileCopyrightText: LycorisOSS
+# SPDX-License-Identifier: Apache-2.0
+#
+
+name: Lint Autofix Bot
+
+on:
+  push:
+    branches:
+      - master
+    paths:
+      - 'brain/**/*.py'
+      - 'daemon/**/*.rs'
+      - 'gui/lib/**/*.dart'
+      - 'gui/test/**/*.dart'
+      - 'scripts/**/*.py'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pull-requests: write
+
+jobs:
+  autofix:
+    name: Format and lint autofix
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Set up Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt
+
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: 'stable'
+          cache: true
+
+      - name: Run Python, Rust, and Dart formatters
+        run: |
+          pip install ruff
+          ruff check --fix brain/ scripts/ || true
+          ruff format brain/ scripts/
+          cargo fmt --manifest-path daemon/Cargo.toml
+          dart format gui/lib gui/test
+
+      - name: Open autofix pull request
+        uses: peter-evans/create-pull-request@v7
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+          commit-message: "style: Apply automated lint and format fixes"
+          branch: bot/lint-autofix
+          delete-branch: true
+          title: "style: Apply automated lint and format fixes"
+          body: |
+            Automated formatting and lint fixes from `ruff`, `cargo fmt`, and `dart format`.
