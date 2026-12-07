@@ -287,7 +287,7 @@ class SpotifyWebClient(BaseSpotifyClient):
             return PlaybackState(is_configured=False, is_playing=False)
         self._ensure_access_token()
         data = self._request("/me/player/currently-playing")
-        if not data or "item" not in data:
+        if not data or not isinstance(data.get("item"), dict):
             return PlaybackState(
                 is_configured=True,
                 is_playing=False,

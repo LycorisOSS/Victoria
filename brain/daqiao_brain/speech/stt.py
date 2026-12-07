@@ -106,10 +106,11 @@ class FasterWhisperSTTEngine(BaseSTTEngine):
     def transcribe_file(self, wav_path: str) -> str:
         if not self._model:
             return ""
+        lang = (self.language or "").split("-")[0].strip().lower() or None
         try:
             segments, _ = self._model.transcribe(
                 wav_path,
-                language=self.language,
+                language=lang,
                 beam_size=5,
                 vad_filter=True,
             )

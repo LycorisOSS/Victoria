@@ -100,6 +100,14 @@ class DocumentHook(BaseHook):
 
         if any(t in q for t in IMPORT_TRIGGERS):
             imported = context.get("import_usb")
+            if imported is None:
+                from pathlib import Path
+
+                from ..documents import import_directory
+
+                usb_root = Path("/run/daqiao/usb")
+                if usb_root.is_dir():
+                    imported = import_directory(db, usb_root)
             if not imported:
                 return HookResult(
                     handled=True,

@@ -136,7 +136,6 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
   late String _selectedLanguage;
   String _selectedEngine = 'gemini';
   String _selectedSmartHome = 'homeassistant';
-  bool _enableSpotify = true;
   bool _spotifyAlbumWallpaper = false;
   BackdropMode _backdropMode = BackdropMode.froggy;
   late final AssistantSettings _savedSettings;
@@ -730,7 +729,6 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
           : null,
       audioPlaybackDevice: _selectedAudioOutput,
     );
-    widget.daemonService.setLanguage(_selectedLanguage);
     _saveTimer?.cancel();
     _saveTimer = Timer(const Duration(seconds: 12), () {
       if (!mounted || !_isSaving) return;
@@ -1242,7 +1240,10 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
             else
               IconButton(
                 tooltip: 'Back',
-                onPressed: () => setState(() => _settingsSection = null),
+                onPressed: () {
+                  setState(() => _settingsSection = null);
+                  widget.daemonService.setAudioMonitor(false);
+                },
                 icon: const Icon(Icons.arrow_back),
               ),
             const SizedBox(width: 8),
@@ -1319,7 +1320,8 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
             child: InkWell(
               onTap: () {
                 setState(() => _settingsSection = index);
-                if (index == 7 && _deviceInfo == null) {
+                widget.daemonService.setAudioMonitor(index == 2);
+                if (index == 6 && _deviceInfo == null) {
                   _loadDeviceInfo();
                 }
               },
@@ -3608,27 +3610,9 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
     return [
       Material(
         color: const Color(0xFF1C1D21),
-        borderRadius: _enableSpotify ? _groupTopRadius : _groupFullRadius,
+        borderRadius: _groupTopRadius,
         clipBehavior: Clip.antiAlias,
-        child: SwitchListTile(
-          value: _enableSpotify,
-          onChanged: (value) => setState(() => _enableSpotify = value),
-          secondary: Icon(
-            Icons.music_note_outlined,
-            size: 20,
-            color: DaqiaoTheme.googleGreen,
-          ),
-          title: Text(_s('spotify', 'Spotify')),
-          subtitle: Text(_s('playback_control', 'Playback control')),
-        ),
-      ),
-      if (_enableSpotify) ...[
-        const SizedBox(height: 2),
-        Material(
-          color: const Color(0xFF1C1D21),
-          borderRadius: _groupMidRadius,
-          clipBehavior: Clip.antiAlias,
-          child: InkWell(
+        child: InkWell(
             onTap: (isDownloading || isInstalled)
                 ? null
                 : () {
@@ -3854,7 +3838,6 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
             ),
           ),
         ],
-      ],
     ];
   }
 

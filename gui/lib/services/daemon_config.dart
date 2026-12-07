@@ -163,7 +163,7 @@ List<String>? _readConfigLines({String? configPath}) {
     try {
       return file.readAsLinesSync();
     } catch (_) {
-      return null;
+      continue;
     }
   }
   return null;

@@ -873,6 +873,7 @@ polkit.addRule(function(action, subject) {
             unit === "daqiao-webhost.service" ||
             unit === "soloist.service" ||
             unit === "daqiao-audio-hotplug.service" ||
+            unit === "daqiao-llm.service" ||
             unit === "ssh.service" ||
             unit === "smbd.service" ||
             unit === "nmbd.service") {

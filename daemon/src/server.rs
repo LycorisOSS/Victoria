@@ -368,16 +368,20 @@ impl IpcServer {
                                 let _ = tx_events.send(DaemonEvent::PlaybackDone);
                             }
                             BrainCommand::PlayTestTone => {
+                                if let Some(handle) = playback_task.lock().await.take() {
+                                    handle.abort();
+                                }
                                 let device = playback_device.clone();
-                                let is_playing = is_playing.clone();
+                                let is_playing_flag = is_playing.clone();
                                 let tx_events = tx_events.clone();
-                                tokio::task::spawn_blocking(move || {
-                                    is_playing.store(true, Ordering::SeqCst);
+                                is_playing_flag.store(true, Ordering::SeqCst);
+                                let handle = tokio::task::spawn_blocking(move || {
                                     let success = audio::play_test_tone(&device);
-                                    is_playing.store(false, Ordering::SeqCst);
+                                    is_playing_flag.store(false, Ordering::SeqCst);
                                     let _ = tx_events
                                         .send(DaemonEvent::TestToneResult { success });
                                 });
+                                *playback_task.lock().await = Some(handle);
                             }
                             BrainCommand::SpeakTest { name, language } => {
                                 let _ = tx_events.send(DaemonEvent::SpeakTest { name, language });

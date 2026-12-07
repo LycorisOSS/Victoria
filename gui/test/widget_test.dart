@@ -15,27 +15,10 @@ import 'package:daqiao_gui/services/daemon_client.dart';
 import 'package:daqiao_gui/services/daemon_config.dart';
 import 'package:daqiao_gui/services/froggy_catalog.dart';
 import 'package:daqiao_gui/widgets/assistant_screen.dart';
-import 'package:daqiao_gui/widgets/glowing_border.dart';
 import 'package:daqiao_gui/widgets/setup_wizard.dart';
 import 'package:daqiao_gui/widgets/spotify_car_thing.dart';
 
 void main() {
-  testWidgets('GlowingAssistantBorder renders child widget',
-      (WidgetTester tester) async {
-    await tester.pumpWidget(
-      const MaterialApp(
-        home: Scaffold(
-          body: GlowingAssistantBorder(
-            state: AssistantState.idle,
-            child: Text('Test Assistant'),
-          ),
-        ),
-      ),
-    );
-
-    expect(find.text('Test Assistant'), findsOneWidget);
-  });
-
   testWidgets('SetupWizardWidget navigates through steps',
       (WidgetTester tester) async {
     final daemonService = _TestDaemonService();

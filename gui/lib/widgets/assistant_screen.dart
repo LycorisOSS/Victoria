@@ -24,7 +24,6 @@ import 'album_wallpaper_view.dart';
 import 'backdrop_ambient_view.dart';
 import 'document_viewer.dart';
 import 'froggy_ambient_view.dart';
-import 'glowing_border.dart';
 import 'setup_wizard.dart';
 import 'smarthome_grid.dart';
 import 'spotify_car_thing.dart';
@@ -143,7 +142,6 @@ class _AssistantScreenState extends State<AssistantScreen> {
     _usbSubscription = widget.daemonService.usbStorageEvents.listen((usb) {
       if (!mounted) return;
       _usbBannerTimer?.cancel();
-    _wifiStatusTimer?.cancel();
       if (usb.mounted) {
         _registerActivity(wake: true);
         setState(() => _usbBanner = usb);
@@ -455,12 +453,9 @@ class _AssistantScreenState extends State<AssistantScreen> {
                     child: Stack(
                       children: [
                         Positioned.fill(
-                          child: GlowingAssistantBorder(
-                            state: _state,
-                            cornerRadius: 0,
-                            child: Stack(
-                              fit: StackFit.expand,
-                              children: [
+                          child: Stack(
+                            fit: StackFit.expand,
+                            children: [
                                     Offstage(
                                       offstage:
                                           _showSetupWizard || _showSettings,
@@ -522,7 +517,6 @@ class _AssistantScreenState extends State<AssistantScreen> {
                                     if (_showSetupWizard) _buildSetupWizard(),
                                   ],
                                 ),
-                              ),
                             ),
                         // Top bar only on Smart Home page (ambient page is edge-to-edge Nest Hub style).
                         if (!_showSettings &&
