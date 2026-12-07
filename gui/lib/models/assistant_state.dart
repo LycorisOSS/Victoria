@@ -96,9 +96,7 @@ class MediaState {
 
   factory MediaState.fromJson(Map<String, dynamic> json) {
     final rawTrack = json['current_track'];
-    final track = rawTrack is Map
-        ? Map<String, dynamic>.from(rawTrack)
-        : null;
+    final track = rawTrack is Map ? Map<String, dynamic>.from(rawTrack) : null;
     final rawArtUrl = track?['album_art_url'] as String?;
     return MediaState(
       isConfigured: json['is_configured'] as bool? ?? true,

@@ -2101,45 +2101,45 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
         children: [
           Text(
             _s('choose_language', 'Choose assistant language'),
-          style: theme.textTheme.titleMedium?.copyWith(
-            fontWeight: FontWeight.w600,
-          ),
-        ),
-        const SizedBox(height: 4),
-        Text(
-          _s(
-            'choose_language_sub',
-            'Sets the speech recognition and voice model.',
-          ),
-          style: theme.textTheme.bodySmall?.copyWith(
-            color: scheme.onSurfaceVariant,
-          ),
-        ),
-        const SizedBox(height: 14),
-        for (var i = 0; i < _languageOptions.length; i++) ...[
-          _LanguageRow(
-            title: _languageOptions[i].title,
-            subtitle: _languageOptions[i].subtitle,
-            selected: _selectedLanguage.startsWith(_languageOptions[i].code),
-            borderRadius: BorderRadius.only(
-              topLeft: Radius.circular(i == 0 ? 20 : 6),
-              topRight: Radius.circular(i == 0 ? 20 : 6),
-              bottomLeft: Radius.circular(
-                i == _languageOptions.length - 1 ? 20 : 6,
-              ),
-              bottomRight: Radius.circular(
-                i == _languageOptions.length - 1 ? 20 : 6,
-              ),
+            style: theme.textTheme.titleMedium?.copyWith(
+              fontWeight: FontWeight.w600,
             ),
-            onTap: () {
-              final loc = _languageOptions[i].locale;
-              setState(() => _selectedLanguage = loc);
-              widget.daemonService.setLanguage(loc);
-            },
           ),
-          if (i < _languageOptions.length - 1) const SizedBox(height: 2),
-        ],
-        const SizedBox(height: 14),
+          const SizedBox(height: 4),
+          Text(
+            _s(
+              'choose_language_sub',
+              'Sets the speech recognition and voice model.',
+            ),
+            style: theme.textTheme.bodySmall?.copyWith(
+              color: scheme.onSurfaceVariant,
+            ),
+          ),
+          const SizedBox(height: 14),
+          for (var i = 0; i < _languageOptions.length; i++) ...[
+            _LanguageRow(
+              title: _languageOptions[i].title,
+              subtitle: _languageOptions[i].subtitle,
+              selected: _selectedLanguage.startsWith(_languageOptions[i].code),
+              borderRadius: BorderRadius.only(
+                topLeft: Radius.circular(i == 0 ? 20 : 6),
+                topRight: Radius.circular(i == 0 ? 20 : 6),
+                bottomLeft: Radius.circular(
+                  i == _languageOptions.length - 1 ? 20 : 6,
+                ),
+                bottomRight: Radius.circular(
+                  i == _languageOptions.length - 1 ? 20 : 6,
+                ),
+              ),
+              onTap: () {
+                final loc = _languageOptions[i].locale;
+                setState(() => _selectedLanguage = loc);
+                widget.daemonService.setLanguage(loc);
+              },
+            ),
+            if (i < _languageOptions.length - 1) const SizedBox(height: 2),
+          ],
+          const SizedBox(height: 14),
           _buildInputField(
             controller: _nameController,
             label: _s('your_name', 'Your name *'),
