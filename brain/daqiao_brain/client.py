@@ -724,76 +724,14 @@ class DaemonClient:
             else:
                 self._send_message(IPCMessage("utterance_rejected", {}))
         elif msg.msg_type == "config_update":
+            ok, message = self._apply_config_update(msg.payload)
             if self.config:
-                if "webhost_ssh_public_key" in msg.payload:
-                    from .webhost import validate_ssh_public_key
-
-                    try:
-                        validate_ssh_public_key(
-                            str(msg.payload.get("webhost_ssh_public_key") or "")
-                        )
-                    except ValueError as exc:
-                        self._send_message(
-                            IPCMessage(
-                                "config_response",
-                                {"success": False, "message": str(exc)},
-                            )
-                        )
-                        return
-                raw_share = msg.payload.get("nas_share_name")
-                if raw_share is not None and (
-                    str(raw_share).strip() or msg.payload.get("nas_enabled")
-                ):
-                    from .nas import validate_share_name
-
-                    try:
-                        validate_share_name(str(raw_share or ""))
-                    except ValueError as exc:
-                        self._send_message(
-                            IPCMessage(
-                                "config_response",
-                                {"success": False, "message": str(exc)},
-                            )
-                        )
-                        return
-                previous_provider = self.config.brain.default_provider
-                previous_wake_phrase = self.config.wake.phrase
-                previous_playback_device = self.config.audio.playback_device
-                self.config.apply_update(msg.payload)
-                if self.config.wake.phrase != previous_wake_phrase:
-                    self._start_wake_word()
-                if "user_name" in msg.payload and self.engine.db:
-                    self.engine.db.set_setting(
-                        "user_name", str(msg.payload["user_name"]).strip()
-                    )
-                saved_path = self.config.save()
-                from .cli import reload_engine_providers
-
-                reload_engine_providers(self.engine, self.config)
-                self._restart_ha_live()
-                self._sync_local_llm(previous_provider)
-                if "spotify_soloist_api_key" in msg.payload:
-                    self._sync_soloist_service()
-                if (
-                    "audio_playback_device" in msg.payload
-                    or self.config.audio.playback_device != previous_playback_device
-                ):
-                    self._sync_audio_output()
-                if any(k.startswith("webhost_") for k in msg.payload):
-                    self._sync_webhost_service()
-                if any(k.startswith("nas_") for k in msg.payload):
-                    self._sync_nas_service()
                 self._send_message(
                     IPCMessage(
                         "config_response",
-                        {
-                            "success": True,
-                            "message": f"Saved configuration to {saved_path.name} and reloaded providers",
-                        },
+                        {"success": ok, "message": message},
                     )
                 )
-                self._send_device_list()
-                threading.Thread(target=self._send_media_status, daemon=True).start()
         elif msg.msg_type == "start_oauth":
             provider = msg.payload.get("provider", "google")
             if provider == "google":
@@ -1130,11 +1068,67 @@ class DaemonClient:
             "has_webhost_ssh_public_key": bool(cfg.webhost.ssh_public_key),
         }
 
-    def _portal_save(self, payload: Dict[str, Any]) -> tuple[bool, str]:
+    def _apply_config_update(self, payload: Dict[str, Any]) -> tuple[bool, str]:
         if not self.config:
             return False, "No configuration loaded."
-        self._handle_message(IPCMessage("config_update", payload))
-        return True, "Configuration saved and applied."
+        if "webhost_ssh_public_key" in payload:
+            from .webhost import validate_ssh_public_key
+
+            try:
+                validate_ssh_public_key(
+                    str(payload.get("webhost_ssh_public_key") or "")
+                )
+            except ValueError as exc:
+                return False, str(exc)
+        raw_share = payload.get("nas_share_name")
+        if raw_share is not None and (
+            str(raw_share).strip() or payload.get("nas_enabled")
+        ):
+            from .nas import validate_share_name
+
+            try:
+                validate_share_name(str(raw_share or ""))
+            except ValueError as exc:
+                return False, str(exc)
+        previous_provider = self.config.brain.default_provider
+        previous_wake_phrase = self.config.wake.phrase
+        previous_playback_device = self.config.audio.playback_device
+        previous_language = self.config.i18n.default_language
+        self.config.apply_update(payload)
+        if self.config.i18n.default_language != previous_language:
+            from .i18n import get_i18n
+
+            lang_short = self.config.i18n.default_language.split("-")[0].lower()
+            get_i18n().set_default_language(lang_short)
+            if self.stt_engine is not None and hasattr(self.stt_engine, "language"):
+                self.stt_engine.language = lang_short
+        if self.config.wake.phrase != previous_wake_phrase:
+            self._start_wake_word()
+        if "user_name" in payload and self.engine.db:
+            self.engine.db.set_setting("user_name", str(payload["user_name"]).strip())
+        saved_path = self.config.save()
+        from .cli import reload_engine_providers
+
+        reload_engine_providers(self.engine, self.config)
+        self._restart_ha_live()
+        self._sync_local_llm(previous_provider)
+        if "spotify_soloist_api_key" in payload:
+            self._sync_soloist_service()
+        if (
+            "audio_playback_device" in payload
+            or self.config.audio.playback_device != previous_playback_device
+        ):
+            self._sync_audio_output()
+        if any(k.startswith("webhost_") for k in payload):
+            self._sync_webhost_service()
+        if any(k.startswith("nas_") for k in payload):
+            self._sync_nas_service()
+        self._send_device_list()
+        threading.Thread(target=self._send_media_status, daemon=True).start()
+        return True, f"Saved configuration to {saved_path.name} and reloaded providers"
+
+    def _portal_save(self, payload: Dict[str, Any]) -> tuple[bool, str]:
+        return self._apply_config_update(payload)
 
     def _start_setup_portal(self, page: str = "") -> None:
         self._stop_setup_portal()

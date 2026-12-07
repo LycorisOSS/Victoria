@@ -35,6 +35,7 @@ class HookRegistry:
         self._hooks: list[BaseHook] = []
 
     def register(self, hook: BaseHook) -> None:
+        self._hooks = [h for h in self._hooks if h.name != hook.name]
         self._hooks.append(hook)
 
     def dispatch(self, query: str, context: dict[str, Any] | None = None) -> HookResult:

@@ -29,15 +29,24 @@ class SmartHomeIntentParser:
         if not folded:
             return None
 
-        # 1. Action detection
+        # 1. Action detection (check unlock/lock/query before turn_on/turn_off
+        #    so "mo khoa" matches unlock instead of "mo" and "status" does not
+        #    match "tat").
+        def _has_phrase(phrases: list[str]) -> bool:
+            return any(re.search(rf"\b{re.escape(w)}\b", folded) for w in phrases)
+
         action = None
-        if any(w in folded for w in ["bat", "mo", "turn on", "switch on"]):
-            action = "turn_on"
-        elif any(w in folded for w in ["tat", "dong", "turn off", "switch off"]):
-            action = "turn_off"
-        elif any(
-            w in folded
-            for w in [
+        if _has_phrase(
+            [
+                "mo khoa",
+                "unlock door",
+                "unlock the door",
+                "unlock front door",
+            ]
+        ):
+            action = "unlock"
+        elif _has_phrase(
+            [
                 "khoa cua",
                 "khoa lai",
                 "lock door",
@@ -46,19 +55,8 @@ class SmartHomeIntentParser:
             ]
         ):
             action = "lock"
-        elif any(
-            w in folded
-            for w in [
-                "mo khoa",
-                "unlock door",
-                "unlock the door",
-                "unlock front door",
-            ]
-        ):
-            action = "unlock"
-        elif any(
-            w in folded
-            for w in [
+        elif _has_phrase(
+            [
                 "nhiet do",
                 "do am",
                 "temperature",
@@ -69,6 +67,10 @@ class SmartHomeIntentParser:
             ]
         ):
             action = "query"
+        elif _has_phrase(["bat", "mo", "turn on", "switch on"]):
+            action = "turn_on"
+        elif _has_phrase(["tat", "dong", "turn off", "switch off"]):
+            action = "turn_off"
 
         if not action:
             return None

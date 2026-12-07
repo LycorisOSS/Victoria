@@ -389,7 +389,11 @@ def render_portal_html(snapshot: Dict[str, Any]) -> str:
     wake_phrase = html.escape(
         str(snapshot.get("wake_phrase", "hey daqiao")), quote=True
     )
-    language = str(snapshot.get("language", "vi-VN"))
+    raw_lang = str(snapshot.get("language", "vi-VN")).strip()
+    lang_prefix = raw_lang.lower().split("-")[0]
+    language = {"vi": "vi-VN", "en": "en-US", "ja": "ja-JP"}.get(
+        lang_prefix, raw_lang or "vi-VN"
+    )
     llm_provider = str(snapshot.get("llm_provider", "gemini"))
     ollama_endpoint = html.escape(
         str(snapshot.get("ollama_endpoint", "http://localhost:11434/v1")), quote=True
@@ -1089,8 +1093,11 @@ class SetupPortalServer:
             def log_message(self, format: str, *args: Any) -> None:
                 return
 
-        server = ThreadingHTTPServer(("0.0.0.0", self.port), Handler)
-        server.daemon_threads = True
+        class _PortalHTTPServer(ThreadingHTTPServer):
+            allow_reuse_address = True
+            daemon_threads = True
+
+        server = _PortalHTTPServer(("0.0.0.0", self.port), Handler)
         self._server = server
         threading.Thread(target=server.serve_forever, daemon=True).start()
         self._timer = threading.Timer(timeout_seconds, self.stop)
@@ -1110,4 +1117,11 @@ class SetupPortalServer:
         server = self._server
         if server:
             self._server = None
-            threading.Thread(target=server.shutdown, daemon=True).start()
+            try:
+                server.shutdown()
+            except Exception:
+                pass
+            try:
+                server.server_close()
+            except Exception:
+                pass

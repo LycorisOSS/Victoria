@@ -199,6 +199,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
         let mut trigger = SoundTrigger::with_config(trigger_config);
         let mut wake_gate = WakeGate::new(wake_gate_config);
         let mut interval = tokio::time::interval(Duration::from_millis(32));
+        interval.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
         let mut utterance_samples: Vec<i16> = Vec::new();
         let mut preroll_buffer: VecDeque<Vec<i16>> = VecDeque::with_capacity(preamble_frames + 1);
         let mut level_counter: usize = 0;
@@ -207,16 +208,15 @@ async fn main() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
         loop {
             interval.tick().await;
 
-            if is_playing.load(Ordering::Relaxed) {
-                trigger.reset();
-                wake_gate.reset();
-                wake_detected.store(false, Ordering::Relaxed);
-                preroll_buffer.clear();
-                utterance_samples.clear();
-                continue;
-            }
-
             if input_unavailable {
+                if is_playing.load(Ordering::Relaxed) {
+                    trigger.reset();
+                    wake_gate.reset();
+                    wake_detected.store(false, Ordering::Relaxed);
+                    preroll_buffer.clear();
+                    utterance_samples.clear();
+                    continue;
+                }
                 if audio_monitor.load(Ordering::Relaxed) {
                     unavailable_counter = unavailable_counter.wrapping_add(1);
                     if unavailable_counter % 16 == 0 {
@@ -233,6 +233,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
 
             let frame = if let Some(ref mut driver) = alsa {
                 // arecord reads block until the next audio frame is available.
+                // Drain frames even while playing so the pipe never stalls.
                 let f = tokio::task::block_in_place(|| driver.next_frame());
                 if f.is_none() {
                     eprintln!("[ERROR] ALSA capture stream ended; audio input disabled");
@@ -245,6 +246,15 @@ async fn main() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
             } else {
                 virtual_driver.next_frame()
             };
+
+            if is_playing.load(Ordering::Relaxed) {
+                trigger.reset();
+                wake_gate.reset();
+                wake_detected.store(false, Ordering::Relaxed);
+                preroll_buffer.clear();
+                utterance_samples.clear();
+                continue;
+            }
 
             if let Some(samples) = frame {
                 if wake_monitor.load(Ordering::Relaxed) {

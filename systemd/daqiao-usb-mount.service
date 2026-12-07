@@ -12,9 +12,10 @@ Type=oneshot
 # /run is tmpfs, so the mount point must be recreated on every boot.
 RuntimeDirectory=daqiao
 RuntimeDirectoryMode=0755
+RuntimeDirectoryPreserve=yes
 EnvironmentFile=-/run/daqiao-usb.env
 ExecStart=/usr/local/bin/daqiao-usb-mount
-RemainAfterExit=no
+RemainAfterExit=yes
 
 [Install]
 WantedBy=multi-user.target

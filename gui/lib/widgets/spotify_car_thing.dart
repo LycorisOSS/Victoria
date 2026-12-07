@@ -158,6 +158,9 @@ class _SpotifyCarThingActivityState extends State<SpotifyCarThingActivity> {
     _soloistSubscription = _soloist.stateEvents.listen((s) {
       if (!mounted) return;
       final trackId = _trackIdFromUri(s.trackUri);
+      final nextTrackId = trackId ?? _media.trackId;
+      final trackChanged =
+          nextTrackId != null && nextTrackId.isNotEmpty && nextTrackId != _media.trackId;
       final nextArt = (s.albumArtUrl != null && s.albumArtUrl!.isNotEmpty)
           ? s.albumArtUrl
           : _media.albumArtUrl;
@@ -176,7 +179,7 @@ class _SpotifyCarThingActivityState extends State<SpotifyCarThingActivity> {
               ? s.albumName!
               : _media.album,
           albumArtUrl: nextArt,
-          trackId: trackId ?? _media.trackId,
+          trackId: nextTrackId,
           progressMs: s.positionMs ?? _media.progressMs,
           durationMs: s.durationMs ?? _media.durationMs,
           volumePercent: s.volume ?? _media.volumePercent,
@@ -195,6 +198,14 @@ class _SpotifyCarThingActivityState extends State<SpotifyCarThingActivity> {
       _syncProgressTimer();
       if (artChanged && nextArt != null) {
         _updatePlayerAccentColor(nextArt);
+      }
+      if (trackChanged) {
+        final token = _media.accessToken ?? '';
+        if (token.isNotEmpty) {
+          _refreshLikedState(nextTrackId, token);
+          _loadPlayerQueue(token);
+        }
+        _loadLyricsForCurrentTrack();
       }
     });
 
@@ -2350,13 +2361,14 @@ class _SpotifyCarThingActivityState extends State<SpotifyCarThingActivity> {
     }
 
     Widget buildVolumeBar() {
+      final canVolume = _media.isConfigured || _soloist.canControl;
       return Row(
         children: [
           IconButton(
             icon: const Icon(Icons.volume_down_rounded),
             color: Colors.white70,
             iconSize: 24,
-            onPressed: token.isEmpty
+            onPressed: !canVolume
                 ? null
                 : () => _applySpotifyVolume(
                       token,
@@ -2385,12 +2397,12 @@ class _SpotifyCarThingActivityState extends State<SpotifyCarThingActivity> {
                 max: 100,
                 divisions: 100,
                 label: '${_volumeDraft ?? _media.volumePercent}%',
-                onChanged: token.isEmpty
+                onChanged: !canVolume
                     ? null
                     : (value) => setState(
                           () => _volumeDraft = value.round(),
                         ),
-                onChangeEnd: token.isEmpty
+                onChangeEnd: !canVolume
                     ? null
                     : (value) => _applySpotifyVolume(
                           token,
@@ -2403,7 +2415,7 @@ class _SpotifyCarThingActivityState extends State<SpotifyCarThingActivity> {
             icon: const Icon(Icons.volume_up_rounded),
             color: Colors.white70,
             iconSize: 24,
-            onPressed: token.isEmpty
+            onPressed: !canVolume
                 ? null
                 : () => _applySpotifyVolume(
                       token,
