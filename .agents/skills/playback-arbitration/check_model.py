@@ -10,7 +10,7 @@ from __future__ import annotations
 
 import sys
 from collections import deque
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 MAX_GEN = 4
 
@@ -26,6 +26,7 @@ class State:
     spotify_playing: bool
     spotify_paused_for_assistant: bool
     suppress_spotify_resume: bool
+    reply_pending: bool
 
 
 def initial_states() -> list[State]:
@@ -40,6 +41,7 @@ def initial_states() -> list[State]:
             spotify_playing=sp,
             spotify_paused_for_assistant=False,
             suppress_spotify_resume=False,
+            reply_pending=False,
         )
         for sp in (False, True)
     ]
@@ -48,11 +50,12 @@ def initial_states() -> list[State]:
 def step(s: State) -> list[tuple[str, State]]:
     transitions: list[tuple[str, State]] = []
 
-    # 1. daemon/src/server.rs: PlayAudio (preempts active task, bumps playback_gen)
-    if s.playback_gen < MAX_GEN:
+    # 1. brain/daqiao_brain/client.py: _enqueue_tts reply reaching
+    # daemon/src/server.rs PlayAudio. The daemon aborts and awaits the prior
+    # task (kill_on_drop) before spawning, and _synthesize_and_play pauses
+    # Spotify first.
+    if s.reply_pending and s.playback_gen < MAX_GEN:
         next_gen = s.playback_gen + 1
-        # playback_task.lock().await aborts and awaits prior handle (kill_on_drop)
-        # before spawning next_gen
         transitions.append(
             (
                 f"PlayAudio(gen={next_gen})",
@@ -69,67 +72,56 @@ def step(s: State) -> list[tuple[str, State]]:
                     suppress_spotify_resume=False
                     if s.spotify_playing
                     else s.suppress_spotify_resume,
+                    reply_pending=False,
                 ),
             )
         )
 
-    # 2. daemon/src/server.rs: PlayTestTone (preempts active task, bumps playback_gen)
+    # 2. daemon/src/server.rs: PlayTestTone (preempts active task, bumps gen)
     if s.playback_gen < MAX_GEN:
         next_gen = s.playback_gen + 1
         transitions.append(
             (
                 f"PlayTestTone(gen={next_gen})",
-                State(
+                replace(
+                    s,
                     playback_gen=next_gen,
                     is_playing=True,
                     active_aplay_gens=(next_gen,),
-                    pending_playback_done=s.pending_playback_done,
-                    wake_pending=s.wake_pending,
-                    followup_active=s.followup_active,
-                    spotify_playing=s.spotify_playing,
-                    spotify_paused_for_assistant=s.spotify_paused_for_assistant,
-                    suppress_spotify_resume=s.suppress_spotify_resume,
                 ),
             )
         )
 
-    # 3. daemon/src/server.rs: StopAudio (aborts+awaits task, bumps gen, emits PlaybackDone)
+    # 3. daemon/src/server.rs: StopAudio (aborts+awaits task, bumps gen, emits
+    # PlaybackDone)
     if s.playback_gen < MAX_GEN and (s.is_playing or s.active_aplay_gens):
         next_gen = s.playback_gen + 1
         transitions.append(
             (
                 f"StopAudio(gen={next_gen})",
-                State(
+                replace(
+                    s,
                     playback_gen=next_gen,
                     is_playing=False,
                     active_aplay_gens=(),
                     pending_playback_done=s.pending_playback_done + 1,
-                    wake_pending=s.wake_pending,
-                    followup_active=s.followup_active,
-                    spotify_playing=s.spotify_playing,
-                    spotify_paused_for_assistant=s.spotify_paused_for_assistant,
-                    suppress_spotify_resume=s.suppress_spotify_resume,
                 ),
             )
         )
 
-    # 4. Active aplay task finishes normally
+    # 4. Active aplay task finishes normally; only the current generation emits
+    # PlaybackDone.
     for g in s.active_aplay_gens:
         new_active = tuple(x for x in s.active_aplay_gens if x != g)
         if g == s.playback_gen:
             transitions.append(
                 (
                     f"TaskFinish(gen={g}, current)",
-                    State(
-                        playback_gen=s.playback_gen,
+                    replace(
+                        s,
                         is_playing=False,
                         active_aplay_gens=new_active,
                         pending_playback_done=s.pending_playback_done + 1,
-                        wake_pending=s.wake_pending,
-                        followup_active=s.followup_active,
-                        spotify_playing=s.spotify_playing,
-                        spotify_paused_for_assistant=s.spotify_paused_for_assistant,
-                        suppress_spotify_resume=s.suppress_spotify_resume,
                     ),
                 )
             )
@@ -137,17 +129,7 @@ def step(s: State) -> list[tuple[str, State]]:
             transitions.append(
                 (
                     f"TaskFinish(gen={g}, stale_ignored)",
-                    State(
-                        playback_gen=s.playback_gen,
-                        is_playing=s.is_playing,
-                        active_aplay_gens=new_active,
-                        pending_playback_done=s.pending_playback_done,
-                        wake_pending=s.wake_pending,
-                        followup_active=s.followup_active,
-                        spotify_playing=s.spotify_playing,
-                        spotify_paused_for_assistant=s.spotify_paused_for_assistant,
-                        suppress_spotify_resume=s.suppress_spotify_resume,
-                    ),
+                    replace(s, active_aplay_gens=new_active),
                 )
             )
 
@@ -156,13 +138,9 @@ def step(s: State) -> list[tuple[str, State]]:
         transitions.append(
             (
                 "WakeWordDetected",
-                State(
-                    playback_gen=s.playback_gen,
-                    is_playing=s.is_playing,
-                    active_aplay_gens=s.active_aplay_gens,
-                    pending_playback_done=s.pending_playback_done,
+                replace(
+                    s,
                     wake_pending=True,
-                    followup_active=s.followup_active,
                     spotify_playing=False if s.spotify_playing else s.spotify_playing,
                     spotify_paused_for_assistant=s.spotify_paused_for_assistant
                     or s.spotify_playing,
@@ -182,30 +160,21 @@ def step(s: State) -> list[tuple[str, State]]:
             and s.spotify_paused_for_assistant
             and not s.suppress_spotify_resume
         )
+        idle = (
+            not s.followup_active and not s.is_playing and s.pending_playback_done == 0
+        )
         transitions.append(
             (
                 "WakeCaptureTimeout",
-                State(
-                    playback_gen=s.playback_gen,
-                    is_playing=s.is_playing,
-                    active_aplay_gens=s.active_aplay_gens,
-                    pending_playback_done=s.pending_playback_done,
+                replace(
+                    s,
                     wake_pending=False,
-                    followup_active=s.followup_active,
                     spotify_playing=True if can_resume else s.spotify_playing,
                     spotify_paused_for_assistant=False
-                    if (
-                        not s.followup_active
-                        and not s.is_playing
-                        and s.pending_playback_done == 0
-                    )
+                    if idle
                     else s.spotify_paused_for_assistant,
                     suppress_spotify_resume=False
-                    if (
-                        not s.followup_active
-                        and not s.is_playing
-                        and s.pending_playback_done == 0
-                    )
+                    if idle
                     else s.suppress_spotify_resume,
                 ),
             )
@@ -219,23 +188,156 @@ def step(s: State) -> list[tuple[str, State]]:
             and s.spotify_paused_for_assistant
             and not s.suppress_spotify_resume
         )
+        idle = not s.wake_pending and not s.followup_active
         transitions.append(
             (
                 "HandlePlaybackDone",
-                State(
-                    playback_gen=s.playback_gen,
-                    is_playing=s.is_playing,
-                    active_aplay_gens=s.active_aplay_gens,
+                replace(
+                    s,
                     pending_playback_done=s.pending_playback_done - 1,
-                    wake_pending=s.wake_pending,
-                    followup_active=s.followup_active,
                     spotify_playing=True if can_resume else s.spotify_playing,
                     spotify_paused_for_assistant=False
-                    if (not s.wake_pending and not s.followup_active)
+                    if idle
                     else s.spotify_paused_for_assistant,
                     suppress_spotify_resume=False
-                    if (not s.wake_pending and not s.followup_active)
+                    if idle
                     else s.suppress_spotify_resume,
+                ),
+            )
+        )
+
+    # 8. brain/daqiao_brain/client.py: utterance_audio, final chunk transcribed
+    # during wake capture. `wake_triggered` was read from `_wake_pending`, so
+    # _handle_voice_query pauses Spotify and queues a spoken reply.
+    if s.wake_pending:
+        transitions.append(
+            (
+                "UtteranceTranscribed",
+                replace(
+                    s,
+                    wake_pending=False,
+                    spotify_playing=False if s.spotify_playing else s.spotify_playing,
+                    spotify_paused_for_assistant=s.spotify_paused_for_assistant
+                    or s.spotify_playing,
+                    reply_pending=True,
+                ),
+            )
+        )
+
+    # 8b. brain/daqiao_brain/client.py: _handle_voice_query when the wake phrase
+    # was said alone. It pauses Spotify, speaks a "Listening." ack, and opens a
+    # 10 s follow-up window instead of replying to a command.
+    if s.wake_pending and not s.followup_active:
+        transitions.append(
+            (
+                "WakePromptFollowup",
+                replace(
+                    s,
+                    wake_pending=False,
+                    followup_active=True,
+                    spotify_playing=False if s.spotify_playing else s.spotify_playing,
+                    spotify_paused_for_assistant=s.spotify_paused_for_assistant
+                    or s.spotify_playing,
+                    reply_pending=True,
+                ),
+            )
+        )
+
+    # 9. brain/daqiao_brain/client.py: the follow-up window expires with no
+    # command, and the scheduled resume runs.
+    if s.followup_active:
+        transitions.append(
+            (
+                "FollowupExpires",
+                replace(
+                    s,
+                    followup_active=False,
+                    spotify_playing=(
+                        True
+                        if s.spotify_paused_for_assistant
+                        and not s.suppress_spotify_resume
+                        else s.spotify_playing
+                    ),
+                    spotify_paused_for_assistant=False,
+                    suppress_spotify_resume=False,
+                ),
+            )
+        )
+
+    # 10. brain/daqiao_brain/client.py: a command arrives inside the follow-up
+    # window; it counts as wake-triggered, so Spotify stays paused for the reply.
+    if s.followup_active:
+        transitions.append(
+            (
+                "FollowupCommand",
+                replace(
+                    s,
+                    followup_active=False,
+                    spotify_playing=False if s.spotify_playing else s.spotify_playing,
+                    spotify_paused_for_assistant=s.spotify_paused_for_assistant
+                    or s.spotify_playing,
+                    reply_pending=True,
+                ),
+            )
+        )
+
+    # 11. brain/daqiao_brain/client.py: utterance_audio, final chunk transcribed
+    # without a wake trigger (energy trigger or follow-up). No Spotify pause,
+    # but a reply is queued.
+    if not s.wake_pending and not s.followup_active:
+        transitions.append(
+            ("UtteranceTranscribedNoWake", replace(s, reply_pending=True))
+        )
+
+    # 12. brain/daqiao_brain/client.py: _process_and_reply for a Spotify-backed
+    # answer (source == "spotify" or metadata has "playback") keeps the assistant
+    # from resuming Spotify, because the user asked for music.
+    if s.reply_pending:
+        transitions.append(
+            (
+                "SpotifyAnswerReply",
+                replace(s, suppress_spotify_resume=True),
+            )
+        )
+
+    # 13. brain/daqiao_brain/client.py: utterance_audio, final chunk with no
+    # speech. _wake_pending is cleared so capture is not gated for 15 s, and the
+    # rejection resumes Spotify.
+    if s.wake_pending:
+        transitions.append(
+            (
+                "UtteranceRejected",
+                replace(
+                    s,
+                    wake_pending=False,
+                    spotify_playing=(
+                        True
+                        if s.spotify_paused_for_assistant
+                        and not s.suppress_spotify_resume
+                        else s.spotify_playing
+                    ),
+                    spotify_paused_for_assistant=False,
+                    suppress_spotify_resume=False,
+                ),
+            )
+        )
+
+    # 14. brain/daqiao_brain/client.py: utterance_audio rejected without a wake
+    # trigger; this branch calls _resume_spotify_after_assistant directly.
+    if not s.wake_pending:
+        transitions.append(
+            (
+                "UtteranceRejectedNoWake",
+                replace(
+                    s,
+                    spotify_playing=(
+                        True
+                        if s.spotify_paused_for_assistant
+                        and not s.suppress_spotify_resume
+                        else s.spotify_playing
+                    ),
+                    spotify_paused_for_assistant=False,
+                    suppress_spotify_resume=False,
                 ),
             )
         )
@@ -255,6 +357,7 @@ def check_invariants(s: State) -> str | None:
         not s.wake_pending
         and not s.followup_active
         and not s.is_playing
+        and not s.reply_pending
         and s.pending_playback_done == 0
         and s.spotify_paused_for_assistant
         and not s.suppress_spotify_resume
