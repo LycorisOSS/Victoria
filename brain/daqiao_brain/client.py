@@ -586,6 +586,8 @@ class DaemonClient:
         with self._wake_lock:
             self._wake_pending = True
             self._wake_pending_at = time.monotonic()
+            # A new utterance must not inherit a partial command.
+            self._utterance_buffer = []
         self._send_message(
             IPCMessage("wake_detected", {"confidence": float(confidence)})
         )
@@ -735,7 +737,7 @@ class DaemonClient:
                     target=self._resume_spotify_after_assistant, daemon=True
                 ).start()
         elif msg.msg_type == "audio_frame":
-            timed_out = False
+            resume = False
             with self._wake_lock:
                 if (
                     self._wake_pending
@@ -743,9 +745,19 @@ class DaemonClient:
                 ):
                     logger.warning("Wake capture timed out; resuming wake listening")
                     self._wake_pending = False
-                    timed_out = True
+                    self._utterance_buffer = []
+                    resume = True
                 pending = self._wake_pending
-            if timed_out and time.monotonic() > self._followup_until:
+            if (
+                not pending
+                and self._followup_until > 0.0
+                and time.monotonic() > self._followup_until
+            ):
+                # The follow-up window closed without a command; the pause
+                # taken for the wake prompt must not outlive it.
+                self._followup_until = 0.0
+                resume = True
+            if resume:
                 threading.Thread(
                     target=self._resume_spotify_after_assistant, daemon=True
                 ).start()
@@ -792,12 +804,12 @@ class DaemonClient:
                     self._wake_pending = False
                 self._handle_voice_query(transcribed, wake_triggered=wake_triggered)
             else:
-                # A rejected follow-up must not leave capture gated for 15 s.
+                # A rejected follow-up must not leave capture gated for 15 s,
+                # and the pause taken for the wake must not outlive it.
                 with self._wake_lock:
                     self._wake_pending = False
                 self._send_message(IPCMessage("utterance_rejected", {}))
-                if not wake_triggered:
-                    self._resume_spotify_after_assistant()
+                self._resume_spotify_after_assistant()
         elif msg.msg_type == "config_update":
             ok, message = self._apply_config_update(msg.payload)
             if self.config:
