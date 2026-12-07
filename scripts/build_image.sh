@@ -887,6 +887,16 @@ chmod 644 "${ROOT_MNT}/etc/polkit-1/rules.d/50-daqiao-systemd.rules"
 # Mask getty on tty1 so systemd never claims tty1 or terminates the GUI kiosk service
 ln -sf /dev/null "${ROOT_MNT}/etc/systemd/system/getty@tty1.service"
 
+# Silence kernel printk and systemd status lines on tty1 during boot and service switches
+mkdir -p "${ROOT_MNT}/etc/sysctl.d" "${ROOT_MNT}/etc/systemd/system.conf.d"
+cat << 'EOF' > "${ROOT_MNT}/etc/sysctl.d/99-daqiao-quiet.conf"
+kernel.printk = 0 0 0 0
+EOF
+cat << 'EOF' > "${ROOT_MNT}/etc/systemd/system.conf.d/99-daqiao-quiet.conf"
+[Manager]
+ShowStatus=no
+EOF
+
 # Configure automatic console login for daqiao user on tty2 (virtual console)
 mkdir -p "${ROOT_MNT}/etc/systemd/system/getty@tty2.service.d"
 cat << 'EOF' > "${ROOT_MNT}/etc/systemd/system/getty@tty2.service.d/autologin.conf"
@@ -1209,8 +1219,17 @@ ln -sf /usr/share/zoneinfo/Asia/Ho_Chi_Minh "${ROOT_MNT}/etc/localtime"
 # NetworkManager ignores the country= line in wpa_supplicant.conf, and an
 # unset regdomain limits scanning to a narrow channel set, which slows the
 # first association. Set it on the kernel command line instead.
-if [[ -f "${BOOT_MNT}/cmdline.txt" ]] && ! grep -q "ieee80211_regdom" "${BOOT_MNT}/cmdline.txt"; then
-    sed -i "1s|\$| cfg80211.ieee80211_regdom=${WIFI_COUNTRY:-VN}|" "${BOOT_MNT}/cmdline.txt"
+if [[ -f "${BOOT_MNT}/cmdline.txt" ]]; then
+    if ! grep -q "ieee80211_regdom" "${BOOT_MNT}/cmdline.txt"; then
+        sed -i "1s|\$| cfg80211.ieee80211_regdom=${WIFI_COUNTRY:-VN}|" "${BOOT_MNT}/cmdline.txt"
+    fi
+    # Route console off tty1 and suppress kernel/systemd boot logs on the HDMI display
+    sed -i 's/\bconsole=tty1\b/console=tty3/g' "${BOOT_MNT}/cmdline.txt"
+    for flag in quiet "loglevel=0" "logo.nologo" "vt.global_cursor_default=0" "systemd.show_status=0" "rd.systemd.show_status=false"; do
+        if ! grep -qw "$flag" "${BOOT_MNT}/cmdline.txt"; then
+            sed -i "1s|\$| ${flag}|" "${BOOT_MNT}/cmdline.txt"
+        fi
+    done
 fi
 
 # NetworkManager & wpa_supplicant Wi-Fi configuration (Bookworm / Trixie)

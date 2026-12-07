@@ -113,8 +113,18 @@ class FasterWhisperSTTEngine(BaseSTTEngine):
                 language=lang,
                 beam_size=5,
                 vad_filter=True,
+                condition_on_previous_text=False,
+                no_speech_threshold=0.6,
             )
-            return " ".join(s.text.strip() for s in segments if s.text).strip()
+            kept = []
+            for s in segments:
+                no_speech_prob = getattr(s, "no_speech_prob", 0.0)
+                avg_logprob = getattr(s, "avg_logprob", 0.0)
+                if no_speech_prob > 0.6 or avg_logprob < -1.0:
+                    continue
+                if s.text and s.text.strip():
+                    kept.append(s.text.strip())
+            return " ".join(kept).strip()
         except Exception:
             return ""
 

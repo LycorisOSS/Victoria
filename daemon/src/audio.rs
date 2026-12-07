@@ -125,7 +125,10 @@ impl AlsaAudioDriver {
             match c.try_wait() {
                 Ok(None) => true,
                 _ => {
-                    self.child = None;
+                    if let Some(mut child) = self.child.take() {
+                let _ = child.kill();
+                let _ = child.wait();
+            }
                     false
                 }
             }
@@ -139,6 +142,7 @@ impl Drop for AlsaAudioDriver {
     fn drop(&mut self) {
         if let Some(mut child) = self.child.take() {
             let _ = child.kill();
+            let _ = child.wait();
         }
     }
 }
@@ -158,7 +162,10 @@ impl AudioDriver for AlsaAudioDriver {
                     return Some(samples);
                 }
             }
-            self.child = None;
+            if let Some(mut child) = self.child.take() {
+                let _ = child.kill();
+                let _ = child.wait();
+            }
         }
         None
     }
@@ -196,28 +203,8 @@ pub fn synthesize_test_tone(sample_rate: u32) -> Vec<i16> {
     samples
 }
 
-pub fn play_test_tone(device: &str) -> bool {
-    let wav = encode_pcm_to_wav(&synthesize_test_tone(16000), 16000, 1);
-    match Command::new("aplay")
-        .args(["-q", "-D", device])
-        .stdin(Stdio::piped())
-        .stderr(Stdio::null())
-        .spawn()
-    {
-        Ok(mut child) => {
-            let mut wrote = true;
-            if let Some(mut stdin) = child.stdin.take() {
-                use std::io::Write;
-                wrote = stdin.write_all(&wav).is_ok();
-            }
-            let success = child.wait().map(|status| status.success()).unwrap_or(false);
-            wrote && success
-        }
-        Err(e) => {
-            println!("[WARN] Failed to play test tone on {device}: {e}");
-            false
-        }
-    }
+pub fn test_tone_wav() -> Vec<u8> {
+    encode_pcm_to_wav(&synthesize_test_tone(16000), 16000, 1)
 }
 
 pub fn encode_pcm_to_wav(samples: &[i16], sample_rate: u32, channels: u16) -> Vec<u8> {

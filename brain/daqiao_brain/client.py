@@ -4,13 +4,16 @@
 #
 
 import base64
+import itertools
 import json
 import logging
 import os
+import queue
 import socket
 import subprocess
 import threading
 import time
+from concurrent.futures import ThreadPoolExecutor
 from typing import Any, Dict, Optional
 
 from .config import AppConfig
@@ -55,6 +58,20 @@ class DaemonClient:
         self.config = config
         self._sock: Optional[socket.socket] = None
         self._send_lock = threading.Lock()
+        self._wake_lock = threading.Lock()
+        self._tts_queue: queue.PriorityQueue[tuple[int, int, str]] = (
+            queue.PriorityQueue()
+        )
+        self._tts_seq = itertools.count()
+        self._tts_worker_thread: Optional[threading.Thread] = None
+        self._tts_worker_lock = threading.Lock()
+        self._tts_stream_seq = itertools.count(1)
+        self._ipc_executor = ThreadPoolExecutor(
+            max_workers=3, thread_name_prefix="daqiao-ipc"
+        )
+        self._spotify_pause_lock = threading.Lock()
+        self._spotify_paused_for_assistant = False
+        self._suppress_spotify_resume = False
         self._setup_portal: Optional[SetupPortalServer] = None
         self._wake_listener: Optional[WakeWordListener] = None
         self._phrase_matcher: Optional[WakePhraseMatcher] = None
@@ -148,6 +165,8 @@ class DaemonClient:
             finally:
                 self._stop_media_poller()
                 self._stop_wake_word()
+                if self._ha_live:
+                    self._ha_live.stop()
                 if self._sock:
                     try:
                         self._sock.close()
@@ -560,11 +579,13 @@ class DaemonClient:
         )
 
     def _on_wake_word(self, confidence: float) -> None:
-        self._wake_pending = True
-        self._wake_pending_at = time.monotonic()
+        with self._wake_lock:
+            self._wake_pending = True
+            self._wake_pending_at = time.monotonic()
         self._send_message(
             IPCMessage("wake_detected", {"confidence": float(confidence)})
         )
+        threading.Thread(target=self._pause_spotify_for_assistant, daemon=True).start()
 
     def _language(self) -> str:
         if self.config and getattr(self.config, "i18n", None):
@@ -572,6 +593,13 @@ class DaemonClient:
         return "en"
 
     def _handle_voice_query(self, text: str, wake_triggered: bool = False) -> None:
+        from .db import normalize_query
+
+        if not normalize_query(text):
+            self._send_message(IPCMessage("utterance_rejected", {}))
+            self._resume_spotify_after_assistant()
+            return
+
         in_followup = time.monotonic() <= self._followup_until
         if in_followup:
             wake_triggered = True
@@ -581,6 +609,7 @@ class DaemonClient:
             remainder = self._phrase_matcher.extract(text)
             if remainder is not None:
                 text = remainder
+                self._pause_spotify_for_assistant()
                 if not text.strip():
                     self._followup_until = time.monotonic() + 10.0
                     ack = "Tôi đang nghe." if self._language() == "vi" else "Listening."
@@ -596,15 +625,9 @@ class DaemonClient:
                         )
                     )
                     if self.tts_engine:
-                        threading.Thread(
-                            target=self._synthesize_and_play,
-                            args=(ack,),
-                            daemon=True,
-                        ).start()
+                        self._enqueue_tts(ack, priority=0)
                     return
             elif self._phrase_gate and not wake_triggered:
-                # Staying silent here looked like the assistant was dead, so
-                # say what it heard and what it needs to hear.
                 logger.info("Ignoring utterance without wake phrase: %s", text)
                 phrase = self._phrase_matcher.phrase or "the wake phrase"
                 response = t(
@@ -623,44 +646,52 @@ class DaemonClient:
                         },
                     )
                 )
-                if self.tts_engine:
-                    now = time.monotonic()
-                    if (
-                        self._last_wake_gate_tts_at is None
-                        or now - self._last_wake_gate_tts_at >= 30.0
-                    ):
-                        self._last_wake_gate_tts_at = now
-                        threading.Thread(
-                            target=self._synthesize_and_play,
-                            args=(response,),
-                            daemon=True,
-                        ).start()
                 return
 
+        if wake_triggered:
+            self._pause_spotify_for_assistant()
         text = text.strip()
         if not text:
             self._send_message(IPCMessage("utterance_rejected", {}))
+            self._resume_spotify_after_assistant()
             return
         self._process_and_reply(text)
 
     MAX_LINE_LENGTH = 5 * 1024 * 1024
 
+    _ASYNC_IPC_TYPES = frozenset(
+        {
+            "utterance_audio",
+            "utterance_transcribed",
+            "text_query",
+            "config_update",
+            "media_command",
+            "timer_command",
+            "device_command",
+            "documents_import",
+            "kodi_command",
+        }
+    )
+
     def _read_stream(self, sock: socket.socket) -> None:
-        f = sock.makefile("r", encoding="utf-8")
-        while self._running:
-            line = f.readline(self.MAX_LINE_LENGTH + 1)
-            if not line:
-                break
-            if len(line) > self.MAX_LINE_LENGTH:
-                logger.error(
-                    "IPC message exceeded max allowed length (%d bytes)",
-                    self.MAX_LINE_LENGTH,
-                )
-                break
-            msg = IPCMessage.from_line(line)
-            if not msg:
-                continue
-            self._handle_message(msg)
+        with sock.makefile("r", encoding="utf-8") as f:
+            while self._running:
+                line = f.readline(self.MAX_LINE_LENGTH + 1)
+                if not line:
+                    break
+                if len(line) > self.MAX_LINE_LENGTH:
+                    logger.error(
+                        "IPC message exceeded max allowed length (%d bytes)",
+                        self.MAX_LINE_LENGTH,
+                    )
+                    break
+                msg = IPCMessage.from_line(line)
+                if not msg:
+                    continue
+                if msg.msg_type in self._ASYNC_IPC_TYPES:
+                    self._ipc_executor.submit(self._handle_message, msg)
+                else:
+                    self._handle_message(msg)
 
     def _handle_message(self, msg: IPCMessage) -> None:
         if msg.msg_type == "auth_error":
@@ -692,11 +723,23 @@ class DaemonClient:
             self._handle_timer_command(msg.payload)
         elif msg.msg_type == "device_command":
             self._apply_device_command(msg.payload)
+        elif msg.msg_type == "playback_done":
+            with self._wake_lock:
+                pending = self._wake_pending
+            if not pending and time.monotonic() > self._followup_until:
+                threading.Thread(
+                    target=self._resume_spotify_after_assistant, daemon=True
+                ).start()
         elif msg.msg_type == "audio_frame":
-            if self._wake_pending and time.monotonic() - self._wake_pending_at > 15.0:
-                logger.warning("Wake capture timed out; resuming wake listening")
-                self._wake_pending = False
-            if self._wake_listener is not None and not self._wake_pending:
+            with self._wake_lock:
+                if (
+                    self._wake_pending
+                    and time.monotonic() - self._wake_pending_at > 15.0
+                ):
+                    logger.warning("Wake capture timed out; resuming wake listening")
+                    self._wake_pending = False
+                pending = self._wake_pending
+            if self._wake_listener is not None and not pending:
                 timestamp = msg.payload.get("timestamp", 0.0)
                 if timestamp and time.time() - float(timestamp) > 1.0:
                     return
@@ -708,8 +751,8 @@ class DaemonClient:
                         logger.warning("Malformed audio frame", exc_info=True)
         elif msg.msg_type == "utterance_audio":
             b64_data = msg.payload.get("data_base64", "")
-            wake_triggered = self._wake_pending
-            self._wake_pending = False
+            with self._wake_lock:
+                wake_triggered = self._wake_pending
             transcribed = ""
             if b64_data and self.stt_engine:
                 try:
@@ -718,11 +761,17 @@ class DaemonClient:
                 except Exception:
                     logger.warning("Failed to transcribe utterance", exc_info=True)
             if self._enroll_prompts:
+                with self._wake_lock:
+                    self._wake_pending = False
                 self._handle_wake_enroll_sample(transcribed)
             elif transcribed:
+                with self._wake_lock:
+                    self._wake_pending = False
                 self._handle_voice_query(transcribed, wake_triggered=wake_triggered)
             else:
                 self._send_message(IPCMessage("utterance_rejected", {}))
+                if not wake_triggered:
+                    self._resume_spotify_after_assistant()
         elif msg.msg_type == "config_update":
             ok, message = self._apply_config_update(msg.payload)
             if self.config:
@@ -969,11 +1018,7 @@ class DaemonClient:
         if not self.tts_engine:
             logger.warning("Speaker test requested but no TTS engine is configured")
             return
-        threading.Thread(
-            target=self._synthesize_and_play,
-            args=(response,),
-            daemon=True,
-        ).start()
+        self._enqueue_tts(response, priority=0)
 
     def _handle_documents_import(self) -> None:
         from pathlib import Path
@@ -1008,11 +1053,17 @@ class DaemonClient:
         self._send_documents_list()
 
     def _send_documents_list(self) -> None:
-        docs = self.engine.db.list_documents(limit=20)
+        db = getattr(self.engine, "db", None)
+        if db is None:
+            return
+        docs = db.list_documents(limit=20)
         self._send_message(IPCMessage("documents", {"documents": docs}))
 
     def _send_document_content(self, doc_id: int) -> None:
-        content = self.engine.db.get_document_content(doc_id)
+        db = getattr(self.engine, "db", None)
+        if db is None:
+            return
+        content = db.get_document_content(doc_id)
         if content is None:
             return
         self._send_message(IPCMessage("document_content", content))
@@ -1097,11 +1148,24 @@ class DaemonClient:
         self.config.apply_update(payload)
         if self.config.i18n.default_language != previous_language:
             from .i18n import get_i18n
+            from .speech import create_tts_engine
 
             lang_short = self.config.i18n.default_language.split("-")[0].lower()
             get_i18n().set_default_language(lang_short)
             if self.stt_engine is not None and hasattr(self.stt_engine, "language"):
                 self.stt_engine.language = lang_short
+            if self.tts_engine is not None:
+                if hasattr(self.tts_engine, "language"):
+                    self.tts_engine.language = lang_short
+                else:
+                    self.tts_engine = create_tts_engine(
+                        engine_name=self.config.speech.tts_engine,
+                        model_path=self.config.speech.tts_model_path,
+                        language=lang_short,
+                    )
+                    threading.Thread(
+                        target=self.tts_engine.prewarm, daemon=True
+                    ).start()
         if self.config.wake.phrase != previous_wake_phrase:
             self._start_wake_word()
         if "user_name" in payload and self.engine.db:
@@ -1278,13 +1342,11 @@ class DaemonClient:
                 )
             )
             if self.tts_engine:
-                threading.Thread(
-                    target=self._synthesize_and_play,
-                    args=(response,),
-                    daemon=True,
-                ).start()
+                self._enqueue_tts(response, priority=1)
             return
 
+        if result.source == "spotify":
+            self._suppress_spotify_resume = True
         self._send_message(
             IPCMessage(
                 "assistant_response",
@@ -1300,11 +1362,7 @@ class DaemonClient:
         self._send_device_list()
         self._send_timers()
         if self.tts_engine:
-            threading.Thread(
-                target=self._synthesize_and_play,
-                args=(result.response,),
-                daemon=True,
-            ).start()
+            self._enqueue_tts(result.response, priority=1)
 
     def _on_alarm_due(self, alarm: Dict[str, Any]) -> None:
         lang = "en"
@@ -1324,23 +1382,77 @@ class DaemonClient:
         )
         self._send_timers()
         if self.tts_engine:
-            threading.Thread(
-                target=self._synthesize_and_play,
-                args=(response,),
-                daemon=True,
-            ).start()
+            self._enqueue_tts(response, priority=0)
+
+    def _pause_spotify_for_assistant(self) -> None:
+        spotify = getattr(self.engine, "spotify_client", None)
+        if spotify is None:
+            return
+        with self._spotify_pause_lock:
+            if self._spotify_paused_for_assistant:
+                return
+            try:
+                state = spotify.get_playback_state()
+                if getattr(state, "is_playing", False):
+                    if spotify.pause():
+                        self._spotify_paused_for_assistant = True
+                        self._suppress_spotify_resume = False
+            except Exception:
+                logger.debug("Spotify pause before assistant failed", exc_info=True)
+
+    def _resume_spotify_after_assistant(self) -> None:
+        spotify = getattr(self.engine, "spotify_client", None)
+        if spotify is None:
+            return
+        with self._spotify_pause_lock:
+            if not self._spotify_paused_for_assistant:
+                return
+            self._spotify_paused_for_assistant = False
+            if self._suppress_spotify_resume:
+                self._suppress_spotify_resume = False
+                return
+            try:
+                spotify.resume()
+            except Exception:
+                logger.debug("Spotify resume after assistant failed", exc_info=True)
+
+    def _enqueue_tts(self, text: str, priority: int = 1) -> None:
+        if not text or not self.tts_engine:
+            return
+        with self._tts_worker_lock:
+            if (
+                self._tts_worker_thread is None
+                or not self._tts_worker_thread.is_alive()
+            ):
+                self._tts_worker_thread = threading.Thread(
+                    target=self._tts_worker, daemon=True
+                )
+                self._tts_worker_thread.start()
+        self._tts_queue.put((priority, next(self._tts_seq), text))
+
+    def _tts_worker(self) -> None:
+        while True:
+            _, _, text = self._tts_queue.get()
+            try:
+                self._synthesize_and_play(text)
+            except Exception:
+                logger.exception("TTS worker failed")
+            finally:
+                self._tts_queue.task_done()
 
     def _synthesize_and_play(self, text: str) -> None:
         if not self.tts_engine:
             return
+        self._pause_spotify_for_assistant()
         audio_bytes = self.tts_engine.synthesize_to_bytes(text)
         if audio_bytes and self._sock:
             b64 = base64.b64encode(audio_bytes).decode("ascii")
+            stream_id = f"tts_{next(self._tts_stream_seq)}"
             self._send_message(
                 IPCMessage(
                     "play_audio",
                     {
-                        "stream_id": f"tts_{int(time.time())}",
+                        "stream_id": stream_id,
                         "format": "wav",
                         "data_base64": b64,
                     },

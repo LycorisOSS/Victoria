@@ -578,11 +578,11 @@ class TestDaqiaoBrain(unittest.TestCase):
         self.assertEqual(sent[-1].payload["source"], "wake_gate")
         self.assertIn("hey daqiao", sent[-1].payload["response"])
 
-        # A voiced hint reaches a user who is not looking at the screen.
+        # Idle chatter without a wake phrase must not trigger unprompted TTS.
         client.tts_engine = MagicMock()
         client._synthesize_and_play = MagicMock()
         client._handle_voice_query("still nothing")
-        client._synthesize_and_play.assert_called_once()
+        client._synthesize_and_play.assert_not_called()
 
         client._handle_message(
             IPCMessage(

@@ -124,6 +124,15 @@ class _AssistantScreenState extends State<AssistantScreen> {
         wake: widget.displaySettings.wakeOnVoice &&
             event.state != AssistantState.idle,
       );
+      if (event.state == AssistantState.listening ||
+          event.state == AssistantState.speaking) {
+        if (_spotifyOpen || Navigator.of(context).canPop()) {
+          Navigator.of(context).popUntil((route) => route.isFirst);
+        }
+        if (_currentPage != 0 && _pageController.hasClients) {
+          _pageController.jumpToPage(0);
+        }
+      }
       setState(() {
         _state = event.state;
         _query = event.query;
@@ -131,6 +140,8 @@ class _AssistantScreenState extends State<AssistantScreen> {
         if (event.state == AssistantState.listening ||
             event.state == AssistantState.speaking) {
           _showSetupWizard = false;
+          _showSettings = false;
+          _spotifyOpen = false;
         }
       });
 

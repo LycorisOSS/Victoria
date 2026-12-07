@@ -209,10 +209,10 @@ async fn main() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
             interval.tick().await;
 
             if input_unavailable {
-                if is_playing.load(Ordering::Relaxed) {
+                if is_playing.load(Ordering::Acquire) {
                     trigger.reset();
                     wake_gate.reset();
-                    wake_detected.store(false, Ordering::Relaxed);
+                    wake_detected.store(false, Ordering::SeqCst);
                     preroll_buffer.clear();
                     utterance_samples.clear();
                     continue;
@@ -247,10 +247,10 @@ async fn main() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
                 virtual_driver.next_frame()
             };
 
-            if is_playing.load(Ordering::Relaxed) {
+            if is_playing.load(Ordering::Acquire) {
                 trigger.reset();
                 wake_gate.reset();
-                wake_detected.store(false, Ordering::Relaxed);
+                wake_detected.store(false, Ordering::SeqCst);
                 preroll_buffer.clear();
                 utterance_samples.clear();
                 continue;
