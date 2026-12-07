@@ -233,6 +233,20 @@ class KodiConfig:
     enabled: bool = False
 
 
+def _parse_bool(value: Any, default: bool = False) -> bool:
+    if isinstance(value, bool):
+        return value
+    if isinstance(value, (int, float)):
+        return bool(value)
+    if isinstance(value, str):
+        norm = value.strip().lower()
+        if norm in {"true", "1", "yes", "on"}:
+            return True
+        if norm in {"false", "0", "no", "off", ""}:
+            return False
+    return default
+
+
 @dataclass
 class AppConfig:
     daemon: DaemonConfig = field(default_factory=DaemonConfig)
@@ -510,9 +524,13 @@ class AppConfig:
             self.user.name = str(update["user_name"]).strip()
         if "wake_phrase" in update and update["wake_phrase"]:
             self.wake.phrase = str(update["wake_phrase"]).strip()
-        if "language" in update and update["language"]:
-            self.i18n.default_language = update["language"]
-            self.speech.language = update["language"]
+        if (
+            "language" in update
+            and isinstance(update["language"], str)
+            and update["language"].strip()
+        ):
+            self.i18n.default_language = update["language"].strip()
+            self.speech.language = update["language"].strip()
         if "llm_provider" in update and update["llm_provider"]:
             self.brain.default_provider = update["llm_provider"]
         if "gemini_api_key" in update and update["gemini_api_key"] is not None:
@@ -564,7 +582,9 @@ class AppConfig:
         ):
             self.spotify.refresh_token = str(update["spotify_refresh_token"]).strip()
         if "webhost_enabled" in update and update["webhost_enabled"] is not None:
-            self.webhost.enabled = bool(update["webhost_enabled"])
+            self.webhost.enabled = _parse_bool(
+                update["webhost_enabled"], self.webhost.enabled
+            )
         if "webhost_port" in update and update["webhost_port"] is not None:
             port_val = _safe_nonnegative_int(update["webhost_port"], self.webhost.port)
             if 1024 <= port_val <= 65535:
@@ -573,13 +593,16 @@ class AppConfig:
             "webhost_sftp_enabled" in update
             and update["webhost_sftp_enabled"] is not None
         ):
-            self.webhost.sftp_enabled = bool(update["webhost_sftp_enabled"])
+            self.webhost.sftp_enabled = _parse_bool(
+                update["webhost_sftp_enabled"], self.webhost.sftp_enabled
+            )
         if (
             "webhost_developer_ssh_enabled" in update
             and update["webhost_developer_ssh_enabled"] is not None
         ):
-            self.webhost.developer_ssh_enabled = bool(
-                update["webhost_developer_ssh_enabled"]
+            self.webhost.developer_ssh_enabled = _parse_bool(
+                update["webhost_developer_ssh_enabled"],
+                self.webhost.developer_ssh_enabled,
             )
         if (
             "webhost_ssh_public_key" in update
@@ -587,19 +610,21 @@ class AppConfig:
         ):
             self.webhost.ssh_public_key = str(update["webhost_ssh_public_key"]).strip()
         if "nas_enabled" in update and update["nas_enabled"] is not None:
-            self.nas.enabled = bool(update["nas_enabled"])
+            self.nas.enabled = _parse_bool(update["nas_enabled"], self.nas.enabled)
         if "nas_share_name" in update and update["nas_share_name"]:
             self.nas.share_name = str(update["nas_share_name"]).strip()
         if "nas_read_only" in update and update["nas_read_only"] is not None:
-            self.nas.read_only = bool(update["nas_read_only"])
+            self.nas.read_only = _parse_bool(
+                update["nas_read_only"], self.nas.read_only
+            )
         if "nas_guest_ok" in update and update["nas_guest_ok"] is not None:
-            self.nas.guest_ok = bool(update["nas_guest_ok"])
+            self.nas.guest_ok = _parse_bool(update["nas_guest_ok"], self.nas.guest_ok)
         if "nas_username" in update and update["nas_username"]:
             self.nas.username = str(update["nas_username"]).strip()
         if "nas_password" in update and update["nas_password"] is not None:
             self.nas.password = str(update["nas_password"])
         if "kodi_enabled" in update and update["kodi_enabled"] is not None:
-            self.kodi.enabled = bool(update["kodi_enabled"])
+            self.kodi.enabled = _parse_bool(update["kodi_enabled"], self.kodi.enabled)
 
     def to_toml(self) -> str:
         lines = [
@@ -750,11 +775,32 @@ class AppConfig:
             os.chmod(target.parent, 0o700)
         except OSError:
             pass
-        with open(target, "w", encoding="utf-8") as f:
-            f.write(self.to_toml())
+        content = self.to_toml()
+        import tempfile
+
+        tmp_path: Optional[Path] = None
         try:
-            os.chmod(target, 0o600)
-        except OSError:
-            pass
+            with tempfile.NamedTemporaryFile(
+                mode="w",
+                dir=target.parent,
+                prefix=f".{target.name}.",
+                suffix=".tmp",
+                delete=False,
+                encoding="utf-8",
+            ) as f:
+                tmp_path = Path(f.name)
+                f.write(content)
+            try:
+                os.chmod(tmp_path, 0o600)
+            except OSError:
+                pass
+            os.replace(tmp_path, target)
+        except Exception:
+            if tmp_path is not None and tmp_path.exists():
+                try:
+                    tmp_path.unlink()
+                except OSError:
+                    pass
+            raise
         self.loaded_path = str(target)
         return target

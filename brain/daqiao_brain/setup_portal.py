@@ -963,8 +963,14 @@ class SetupPortalServer:
                 self.end_headers()
                 self.wfile.write(body)
 
-            def _read_json(self) -> Dict[str, Any]:
-                length = min(int(self.headers.get("Content-Length", "0") or 0), 32768)
+            def _read_json(self) -> Optional[Dict[str, Any]]:
+                try:
+                    raw_len = int(self.headers.get("Content-Length", "0") or 0)
+                except (ValueError, TypeError):
+                    return None
+                if raw_len < 0:
+                    return None
+                length = min(raw_len, 32768)
                 raw = self.rfile.read(length).decode("utf-8", errors="replace")
                 if not raw:
                     return {}
@@ -1040,11 +1046,21 @@ class SetupPortalServer:
             def do_POST(self) -> None:
                 if self.path == "/api/save":
                     data = self._read_json()
+                    if data is None:
+                        self._send_json(
+                            400, {"ok": False, "message": "Invalid Content-Length"}
+                        )
+                        return
                     ok, msg = portal._on_save(data)
                     self._send_json(200 if ok else 400, {"ok": ok, "message": msg})
                     return
                 if self.path == "/api/spotify/exchange":
                     data = self._read_json()
+                    if data is None:
+                        self._send_json(
+                            400, {"ok": False, "message": "Invalid Content-Length"}
+                        )
+                        return
                     raw_cb = str(data.get("callback_url") or "").strip()
                     redirect_uri = str(
                         data.get("redirect_uri")
@@ -1099,6 +1115,7 @@ class SetupPortalServer:
 
         server = _PortalHTTPServer(("0.0.0.0", self.port), Handler)
         self._server = server
+        self.port = int(server.server_address[1])
         threading.Thread(target=server.serve_forever, daemon=True).start()
         self._timer = threading.Timer(timeout_seconds, self.stop)
         self._timer.daemon = True

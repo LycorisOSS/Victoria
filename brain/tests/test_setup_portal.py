@@ -112,6 +112,73 @@ class TestSetupPortal(unittest.TestCase):
             saved_payloads, [{"webhost_enabled": True, "webhost_port": 8090}]
         )
 
+    def test_string_booleans_and_validation_hardening(self):
+        import http.client
+        import tempfile
+        from pathlib import Path
+        from unittest.mock import MagicMock, patch
+
+        from daqiao_brain.client import DaemonClient
+        from daqiao_brain.config import AppConfig
+        from daqiao_brain.engine import AssistantEngine
+        from daqiao_brain.setup_portal import SetupPortalServer
+
+        cfg = AppConfig()
+        cfg.apply_update(
+            {
+                "webhost_enabled": "false",
+                "webhost_sftp_enabled": "0",
+                "nas_enabled": "no",
+                "kodi_enabled": "off",
+            }
+        )
+        self.assertFalse(cfg.webhost.enabled)
+        self.assertFalse(cfg.webhost.sftp_enabled)
+        self.assertFalse(cfg.nas.enabled)
+        self.assertFalse(cfg.kodi.enabled)
+
+        with tempfile.TemporaryDirectory() as td:
+            toml_path = Path(td) / "daqiao.toml"
+            cfg.save(toml_path)
+            before_size = toml_path.stat().st_size
+            self.assertGreater(before_size, 0)
+            with patch.object(cfg, "to_toml", side_effect=RuntimeError("boom")):
+                with self.assertRaises(RuntimeError):
+                    cfg.save(toml_path)
+            self.assertEqual(toml_path.stat().st_size, before_size)
+
+            engine = AssistantEngine(db=MagicMock())
+            client = DaemonClient(engine=engine, config=cfg)
+            ok, msg = client._apply_config_update({"language": 123})
+            self.assertFalse(ok)
+            self.assertEqual(cfg.i18n.default_language, "vi")
+
+            ok, _ = client._apply_config_update({"webhost_port": 80})
+            self.assertFalse(ok)
+            self.assertEqual(cfg.webhost.port, 8080)
+
+            ok, _ = client._apply_config_update({"user_name": None})
+            self.assertTrue(ok)
+            engine.db.set_setting.assert_not_called()
+
+        portal = SetupPortalServer(
+            on_save=lambda _: (True, "ok"),
+            get_snapshot=dict,
+            port=0,
+        )
+        url = portal.start(timeout_seconds=10)
+        try:
+            self.assertNotIn(":0/", url)
+            conn = http.client.HTTPConnection("127.0.0.1", portal.port, timeout=3)
+            conn.request(
+                "POST", "/api/save", body="{}", headers={"Content-Length": "abc"}
+            )
+            resp = conn.getresponse()
+            self.assertEqual(resp.status, 400)
+            conn.close()
+        finally:
+            portal.stop()
+
 
 if __name__ == "__main__":
     unittest.main()
