@@ -1,4 +1,5 @@
 {
+  "language": "Japanese",
   "smarthome": {
     "not_configured": "スマートホームが設定されていません。daqiao.tomlでHome AssistantまたはMQTTを設定してください。",
     "device_not_found": "該当するデバイスが見つかりませんでした。",

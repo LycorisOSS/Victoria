@@ -62,6 +62,7 @@ class I18nManager:
         default_lang: str = "en",
     ):
         self._locales: Dict[str, Dict[str, Any]] = {}
+        self._language_names: Dict[str, str] = {}
         self._default_lang = (
             default_lang.lower().split("-")[0] if default_lang else "en"
         )
@@ -98,6 +99,11 @@ class I18nManager:
             try:
                 with open(file, "r", encoding="utf-8") as f:
                     data = json.load(f)
+                    if not isinstance(data, dict):
+                        continue
+                    lang_name = data.get("language")
+                    if isinstance(lang_name, str) and lang_name.strip():
+                        self._language_names[lang] = lang_name.strip()
                     if lang not in self._locales:
                         self._locales[lang] = {}
                     self._deep_merge(self._locales[lang], data)
@@ -113,6 +119,12 @@ class I18nManager:
 
     def get_available_languages(self) -> List[str]:
         return sorted(list(self._locales.keys()))
+
+    def get_language_names(self) -> Dict[str, str]:
+        return {
+            lang: self._language_names.get(lang, lang)
+            for lang in self.get_available_languages()
+        }
 
     def t(self, key: str, lang: Optional[str] = None, **kwargs: Any) -> str:
         """Translate a dotted key with optional formatting arguments."""

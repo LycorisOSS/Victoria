@@ -1,4 +1,5 @@
 {
+  "language": "English",
   "smarthome": {
     "not_configured": "Smart home is not configured. Please configure Home Assistant or MQTT in daqiao.toml.",
     "device_not_found": "Could not identify the target device.",

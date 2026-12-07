@@ -10,7 +10,7 @@ on:
     branches:
       - master
     paths:
-      - brain/daqiao_brain/i18n/locales/en.json
+      - 'brain/daqiao_brain/i18n/locales/*.json'
       - gui/assets/strings/values/strings.xml
   workflow_dispatch:
 
@@ -47,9 +47,9 @@ jobs:
         uses: peter-evans/create-pull-request@v7
         with:
           token: ${{ secrets.GITHUB_TOKEN }}
-          commit-message: "i18n: Update Vietnamese and Japanese translations"
+          commit-message: "i18n: Update translations"
           branch: bot/translate-strings
           delete-branch: true
-          title: "i18n: Update Vietnamese and Japanese translations"
+          title: "i18n: Update translations"
           body: |
             Automated localization update generated from English source strings via GitHub Models.
