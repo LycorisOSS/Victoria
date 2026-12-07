@@ -61,8 +61,8 @@ jobs:
 
       - name: Run ruff check and format
         run: |
-          ruff check brain/ scripts/
-          ruff format --check brain/ scripts/
+          ruff check brain/ scripts/ .agents/
+          ruff format --check brain/ scripts/ .agents/
 
       - name: Check shell scripts
         run: bash -n scripts/*.sh
