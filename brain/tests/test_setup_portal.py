@@ -176,6 +176,22 @@ class TestSetupPortal(unittest.TestCase):
             resp = conn.getresponse()
             self.assertEqual(resp.status, 400)
             conn.close()
+
+            portal._get_snapshot = lambda: {"spotify_client_id": "test-client-id"}
+            conn = http.client.HTTPConnection("127.0.0.1", portal.port, timeout=3)
+            conn.request(
+                "GET",
+                "/spotify/auth",
+                headers={"Host": f"192.168.100.155:{portal.port}"},
+            )
+            resp = conn.getresponse()
+            self.assertEqual(resp.status, 302)
+            loc = resp.getheader("Location") or ""
+            self.assertIn(
+                f"redirect_uri=http%3A%2F%2F127.0.0.1%3A{portal.port}%2Fspotify%2Fcallback",
+                loc,
+            )
+            conn.close()
         finally:
             portal.stop()
 

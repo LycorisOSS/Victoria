@@ -24,9 +24,10 @@ HF="https://huggingface.co"
 PIPER="${HF}/rhasspy/piper-voices/resolve/main"
 WHISPER="${HF}/Systran/faster-whisper-tiny/resolve/main"
 WHISPER_BASE="${HF}/Systran/faster-whisper-base/resolve/main"
+WHISPER_SMALL="${HF}/Systran/faster-whisper-small/resolve/main"
 SOLOIST_ARM64_URL="https://soloist-builds.spotifycdn.com/soloist_release_arm64.tar.gz"
 
-mkdir -p "$WHEEL_DIR" "$MODEL_DIR/piper" "$MODEL_DIR/faster-whisper-tiny" "$MODEL_DIR/faster-whisper-base" "$BIN_DIR"
+mkdir -p "$WHEEL_DIR" "$MODEL_DIR/piper" "$MODEL_DIR/faster-whisper-tiny" "$MODEL_DIR/faster-whisper-base" "$MODEL_DIR/faster-whisper-small" "$BIN_DIR"
 
 fetch() {
     local url="$1" dest="$2" sha="$3"
@@ -144,7 +145,25 @@ tokenizer.json fb7b63191e9bb045082c79fd742a3106a12c99513ab30df4a0d47fa6cb6fd0ab
 vocabulary.txt 34ce3fe1c5041027b3f8d42912270993f986dbc4bb34cf27f951e34a1e453913
 EOF
 
+# faster-whisper small (CTranslate2) model, ~485 MB total. Optional: better
+# Vietnamese accuracy at roughly 3x the transcription time of base.
+while read -r file sha; do
+    fetch "${WHISPER_SMALL}/${file}" "${MODEL_DIR}/faster-whisper-small/${file}" "$sha" || exit 1
+done << 'EOF'
+model.bin 3e305921506d8872816023e4c273e75d2419fb89b24da97b4fe7bce14170d671
+config.json b55496ac7940a7ae47d2c01eab40edfd8701feec1229d9cce3b40014383fb828
+tokenizer.json fb7b63191e9bb045082c79fd742a3106a12c99513ab30df4a0d47fa6cb6fd0ab
+vocabulary.txt 34ce3fe1c5041027b3f8d42912270993f986dbc4bb34cf27f951e34a1e453913
+EOF
+
 # Piper voices: one per supported UI language, plus English for mixed replies.
+fetch "${PIPER}/vi/vi_VN/vais1000/medium/vi_VN-vais1000-medium.onnx" \
+    "${MODEL_DIR}/piper/vi_VN-vais1000-medium.onnx" \
+    0567643f67b8329a46b3f0b549befc58e1e7e21ef558677768068d23a41d8471 || exit 1
+fetch "${PIPER}/vi/vi_VN/vais1000/medium/vi_VN-vais1000-medium.onnx.json" \
+    "${MODEL_DIR}/piper/vi_VN-vais1000-medium.onnx.json" \
+    19240ab1eb13e5eb9c7dd00f9d1de5db08ff88d591c5008cbd24f1a25f51e13a || exit 1
+
 fetch "${PIPER}/vi/vi_VN/25hours_single/low/vi_VN-25hours_single-low.onnx" \
     "${MODEL_DIR}/piper/vi_VN-25hours_single-low.onnx" \
     266945c4a80cb3301450c8ba6fcf6ba3542c56cf952a08a8ff3d2d4ff0ab5609 || exit 1
@@ -162,10 +181,10 @@ fetch "${PIPER}/en/en_US/amy/low/en_US-amy-low.onnx.json" \
 if [[ "$LANGUAGE" == "ja" ]]; then
     fetch "${PIPER}/ja/ja_JP/hi_fi_captain/medium/ja_JP-hi_fi_captain-medium.onnx" \
         "${MODEL_DIR}/piper/ja_JP-hi_fi_captain-medium.onnx" \
-        5eafa1610fc7a0ff2e7fde9cbe0972d876266e23d8db331727eb2466f19460eb || exit 1
+        03353b7ccece261223ad74de482eb7fcc7477214eae481e4202350529082258c || exit 1
     fetch "${PIPER}/ja/ja_JP/hi_fi_captain/medium/ja_JP-hi_fi_captain-medium.onnx.json" \
         "${MODEL_DIR}/piper/ja_JP-hi_fi_captain-medium.onnx.json" \
-        fe9aeda38318607ba114926d1d7ee7d56295f9af3774a99a42b36f4354cabf27 || exit 1
+        e798dc33c968722517210bf9001330db7a0bf662dc55f68732663d1e46b3e3cb || exit 1
 fi
 
 # Spotify Soloist Connect receiver (ARM64 archive from Spotify CDN).

@@ -136,7 +136,13 @@ pub enum DaemonEvent {
     #[serde(rename = "text_query")]
     TextQuery { text: String },
     #[serde(rename = "utterance_audio")]
-    UtteranceAudio { format: String, data_base64: String },
+    UtteranceAudio {
+        format: String,
+        data_base64: String,
+        /// True while more audio for the same utterance is still being captured.
+        #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+        continuation: bool,
+    },
     #[serde(rename = "assistant_response")]
     AssistantResponse {
         query: String,

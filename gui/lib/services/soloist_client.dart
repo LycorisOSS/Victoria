@@ -15,6 +15,7 @@ class SoloistState {
   final String status;
   final int? volume;
   final int? positionMs;
+  final DateTime? positionUpdatedAt;
   final int? durationMs;
   final String? trackUri;
   final String? trackName;
@@ -30,6 +31,7 @@ class SoloistState {
     this.status = 'idle',
     this.volume,
     this.positionMs,
+    this.positionUpdatedAt,
     this.durationMs,
     this.trackUri,
     this.trackName,
@@ -49,6 +51,7 @@ class SoloistState {
     String? status,
     int? volume,
     int? positionMs,
+    DateTime? positionUpdatedAt,
     int? durationMs,
     String? trackUri,
     String? trackName,
@@ -64,6 +67,7 @@ class SoloistState {
       status: status ?? this.status,
       volume: volume ?? this.volume,
       positionMs: positionMs ?? this.positionMs,
+      positionUpdatedAt: positionUpdatedAt ?? this.positionUpdatedAt,
       durationMs: durationMs ?? this.durationMs,
       trackUri: trackUri ?? this.trackUri,
       trackName: trackName ?? this.trackName,
@@ -188,13 +192,20 @@ class SoloistClient {
         case 'position_sync':
           final pos = data['position_ms'];
           if (pos is num) {
-            _updateState(_state.copyWith(positionMs: pos.round()));
+            _updateState(
+              _state.copyWith(
+                positionMs: pos.round(),
+                positionUpdatedAt: DateTime.now(),
+              ),
+            );
           }
           break;
         case 'track_changed':
           final item = data['item'];
           if (item is Map<String, dynamic>) {
             final parsed = _parseItem(item);
+            final isNewTrack =
+                parsed.uri != null && parsed.uri != _state.trackUri;
             _updateState(
               _state.copyWith(
                 trackUri: parsed.uri,
@@ -203,6 +214,8 @@ class SoloistClient {
                 artistName: parsed.artist,
                 albumName: parsed.album,
                 albumArtUrl: parsed.artUrl,
+                positionMs: isNewTrack ? 0 : null,
+                positionUpdatedAt: isNewTrack ? DateTime.now() : null,
               ),
             );
           }
@@ -211,8 +224,8 @@ class SoloistClient {
           final item = data['item'];
           final parsed = item is Map<String, dynamic> ? _parseItem(item) : null;
           final pos = data['position'];
-          final positionMs =
-              pos is Map<String, dynamic> && pos['position_ms'] is num
+          final hasPos = pos is Map<String, dynamic> && pos['position_ms'] is num;
+          final positionMs = hasPos
               ? (pos['position_ms'] as num).round()
               : _state.positionMs;
           final vol = data['volume'];
@@ -224,6 +237,7 @@ class SoloistClient {
               isActive: data['is_active'] as bool?,
               volume: vol is num ? vol.round() : null,
               positionMs: positionMs,
+              positionUpdatedAt: hasPos ? DateTime.now() : null,
               durationMs: parsed?.durationMs ?? _state.durationMs,
               trackUri: parsed?.uri ?? _state.trackUri,
               trackName: parsed?.name ?? _state.trackName,

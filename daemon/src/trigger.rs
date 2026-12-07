@@ -14,6 +14,9 @@ pub struct TriggerResult {
     pub state: TriggerState,
     pub started: bool,
     pub ended: bool,
+    /// True when the max-duration cap ended this utterance and capture
+    /// continues into a follow-up chunk.
+    pub continued: bool,
     pub rms: f32,
     pub noise_floor: f32,
     pub confidence: f32,
@@ -28,6 +31,9 @@ pub struct SoundTriggerConfig {
     pub hysteresis_ratio: f32,
     pub adaptive_noise: bool,
     pub noise_adapt_rate: f32,
+    /// Upper bound on the adaptive start threshold as a multiple of
+    /// `energy_threshold`. Prevents a loud room from making the assistant deaf.
+    pub max_adaptive_threshold_ratio: f32,
 }
 
 impl Default for SoundTriggerConfig {
@@ -40,6 +46,7 @@ impl Default for SoundTriggerConfig {
             hysteresis_ratio: 0.6,
             adaptive_noise: true,
             noise_adapt_rate: 0.05,
+            max_adaptive_threshold_ratio: 1.25,
         }
     }
 }
@@ -93,9 +100,13 @@ impl SoundTrigger {
         let rms = Self::compute_rms(samples);
         let mut trigger_started = false;
         let mut trigger_ended = false;
+        let mut trigger_continued = false;
 
         let effective_start_threshold = if self.config.adaptive_noise {
-            self.config.energy_threshold.max(self.noise_floor * 2.5)
+            let ceiling = self.config.energy_threshold * self.config.max_adaptive_threshold_ratio;
+            self.config
+                .energy_threshold
+                .max((self.noise_floor * 2.5).min(ceiling))
         } else {
             self.config.energy_threshold
         };
@@ -135,12 +146,19 @@ impl SoundTrigger {
                 let max_duration_reached =
                     self.active_frames_count >= self.config.max_utterance_frames;
 
-                if silence_reached || max_duration_reached {
+                if silence_reached {
                     self.state = TriggerState::Idle;
                     self.silent_frames_count = 0;
                     self.active_frames_count = 0;
                     self.consecutive_speech_frames = 0;
                     trigger_ended = true;
+                } else if max_duration_reached {
+                    // Emit the chunk and keep listening for the rest of the
+                    // command instead of discarding it at the cap.
+                    self.active_frames_count = 0;
+                    self.silent_frames_count = 0;
+                    trigger_ended = true;
+                    trigger_continued = true;
                 }
             }
         }
@@ -156,6 +174,7 @@ impl SoundTrigger {
             state: self.state,
             started: trigger_started,
             ended: trigger_ended,
+            continued: trigger_continued,
             rms,
             noise_floor: self.noise_floor,
             confidence,
@@ -300,10 +319,60 @@ mod tests {
         let r2 = trigger.process_frame(&loud_frame);
         assert_eq!(r2.state, TriggerState::Active);
 
-        // Frame 3: reaches max_utterance_frames -> terminates even if still loud!
+        // Frame 3: reaches max_utterance_frames -> chunk handed off, capture continues
         let r3 = trigger.process_frame(&loud_frame);
-        assert_eq!(r3.state, TriggerState::Idle);
+        assert_eq!(r3.state, TriggerState::Active);
         assert!(r3.ended);
+        assert!(r3.continued);
+    }
+
+    #[test]
+    fn test_max_duration_does_not_end_capture() {
+        let config = SoundTriggerConfig {
+            energy_threshold: 500.0,
+            min_speech_frames: 1,
+            max_utterance_frames: 3,
+            adaptive_noise: false,
+            ..Default::default()
+        };
+
+        let mut trigger = SoundTrigger::with_config(config);
+        let loud_frame = vec![800i16; 256];
+
+        let mut chunks = 0;
+        for _ in 0..9 {
+            let r = trigger.process_frame(&loud_frame);
+            if r.ended && r.continued {
+                chunks += 1;
+            }
+        }
+        // Every 3 loud frames produce another hand-off; capture never drops.
+        assert_eq!(chunks, 3);
+        assert_eq!(trigger.state(), TriggerState::Active);
+    }
+
+    #[test]
+    fn test_noise_floor_cannot_deafen_assistant() {
+        let config = SoundTriggerConfig {
+            energy_threshold: 450.0,
+            adaptive_noise: true,
+            noise_adapt_rate: 0.05,
+            max_adaptive_threshold_ratio: 1.25,
+            ..Default::default()
+        };
+        let mut trigger = SoundTrigger::with_config(config);
+        // 5 s of room noise at RMS 300 adapts the floor upward.
+        for _ in 0..156 {
+            trigger.process_frame(&vec![300i16; 512]);
+        }
+        // Soft speech at RMS 600 must still start a command.
+        let mut started = false;
+        for _ in 0..5 {
+            if trigger.process_frame(&vec![600i16; 512]).started {
+                started = true;
+            }
+        }
+        assert!(started, "adaptive threshold must stay within its ceiling");
     }
 
     #[test]

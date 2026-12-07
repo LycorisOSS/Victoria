@@ -74,8 +74,84 @@ on:
       - 'v*'
 
 jobs:
+  build-flutter-pi:
+    name: Build patched flutter-pi for aarch64
+    runs-on: ubuntu-latest
+    container:
+      image: debian:bullseye
+      env:
+        DEBIAN_FRONTEND: noninteractive
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Cache patched flutter-pi binary
+        id: cache-flutter-pi
+        uses: actions/cache@v4
+        with:
+          path: bin-aarch64/flutter-pi
+          key: flutter-pi-1.1.1-aarch64-${{ hashFiles('patches/flutter-pi-*.patch') }}
+
+      - name: Install cross-build dependencies
+        if: steps.cache-flutter-pi.outputs.cache-hit != 'true'
+        run: |
+          dpkg --add-architecture arm64
+          apt-get update && apt-get install -y --no-install-recommends \
+            ca-certificates git cmake ninja-build clang lld pkg-config \
+            gcc-aarch64-linux-gnu g++-aarch64-linux-gnu \
+            libdrm-dev:arm64 libgbm-dev:arm64 libsystemd-dev:arm64 \
+            libinput-dev:arm64 libudev-dev:arm64 libxkbcommon-dev:arm64 \
+            libgstreamer-plugins-base1.0-dev:arm64 \
+            libvulkan-dev:arm64 \
+            libgl1-mesa-dev:arm64 libgles2-mesa-dev:arm64 libegl1-mesa-dev:arm64
+
+      - name: Clone, patch, and compile flutter-pi
+        if: steps.cache-flutter-pi.outputs.cache-hit != 'true'
+        env:
+          PKG_CONFIG_PATH: /usr/lib/aarch64-linux-gnu/pkgconfig:/usr/share/pkgconfig
+          PKG_CONFIG_LIBDIR: /usr/lib/aarch64-linux-gnu
+          PKG_CONFIG_SYSROOT_DIR: ''
+        run: |
+          git clone --depth 1 --branch release/1.1.1 https://github.com/ardera/flutter-pi.git /tmp/flutter-pi
+          for p in patches/flutter-pi-*.patch; do
+            [ -f "$p" ] || continue
+            echo "[INFO] Applying $p"
+            git -C /tmp/flutter-pi apply "$PWD/$p"
+          done
+          cmake \
+            -B /tmp/flutter-pi/build \
+            -S /tmp/flutter-pi \
+            -DCMAKE_BUILD_TYPE=release \
+            -DCMAKE_SYSTEM_NAME=Linux \
+            -DCMAKE_C_COMPILER_TARGET=aarch64-linux-gnu \
+            -DCMAKE_CXX_COMPILER_TARGET=aarch64-linux-gnu \
+            -DCMAKE_C_COMPILER=clang \
+            -DCMAKE_CXX_COMPILER=clang++ \
+            -DCMAKE_EXE_LINKER_FLAGS="-fuse-ld=lld" \
+            -DBUILD_GSTREAMER_AUDIO_PLAYER_PLUGIN=On \
+            -DBUILD_GSTREAMER_VIDEO_PLAYER_PLUGIN=On \
+            -DENABLE_VULKAN=ON \
+            -DENABLE_OPENGL=ON \
+            -DENABLE_TESTS=OFF \
+            -DBUILD_SENTRY_PLUGIN=OFF \
+            -DCMAKE_INSTALL_PREFIX=/tmp/flutter-pi/dist \
+            -GNinja
+          cmake --build /tmp/flutter-pi/build --target install --config release
+          mkdir -p bin-aarch64
+          cp /tmp/flutter-pi/dist/bin/flutter-pi bin-aarch64/flutter-pi
+          chmod +x bin-aarch64/flutter-pi
+
+      - name: Upload patched flutter-pi binary
+        uses: actions/upload-artifact@v4
+        with:
+          name: flutterpi-aarch64-release
+          path: bin-aarch64/flutter-pi
+          if-no-files-found: error
+
   build-image:
     name: Build and package Pi 4B image
+    needs: build-flutter-pi
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -83,6 +159,15 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
+
+      - name: Download patched flutter-pi binary
+        uses: actions/download-artifact@v4
+        with:
+          name: flutterpi-aarch64-release
+          path: bin-aarch64
+
+      - name: Make flutter-pi executable
+        run: chmod +x bin-aarch64/flutter-pi
 
       - name: Cache appliance downloads
         uses: actions/cache@v4
@@ -227,6 +312,7 @@ jobs:
             --image "${{ inputs.image_url || 'https://downloads.raspberrypi.com/raspios_lite_arm64_latest' }}"
             --daemon-bin target/aarch64-unknown-linux-gnu/release/daqiao-daemon
             --flutter-assets gui/build/flutter_assets
+            --flutter-pi-bin bin-aarch64/flutter-pi
             --lang "${{ inputs.default_language || 'vi' }}"
             --hostname "${{ inputs.hostname || 'daqiao' }}"
             --expand "${{ inputs.expand_mb || '3500' }}"

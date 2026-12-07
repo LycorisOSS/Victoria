@@ -78,6 +78,7 @@ class DaemonClient:
         self._phrase_gate = False
         self._wake_pending = False
         self._wake_pending_at = 0.0
+        self._utterance_buffer: list[str] = []
         self._followup_until = 0.0
         self._last_wake_gate_tts_at: Optional[float] = None
         self._enroll_prompts: list[tuple[str, str]] = []
@@ -500,6 +501,7 @@ class DaemonClient:
         self._phrase_gate = False
         self._wake_pending = False
         self._wake_pending_at = 0.0
+        self._utterance_buffer = []
         self._followup_until = 0.0
         self._last_wake_gate_tts_at: Optional[float] = None
         self._enroll_prompts = []
@@ -759,6 +761,7 @@ class DaemonClient:
                         logger.warning("Malformed audio frame", exc_info=True)
         elif msg.msg_type == "utterance_audio":
             b64_data = msg.payload.get("data_base64", "")
+            continuation = bool(msg.payload.get("continuation", False))
             with self._wake_lock:
                 wake_triggered = self._wake_pending
             transcribed = ""
@@ -772,11 +775,26 @@ class DaemonClient:
                 with self._wake_lock:
                     self._wake_pending = False
                 self._handle_wake_enroll_sample(transcribed)
-            elif transcribed:
+                return
+            if continuation:
+                # The capture hit its length cap and continues; hold this chunk
+                # so the follow-up is transcribed with full context.
+                if transcribed:
+                    self._utterance_buffer.append(transcribed)
+                return
+            if self._utterance_buffer:
+                if transcribed:
+                    self._utterance_buffer.append(transcribed)
+                transcribed = " ".join(self._utterance_buffer).strip()
+                self._utterance_buffer = []
+            if transcribed:
                 with self._wake_lock:
                     self._wake_pending = False
                 self._handle_voice_query(transcribed, wake_triggered=wake_triggered)
             else:
+                # A rejected follow-up must not leave capture gated for 15 s.
+                with self._wake_lock:
+                    self._wake_pending = False
                 self._send_message(IPCMessage("utterance_rejected", {}))
                 if not wake_triggered:
                     self._resume_spotify_after_assistant()

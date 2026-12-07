@@ -18,7 +18,12 @@ pub struct WakeGateConfig {
 #[derive(Debug, PartialEq)]
 pub enum WakeGateEvent {
     WakeStarted,
-    Utterance(Vec<i16>),
+    /// A full utterance. `more` is set when the max-duration cap was reached,
+    /// meaning capture continues into a follow-up utterance.
+    Utterance {
+        samples: Vec<i16>,
+        more: bool,
+    },
 }
 
 #[derive(Debug)]
@@ -114,7 +119,7 @@ impl WakeGate {
             && self.silent_frames >= self.config.silence_timeout_frames;
         let max_duration_reached = self.captured_frames >= self.config.max_utterance_frames;
 
-        if silence_reached || max_duration_reached {
+        if silence_reached {
             self.capturing = false;
             self.silent_frames = 0;
             self.captured_frames = 0;
@@ -122,7 +127,26 @@ impl WakeGate {
             return WakeGateOutput {
                 rms,
                 stream: false,
-                event: Some(WakeGateEvent::Utterance(samples)),
+                event: Some(WakeGateEvent::Utterance {
+                    samples,
+                    more: false,
+                }),
+            };
+        }
+
+        if max_duration_reached {
+            // Hand off what was captured and keep recording into the next chunk
+            // instead of dropping the rest of the command on the floor.
+            let samples = std::mem::take(&mut self.samples);
+            self.captured_frames = 0;
+            self.silent_frames = 0;
+            return WakeGateOutput {
+                rms,
+                stream: false,
+                event: Some(WakeGateEvent::Utterance {
+                    samples,
+                    more: true,
+                }),
             };
         }
 
@@ -180,7 +204,8 @@ mod tests {
         let mut utterance = None;
         for _ in 0..5 {
             let out = gate.process_frame(&silence, false);
-            if let Some(WakeGateEvent::Utterance(samples)) = out.event {
+            if let Some(WakeGateEvent::Utterance { samples, more }) = out.event {
+                assert!(!more, "a silence-terminated utterance is final");
                 utterance = Some(samples);
                 break;
             }
@@ -200,11 +225,67 @@ mod tests {
         gate.process_frame(&loud, true);
         let mut utterance = None;
         for _ in 0..2 {
-            if let Some(WakeGateEvent::Utterance(samples)) = gate.process_frame(&loud, false).event
+            if let Some(WakeGateEvent::Utterance { samples, more }) =
+                gate.process_frame(&loud, false).event
             {
+                assert!(more, "a max-duration hand-off is a continuation");
                 utterance = Some(samples);
             }
         }
         assert!(utterance.is_some());
+    }
+
+    #[test]
+    fn test_max_duration_keeps_capturing() {
+        let mut gate = WakeGate::new(WakeGateConfig {
+            max_utterance_frames: 3,
+            ..config()
+        });
+        let loud = vec![1000i16; 128];
+        gate.process_frame(&loud, true);
+        let mut chunks = 0;
+        let mut total = 0usize;
+        for _ in 0..9 {
+            if let Some(WakeGateEvent::Utterance { samples, more }) =
+                gate.process_frame(&loud, false).event
+            {
+                chunks += 1;
+                total += samples.len();
+                if !more {
+                    break;
+                }
+            }
+        }
+        // 3 frames per chunk: 9 further frames must not be discarded.
+        assert_eq!(chunks, 3);
+        assert_eq!(total, 9 * 128);
+        assert!(gate.is_active());
+    }
+
+    #[test]
+    fn test_continuation_finishes_on_silence() {
+        let mut gate = WakeGate::new(WakeGateConfig {
+            max_utterance_frames: 3,
+            ..config()
+        });
+        let loud = vec![1000i16; 128];
+        gate.process_frame(&loud, true);
+        gate.process_frame(&loud, false);
+        gate.process_frame(&loud, false);
+        gate.process_frame(&loud, false);
+        let silence = vec![0i16; 128];
+        let mut final_seen = false;
+        for _ in 0..6 {
+            if let Some(WakeGateEvent::Utterance { more, .. }) =
+                gate.process_frame(&silence, false).event
+            {
+                if !more {
+                    final_seen = true;
+                    break;
+                }
+            }
+        }
+        assert!(final_seen, "continuation must terminate on silence");
+        assert!(!gate.is_active());
     }
 }

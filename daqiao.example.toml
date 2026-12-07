@@ -23,17 +23,18 @@ playback_device = "auto"       # "auto" (probes device_hints), "default", or exp
 sample_rate = 16000
 channels = 1
 energy_threshold = 450.0
-silence_frames = 15
+silence_frames = 25
 preroll_frames = 3             # Ring buffer to preserve initial consonants/plosives
 # Priority device hints for auto-discovery (matches /proc/asound/cards)
 device_hints = ["usb-audio", "usb", "respeaker", "seeed", "jabra", "emeet", "luna"]
 
 # Advanced SoundTrigger settings
 min_speech_frames = 2          # Impulse rejection: consecutive active frames before trigger
-max_utterance_frames = 350     # Safety timeout: max frames (~11s) before forced utterance end
+max_utterance_frames = 350     # Chunk length (~11s); capture continues into the next chunk
 hysteresis_ratio = 0.6         # Deactivation threshold = energy_threshold * hysteresis_ratio
 preamble_ms = 300              # Time-based audio buffer preserved before speech onset (ms)
 adaptive_noise = true          # Track ambient noise floor dynamically with exponential moving average
+max_adaptive_threshold_ratio = 1.25  # Cap on the adaptive start threshold vs energy_threshold
 
 
 [user]
@@ -74,10 +75,10 @@ refresh_token = ""                 # Filled by Setup > Sign in with Google
 [speech]
 # Speech-to-Text (STT) and Text-to-Speech (TTS) configuration
 stt_engine = "faster_whisper"  # "faster_whisper"
-stt_model_path = "base"        # Model size (tiny/base) or path to local CT2 model
+stt_model_path = "base"        # Model size (tiny/base/small) or path to local CT2 model
 tts_engine = "piper"           # "piper", "espeak", or "pyttsx3"
-tts_model_path = ""            # Voice alias or path, e.g. "vi_VN-25hours_single-low"
-language = "vi"                # "vi" for Vietnamese, "en" for English, "ja"
+tts_model_path = ""            # Voice alias or path, e.g. "vi_VN-vais1000-medium"
+language = "vi"                # Speech language; independent of [i18n] default_language
 
 [gui]
 # Screen dimensions and orientation for flutter-pi DRM/KMS

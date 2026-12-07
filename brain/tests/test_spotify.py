@@ -3,8 +3,11 @@
 # SPDX-License-Identifier: Apache-2.0
 #
 
+import json
+import sys
+import types
 import unittest
-from unittest.mock import patch
+from unittest.mock import MagicMock, patch
 
 from daqiao_brain.cli import build_engine
 from daqiao_brain.config import AppConfig, SpotifyConfig
@@ -124,6 +127,31 @@ class TestSpotifyIntegration(unittest.TestCase):
             self.assertEqual(state.progress_ms, 32000)
             self.assertEqual(state.volume_percent, 55)
             self.assertEqual(state.device_name, "Daqiao Speaker")
+
+    def test_send_command_skips_initial_auth_state_for_get_state(self):
+        fake_ws = MagicMock()
+        fake_ws.recv.side_effect = [
+            json.dumps({"type": "auth_state", "logged_in": True}),
+            json.dumps({"type": "playback_state", "status": "playing"}),
+        ]
+        ctx = MagicMock()
+        ctx.__enter__.return_value = fake_ws
+        ctx.__exit__.return_value = False
+        ws_mod = types.ModuleType("websockets")
+        sync_mod = types.ModuleType("websockets.sync")
+        client_mod = types.ModuleType("websockets.sync.client")
+        client_mod.connect = MagicMock(return_value=ctx)
+        with patch.dict(
+            sys.modules,
+            {
+                "websockets": ws_mod,
+                "websockets.sync": sync_mod,
+                "websockets.sync.client": client_mod,
+            },
+        ):
+            res = self.client._send_command("get_state")
+        self.assertIsNotNone(res)
+        self.assertEqual(res["type"], "playback_state")
 
     def test_engine_spotify_voice_flow(self):
         router = MultiProviderRouter([OllamaProvider()])

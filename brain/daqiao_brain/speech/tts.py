@@ -3,6 +3,7 @@
 # SPDX-License-Identifier: Apache-2.0
 #
 
+import json
 import logging
 import os
 import shutil
@@ -23,7 +24,8 @@ _LOCAL_MODEL_DIRS = (
     ),
 )
 _VOICE_ALIASES = {
-    "vi": ("vi_VN-25hours_single-low", "vi_VN-vais1000-medium", "vi_VN-vivos-x_low"),
+    # vais1000 carries tone phonemes; 25hours_single collapses most tones.
+    "vi": ("vi_VN-vais1000-medium", "vi_VN-25hours_single-low", "vi_VN-vivos-x_low"),
     "en": ("en_US-amy-low", "en_US-amy-medium", "en_GB-alba-medium"),
     "ja": ("ja_JP-hi_fi_captain-medium",),
 }
@@ -119,12 +121,33 @@ class PiperTTSEngine(BaseTTSEngine):
         if not model_exists:
             logger.warning("No Piper voice model found; using a fallback engine")
             return False
-        if self._piper_api_available():
+        if self._piper_api_available() and not self._missing_phonemizer():
             return True
         if shutil.which(self.piper_bin) is None:
             logger.warning("Piper binary '%s' not found in PATH", self.piper_bin)
             return False
         return True
+
+    def missing_dependency(self) -> str:
+        """Name the phonemizer this voice needs but the install lacks."""
+        return self._missing_phonemizer()
+
+    def _missing_phonemizer(self) -> str:
+        if not self.model_path:
+            return ""
+        try:
+            with open(
+                self.config_path or f"{self.model_path}.json", encoding="utf-8"
+            ) as fh:
+                phoneme_type = json.load(fh).get("phoneme_type")
+        except Exception:
+            return ""
+        if phoneme_type == "japanese":
+            try:
+                import pyopenjtalk  # noqa: F401
+            except Exception:
+                return "pyopenjtalk"
+        return ""
 
     @staticmethod
     def _piper_api_available() -> bool:
@@ -323,6 +346,13 @@ def create_tts_engine(
         engine = PiperTTSEngine(model_path=model_path, language=language)
         if engine.is_available():
             return engine
+        missing = engine.missing_dependency()
+        if missing:
+            logger.error(
+                "Piper voice '%s' needs %s, which is not installed",
+                os.path.basename(engine.model_path or ""),
+                missing,
+            )
         espeak = ESpeakTTSEngine(language=language)
         if espeak.is_available():
             logger.warning("Piper unavailable; speaking with eSpeak instead")

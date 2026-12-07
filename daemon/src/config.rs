@@ -56,6 +56,8 @@ pub struct DaemonAudioConfig {
     pub preamble_ms: usize,
     #[serde(default = "default_adaptive_noise")]
     pub adaptive_noise: bool,
+    #[serde(default = "default_max_adaptive_threshold_ratio")]
+    pub max_adaptive_threshold_ratio: f32,
     #[serde(default = "default_device_hints")]
     pub device_hints: Vec<String>,
 }
@@ -76,6 +78,7 @@ impl Default for DaemonAudioConfig {
             hysteresis_ratio: default_hysteresis_ratio(),
             preamble_ms: default_preamble_ms(),
             adaptive_noise: default_adaptive_noise(),
+            max_adaptive_threshold_ratio: default_max_adaptive_threshold_ratio(),
             device_hints: default_device_hints(),
         }
     }
@@ -118,7 +121,7 @@ fn default_threshold() -> f32 {
 }
 
 fn default_silence_frames() -> usize {
-    15
+    25
 }
 
 fn default_pulse_interval() -> usize {
@@ -147,6 +150,10 @@ fn default_preamble_ms() -> usize {
 
 fn default_adaptive_noise() -> bool {
     true
+}
+
+fn default_max_adaptive_threshold_ratio() -> f32 {
+    1.25
 }
 
 fn default_device_hints() -> Vec<String> {

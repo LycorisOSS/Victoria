@@ -3,6 +3,7 @@
 // SPDX-License-Identifier: Apache-2.0
 //
 
+import 'dart:async';
 import 'dart:typed_data';
 import 'dart:ui' as ui;
 
@@ -50,6 +51,45 @@ Color extractDominantAlbumColor(
       .withLightness(hsl.lightness.clamp(0.14, 0.34))
       .withSaturation(hsl.saturation.clamp(0.20, 0.78))
       .toColor();
+}
+
+Future<Color?> fetchDominantAlbumColor(
+  String url, {
+  Color fallback = const Color(0xFF1A1D24),
+}) {
+  if (url.isEmpty) return Future.value(null);
+  final completer = Completer<Color?>();
+  final provider = ResizeImage(NetworkImage(url), width: 24, height: 24);
+  final stream = provider.resolve(const ImageConfiguration());
+  late final ImageStreamListener listener;
+  listener = ImageStreamListener(
+    (ImageInfo info, bool _) async {
+      stream.removeListener(listener);
+      try {
+        final byteData = await info.image.toByteData(
+          format: ui.ImageByteFormat.rawRgba,
+        );
+        info.dispose();
+        if (byteData == null) {
+          if (!completer.isCompleted) completer.complete(null);
+          return;
+        }
+        final color = extractDominantAlbumColor(
+          byteData.buffer.asUint8List(),
+          fallback: fallback,
+        );
+        if (!completer.isCompleted) completer.complete(color);
+      } catch (_) {
+        if (!completer.isCompleted) completer.complete(null);
+      }
+    },
+    onError: (_, __) {
+      stream.removeListener(listener);
+      if (!completer.isCompleted) completer.complete(null);
+    },
+  );
+  stream.addListener(listener);
+  return completer.future;
 }
 
 class AlbumWallpaperView extends StatefulWidget {

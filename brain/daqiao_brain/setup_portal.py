@@ -238,7 +238,8 @@ def render_spotify_portal_html(snapshot: Dict[str, Any]) -> str:
 <div id="toast" class="toast"></div>
 <script>
 const cbEl = document.getElementById('cb_hint');
-if (cbEl) cbEl.textContent = location.origin + '/spotify/callback';
+const spotifyRedirectUri = 'http://127.0.0.1:' + (location.port || '13337') + '/spotify/callback';
+if (cbEl) cbEl.textContent = spotifyRedirectUri;
 if (new URLSearchParams(location.search).get('connected') === '1') {{
   setTimeout(() => showToast('Spotify Web API connected!'), 150);
 }}
@@ -322,7 +323,7 @@ async function startSpotifyOAuth() {{
     showToast('Enter your Spotify Client ID first.');
     return;
   }}
-  const redirectUri = encodeURIComponent(location.origin + '/spotify/callback');
+  const redirectUri = encodeURIComponent(spotifyRedirectUri);
   location.href = '/spotify/auth?redirect_uri=' + redirectUri;
 }}
 
@@ -337,7 +338,7 @@ async function exchangeCallbackUrl() {{
     const res = await fetch('/api/spotify/exchange', {{
       method: 'POST',
       headers: {{'Content-Type': 'application/json'}},
-      body: JSON.stringify({{callback_url: raw, redirect_uri: location.origin + '/spotify/callback'}})
+      body: JSON.stringify({{callback_url: raw, redirect_uri: spotifyRedirectUri}})
     }});
     const data = await res.json();
     if (data.ok) {{
@@ -994,8 +995,7 @@ class SetupPortalServer:
                     qs = urllib.parse.parse_qs(parsed.query)
                     snap = portal._get_snapshot()
                     cid = str(snap.get("spotify_client_id", "")).strip()
-                    host = self.headers.get("Host") or f"127.0.0.1:{portal.port}"
-                    default_cb = f"http://{host}/spotify/callback"
+                    default_cb = f"http://127.0.0.1:{portal.port}/spotify/callback"
                     redirect_uri = (qs.get("redirect_uri") or [default_cb])[0]
                     if not cid:
                         self.send_response(302)
@@ -1012,8 +1012,7 @@ class SetupPortalServer:
                     parsed = urllib.parse.urlparse(self.path)
                     qs = urllib.parse.parse_qs(parsed.query)
                     code = (qs.get("code") or [""])[0]
-                    host = self.headers.get("Host") or f"127.0.0.1:{portal.port}"
-                    redirect_uri = f"http://{host}/spotify/callback"
+                    redirect_uri = f"http://127.0.0.1:{portal.port}/spotify/callback"
                     if code:
                         snap = portal._get_snapshot()
                         cid = str(snap.get("spotify_client_id", "")).strip()
