@@ -45,7 +45,8 @@ class _SpotifyHomeWidgetState extends State<SpotifyHomeWidget> {
   @override
   Widget build(BuildContext context) {
     final configured = _media.isConfigured;
-    final hasActiveTrack = configured &&
+    final hasActiveTrack =
+        configured &&
         _media.title != 'No Media Playing' &&
         _media.title.isNotEmpty;
     final title = !configured
@@ -78,8 +79,8 @@ class _SpotifyHomeWidgetState extends State<SpotifyHomeWidget> {
                 width: 36,
                 height: 36,
                 color: const Color(0xFF1F2937),
-                child: _media.albumArtUrl != null &&
-                        _media.albumArtUrl!.isNotEmpty
+                child:
+                    _media.albumArtUrl != null && _media.albumArtUrl!.isNotEmpty
                     ? Image.network(
                         _media.albumArtUrl!,
                         fit: BoxFit.cover,

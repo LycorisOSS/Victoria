@@ -106,11 +106,7 @@ class _AlbumWallpaperViewState extends State<AlbumWallpaperView> {
       if (mounted) setState(() => _dominantColor = _defaultBg);
       return;
     }
-    final provider = ResizeImage(
-      NetworkImage(url),
-      width: 24,
-      height: 24,
-    );
+    final provider = ResizeImage(NetworkImage(url), width: 24, height: 24);
     final stream = provider.resolve(const ImageConfiguration());
     final listener = ImageStreamListener(
       (ImageInfo info, bool _) async {
