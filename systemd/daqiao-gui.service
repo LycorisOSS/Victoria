@@ -7,7 +7,7 @@
 Description=Daqiao OLED Assistant GUI (flutter-pi DRM/KMS)
 # Ordering only: firstboot is disabled after it runs, so on later boots this
 # line is a no-op and the GUI starts immediately.
-After=daqiao-daemon.service daqiao-brain.service daqiao-firstboot.service
+After=daqiao-daemon.service daqiao-brain.service daqiao-firstboot.service plymouth-quit-wait.service
 Wants=daqiao-daemon.service
 
 [Service]
@@ -20,6 +20,7 @@ TTYPath=/dev/tty1
 TTYReset=yes
 NoNewPrivileges=true
 RestrictSUIDSGID=true
+ExecStartPre=-/usr/bin/plymouth quit
 ExecStart=/usr/local/bin/daqiao-gui
 # The launcher exits 0 when there is no DRM card or engine library; restarting
 # on that spins every 2 seconds forever and floods the journal.

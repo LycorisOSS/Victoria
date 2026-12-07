@@ -887,15 +887,37 @@ chmod 644 "${ROOT_MNT}/etc/polkit-1/rules.d/50-daqiao-systemd.rules"
 # Mask getty on tty1 so systemd never claims tty1 or terminates the GUI kiosk service
 ln -sf /dev/null "${ROOT_MNT}/etc/systemd/system/getty@tty1.service"
 
-# Silence kernel printk and systemd status lines on tty1 during boot and service switches
-mkdir -p "${ROOT_MNT}/etc/sysctl.d" "${ROOT_MNT}/etc/systemd/system.conf.d"
+# Silence kernel printk and systemd status lines on tty1 during boot and service switches,
+# while persisting kernel and service logs to disk.
+mkdir -p "${ROOT_MNT}/etc/sysctl.d" "${ROOT_MNT}/etc/systemd/system.conf.d" "${ROOT_MNT}/etc/systemd/journald.conf.d" "${ROOT_MNT}/var/log/daqiao"
 cat << 'EOF' > "${ROOT_MNT}/etc/sysctl.d/99-daqiao-quiet.conf"
-kernel.printk = 0 0 0 0
+kernel.printk = 0 4 1 7
 EOF
 cat << 'EOF' > "${ROOT_MNT}/etc/systemd/system.conf.d/99-daqiao-quiet.conf"
 [Manager]
 ShowStatus=no
 EOF
+cat << 'EOF' > "${ROOT_MNT}/etc/systemd/journald.conf.d/99-daqiao.conf"
+[Journal]
+Storage=persistent
+SystemMaxUse=128M
+ForwardToConsole=no
+EOF
+
+cat << 'EOF' > "${ROOT_MNT}/etc/systemd/system/daqiao-bootlog.service"
+[Unit]
+Description=Daqiao Boot Log Archiver
+After=systemd-journald.service local-fs.target
+
+[Service]
+Type=oneshot
+ExecStart=/bin/sh -c 'mkdir -p /var/log/daqiao && dmesg -T > /var/log/daqiao/dmesg.log 2>/dev/null || dmesg > /var/log/daqiao/dmesg.log; journalctl -b --no-pager > /var/log/daqiao/boot.log 2>/dev/null || true'
+RemainAfterExit=yes
+
+[Install]
+WantedBy=multi-user.target
+EOF
+ln -sf /etc/systemd/system/daqiao-bootlog.service "${ROOT_MNT}/etc/systemd/system/multi-user.target.wants/daqiao-bootlog.service"
 
 # Configure automatic console login for daqiao user on tty2 (virtual console)
 mkdir -p "${ROOT_MNT}/etc/systemd/system/getty@tty2.service.d"
@@ -1018,6 +1040,8 @@ if [[ "$can_run_arm64" == "true" ]]; then
         openssh-server \
         samba \
         ffmpeg \
+        plymouth \
+        plymouth-themes \
         kodi; then
         echo "[ERROR] Failed to install runtime packages inside the image rootfs." >&2
         exit 1
@@ -1033,6 +1057,74 @@ if [[ "$can_run_arm64" == "true" ]]; then
     cp "${ROOT_MNT}/var/cache/apt/archives/"*.deb "${CACHE_DIR}/debs/" 2>/dev/null || true
 
     DEBIAN_FRONTEND=noninteractive chroot "${ROOT_MNT}" ldconfig 2>/dev/null || true
+
+    # Install Android-style Plymouth boot animation theme (daqiao)
+    PLYMOUTH_DIR="${ROOT_MNT}/usr/share/plymouth/themes/daqiao"
+    mkdir -p "$PLYMOUTH_DIR"
+    python3 - "$PLYMOUTH_DIR" << 'PYEOF'
+import math, os, struct, sys, zlib
+
+out_dir = sys.argv[1]
+
+def write_png(path, width, height, rgba_bytes):
+    def chunk(tag, data):
+        return struct.pack("!I", len(data)) + tag + data + struct.pack("!I", zlib.crc32(tag + data) & 0xFFFFFFFF)
+    raw = bytearray()
+    stride = width * 4
+    for y in range(height):
+        raw.append(0)
+        raw.extend(rgba_bytes[y * stride : (y + 1) * stride])
+    ihdr = struct.pack("!IIBBBBB", width, height, 8, 6, 0, 0, 0)
+    idat = zlib.compress(bytes(raw), 6)
+    with open(path, "wb") as f:
+        f.write(b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", ihdr) + chunk(b"IDAT", idat) + chunk(b"IEND", b""))
+
+# Generate a 128x128 smooth arc spinner ring for Plymouth rotation
+size = 128
+cx = cy = (size - 1) / 2.0
+buf = bytearray(size * size * 4)
+for y in range(size):
+    for x in range(size):
+        dx, dy = x - cx, y - cy
+        r = math.hypot(dx, dy)
+        if 42.0 <= r <= 54.0:
+            edge = min(1.0, min(r - 42.0, 54.0 - r) * 0.6 + 0.4)
+            angle = (math.atan2(dy, dx) + math.pi) / (2.0 * math.pi)
+            fade = max(0.08, angle)
+            idx = (y * size + x) * 4
+            buf[idx] = int(96 * fade)
+            buf[idx + 1] = int(210 * fade)
+            buf[idx + 2] = 255
+            buf[idx + 3] = int(255 * edge * fade)
+write_png(os.path.join(out_dir, "spinner.png"), size, size, bytes(buf))
+PYEOF
+    cat << 'EOF' > "${PLYMOUTH_DIR}/daqiao.plymouth"
+[Plymouth Theme]
+Name=Daqiao
+Description=Daqiao Android-style boot animation
+ModuleName=script
+
+[script]
+ImageDir=/usr/share/plymouth/themes/daqiao
+ScriptFile=/usr/share/plymouth/themes/daqiao/daqiao.script
+EOF
+    cat << 'EOF' > "${PLYMOUTH_DIR}/daqiao.script"
+Window.SetBackgroundTopColor(0.0, 0.0, 0.0);
+Window.SetBackgroundBottomColor(0.0, 0.0, 0.0);
+
+spinner_img = Image("spinner.png");
+spinner_sprite = Sprite();
+spinner_sprite.SetX(Window.GetWidth() / 2 - spinner_img.GetWidth() / 2);
+spinner_sprite.SetY(Window.GetHeight() / 2 - spinner_img.GetHeight() / 2);
+
+angle = 0.0;
+fun refresh_callback() {
+    angle += 0.10;
+    spinner_sprite.SetImage(spinner_img.Rotate(angle));
+}
+Plymouth.SetRefreshFunction(refresh_callback);
+EOF
+    chroot "${ROOT_MNT}" plymouth-set-default-theme -R daqiao 2>/dev/null || true
     chroot "${ROOT_MNT}" /bin/sh -c 'id webhost >/dev/null 2>&1 || useradd --system --no-create-home --home-dir /srv/daqiao/www --shell /usr/sbin/nologin webhost'
     mkdir -p "${ROOT_MNT}/srv/daqiao/www/html"
     chown root:root "${ROOT_MNT}/srv/daqiao/www"
@@ -1183,7 +1275,8 @@ Wants=NetworkManager.service
 Type=oneshot
 ExecStart=/opt/daqiao/firstboot_setup.sh
 RemainAfterExit=yes
-StandardOutput=journal+console
+StandardOutput=journal
+StandardError=journal
 
 [Install]
 WantedBy=multi-user.target
@@ -1225,7 +1318,7 @@ if [[ -f "${BOOT_MNT}/cmdline.txt" ]]; then
     fi
     # Route console off tty1 and suppress kernel/systemd boot logs on the HDMI display
     sed -i 's/\bconsole=tty1\b/console=tty3/g' "${BOOT_MNT}/cmdline.txt"
-    for flag in quiet "loglevel=0" "logo.nologo" "vt.global_cursor_default=0" "systemd.show_status=0" "rd.systemd.show_status=false"; do
+    for flag in quiet splash "loglevel=0" "logo.nologo" "vt.global_cursor_default=0" "systemd.show_status=0" "rd.systemd.show_status=false"; do
         if ! grep -qw "$flag" "${BOOT_MNT}/cmdline.txt"; then
             sed -i "1s|\$| ${flag}|" "${BOOT_MNT}/cmdline.txt"
         fi
