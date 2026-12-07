@@ -8,6 +8,7 @@ import os
 import shutil
 import subprocess
 import tempfile
+import threading
 import wave
 from abc import ABC, abstractmethod
 from typing import Optional
@@ -96,6 +97,7 @@ class PiperTTSEngine(BaseTTSEngine):
         self.config_path = config_path or resolved_config
         self.piper_bin = piper_bin
         self._voice = None
+        self._lock = threading.Lock()
 
     @property
     def name(self) -> str:
@@ -107,7 +109,8 @@ class PiperTTSEngine(BaseTTSEngine):
         if not self.is_available() or not self.model_path:
             return
         try:
-            self._load_voice()
+            with self._lock:
+                self._load_voice()
         except Exception:
             logger.warning("Piper voice preload failed", exc_info=True)
 
@@ -167,14 +170,22 @@ class PiperTTSEngine(BaseTTSEngine):
     def synthesize_to_file(self, text: str, output_wav_path: str) -> bool:
         if not self.is_available() or not self.model_path:
             return False
-        try:
-            voice = self._load_voice()
-            with wave.open(output_wav_path, "wb") as wav_file:
-                voice.synthesize_wav(text, wav_file)
-            return os.path.exists(output_wav_path)
-        except Exception:
-            logger.warning("Piper synthesis failed; falling back to CLI", exc_info=True)
-            return self._synthesize_with_cli(text, output_wav_path)
+        with self._lock:
+            try:
+                voice = self._load_voice()
+                with wave.open(output_wav_path, "wb") as wav_file:
+                    voice.synthesize_wav(text, wav_file)
+                return (
+                    os.path.exists(output_wav_path)
+                    and os.path.getsize(output_wav_path) > 44
+                )
+            except Exception:
+                logger.warning(
+                    "Piper synthesis failed; falling back to CLI", exc_info=True
+                )
+                if shutil.which(self.piper_bin) is None:
+                    return False
+                return self._synthesize_with_cli(text, output_wav_path)
 
     def synthesize_to_bytes(self, text: str) -> Optional[bytes]:
         with tempfile.NamedTemporaryFile(suffix=".wav", delete=True) as tmp:
@@ -189,8 +200,12 @@ class PiperTTSEngine(BaseTTSEngine):
                 # Use aplay or paplay on Linux/Pi
                 aplay = shutil.which("aplay") or shutil.which("paplay")
                 if aplay:
-                    res = subprocess.run([aplay, tmp.name])
-                    return res.returncode == 0
+                    try:
+                        res = subprocess.run([aplay, tmp.name], timeout=15)
+                        return res.returncode == 0
+                    except subprocess.TimeoutExpired:
+                        logger.warning("aplay timed out during Piper speak")
+                        return False
         return False
 
 

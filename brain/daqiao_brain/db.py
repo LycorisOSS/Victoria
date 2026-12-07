@@ -7,6 +7,7 @@ import json
 import os
 import re
 import sqlite3
+import threading
 import time
 import unicodedata
 from dataclasses import dataclass
@@ -39,6 +40,7 @@ def normalize_query(query: str, strip_diacritics: bool = False) -> str:
 class AssistantDB:
     def __init__(self, db_path: str | Path = "daqiao.db"):
         self.db_path = str(db_path)
+        self._lock = threading.RLock()
         self._conn = sqlite3.connect(self.db_path, check_same_thread=False)
         self._conn.row_factory = sqlite3.Row
         if self.db_path != ":memory:":
@@ -52,17 +54,20 @@ class AssistantDB:
         self._init_db()
 
     def _connect(self) -> sqlite3.Connection:
-        if self._conn is None:
-            self._conn = sqlite3.connect(self.db_path, check_same_thread=False)
-            self._conn.row_factory = sqlite3.Row
-        return self._conn
+        with self._lock:
+            if self._conn is None:
+                self._conn = sqlite3.connect(self.db_path, check_same_thread=False)
+                self._conn.row_factory = sqlite3.Row
+            return self._conn
 
     def close(self) -> None:
-        if self._conn:
-            try:
-                self._conn.close()
-            except sqlite3.Error:
-                pass
+        with self._lock:
+            if self._conn:
+                try:
+                    self._conn.close()
+                except sqlite3.Error:
+                    pass
+                self._conn = None
             self._conn = None
 
     def __del__(self) -> None:

@@ -91,7 +91,6 @@ class AssistantEngine:
             self.hooks.register(SmartHomeHook(manager=self.smarthome_manager))
         if spotify_client is not None:
             self.spotify_client = spotify_client
-            self.hooks.register(UsbMediaHook())
             self.hooks.register(KodiHook(spotify_client=self.spotify_client))
             self.hooks.register(SpotifyHook(client=self.spotify_client))
 
