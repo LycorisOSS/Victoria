@@ -1040,8 +1040,6 @@ if [[ "$can_run_arm64" == "true" ]]; then
         openssh-server \
         samba \
         ffmpeg \
-        plymouth \
-        plymouth-themes \
         kodi; then
         echo "[ERROR] Failed to install runtime packages inside the image rootfs." >&2
         exit 1
@@ -1057,74 +1055,6 @@ if [[ "$can_run_arm64" == "true" ]]; then
     cp "${ROOT_MNT}/var/cache/apt/archives/"*.deb "${CACHE_DIR}/debs/" 2>/dev/null || true
 
     DEBIAN_FRONTEND=noninteractive chroot "${ROOT_MNT}" ldconfig 2>/dev/null || true
-
-    # Install Android-style Plymouth boot animation theme (daqiao)
-    PLYMOUTH_DIR="${ROOT_MNT}/usr/share/plymouth/themes/daqiao"
-    mkdir -p "$PLYMOUTH_DIR"
-    python3 - "$PLYMOUTH_DIR" << 'PYEOF'
-import math, os, struct, sys, zlib
-
-out_dir = sys.argv[1]
-
-def write_png(path, width, height, rgba_bytes):
-    def chunk(tag, data):
-        return struct.pack("!I", len(data)) + tag + data + struct.pack("!I", zlib.crc32(tag + data) & 0xFFFFFFFF)
-    raw = bytearray()
-    stride = width * 4
-    for y in range(height):
-        raw.append(0)
-        raw.extend(rgba_bytes[y * stride : (y + 1) * stride])
-    ihdr = struct.pack("!IIBBBBB", width, height, 8, 6, 0, 0, 0)
-    idat = zlib.compress(bytes(raw), 6)
-    with open(path, "wb") as f:
-        f.write(b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", ihdr) + chunk(b"IDAT", idat) + chunk(b"IEND", b""))
-
-# Generate a 128x128 smooth arc spinner ring for Plymouth rotation
-size = 128
-cx = cy = (size - 1) / 2.0
-buf = bytearray(size * size * 4)
-for y in range(size):
-    for x in range(size):
-        dx, dy = x - cx, y - cy
-        r = math.hypot(dx, dy)
-        if 42.0 <= r <= 54.0:
-            edge = min(1.0, min(r - 42.0, 54.0 - r) * 0.6 + 0.4)
-            angle = (math.atan2(dy, dx) + math.pi) / (2.0 * math.pi)
-            fade = max(0.08, angle)
-            idx = (y * size + x) * 4
-            buf[idx] = int(96 * fade)
-            buf[idx + 1] = int(210 * fade)
-            buf[idx + 2] = 255
-            buf[idx + 3] = int(255 * edge * fade)
-write_png(os.path.join(out_dir, "spinner.png"), size, size, bytes(buf))
-PYEOF
-    cat << 'EOF' > "${PLYMOUTH_DIR}/daqiao.plymouth"
-[Plymouth Theme]
-Name=Daqiao
-Description=Daqiao Android-style boot animation
-ModuleName=script
-
-[script]
-ImageDir=/usr/share/plymouth/themes/daqiao
-ScriptFile=/usr/share/plymouth/themes/daqiao/daqiao.script
-EOF
-    cat << 'EOF' > "${PLYMOUTH_DIR}/daqiao.script"
-Window.SetBackgroundTopColor(0.0, 0.0, 0.0);
-Window.SetBackgroundBottomColor(0.0, 0.0, 0.0);
-
-spinner_img = Image("spinner.png");
-spinner_sprite = Sprite();
-spinner_sprite.SetX(Window.GetWidth() / 2 - spinner_img.GetWidth() / 2);
-spinner_sprite.SetY(Window.GetHeight() / 2 - spinner_img.GetHeight() / 2);
-
-angle = 0.0;
-fun refresh_callback() {
-    angle += 0.10;
-    spinner_sprite.SetImage(spinner_img.Rotate(angle));
-}
-Plymouth.SetRefreshFunction(refresh_callback);
-EOF
-    chroot "${ROOT_MNT}" plymouth-set-default-theme -R daqiao 2>/dev/null || true
     chroot "${ROOT_MNT}" /bin/sh -c 'id webhost >/dev/null 2>&1 || useradd --system --no-create-home --home-dir /srv/daqiao/www --shell /usr/sbin/nologin webhost'
     mkdir -p "${ROOT_MNT}/srv/daqiao/www/html"
     chown root:root "${ROOT_MNT}/srv/daqiao/www"
@@ -1318,7 +1248,7 @@ if [[ -f "${BOOT_MNT}/cmdline.txt" ]]; then
     fi
     # Route console off tty1 and suppress kernel/systemd boot logs on the HDMI display
     sed -i 's/\bconsole=tty1\b/console=tty3/g' "${BOOT_MNT}/cmdline.txt"
-    for flag in quiet splash "loglevel=0" "logo.nologo" "vt.global_cursor_default=0" "systemd.show_status=0" "rd.systemd.show_status=false"; do
+    for flag in quiet "loglevel=0" "logo.nologo" "vt.global_cursor_default=0" "systemd.show_status=0" "rd.systemd.show_status=false"; do
         if ! grep -qw "$flag" "${BOOT_MNT}/cmdline.txt"; then
             sed -i "1s|\$| ${flag}|" "${BOOT_MNT}/cmdline.txt"
         fi
