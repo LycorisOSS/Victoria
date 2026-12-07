@@ -5,26 +5,26 @@ description: Formally check Daqiao audio playback preemption, generation trackin
 
 # Playback arbitration model check
 
-Exhaustively checks all reachable interleavings of `PlayAudio`, `PlayTestTone`, `StopAudio`, task completion, wake detection, wake capture timeout, and `playback_done` handling.
+Exhaustively checks all reachable interleavings of `PlayAudio`, `PlayTestTone`, `StopAudio`, task completion, wake detection, wake capture timeout, utterance completion (transcribed, wake prompt, follow-up, rejected), and `playback_done` handling.
 
 ## Coverage record
 
 - **Covered code:**
   - `daemon/src/server.rs`: `BrainCommand::PlayAudio`, `BrainCommand::PlayTestTone`, `BrainCommand::StopAudio`, `playback_gen`, `playback_task`, `is_playing`, and `DaemonEvent::PlaybackDone`.
-  - `brain/daqiao_brain/client.py`: `_on_wake_word`, `_pause_spotify_for_assistant`, `_resume_spotify_after_assistant`, `audio_frame` (`_wake_pending` timeout), `playback_done`, and `utterance_audio`.
-- **Last confirmed in sync at commit:** `956fcd5`
-- **Action for future agents:** Check `git log 956fcd5..HEAD -- daemon/src/server.rs brain/daqiao_brain/client.py` first. If any covered function changed, update `check_model.py` to match the new code before moving the sync commit forward.
+  - `brain/daqiao_brain/client.py`: `_on_wake_word`, `_handle_voice_query` (wake prompt and follow-up window), `_process_and_reply` (Spotify-backed reply suppression), `_pause_spotify_for_assistant`, `_resume_spotify_after_assistant`, `audio_frame` (`_wake_pending` timeout and follow-up expiry), `playback_done`, and `utterance_audio` (continuation buffering, transcribed, rejected).
+- **Last confirmed in sync at commit:** `1b9b0f3`
+- **Action for future agents:** Check `git log <sync>..HEAD -- daemon/src/server.rs brain/daqiao_brain/client.py` first. If any covered function changed, update `check_model.py` to match the new code before moving the sync commit forward.
 
 ## Tool choice and bounds
 
 - **Tool:** Python 3 stdlib BFS explicit-state model checker (`check_model.py`), chosen because it needs zero external packages and runs identically locally and in GitHub Actions.
-- **Bounds:** `MAX_GEN = 4` playback generations, single active `playback_task` slot, and abstracted single-flag Spotify state (`spotify_playing`). Real `aplay` OS process timing and multi-thread `ThreadPoolExecutor` scheduling inside Python are abstracted as atomic state transitions.
+- **Bounds:** `MAX_GEN = 4` playback generations, single active `playback_task` slot, one queued reply (`reply_pending`), and abstracted single-flag Spotify state (`spotify_playing`). Real `aplay` OS process timing, the TTS queue depth, and multi-thread `ThreadPoolExecutor` scheduling are abstracted as atomic state transitions.
 
 ## Properties checked
 
 1. **`InvSingleAplay`:** At most one `aplay` process is active at any time.
 2. **`InvIsPlayingConsistent`:** `is_playing` is `True` only when the current `playback_gen` is actively running.
-3. **`InvSpotifyResumesWhenDone`:** If Daqiao paused Spotify for wake or TTS, Spotify is never left paused once wake capture, followup, and playback finish without a user Spotify command.
+3. **`InvSpotifyResumesWhenDone`:** If Daqiao paused Spotify for wake or TTS, Spotify is never left paused once wake capture, follow-up, and playback finish without a user Spotify command. A reply that streams music (`source == "spotify"` or metadata key `playback`) is the user Spotify command, so the pause is held.
 
 ## How to run
 
