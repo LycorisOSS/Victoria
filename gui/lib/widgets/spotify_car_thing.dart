@@ -1070,69 +1070,83 @@ class _SpotifyCarThingActivityState extends State<SpotifyCarThingActivity> {
     return Container(
       width: 84,
       color: const Color(0xFF0A0C0F),
-      padding: const EdgeInsets.symmetric(vertical: 24),
-      child: Column(
-        children: [
-          IconButton(
-            icon: const Icon(Icons.close_rounded, color: Color(0xFF9CA3AF)),
-            iconSize: 32,
-            tooltip: 'Close Spotify',
-            onPressed: () => Navigator.of(context).pop(),
-          ),
-          const Spacer(),
-          _buildRailButton(
-            index: 0,
-            icon: Icons.home_rounded,
-            tooltip: _s('spotify_home', 'Home'),
-          ),
-          const SizedBox(height: 18),
-          _buildRailButton(
-            index: 1,
-            icon: Icons.search_rounded,
-            tooltip: _s('spotify_search', 'Search'),
-            onTap: () {
-              setState(() {
-                _currentTab = 1;
-                _currentModal = _CarThingModal.searchInput;
-              });
-            },
-          ),
-          const SizedBox(height: 18),
-          _buildRailButton(
-            index: 2,
-            icon: Icons.library_music_rounded,
-            tooltip: _s('spotify_library', 'Your Library'),
-          ),
-          const Spacer(),
-          IconButton(
-            icon: Icon(
-              Icons.music_note_rounded,
-              color: _hasActiveTrack
-                  ? const Color(0xFF1DB954)
-                  : const Color(0xFF6B7280),
+      child: LayoutBuilder(
+        builder: (context, constraints) => SingleChildScrollView(
+          padding: const EdgeInsets.symmetric(vertical: 16),
+          child: ConstrainedBox(
+            constraints: BoxConstraints(
+              minHeight: (constraints.maxHeight - 32).clamp(0.0, double.infinity),
             ),
-            iconSize: 34,
-            tooltip: _s('spotify_now_playing', 'Now Playing'),
-            onPressed: () {
-              if (!_hasActiveTrack) {
-                ScaffoldMessenger.of(context).showSnackBar(
-                  SnackBar(
-                    content: Text(
-                      _s(
-                        'spotify_play_first',
-                        'Play a song first to open Now Playing.',
-                      ),
+            child: IntrinsicHeight(
+              child: Column(
+                children: [
+                  IconButton(
+                    icon: const Icon(
+                      Icons.close_rounded,
+                      color: Color(0xFF9CA3AF),
                     ),
+                    iconSize: 32,
+                    tooltip: 'Close Spotify',
+                    onPressed: () => Navigator.of(context).pop(),
                   ),
-                );
-                return;
-              }
-              setState(() {
-                _currentModal = _CarThingModal.player;
-              });
-            },
+                  const Spacer(),
+                  _buildRailButton(
+                    index: 0,
+                    icon: Icons.home_rounded,
+                    tooltip: _s('spotify_home', 'Home'),
+                  ),
+                  const SizedBox(height: 18),
+                  _buildRailButton(
+                    index: 1,
+                    icon: Icons.search_rounded,
+                    tooltip: _s('spotify_search', 'Search'),
+                    onTap: () {
+                      setState(() {
+                        _currentTab = 1;
+                        _currentModal = _CarThingModal.searchInput;
+                      });
+                    },
+                  ),
+                  const SizedBox(height: 18),
+                  _buildRailButton(
+                    index: 2,
+                    icon: Icons.library_music_rounded,
+                    tooltip: _s('spotify_library', 'Your Library'),
+                  ),
+                  const Spacer(),
+                  IconButton(
+                    icon: Icon(
+                      Icons.music_note_rounded,
+                      color: _hasActiveTrack
+                          ? const Color(0xFF1DB954)
+                          : const Color(0xFF6B7280),
+                    ),
+                    iconSize: 34,
+                    tooltip: _s('spotify_now_playing', 'Now Playing'),
+                    onPressed: () {
+                      if (!_hasActiveTrack) {
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          SnackBar(
+                            content: Text(
+                              _s(
+                                'spotify_play_first',
+                                'Play a song first to open Now Playing.',
+                              ),
+                            ),
+                          ),
+                        );
+                        return;
+                      }
+                      setState(() {
+                        _currentModal = _CarThingModal.player;
+                      });
+                    },
+                  ),
+                ],
+              ),
+            ),
           ),
-        ],
+        ),
       ),
     );
   }
@@ -2667,6 +2681,27 @@ class _SpotifyCarThingActivityState extends State<SpotifyCarThingActivity> {
           builder: (context, constraints) {
             final wide = constraints.maxWidth >= 600;
             if (!wide) {
+              final panel = _showLyrics
+                  ? _buildLyricsPanel(theme, token)
+                  : _buildQueuePanel();
+              if (constraints.maxHeight < 420) {
+                return SingleChildScrollView(
+                  padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [buildTopPill(), buildRightModeToggle()],
+                      ),
+                      const SizedBox(height: 12),
+                      SizedBox(height: 140, child: panel),
+                      const SizedBox(height: 12),
+                      buildFloatingPlaybackCard(),
+                    ],
+                  ),
+                );
+              }
               return Padding(
                 padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
                 child: Column(
@@ -2677,11 +2712,7 @@ class _SpotifyCarThingActivityState extends State<SpotifyCarThingActivity> {
                       children: [buildTopPill(), buildRightModeToggle()],
                     ),
                     const SizedBox(height: 12),
-                    Expanded(
-                      child: _showLyrics
-                          ? _buildLyricsPanel(theme, token)
-                          : _buildQueuePanel(),
-                    ),
+                    Expanded(child: panel),
                     const SizedBox(height: 12),
                     buildFloatingPlaybackCard(),
                   ],

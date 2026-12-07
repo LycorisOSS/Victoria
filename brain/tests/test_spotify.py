@@ -164,6 +164,40 @@ class TestSpotifyIntegration(unittest.TestCase):
         self.assertEqual(res_en.source, "hook")
         self.assertIn("not configured", res_en.response)
 
+    def test_malformed_playback_state_and_edge_cases(self):
+        from daqiao_brain.spotify import SpotifyHook, SpotifyIntentParser
+
+        payload = {
+            "type": "playback_state",
+            "status": "playing",
+            "volume": "invalid",
+            "item": {
+                "uri": 12345,
+                "decorations": {
+                    "identity": {"name": "Song"},
+                    "creators": [{"entity": None}],
+                    "parent": {"entity": None},
+                },
+            },
+        }
+        with patch.object(self.client, "_send_command", return_value=payload):
+            state = self.client.get_playback_state()
+            self.assertTrue(state.is_playing)
+            self.assertEqual(state.volume_percent, 0)
+            self.assertEqual(state.current_track.title, "Song")
+
+        hook = SpotifyHook(client=self.client)
+        with patch.object(
+            self.client, "_send_command", return_value={"type": "command_result"}
+        ) as mock_cmd:
+            res = hook.execute("set volume to 0", {})
+            self.assertEqual(mock_cmd.call_args_list[0].args[1], {"volume": 0})
+            self.assertIn("0%", res.response)
+
+        intent = SpotifyIntentParser().parse("  play   bohemian rhapsody")
+        self.assertIsNotNone(intent)
+        self.assertEqual(intent.query, "bohemian rhapsody")
+
     def test_cli_spotify_config_resolution(self):
         cfg_real = AppConfig(
             spotify=SpotifyConfig(

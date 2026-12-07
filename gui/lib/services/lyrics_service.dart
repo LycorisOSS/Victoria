@@ -21,28 +21,33 @@ class LyricsResult {
 }
 
 List<LyricLine> parseLrcLines(String raw) {
-  final pattern = RegExp(r'^\[(\d{1,2}):(\d{2})(?:\.(\d{1,3}))?\]\s*(.*)$');
+  final tagPattern = RegExp(r'\[(\d{1,2}):(\d{2})(?:\.(\d{1,3}))?\]');
   final parsed = <LyricLine>[];
-  for (final line in raw.split('\n')) {
-    final match = pattern.firstMatch(line.trim());
-    if (match == null) continue;
-    final minutes = int.parse(match.group(1)!);
-    final seconds = int.parse(match.group(2)!);
-    final fracRaw = match.group(3) ?? '0';
-    final millis = int.parse(fracRaw.padRight(3, '0').substring(0, 3));
-    final text = match.group(4)!.trim();
+  for (final rawLine in raw.split('\n')) {
+    final trimmed = rawLine.trim();
+    if (trimmed.isEmpty) continue;
+    final matches = tagPattern.allMatches(trimmed).toList();
+    if (matches.isEmpty) continue;
+    final text = trimmed.replaceAll(tagPattern, '').trim();
     if (text.isEmpty) continue;
-    parsed.add(
-      LyricLine(
-        timestamp: Duration(
-          minutes: minutes,
-          seconds: seconds,
-          milliseconds: millis,
+    for (final match in matches) {
+      final minutes = int.parse(match.group(1)!);
+      final seconds = int.parse(match.group(2)!);
+      final fracRaw = match.group(3) ?? '0';
+      final millis = int.parse(fracRaw.padRight(3, '0').substring(0, 3));
+      parsed.add(
+        LyricLine(
+          timestamp: Duration(
+            minutes: minutes,
+            seconds: seconds,
+            milliseconds: millis,
+          ),
+          text: text,
         ),
-        text: text,
-      ),
-    );
+      );
+    }
   }
+  parsed.sort((a, b) => a.timestamp!.compareTo(b.timestamp!));
   return parsed;
 }
 

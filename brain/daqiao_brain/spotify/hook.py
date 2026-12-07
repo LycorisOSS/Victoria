@@ -118,7 +118,7 @@ class SpotifyHook(BaseHook):
             success = True
 
         elif action == "volume":
-            vol = intent.target_value or 70
+            vol = intent.target_value if intent.target_value is not None else 70
             success = self.client.set_volume(vol)
             reply = t("spotify.volume_set", lang=lang, volume=vol)
 

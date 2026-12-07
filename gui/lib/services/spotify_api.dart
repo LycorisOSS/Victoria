@@ -60,10 +60,18 @@ class SpotifyApiClient {
     }
   }
 
+  static List<Map<String, dynamic>> _mapList(dynamic raw) {
+    if (raw is! List) return [];
+    return raw
+        .whereType<Map>()
+        .map((e) => Map<String, dynamic>.from(e))
+        .toList();
+  }
+
   Future<List<Map<String, dynamic>>> getMyPlaylists(String token) async {
     final res = await _request('GET', '/me/playlists?limit=50', token);
-    if (res is Map<String, dynamic> && res['items'] is List) {
-      return List<Map<String, dynamic>>.from(res['items']);
+    if (res is Map<String, dynamic>) {
+      return _mapList(res['items']);
     }
     return [];
   }
@@ -74,40 +82,41 @@ class SpotifyApiClient {
       '/me/player/recently-played?limit=10',
       token,
     );
-    if (res is Map<String, dynamic> && res['items'] is List) {
-      return List<Map<String, dynamic>>.from(res['items']);
+    if (res is Map<String, dynamic>) {
+      return _mapList(res['items']);
     }
     return [];
   }
 
   Future<List<Map<String, dynamic>>> getQueue(String token) async {
     final res = await _request('GET', '/me/player/queue', token);
-    if (res is Map<String, dynamic> && res['queue'] is List) {
-      return List<Map<String, dynamic>>.from(res['queue']);
+    if (res is Map<String, dynamic>) {
+      return _mapList(res['queue']);
     }
     return [];
   }
 
   Future<List<Map<String, dynamic>>> getTopArtists(String token) async {
     final res = await _request('GET', '/me/top/artists?limit=10', token);
-    if (res is Map<String, dynamic> && res['items'] is List) {
-      return List<Map<String, dynamic>>.from(res['items']);
+    if (res is Map<String, dynamic>) {
+      return _mapList(res['items']);
     }
     return [];
   }
 
   Future<Map<String, dynamic>?> getTrending(String token) async {
-    return await _request(
+    final res = await _request(
       'GET',
       '/search?q=Top%20Hits&type=playlist,album,artist&limit=10',
       token,
-    ) as Map<String, dynamic>?;
+    );
+    return res is Map<String, dynamic> ? res : null;
   }
 
   Future<List<Map<String, dynamic>>> getLikedTracks(String token) async {
     final res = await _request('GET', '/me/tracks?limit=50', token);
-    if (res is Map<String, dynamic> && res['items'] is List) {
-      return List<Map<String, dynamic>>.from(res['items']);
+    if (res is Map<String, dynamic>) {
+      return _mapList(res['items']);
     }
     return [];
   }
@@ -138,8 +147,8 @@ class SpotifyApiClient {
 
   Future<List<Map<String, dynamic>>> getDevices(String token) async {
     final res = await _request('GET', '/me/player/devices', token);
-    if (res is Map<String, dynamic> && res['devices'] is List) {
-      return List<Map<String, dynamic>>.from(res['devices']);
+    if (res is Map<String, dynamic>) {
+      return _mapList(res['devices']);
     }
     return [];
   }
