@@ -2758,7 +2758,8 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
       if (res.exitCode != 0 && mounted) {
         setState(() {
           _bluetoothEnabled = !enabled;
-          _btError = 'Bluetooth radio control failed (rfkill exit ${res.exitCode}).';
+          _btError =
+              'Bluetooth radio control failed (rfkill exit ${res.exitCode}).';
         });
       }
     } catch (_) {
@@ -2898,10 +2899,14 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
     }
     try {
       if (!currentlyConnected) {
-        await Process.run('bluetoothctl', ['pair', mac])
-            .timeout(const Duration(seconds: 6));
-        await Process.run('bluetoothctl', ['trust', mac])
-            .timeout(const Duration(seconds: 3));
+        await Process.run('bluetoothctl', [
+          'pair',
+          mac,
+        ]).timeout(const Duration(seconds: 6));
+        await Process.run('bluetoothctl', [
+          'trust',
+          mac,
+        ]).timeout(const Duration(seconds: 3));
       }
       final res = await Process.run('bluetoothctl', [
         currentlyConnected ? 'disconnect' : 'connect',
@@ -2909,12 +2914,15 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
       ]).timeout(const Duration(seconds: 5));
       if (res.exitCode != 0 && mounted) {
         setState(() {
-          _btError = 'Bluetooth ${currentlyConnected ? 'disconnect' : 'connect'} failed.';
+          _btError =
+              'Bluetooth ${currentlyConnected ? 'disconnect' : 'connect'} failed.';
         });
       }
     } catch (_) {
       if (mounted) {
-        setState(() => _btError = 'Bluetooth tools (bluetoothctl) are not available.');
+        setState(
+          () => _btError = 'Bluetooth tools (bluetoothctl) are not available.',
+        );
       }
     }
     await _scanBluetooth();
