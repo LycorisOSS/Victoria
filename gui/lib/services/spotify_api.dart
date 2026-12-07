@@ -31,8 +31,9 @@ class SpotifyApiClient {
       final uri = Uri.parse(
         endpoint.startsWith('http') ? endpoint : '$baseUrl$endpoint',
       );
-      final request =
-          await _httpClient.openUrl(method, uri).timeout(_requestTimeout);
+      final request = await _httpClient
+          .openUrl(method, uri)
+          .timeout(_requestTimeout);
       request.headers.set(HttpHeaders.authorizationHeader, 'Bearer $token');
       request.headers.set(HttpHeaders.contentTypeHeader, 'application/json');
 
@@ -68,8 +69,11 @@ class SpotifyApiClient {
   }
 
   Future<List<Map<String, dynamic>>> getRecentlyPlayed(String token) async {
-    final res =
-        await _request('GET', '/me/player/recently-played?limit=10', token);
+    final res = await _request(
+      'GET',
+      '/me/player/recently-played?limit=10',
+      token,
+    );
     if (res is Map<String, dynamic> && res['items'] is List) {
       return List<Map<String, dynamic>>.from(res['items']);
     }
@@ -158,13 +162,20 @@ class SpotifyApiClient {
   }
 
   Future<bool> followPlaylist(String playlistId, String token) async {
-    final res = await _request('PUT', '/playlists/$playlistId/followers', token);
+    final res = await _request(
+      'PUT',
+      '/playlists/$playlistId/followers',
+      token,
+    );
     return res != null;
   }
 
   Future<bool> unfollowPlaylist(String playlistId, String token) async {
-    final res =
-        await _request('DELETE', '/playlists/$playlistId/followers', token);
+    final res = await _request(
+      'DELETE',
+      '/playlists/$playlistId/followers',
+      token,
+    );
     return res != null;
   }
 

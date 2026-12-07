@@ -159,23 +159,25 @@ class SoloistClient {
       final type = data['type'] as String?;
       switch (type) {
         case 'auth_state':
-          _updateState(_state.copyWith(
-            isConnected: true,
-            loggedIn: data['logged_in'] == true,
-            isActive: data['is_active'] == true,
-            deviceName: data['device_name'] as String?,
-          ));
+          _updateState(
+            _state.copyWith(
+              isConnected: true,
+              loggedIn: data['logged_in'] == true,
+              isActive: data['is_active'] == true,
+              deviceName: data['device_name'] as String?,
+            ),
+          );
           break;
         case 'device_changed':
-          _updateState(_state.copyWith(
-            isActive: data['is_active'] == true,
-            deviceName: data['device_name'] as String?,
-          ));
+          _updateState(
+            _state.copyWith(
+              isActive: data['is_active'] == true,
+              deviceName: data['device_name'] as String?,
+            ),
+          );
           break;
         case 'playback_changed':
-          _updateState(_state.copyWith(
-            status: data['status'] as String?,
-          ));
+          _updateState(_state.copyWith(status: data['status'] as String?));
           break;
         case 'volume_changed':
           final vol = data['volume'];
@@ -193,40 +195,43 @@ class SoloistClient {
           final item = data['item'];
           if (item is Map<String, dynamic>) {
             final parsed = _parseItem(item);
-            _updateState(_state.copyWith(
-              trackUri: parsed.uri,
-              trackName: parsed.name,
-              durationMs: parsed.durationMs,
-              artistName: parsed.artist,
-              albumName: parsed.album,
-              albumArtUrl: parsed.artUrl,
-            ));
+            _updateState(
+              _state.copyWith(
+                trackUri: parsed.uri,
+                trackName: parsed.name,
+                durationMs: parsed.durationMs,
+                artistName: parsed.artist,
+                albumName: parsed.album,
+                albumArtUrl: parsed.artUrl,
+              ),
+            );
           }
           break;
         case 'playback_state':
           final item = data['item'];
-          final parsed = item is Map<String, dynamic>
-              ? _parseItem(item)
-              : null;
+          final parsed = item is Map<String, dynamic> ? _parseItem(item) : null;
           final pos = data['position'];
-          final positionMs = pos is Map<String, dynamic> && pos['position_ms'] is num
+          final positionMs =
+              pos is Map<String, dynamic> && pos['position_ms'] is num
               ? (pos['position_ms'] as num).round()
               : _state.positionMs;
           final vol = data['volume'];
-          _updateState(_state.copyWith(
-            isConnected: true,
-            loggedIn: true,
-            status: data['status'] as String?,
-            isActive: data['is_active'] as bool?,
-            volume: vol is num ? vol.round() : null,
-            positionMs: positionMs,
-            durationMs: parsed?.durationMs ?? _state.durationMs,
-            trackUri: parsed?.uri ?? _state.trackUri,
-            trackName: parsed?.name ?? _state.trackName,
-            artistName: parsed?.artist ?? _state.artistName,
-            albumName: parsed?.album ?? _state.albumName,
-            albumArtUrl: parsed?.artUrl ?? _state.albumArtUrl,
-          ));
+          _updateState(
+            _state.copyWith(
+              isConnected: true,
+              loggedIn: true,
+              status: data['status'] as String?,
+              isActive: data['is_active'] as bool?,
+              volume: vol is num ? vol.round() : null,
+              positionMs: positionMs,
+              durationMs: parsed?.durationMs ?? _state.durationMs,
+              trackUri: parsed?.uri ?? _state.trackUri,
+              trackName: parsed?.name ?? _state.trackName,
+              artistName: parsed?.artist ?? _state.artistName,
+              albumName: parsed?.album ?? _state.albumName,
+              albumArtUrl: parsed?.artUrl ?? _state.albumArtUrl,
+            ),
+          );
           break;
       }
     } catch (_) {}
@@ -239,7 +244,8 @@ class SoloistClient {
     String? artist,
     String? album,
     String? artUrl,
-  }) _parseItem(Map<String, dynamic> item) {
+  })
+  _parseItem(Map<String, dynamic> item) {
     final trackUri = item['uri'] as String?;
     final dec = item['decorations'];
     if (dec is! Map<String, dynamic>) {
@@ -268,7 +274,9 @@ class SoloistClient {
           final ent = c['entity'];
           final cDec = ent is Map<String, dynamic> ? ent['decorations'] : null;
           final cId = cDec is Map<String, dynamic> ? cDec['identity'] : null;
-          final name = cId is Map<String, dynamic> ? cId['name'] as String? : null;
+          final name = cId is Map<String, dynamic>
+              ? cId['name'] as String?
+              : null;
           if (name != null && name.isNotEmpty) names.add(name);
         }
       }
@@ -279,7 +287,9 @@ class SoloistClient {
     final pEnt = parent is Map<String, dynamic> ? parent['entity'] : null;
     final pDec = pEnt is Map<String, dynamic> ? pEnt['decorations'] : null;
     final pId = pDec is Map<String, dynamic> ? pDec['identity'] : null;
-    final albumName = pId is Map<String, dynamic> ? pId['name'] as String? : null;
+    final albumName = pId is Map<String, dynamic>
+        ? pId['name'] as String?
+        : null;
 
     String? artUrl;
     final vis = dec['visual_identity'];
@@ -297,7 +307,8 @@ class SoloistClient {
           }
         }
       }
-      artUrl = bySize['large'] ??
+      artUrl =
+          bySize['large'] ??
           bySize['xlarge'] ??
           bySize['default'] ??
           bySize['small'] ??
@@ -330,10 +341,7 @@ class SoloistClient {
     if (!_state.isActive) {
       _send({'type': 'command', 'command': 'activate'});
     }
-    final payload = <String, dynamic>{
-      'type': 'command',
-      'command': 'play',
-    };
+    final payload = <String, dynamic>{'type': 'command', 'command': 'play'};
     if (uri != null && uri.isNotEmpty) {
       payload['uri'] = uri;
     }

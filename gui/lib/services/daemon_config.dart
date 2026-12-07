@@ -148,8 +148,9 @@ String? activeConfigPath;
 
 List<String>? _readConfigLines({String? configPath}) {
   final home = Platform.environment['HOME'] ?? '';
-  final effectivePath =
-      (configPath != null && configPath.isNotEmpty) ? configPath : activeConfigPath;
+  final effectivePath = (configPath != null && configPath.isNotEmpty)
+      ? configPath
+      : activeConfigPath;
   final candidates = <String>[
     if (effectivePath != null && effectivePath.isNotEmpty) effectivePath,
     'daqiao.toml',
@@ -197,7 +198,8 @@ class SetupState {
   }
 }
 
-DaemonConnectionSettings loadDaemonConnectionSettings({String? configPath}) {  final lines = _readConfigLines(configPath: configPath);
+DaemonConnectionSettings loadDaemonConnectionSettings({String? configPath}) {
+  final lines = _readConfigLines(configPath: configPath);
   if (lines == null) return const DaemonConnectionSettings();
   return parseDaemonConfigLines(lines);
 }
@@ -434,7 +436,9 @@ DisplaySettings parseDisplayConfigLines(List<String> lines) {
     final entry = _parseTomlEntry(line);
     if (entry == null) continue;
 
-    if (section == '[wake]' && entry.key == 'phrase' && entry.value.isNotEmpty) {
+    if (section == '[wake]' &&
+        entry.key == 'phrase' &&
+        entry.value.isNotEmpty) {
       wakePhrase = entry.value;
       continue;
     }
@@ -548,11 +552,7 @@ DaemonConnectionSettings parseDaemonConfigLines(List<String> lines) {
     host = '127.0.0.1';
   }
 
-  return DaemonConnectionSettings(
-    host: host,
-    port: port,
-    authToken: authToken,
-  );
+  return DaemonConnectionSettings(host: host, port: port, authToken: authToken);
 }
 
 class _TomlEntry {

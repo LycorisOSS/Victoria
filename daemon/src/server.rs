@@ -96,9 +96,8 @@ impl IpcServer {
             let available = reader.fill_buf().await?;
             if available.is_empty() {
                 if !raw.is_empty() {
-                    let s = String::from_utf8(raw).map_err(|e| {
-                        std::io::Error::new(std::io::ErrorKind::InvalidData, e)
-                    })?;
+                    let s = String::from_utf8(raw)
+                        .map_err(|e| std::io::Error::new(std::io::ErrorKind::InvalidData, e))?;
                     *buf = s;
                 }
                 return Ok(buf.len());
@@ -113,9 +112,8 @@ impl IpcServer {
                 }
                 raw.extend_from_slice(&available[..take_len]);
                 reader.consume(take_len);
-                let s = String::from_utf8(raw).map_err(|e| {
-                    std::io::Error::new(std::io::ErrorKind::InvalidData, e)
-                })?;
+                let s = String::from_utf8(raw)
+                    .map_err(|e| std::io::Error::new(std::io::ErrorKind::InvalidData, e))?;
                 *buf = s;
                 return Ok(buf.len());
             } else {

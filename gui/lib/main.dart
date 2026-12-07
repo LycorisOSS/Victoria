@@ -75,10 +75,7 @@ Future<void> main(List<String> args) async {
   }
 
   runApp(
-    DaqiaoApp(
-      daemonService: daemonService,
-      displaySettings: displaySettings,
-    ),
+    DaqiaoApp(daemonService: daemonService, displaySettings: displaySettings),
   );
 }
 

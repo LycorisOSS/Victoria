@@ -141,21 +141,31 @@ class WifiService {
     // the scan cache and fails with "802-11-wireless-security.key-mgmt:
     // property is missing" when it cannot. Build the profile explicitly.
     final upper = security.toUpperCase();
-    final wpa3Only = (upper.contains('WPA3') || upper.contains('SAE')) &&
+    final wpa3Only =
+        (upper.contains('WPA3') || upper.contains('SAE')) &&
         !upper.contains('WPA2');
     final keyMgmt = wpa3Only ? 'sae' : 'wpa-psk';
 
     await _run(['connection', 'delete', ssid]);
     final added = await _run([
-      'connection', 'add',
-      'type', 'wifi',
-      'ifname', '*',
-      'con-name', ssid,
-      'ssid', ssid,
-      'connection.autoconnect', 'yes',
-      'wifi-sec.key-mgmt', keyMgmt,
-      'wifi-sec.psk', password,
-      'wifi-sec.psk-flags', '0',
+      'connection',
+      'add',
+      'type',
+      'wifi',
+      'ifname',
+      '*',
+      'con-name',
+      ssid,
+      'ssid',
+      ssid,
+      'connection.autoconnect',
+      'yes',
+      'wifi-sec.key-mgmt',
+      keyMgmt,
+      'wifi-sec.psk',
+      password,
+      'wifi-sec.psk-flags',
+      '0',
     ]);
     final addError = _error(added, ssid, password);
     if (addError != null) return addError;
@@ -179,9 +189,10 @@ class WifiService {
 
   static Future<ProcessResult?> _run(List<String> args) async {
     try {
-      return await Process.run('nmcli', args).timeout(
-        const Duration(seconds: 25),
-      );
+      return await Process.run(
+        'nmcli',
+        args,
+      ).timeout(const Duration(seconds: 25));
     } on ProcessException {
       return null;
     } on TimeoutException {

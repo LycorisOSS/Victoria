@@ -4,6 +4,7 @@
 //
 
 import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import '../services/backdrop_service.dart';
@@ -11,10 +12,7 @@ import '../services/backdrop_service.dart';
 class BackdropAmbientView extends StatefulWidget {
   final Widget? overlayContent;
 
-  const BackdropAmbientView({
-    super.key,
-    this.overlayContent,
-  });
+  const BackdropAmbientView({super.key, this.overlayContent});
 
   @override
   State<BackdropAmbientView> createState() => _BackdropAmbientViewState();

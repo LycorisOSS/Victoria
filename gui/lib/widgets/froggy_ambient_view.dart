@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:math';
+
 import 'package:flare_flutter/flare_actor.dart';
 import 'package:flutter/material.dart';
 
@@ -47,13 +48,17 @@ class _FroggyAmbientViewState extends State<FroggyAmbientView>
     );
     _bounceAnimation = TweenSequence<double>([
       TweenSequenceItem(
-        tween: Tween<double>(begin: 1.0, end: 1.09)
-            .chain(CurveTween(curve: Curves.easeOutCubic)),
+        tween: Tween<double>(
+          begin: 1.0,
+          end: 1.09,
+        ).chain(CurveTween(curve: Curves.easeOutCubic)),
         weight: 35,
       ),
       TweenSequenceItem(
-        tween: Tween<double>(begin: 1.09, end: 1.0)
-            .chain(CurveTween(curve: Curves.elasticOut)),
+        tween: Tween<double>(
+          begin: 1.09,
+          end: 1.0,
+        ).chain(CurveTween(curve: Curves.elasticOut)),
         weight: 65,
       ),
     ]).animate(_bounceController);
@@ -171,8 +176,8 @@ class _FroggyAmbientViewState extends State<FroggyAmbientView>
     );
 
     final animName = assets.availableAnimations.isNotEmpty
-        ? assets.availableAnimations[
-            _animationIndex % assets.availableAnimations.length]
+        ? assets.availableAnimations[_animationIndex %
+              assets.availableAnimations.length]
         : 'Hero-Action';
 
     final dimFactor = _calculateNightDimFactor(now, dayPart);
@@ -316,7 +321,11 @@ class _FroggyAmbientViewState extends State<FroggyAmbientView>
                         fontSize: 13,
                         fontWeight: FontWeight.w500,
                         shadows: [
-                          Shadow(color: Colors.black87, offset: Offset(0, 1), blurRadius: 2),
+                          Shadow(
+                            color: Colors.black87,
+                            offset: Offset(0, 1),
+                            blurRadius: 2,
+                          ),
                         ],
                       ),
                     ),

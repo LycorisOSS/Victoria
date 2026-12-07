@@ -6,7 +6,6 @@
 part of 'setup_wizard.dart';
 
 extension _SetupWizardOAuth on _SetupWizardWidgetState {
-
   Widget _buildSetupPortalOverlay(ThemeData theme, ColorScheme scheme) {
     final portalUrl = _setupPortalUrl ?? '';
     final isSpotify =
@@ -15,11 +14,7 @@ extension _SetupWizardOAuth on _SetupWizardWidgetState {
       return _buildSpotifyPairOverlay(theme, portalUrl);
     }
     return _buildOAuthSurface(scheme, [
-      Icon(
-        Icons.devices_rounded,
-        size: 40,
-        color: scheme.primary,
-      ),
+      Icon(Icons.devices_rounded, size: 40, color: scheme.primary),
       const SizedBox(height: 8),
       Text(
         'Phone Setup Portal',
@@ -110,10 +105,12 @@ extension _SetupWizardOAuth on _SetupWizardWidgetState {
                                           eyeShape: QrEyeShape.square,
                                           color: Color(0xFF0B0D10),
                                         ),
-                                        dataModuleStyle: const QrDataModuleStyle(
-                                          dataModuleShape: QrDataModuleShape.square,
-                                          color: Color(0xFF0B0D10),
-                                        ),
+                                        dataModuleStyle:
+                                            const QrDataModuleStyle(
+                                              dataModuleShape:
+                                                  QrDataModuleShape.square,
+                                              color: Color(0xFF0B0D10),
+                                            ),
                                       )
                                     : const SizedBox(width: 168, height: 168),
                               ),
@@ -127,27 +124,27 @@ extension _SetupWizardOAuth on _SetupWizardWidgetState {
                                       'Configure Spotify',
                                       style: theme.textTheme.headlineSmall
                                           ?.copyWith(
-                                        color: Colors.white,
-                                        fontWeight: FontWeight.w700,
-                                      ),
+                                            color: Colors.white,
+                                            fontWeight: FontWeight.w700,
+                                          ),
                                     ),
                                     const SizedBox(height: 12),
                                     Text(
                                       '1. Scan this QR and open the Spotify Developer page.',
                                       style: theme.textTheme.bodyMedium
                                           ?.copyWith(
-                                        color: Colors.white70,
-                                        height: 1.4,
-                                      ),
+                                            color: Colors.white70,
+                                            height: 1.4,
+                                          ),
                                     ),
                                     const SizedBox(height: 6),
                                     Text(
                                       '2. Copy your Soloist API key and paste it on your phone.',
                                       style: theme.textTheme.bodyMedium
                                           ?.copyWith(
-                                        color: Colors.white70,
-                                        height: 1.4,
-                                      ),
+                                            color: Colors.white70,
+                                            height: 1.4,
+                                          ),
                                     ),
                                     if (portalUrl.isNotEmpty) ...[
                                       const SizedBox(height: 14),
@@ -155,10 +152,11 @@ extension _SetupWizardOAuth on _SetupWizardWidgetState {
                                         portalUrl,
                                         style: theme.textTheme.bodySmall
                                             ?.copyWith(
-                                          color: Colors.white
-                                              .withValues(alpha: 0.88),
-                                          fontFamily: 'monospace',
-                                        ),
+                                              color: Colors.white.withValues(
+                                                alpha: 0.88,
+                                              ),
+                                              fontFamily: 'monospace',
+                                            ),
                                       ),
                                     ],
                                   ],
@@ -194,10 +192,7 @@ extension _SetupWizardOAuth on _SetupWizardWidgetState {
         padding: const EdgeInsets.all(20),
         child: Center(
           child: SingleChildScrollView(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: children,
-            ),
+            child: Column(mainAxisSize: MainAxisSize.min, children: children),
           ),
         ),
       ),
@@ -205,7 +200,8 @@ extension _SetupWizardOAuth on _SetupWizardWidgetState {
   }
 
   Widget _buildGoogleOAuthOverlay(ThemeData theme, ColorScheme scheme) {
-    final verificationUrl = _oauthPromptData!['verification_url'] as String? ??
+    final verificationUrl =
+        _oauthPromptData!['verification_url'] as String? ??
         'https://www.google.com/device';
     final userCode = _oauthPromptData!['user_code'] as String? ?? '----';
 
@@ -364,8 +360,9 @@ class _LanguageRow extends StatelessWidget {
                         subtitle,
                         style: theme.textTheme.bodySmall?.copyWith(
                           color: selected
-                              ? scheme.onSecondaryContainer
-                                  .withValues(alpha: 0.78)
+                              ? scheme.onSecondaryContainer.withValues(
+                                  alpha: 0.78,
+                                )
                               : scheme.onSurfaceVariant,
                         ),
                       ),

@@ -183,9 +183,7 @@ class _WifiPickerSheetState extends State<WifiPickerSheet> {
             overflow: TextOverflow.ellipsis,
           ),
           subtitle: Text(
-            network.inUse
-                ? 'Connected'
-                : (network.isOpen ? 'Open' : 'Secured'),
+            network.inUse ? 'Connected' : (network.isOpen ? 'Open' : 'Secured'),
           ),
           trailing: network.isOpen
               ? null
@@ -251,7 +249,9 @@ class _WifiPickerSheetState extends State<WifiPickerSheet> {
                     child: Text(
                       _status!,
                       style: theme.textTheme.bodySmall?.copyWith(
-                        color: _isError ? scheme.error : scheme.onSurfaceVariant,
+                        color: _isError
+                            ? scheme.error
+                            : scheme.onSurfaceVariant,
                       ),
                     ),
                   ),

@@ -259,10 +259,7 @@ class DaemonService {
       _language = lang;
       _languageController.add(_language);
       if (_socket != null && _isConnected) {
-        final cmd = jsonEncode({
-          'type': 'config_update',
-          'language': lang,
-        });
+        final cmd = jsonEncode({'type': 'config_update', 'language': lang});
         _socket!.writeln(cmd);
       }
     }
@@ -412,10 +409,7 @@ class DaemonService {
 
   void startOAuth(String provider) {
     if (_socket != null && _isConnected) {
-      final cmd = jsonEncode({
-        'type': 'start_oauth',
-        'provider': provider,
-      });
+      final cmd = jsonEncode({'type': 'start_oauth', 'provider': provider});
       _socket!.writeln(cmd);
     }
   }
@@ -444,10 +438,12 @@ class DaemonService {
       return;
     }
     if (_socket != null && _isConnected) {
-      _socket!.writeln(jsonEncode({
-        'type': 'start_setup_portal',
-        if (suffix.isNotEmpty) 'page': suffix,
-      }));
+      _socket!.writeln(
+        jsonEncode({
+          'type': 'start_setup_portal',
+          if (suffix.isNotEmpty) 'page': suffix,
+        }),
+      );
     }
   }
 
@@ -502,10 +498,9 @@ class DaemonService {
       return;
     }
     if (_socket != null && _isConnected) {
-      _socket!.writeln(jsonEncode({
-        'type': 'wake_enroll_start',
-        'phrase': phrase,
-      }));
+      _socket!.writeln(
+        jsonEncode({'type': 'wake_enroll_start', 'phrase': phrase}),
+      );
     }
   }
 
@@ -641,8 +636,10 @@ class DaemonService {
 
           // Return to idle after the response display duration
           _speechTimeoutTimer?.cancel();
-          final durationMs =
-              ((lastResponse?.length ?? 20) * 80).clamp(3000, 10000);
+          final durationMs = ((lastResponse?.length ?? 20) * 80).clamp(
+            3000,
+            10000,
+          );
           _speechTimeoutTimer = Timer(Duration(milliseconds: durationMs), () {
             _updateState(AssistantState.idle);
           });
@@ -698,9 +695,7 @@ class DaemonService {
             for (final item in rawTimers) {
               if (item is Map) {
                 parsed.add(
-                  ActiveTimer.fromJson(
-                    Map<String, dynamic>.from(item),
-                  ),
+                  ActiveTimer.fromJson(Map<String, dynamic>.from(item)),
                 );
               }
             }
@@ -777,11 +772,13 @@ class DaemonService {
 
   void _updateState(AssistantState state, {String? query, String? response}) {
     currentState = state;
-    _eventController.add(AssistantEvent(
-      state: state,
-      query: query ?? lastQuery,
-      response: response ?? lastResponse,
-    ));
+    _eventController.add(
+      AssistantEvent(
+        state: state,
+        query: query ?? lastQuery,
+        response: response ?? lastResponse,
+      ),
+    );
   }
 
   void toggleDevice(String deviceId) {
@@ -845,10 +842,7 @@ class DaemonService {
 
   void sendMediaCommand(String action) {
     if (_socket != null && _isConnected) {
-      final cmd = jsonEncode({
-        'type': 'media_command',
-        'action': action,
-      });
+      final cmd = jsonEncode({'type': 'media_command', 'action': action});
       _socket!.writeln(cmd);
     }
   }
@@ -861,10 +855,7 @@ class DaemonService {
 
   void setAudioMonitor(bool enabled) {
     if (_socket != null && _isConnected) {
-      final cmd = jsonEncode({
-        'type': 'audio_monitor',
-        'enabled': enabled,
-      });
+      final cmd = jsonEncode({'type': 'audio_monitor', 'enabled': enabled});
       _socket!.writeln(cmd);
     }
   }

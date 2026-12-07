@@ -19,8 +19,9 @@ import 'package:daqiao_gui/widgets/setup_wizard.dart';
 import 'package:daqiao_gui/widgets/spotify_car_thing.dart';
 
 void main() {
-  testWidgets('SetupWizardWidget navigates through steps',
-      (WidgetTester tester) async {
+  testWidgets('SetupWizardWidget navigates through steps', (
+    WidgetTester tester,
+  ) async {
     final daemonService = _TestDaemonService();
     bool finished = false;
 
@@ -87,8 +88,9 @@ void main() {
     daemonService.dispose();
   });
 
-  testWidgets('SetupWizard requires a name before continuing',
-      (WidgetTester tester) async {
+  testWidgets('SetupWizard requires a name before continuing', (
+    WidgetTester tester,
+  ) async {
     final daemonService = _TestDaemonService();
 
     await tester.pumpWidget(
@@ -111,8 +113,9 @@ void main() {
     daemonService.dispose();
   });
 
-  testWidgets('Settings mode lists sections instead of setup steps',
-      (WidgetTester tester) async {
+  testWidgets('Settings mode lists sections instead of setup steps', (
+    WidgetTester tester,
+  ) async {
     final daemonService = _TestDaemonService();
 
     await tester.pumpWidget(
@@ -140,8 +143,9 @@ void main() {
     daemonService.dispose();
   });
 
-  testWidgets('Settings uses two panes on a wide window',
-      (WidgetTester tester) async {
+  testWidgets('Settings uses two panes on a wide window', (
+    WidgetTester tester,
+  ) async {
     tester.view.physicalSize = const Size(1280, 800);
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.reset);
@@ -172,76 +176,78 @@ void main() {
     daemonService.dispose();
   });
 
-  testWidgets('SpotifyHomeWidget renders track info and triggers tap callback',
-      (WidgetTester tester) async {
-    final daemonService = DaemonService();
-    daemonService.currentMedia = const MediaState(
-      isConfigured: true,
-      isPlaying: true,
-      title: 'Blinding Lights',
-      artist: 'The Weeknd',
-    );
-    bool tapped = false;
+  testWidgets(
+    'SpotifyHomeWidget renders track info and triggers tap callback',
+    (WidgetTester tester) async {
+      final daemonService = DaemonService();
+      daemonService.currentMedia = const MediaState(
+        isConfigured: true,
+        isPlaying: true,
+        title: 'Blinding Lights',
+        artist: 'The Weeknd',
+      );
+      bool tapped = false;
 
-    await tester.pumpWidget(
-      MaterialApp(
-        home: Scaffold(
-          body: SpotifyHomeWidget(
-            daemonService: daemonService,
-            onTap: () => tapped = true,
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: SpotifyHomeWidget(
+              daemonService: daemonService,
+              onTap: () => tapped = true,
+            ),
           ),
         ),
-      ),
-    );
+      );
 
-    expect(find.text('Blinding Lights'), findsOneWidget);
-    expect(find.text('The Weeknd'), findsOneWidget);
+      expect(find.text('Blinding Lights'), findsOneWidget);
+      expect(find.text('The Weeknd'), findsOneWidget);
 
-    await tester.tap(find.text('Blinding Lights'));
-    expect(tapped, isTrue);
+      await tester.tap(find.text('Blinding Lights'));
+      expect(tapped, isTrue);
 
-    daemonService.dispose();
-  });
+      daemonService.dispose();
+    },
+  );
 
   testWidgets(
-      'SpotifyCarThingActivity renders Car Thing UI tabs and player controls',
-      (WidgetTester tester) async {
-    final daemonService = DaemonService(initialLanguage: 'en-US');
-    daemonService.currentMedia = const MediaState(
-      isConfigured: true,
-      isPlaying: true,
-      title: 'Starboy',
-      artist: 'The Weeknd',
-      album: 'Starboy',
-    );
+    'SpotifyCarThingActivity renders Car Thing UI tabs and player controls',
+    (WidgetTester tester) async {
+      final daemonService = DaemonService(initialLanguage: 'en-US');
+      daemonService.currentMedia = const MediaState(
+        isConfigured: true,
+        isPlaying: true,
+        title: 'Starboy',
+        artist: 'The Weeknd',
+        album: 'Starboy',
+      );
 
-    await tester.pumpWidget(
-      MaterialApp(
-        home: Scaffold(
-          body: SpotifyCarThingActivity(
-            daemonService: daemonService,
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: SpotifyCarThingActivity(daemonService: daemonService),
           ),
         ),
-      ),
-    );
+      );
 
-    expect(find.byTooltip('Home'), findsOneWidget);
-    expect(find.byTooltip('Search'), findsOneWidget);
-    expect(find.byTooltip('Your Library'), findsOneWidget);
-    expect(find.text('Spotify session unavailable'), findsOneWidget);
+      expect(find.byTooltip('Home'), findsOneWidget);
+      expect(find.byTooltip('Search'), findsOneWidget);
+      expect(find.byTooltip('Your Library'), findsOneWidget);
+      expect(find.text('Spotify session unavailable'), findsOneWidget);
 
-    await tester.tap(find.byTooltip('Now Playing'));
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 250));
+      await tester.tap(find.byTooltip('Now Playing'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 250));
 
-    expect(find.text('Starboy'), findsWidgets);
-    expect(find.text('The Weeknd'), findsOneWidget);
+      expect(find.text('Starboy'), findsWidgets);
+      expect(find.text('The Weeknd'), findsOneWidget);
 
-    daemonService.dispose();
-  });
+      daemonService.dispose();
+    },
+  );
 
-  testWidgets('Spotify shows a configure prompt when unconfigured',
-      (WidgetTester tester) async {
+  testWidgets('Spotify shows a configure prompt when unconfigured', (
+    WidgetTester tester,
+  ) async {
     final daemonService = DaemonService(initialLanguage: 'en-US');
     daemonService.connection.value = true;
 
@@ -270,10 +276,7 @@ void main() {
       receivedAt: receivedAt,
     );
 
-    expect(
-      media.progressAt(receivedAt.add(const Duration(seconds: 3))),
-      4000,
-    );
+    expect(media.progressAt(receivedAt.add(const Duration(seconds: 3))), 4000);
     expect(
       media.progressAt(receivedAt.add(const Duration(seconds: 30))),
       10000,
@@ -371,10 +374,7 @@ void main() {
   });
 
   test('Assistant config falls back to speech language', () {
-    final settings = parseAssistantConfigLines([
-      '[speech]',
-      'language = "vi"',
-    ]);
+    final settings = parseAssistantConfigLines(['[speech]', 'language = "vi"']);
 
     expect(settings.guiLanguage, 'vi-VN');
     expect(settings.llmProvider, 'gemini');
@@ -405,13 +405,15 @@ void main() {
     final states = <AssistantState>[];
     final sub = service.events.listen((event) => states.add(event.state));
 
-    service.onMessage(jsonEncode({
-      'type': 'assistant_response',
-      'query': 'what time is it',
-      'response': 'Say "hey daqiao" first, then your question.',
-      'source': 'wake_gate',
-      'latency_ms': 0.0,
-    }));
+    service.onMessage(
+      jsonEncode({
+        'type': 'assistant_response',
+        'query': 'what time is it',
+        'response': 'Say "hey daqiao" first, then your question.',
+        'source': 'wake_gate',
+        'latency_ms': 0.0,
+      }),
+    );
     await pumpEventQueue();
 
     // A real answer would show as speaking; the hint must not.
@@ -427,13 +429,15 @@ void main() {
     final states = <AssistantState>[];
     final sub = service.events.listen((event) => states.add(event.state));
 
-    service.onMessage(jsonEncode({
-      'type': 'assistant_response',
-      'query': 'what time is it',
-      'response': 'It is noon.',
-      'source': 'llm',
-      'latency_ms': 12.0,
-    }));
+    service.onMessage(
+      jsonEncode({
+        'type': 'assistant_response',
+        'query': 'what time is it',
+        'response': 'It is noon.',
+        'source': 'llm',
+        'latency_ms': 12.0,
+      }),
+    );
     await pumpEventQueue();
 
     expect(states, [AssistantState.speaking]);
@@ -509,38 +513,38 @@ void main() {
     expect(night, DayPart.night);
   });
 
-  test('DaemonService simulate mode seeds devices, media, and config save',
-      () async {
-    final svc = DaemonService(simulate: true);
-    svc.start();
-    expect(svc.isConnected, isTrue);
-    expect(svc.devices, isNotEmpty);
-    expect(svc.currentMedia.isConfigured, isTrue);
+  test(
+    'DaemonService simulate mode seeds devices, media, and config save',
+    () async {
+      final svc = DaemonService(simulate: true);
+      svc.start();
+      expect(svc.isConnected, isTrue);
+      expect(svc.devices, isNotEmpty);
+      expect(svc.currentMedia.isConfigured, isTrue);
 
-    final respFuture = svc.configResponses.first;
-    svc.updateConfig(userName: 'Tester');
-    final resp = await respFuture;
-    expect(resp['success'], isTrue);
+      final respFuture = svc.configResponses.first;
+      svc.updateConfig(userName: 'Tester');
+      final resp = await respFuture;
+      expect(resp['success'], isTrue);
 
-    svc.setTimer(120);
-    expect(svc.timers.length, 1);
-    svc.cancelTimer(svc.timers.first.id);
-    expect(svc.timers, isEmpty);
+      svc.setTimer(120);
+      expect(svc.timers.length, 1);
+      svc.cancelTimer(svc.timers.first.id);
+      expect(svc.timers, isEmpty);
 
-    svc.dispose();
-  });
+      svc.dispose();
+    },
+  );
 
-  testWidgets('Home button on ambient screen switches to Smart Home page',
-      (WidgetTester tester) async {
+  testWidgets('Home button on ambient screen switches to Smart Home page', (
+    WidgetTester tester,
+  ) async {
     final svc = DaemonService(simulate: true);
     svc.start();
 
     await tester.pumpWidget(
       MaterialApp(
-        home: AssistantScreen(
-          daemonService: svc,
-          skipFirstRunSetup: true,
-        ),
+        home: AssistantScreen(daemonService: svc, skipFirstRunSetup: true),
       ),
     );
     await tester.pump();

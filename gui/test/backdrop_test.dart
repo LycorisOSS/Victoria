@@ -29,7 +29,10 @@ void main() {
   });
 
   test('backdropModeFromString maps known values and falls back to froggy', () {
-    expect(backdropModeFromString('google_backdrop'), BackdropMode.googleBackdrop);
+    expect(
+      backdropModeFromString('google_backdrop'),
+      BackdropMode.googleBackdrop,
+    );
     expect(backdropModeFromString('minimal_dark'), BackdropMode.minimalDark);
     expect(backdropModeFromString('unknown'), BackdropMode.froggy);
   });
@@ -37,9 +40,18 @@ void main() {
   test('extractDominantAlbumColor picks colorful pixels over white', () {
     // 1 white pixel + 2 deep blue pixels
     final rgba = Uint8List.fromList([
-      255, 255, 255, 255,
-      20, 60, 220, 255,
-      20, 60, 220, 255,
+      255,
+      255,
+      255,
+      255,
+      20,
+      60,
+      220,
+      255,
+      20,
+      60,
+      220,
+      255,
     ]);
     final color = extractDominantAlbumColor(rgba);
     expect(color.b, greaterThan(color.r));

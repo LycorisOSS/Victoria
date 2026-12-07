@@ -43,9 +43,7 @@ void main() {
     final daemon = DaemonService(simulate: true);
     await tester.pumpWidget(
       MaterialApp(
-        home: Scaffold(
-          body: DocumentViewerSheet(daemonService: daemon),
-        ),
+        home: Scaffold(body: DocumentViewerSheet(daemonService: daemon)),
       ),
     );
     expect(find.text('Documents'), findsOneWidget);
