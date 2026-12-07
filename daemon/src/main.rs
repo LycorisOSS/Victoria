@@ -164,9 +164,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
             let active_device = audio::detect_best_capture_device(&capture_device, &device_hints);
             let mut driver = AlsaAudioDriver::new(&active_device, sample_rate, 1, 512);
             if !driver.is_alive() && active_device != "default" {
-                eprintln!(
-                    "[WARN] ALSA capture on '{active_device}' failed; retrying 'default'"
-                );
+                eprintln!("[WARN] ALSA capture on '{active_device}' failed; retrying 'default'");
                 driver = AlsaAudioDriver::new("default", sample_rate, 1, 512);
                 if driver.is_alive() {
                     println!("[INFO] Capturing from ALSA device: default");
@@ -187,9 +185,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
         };
 
         if use_virtual {
-            println!(
-                "[INFO] Using virtual audio driver (pulse_interval={pulse_interval})"
-            );
+            println!("[INFO] Using virtual audio driver (pulse_interval={pulse_interval})");
         } else if capture_disabled {
             println!("[INFO] Audio capture disabled by configuration");
         }
@@ -396,7 +392,10 @@ async fn main() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
             }
             if let Ok(val) = serde_json::from_str::<serde_json::Value>(&raw) {
                 last_raw = raw;
-                let mounted = val.get("mounted").and_then(|v| v.as_bool()).unwrap_or(false);
+                let mounted = val
+                    .get("mounted")
+                    .and_then(|v| v.as_bool())
+                    .unwrap_or(false);
                 let device = val
                     .get("device")
                     .and_then(|v| v.as_str())

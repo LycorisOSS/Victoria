@@ -83,7 +83,7 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
   StreamSubscription<Map<String, dynamic>>? _downloadBinarySub;
 
   static const List<({String title, String subtitle, IconData icon})>
-      _settingsSections = [
+  _settingsSections = [
     (
       title: 'Assistant',
       subtitle: 'Language, voice, and your name',
@@ -126,10 +126,22 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
     ),
   ];
 
-  static const List<({String code, String locale, String title, String subtitle})>
-      _languageOptions = [
-    (code: 'vi', locale: 'vi-VN', title: 'Tiếng Việt', subtitle: 'Giọng đọc tự nhiên'),
-    (code: 'en', locale: 'en-US', title: 'English', subtitle: 'Natural US voice'),
+  static const List<
+    ({String code, String locale, String title, String subtitle})
+  >
+  _languageOptions = [
+    (
+      code: 'vi',
+      locale: 'vi-VN',
+      title: 'Tiếng Việt',
+      subtitle: 'Giọng đọc tự nhiên',
+    ),
+    (
+      code: 'en',
+      locale: 'en-US',
+      title: 'English',
+      subtitle: 'Natural US voice',
+    ),
     (code: 'ja', locale: 'ja-JP', title: '日本語', subtitle: '自然な音声'),
   ];
 
@@ -165,14 +177,16 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
   final _geminiKeyController = TextEditingController();
   final _googleClientIdController = TextEditingController();
   final _googleClientSecretController = TextEditingController();
-  final _ollamaHostController =
-      TextEditingController(text: 'http://localhost:11434/v1');
+  final _ollamaHostController = TextEditingController(
+    text: 'http://localhost:11434/v1',
+  );
   final _ollamaModelController = TextEditingController(text: 'qwen2.5:1.5b');
   final _openaiKeyController = TextEditingController();
   final _openaiModelController = TextEditingController(text: 'gpt-4o-mini');
   final _groqKeyController = TextEditingController();
-  final _groqModelController =
-      TextEditingController(text: 'llama-3.3-70b-versatile');
+  final _groqModelController = TextEditingController(
+    text: 'llama-3.3-70b-versatile',
+  );
   final _haUrlController = TextEditingController(text: 'http://localhost:8123');
   final _haTokenController = TextEditingController();
   final _wakePhraseController = TextEditingController();
@@ -244,8 +258,9 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
     }
 
     final runtimeName = widget.daemonService.userName ?? '';
-    _nameController.text =
-        runtimeName.isNotEmpty ? runtimeName : _savedSettings.userName;
+    _nameController.text = runtimeName.isNotEmpty
+        ? runtimeName
+        : _savedSettings.userName;
     _googleClientIdController.text = _savedSettings.googleClientId;
     _openaiModelController.text = _savedSettings.openaiModel;
     _groqModelController.text = _savedSettings.groqModel;
@@ -293,16 +308,16 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
       });
     });
 
-    _downloadBinarySub =
-        widget.daemonService.downloadBinaryEvents.listen((event) {
+    _downloadBinarySub = widget.daemonService.downloadBinaryEvents.listen((
+      event,
+    ) {
       if (!mounted) return;
       if (event['id'] == 'soloist') {
         setState(() {
           _soloistDownloadState = event['state'] as String? ?? '';
           _soloistDownloadProgress =
               (event['progress'] as num?)?.toInt() ?? _soloistDownloadProgress;
-          _soloistDownloadSpeedBps =
-              (event['speed_bps'] as num?)?.toInt() ?? 0;
+          _soloistDownloadSpeedBps = (event['speed_bps'] as num?)?.toInt() ?? 0;
           _soloistDownloadMessage = event['message'] as String? ?? '';
         });
       }
@@ -340,8 +355,9 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
       }
     });
 
-    _configResponseSub =
-        widget.daemonService.configResponses.listen((response) {
+    _configResponseSub = widget.daemonService.configResponses.listen((
+      response,
+    ) {
       if (!mounted) return;
       final success = response['success'] as bool? ?? false;
       if (success) {
@@ -353,9 +369,8 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
           });
         }
         if (widget.settingsMode) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(content: Text('Settings saved.')),
-          );
+          ScaffoldMessenger.of(context)
+              .showSnackBar(const SnackBar(content: Text('Settings saved.')));
         }
         return;
       }
@@ -366,12 +381,13 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
         _isSaving = false;
         _oauthPromptData = null;
       });
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(message)),
-      );
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(message)));
     });
     sw.stop();
-    debugPrint('[PERF] SetupWizard initState (${widget.settingsMode ? "settings" : "wizard"}) took ${sw.elapsedMilliseconds}ms');
+    debugPrint(
+      '[PERF] SetupWizard initState (${widget.settingsMode ? "settings" : "wizard"}) took ${sw.elapsedMilliseconds}ms',
+    );
   }
 
   @override
@@ -442,7 +458,13 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
       try {
         final f = File(path);
         if (!f.existsSync()) return '';
-        return f.readAsStringSync().replaceAll('\x00', '').trim().split('\n').first.trim();
+        return f
+            .readAsStringSync()
+            .replaceAll('\x00', '')
+            .trim()
+            .split('\n')
+            .first
+            .trim();
       } catch (_) {
         return '';
       }
@@ -450,7 +472,10 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
 
     Future<String> runCmd(String exe, List<String> args) async {
       try {
-        final res = await Process.run(exe, args).timeout(const Duration(seconds: 2));
+        final res = await Process.run(
+          exe,
+          args,
+        ).timeout(const Duration(seconds: 2));
         if (res.exitCode == 0) {
           return (res.stdout as String).trim();
         }
@@ -463,7 +488,8 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
       model = readFirstLine('/sys/class/dmi/id/product_name');
     }
     if (model.isEmpty) {
-      model = '${Platform.operatingSystem} (${Platform.operatingSystemVersion})';
+      model =
+          '${Platform.operatingSystem} (${Platform.operatingSystemVersion})';
     }
 
     var osPretty = '';
@@ -472,7 +498,10 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
       if (osFile.existsSync()) {
         for (final line in osFile.readAsLinesSync()) {
           if (line.startsWith('PRETTY_NAME=')) {
-            osPretty = line.substring('PRETTY_NAME='.length).replaceAll('"', '').trim();
+            osPretty = line
+                .substring('PRETTY_NAME='.length)
+                .replaceAll('"', '')
+                .trim();
             break;
           }
         }
@@ -487,7 +516,9 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
       final cpuFile = File('/proc/cpuinfo');
       if (cpuFile.existsSync()) {
         for (final line in cpuFile.readAsLinesSync()) {
-          if (line.startsWith('model name') || line.startsWith('Model') || line.startsWith('Hardware')) {
+          if (line.startsWith('model name') ||
+              line.startsWith('Model') ||
+              line.startsWith('Hardware')) {
             final parts = line.split(':');
             if (parts.length > 1 && parts[1].trim().isNotEmpty) {
               cpuModel = parts[1].trim();
@@ -503,7 +534,8 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
     if (milliC != null && milliC > 0) {
       cpuTemp = ' • ${(milliC / 1000).toStringAsFixed(1)}°C';
     }
-    final cpuSummary = '${cpuModel.isNotEmpty ? cpuModel : "CPU"} (${Platform.numberOfProcessors} cores)$cpuTemp';
+    final cpuSummary =
+        '${cpuModel.isNotEmpty ? cpuModel : "CPU"} (${Platform.numberOfProcessors} cores)$cpuTemp';
 
     var ramSummary = 'Unavailable';
     try {
@@ -578,8 +610,12 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
         ram: ramSummary,
         storage: storageSummary,
         processes: procSummary,
-        audioDevices: audioList.isEmpty ? const ['Default system output'] : audioList,
-        usbDevices: usbList.isEmpty ? const ['No external USB devices'] : usbList,
+        audioDevices: audioList.isEmpty
+            ? const ['Default system output']
+            : audioList,
+        usbDevices: usbList.isEmpty
+            ? const ['No external USB devices']
+            : usbList,
       );
     });
   }
@@ -735,8 +771,9 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
       setState(() => _isSaving = false);
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
-          content:
-              Text('No response from the brain; configuration was not saved.'),
+          content: Text(
+            'No response from the brain; configuration was not saved.',
+          ),
         ),
       );
     });
@@ -753,9 +790,8 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
   void _testSpeaker() {
     if (_isTestingSpeaker) return;
     if (!widget.daemonService.isConnected) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Daemon not connected')),
-      );
+      ScaffoldMessenger.of(context)
+          .showSnackBar(const SnackBar(content: Text('Daemon not connected')));
       return;
     }
     widget.daemonService.testSpeaker(_nameController.text.trim());
@@ -776,7 +812,12 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
         _isScanningWifi = false;
         _wifiError = false;
         _wifiNetworks = const [
-          WifiNetwork(ssid: 'Daqiao-Home', signal: 88, security: 'WPA2', inUse: true),
+          WifiNetwork(
+            ssid: 'Daqiao-Home',
+            signal: 88,
+            security: 'WPA2',
+            inUse: true,
+          ),
           WifiNetwork(ssid: 'Guest-WiFi', signal: 62, security: 'WPA2'),
         ];
         _wifiStatus = null;
@@ -861,16 +902,16 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
 
   void _startGoogleOAuth() {
     if (!widget.daemonService.isConnected) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Daemon not connected')),
-      );
+      ScaffoldMessenger.of(context)
+          .showSnackBar(const SnackBar(content: Text('Daemon not connected')));
       return;
     }
     final clientId = _googleClientIdController.text.trim();
     if (clientId.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
-            content: Text('Enter the Google OAuth Client ID first.')),
+          content: Text('Enter the Google OAuth Client ID first.'),
+        ),
       );
       return;
     }
@@ -888,9 +929,8 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
       await Process.start('xdg-open', [url]);
     } catch (_) {}
     if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text('Copied link: $url')),
-    );
+    ScaffoldMessenger.of(context)
+        .showSnackBar(SnackBar(content: Text('Copied link: $url')));
   }
 
   @override
@@ -936,9 +976,11 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
                   _buildFooterNavigation(scheme),
                 ],
               ),
-              if (_setupPortalUrl != null) _buildSetupPortalOverlay(theme, scheme),
+              if (_setupPortalUrl != null)
+                _buildSetupPortalOverlay(theme, scheme),
               if (_oauthPromptData != null) _buildOAuthOverlay(theme, scheme),
-              if (_oauthSuccessMessage != null) _buildSuccessBanner(theme, scheme),
+              if (_oauthSuccessMessage != null)
+                _buildSuccessBanner(theme, scheme),
             ],
           ),
         );
@@ -947,7 +989,7 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
   }
 
   static const List<({IconData icon, String title, String subtitle})>
-      _wizardStepMeta = [
+  _wizardStepMeta = [
     (
       icon: Icons.translate_rounded,
       title: 'Welcome to Daqiao',
@@ -976,7 +1018,8 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
     (
       icon: Icons.hub_rounded,
       title: 'Connect services',
-      subtitle: 'Link Home Assistant and Spotify Soloist for smart home and music.',
+      subtitle:
+          'Link Home Assistant and Spotify Soloist for smart home and music.',
     ),
     (
       icon: Icons.wallpaper_rounded,
@@ -991,7 +1034,8 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
   ];
 
   Widget _buildTabletWizardBody(ThemeData theme, ColorScheme scheme) {
-    final meta = _wizardStepMeta[_currentStep.clamp(0, _wizardStepMeta.length - 1)];
+    final meta =
+        _wizardStepMeta[_currentStep.clamp(0, _wizardStepMeta.length - 1)];
     return Row(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -1108,10 +1152,7 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
             begin: beginOffset,
             end: Offset.zero,
           ).animate(animation),
-          child: FadeTransition(
-            opacity: animation,
-            child: child,
-          ),
+          child: FadeTransition(opacity: animation, child: child),
         );
       },
       child: KeyedSubtree(
@@ -1312,9 +1353,7 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
         return Padding(
           padding: EdgeInsets.only(bottom: isLastInGroup ? 14 : 2),
           child: Material(
-            color: active
-                ? scheme.secondaryContainer
-                : const Color(0xFF1C1D21),
+            color: active ? scheme.secondaryContainer : const Color(0xFF1C1D21),
             borderRadius: radius,
             clipBehavior: Clip.antiAlias,
             child: InkWell(
@@ -1365,8 +1404,9 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
                             overflow: TextOverflow.ellipsis,
                             style: theme.textTheme.bodySmall?.copyWith(
                               color: active
-                                  ? scheme.onSecondaryContainer
-                                      .withValues(alpha: 0.78)
+                                  ? scheme.onSecondaryContainer.withValues(
+                                      alpha: 0.78,
+                                    )
                                   : scheme.onSurfaceVariant,
                             ),
                           ),
@@ -1394,7 +1434,9 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
       case 0:
         return _buildLanguageStep();
       case 1:
-        return widget.settingsMode ? _buildConnectivityStep() : _buildWifiStep();
+        return widget.settingsMode
+            ? _buildConnectivityStep()
+            : _buildWifiStep();
       case 2:
         return _buildAudioCalibrationStep();
       case 3:
@@ -1500,7 +1542,9 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
           ),
           (
             label: _s('running_processes', 'Running processes'),
-            value: info?.processes ?? (_loadingDeviceInfo ? 'Scanning...' : 'Unknown'),
+            value:
+                info?.processes ??
+                (_loadingDeviceInfo ? 'Scanning...' : 'Unknown'),
           ),
           (
             label: _s('spotify_integration', 'Spotify integration'),
@@ -1513,15 +1557,19 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
         buildGroup([
           (
             label: _s('device_model', 'Device model'),
-            value: info?.model ?? (_loadingDeviceInfo ? 'Reading...' : 'Unknown'),
+            value:
+                info?.model ?? (_loadingDeviceInfo ? 'Reading...' : 'Unknown'),
           ),
           (
             label: _s('os_version', 'OS version'),
-            value: info?.osVersion ?? (_loadingDeviceInfo ? 'Reading...' : 'Unknown'),
+            value:
+                info?.osVersion ??
+                (_loadingDeviceInfo ? 'Reading...' : 'Unknown'),
           ),
           (
             label: _s('kernel_version', 'Kernel version'),
-            value: info?.kernel ?? (_loadingDeviceInfo ? 'Reading...' : 'Unknown'),
+            value:
+                info?.kernel ?? (_loadingDeviceInfo ? 'Reading...' : 'Unknown'),
           ),
           (
             label: _s('cpu', 'CPU'),
@@ -1533,7 +1581,9 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
           ),
           (
             label: _s('root_storage', 'Root storage'),
-            value: info?.storage ?? (_loadingDeviceInfo ? 'Reading...' : 'Unknown'),
+            value:
+                info?.storage ??
+                (_loadingDeviceInfo ? 'Reading...' : 'Unknown'),
           ),
         ]),
         const SizedBox(height: 14),
@@ -1610,7 +1660,9 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
                 if (!widget.daemonService.isConnected) {
                   ScaffoldMessenger.of(context).showSnackBar(
                     const SnackBar(
-                      content: Text('Connect to the daemon to open Phone Setup.'),
+                      content: Text(
+                        'Connect to the daemon to open Phone Setup.',
+                      ),
                     ),
                   );
                   return;
@@ -1658,7 +1710,9 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
       case 0:
         return _buildLanguageStep();
       case 1:
-        return widget.settingsMode ? _buildConnectivityStep() : _buildWifiStep();
+        return widget.settingsMode
+            ? _buildConnectivityStep()
+            : _buildWifiStep();
       case 2:
         return _buildAudioCalibrationStep();
       case 3:
@@ -1700,8 +1754,10 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
             const SizedBox(height: 4),
           ],
           Text(
-            _s('voice_match_sub',
-                'Set your assistant wake name, then say it twice and once in a longer sentence so Daqiao learns how you pronounce it.'),
+            _s(
+              'voice_match_sub',
+              'Set your assistant wake name, then say it twice and once in a longer sentence so Daqiao learns how you pronounce it.',
+            ),
             style: theme.textTheme.bodySmall?.copyWith(
               color: scheme.onSurfaceVariant,
             ),
@@ -1724,14 +1780,16 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
                       Expanded(
                         child: Container(
                           height: 5,
-                          margin: EdgeInsets.only(right: i < _enrollTotal - 1 ? 6 : 0),
+                          margin: EdgeInsets.only(
+                            right: i < _enrollTotal - 1 ? 6 : 0,
+                          ),
                           decoration: BoxDecoration(
                             borderRadius: BorderRadius.circular(3),
                             color: i < _enrollStep
                                 ? DaqiaoTheme.googleGreen
                                 : (_wakeEnrolling && i == _enrollStep
-                                    ? scheme.primary
-                                    : scheme.surfaceContainerHighest),
+                                      ? scheme.primary
+                                      : scheme.surfaceContainerHighest),
                           ),
                         ),
                       ),
@@ -1749,9 +1807,10 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
                       ),
                       const SizedBox(width: 8),
                       Text(
-                        _s('voice_match_complete',
-                                'Voice match complete for "{phrase}"')
-                            .replaceAll('{phrase}', phraseText),
+                        _s(
+                          'voice_match_complete',
+                          'Voice match complete for "{phrase}"',
+                        ).replaceAll('{phrase}', phraseText),
                         style: theme.textTheme.labelLarge,
                       ),
                     ],
@@ -1774,9 +1833,10 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
                   ),
                 ] else ...[
                   Text(
-                    _s('voice_match_tap',
-                            'Tap below to train "{phrase}" (3 short phrases).')
-                        .replaceAll('{phrase}', phraseText),
+                    _s(
+                      'voice_match_tap',
+                      'Tap below to train "{phrase}" (3 short phrases).',
+                    ).replaceAll('{phrase}', phraseText),
                     style: theme.textTheme.bodySmall?.copyWith(
                       color: scheme.onSurfaceVariant,
                     ),
@@ -1786,12 +1846,16 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
                   const SizedBox(height: 8),
                   Text(
                     _enrollLearned.isNotEmpty
-                        ? _s('voice_match_learned',
-                                'Heard: "{heard}" (learned "{learned}")')
-                            .replaceAll('{heard}', _enrollHeard)
-                            .replaceAll('{learned}', _enrollLearned)
-                        : _s('voice_match_heard', 'Heard: "{heard}"')
-                            .replaceAll('{heard}', _enrollHeard),
+                        ? _s(
+                                'voice_match_learned',
+                                'Heard: "{heard}" (learned "{learned}")',
+                              )
+                              .replaceAll('{heard}', _enrollHeard)
+                              .replaceAll('{learned}', _enrollLearned)
+                        : _s(
+                            'voice_match_heard',
+                            'Heard: "{heard}"',
+                          ).replaceAll('{heard}', _enrollHeard),
                     style: theme.textTheme.bodySmall?.copyWith(
                       color: scheme.onSurfaceVariant,
                     ),
@@ -1832,8 +1896,11 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
                         _wakeEnrolling
                             ? 'Stop'
                             : (_enrollDone
-                                ? _s('retrain', 'Retrain')
-                                : _s('start_voice_match', 'Start voice match')),
+                                  ? _s('retrain', 'Retrain')
+                                  : _s(
+                                      'start_voice_match',
+                                      'Start voice match',
+                                    )),
                       ),
                     ),
                   ],
@@ -1907,10 +1974,10 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
                 final radius = BorderRadius.only(
                   topLeft: Radius.circular(i == 0 ? 20 : 6),
                   topRight: Radius.circular(i == 0 ? 20 : 6),
-                  bottomLeft:
-                      Radius.circular(i == options.length - 1 ? 20 : 6),
-                  bottomRight:
-                      Radius.circular(i == options.length - 1 ? 20 : 6),
+                  bottomLeft: Radius.circular(i == options.length - 1 ? 20 : 6),
+                  bottomRight: Radius.circular(
+                    i == options.length - 1 ? 20 : 6,
+                  ),
                 );
                 return Material(
                   color: isSelected
@@ -1957,7 +2024,7 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
                                   style: theme.textTheme.bodySmall?.copyWith(
                                     color: isSelected
                                         ? scheme.onSecondaryContainer
-                                            .withValues(alpha: 0.78)
+                                              .withValues(alpha: 0.78)
                                         : scheme.onSurfaceVariant,
                                   ),
                                 ),
@@ -2029,7 +2096,10 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
         ),
         const SizedBox(height: 4),
         Text(
-          _s('choose_language_sub', 'Sets the speech recognition and voice model.'),
+          _s(
+            'choose_language_sub',
+            'Sets the speech recognition and voice model.',
+          ),
           style: theme.textTheme.bodySmall?.copyWith(
             color: scheme.onSurfaceVariant,
           ),
@@ -2043,10 +2113,12 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
             borderRadius: BorderRadius.only(
               topLeft: Radius.circular(i == 0 ? 20 : 6),
               topRight: Radius.circular(i == 0 ? 20 : 6),
-              bottomLeft:
-                  Radius.circular(i == _languageOptions.length - 1 ? 20 : 6),
-              bottomRight:
-                  Radius.circular(i == _languageOptions.length - 1 ? 20 : 6),
+              bottomLeft: Radius.circular(
+                i == _languageOptions.length - 1 ? 20 : 6,
+              ),
+              bottomRight: Radius.circular(
+                i == _languageOptions.length - 1 ? 20 : 6,
+              ),
             ),
             onTap: () {
               final loc = _languageOptions[i].locale;
@@ -2144,7 +2216,9 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
                       style: theme.textTheme.bodySmall?.copyWith(
-                        color: _wifiError ? scheme.error : scheme.onSurfaceVariant,
+                        color: _wifiError
+                            ? scheme.error
+                            : scheme.onSurfaceVariant,
                       ),
                     ),
                   ],
@@ -2224,7 +2298,9 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
                               }
                               if (mounted &&
                                   (network.isOpen ||
-                                      _wifiPasswordController.text.isNotEmpty)) {
+                                      _wifiPasswordController
+                                          .text
+                                          .isNotEmpty)) {
                                 _connectWifi();
                               }
                             }
@@ -2253,23 +2329,23 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
                                         network.ssid,
                                         maxLines: 1,
                                         overflow: TextOverflow.ellipsis,
-                                        style:
-                                            theme.textTheme.titleSmall?.copyWith(
-                                          color: selected
-                                              ? scheme.onSecondaryContainer
-                                              : Colors.white,
-                                          fontWeight: FontWeight.w600,
-                                        ),
+                                        style: theme.textTheme.titleSmall
+                                            ?.copyWith(
+                                              color: selected
+                                                  ? scheme.onSecondaryContainer
+                                                  : Colors.white,
+                                              fontWeight: FontWeight.w600,
+                                            ),
                                       ),
                                       Text(
                                         network.isOpen ? 'Open' : 'Secured',
-                                        style:
-                                            theme.textTheme.bodySmall?.copyWith(
-                                          color: selected
-                                              ? scheme.onSecondaryContainer
-                                                  .withValues(alpha: 0.78)
-                                              : scheme.onSurfaceVariant,
-                                        ),
+                                        style: theme.textTheme.bodySmall
+                                            ?.copyWith(
+                                              color: selected
+                                                  ? scheme.onSecondaryContainer
+                                                        .withValues(alpha: 0.78)
+                                                  : scheme.onSurfaceVariant,
+                                            ),
                                       ),
                                     ],
                                   ),
@@ -2340,8 +2416,10 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
           const SizedBox(height: 4),
         ],
         Text(
-          _s('audio_calibration_sub',
-              'Check microphone input and test speaker playback.'),
+          _s(
+            'audio_calibration_sub',
+            'Check microphone input and test speaker playback.',
+          ),
           style: theme.textTheme.bodySmall?.copyWith(
             color: scheme.onSurfaceVariant,
           ),
@@ -2465,8 +2543,10 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
                           ),
                         ),
                         Text(
-                          _s('test_speaker_sub',
-                              'Play a sample phrase on the audio output'),
+                          _s(
+                            'test_speaker_sub',
+                            'Play a sample phrase on the audio output',
+                          ),
                           style: theme.textTheme.bodySmall?.copyWith(
                             color: scheme.onSurfaceVariant,
                           ),
@@ -2503,11 +2583,7 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
             children: [
               Row(
                 children: [
-                  Icon(
-                    Icons.speaker_outlined,
-                    size: 20,
-                    color: scheme.primary,
-                  ),
+                  Icon(Icons.speaker_outlined, size: 20, color: scheme.primary),
                   const SizedBox(width: 10),
                   Expanded(
                     child: Column(
@@ -2521,8 +2597,10 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
                           ),
                         ),
                         Text(
-                          _s('audio_output_sub',
-                              'Select which speaker card plays audio'),
+                          _s(
+                            'audio_output_sub',
+                            'Select which speaker card plays audio',
+                          ),
                           style: theme.textTheme.bodySmall?.copyWith(
                             color: scheme.onSurfaceVariant,
                           ),
@@ -2566,8 +2644,9 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
     if (!widget.daemonService.simulate &&
         !Platform.environment.containsKey('FLUTTER_TEST')) {
       try {
-        final res = await Process.run('aplay', ['-l'])
-            .timeout(const Duration(seconds: 3));
+        final res = await Process.run('aplay', [
+          '-l',
+        ]).timeout(const Duration(seconds: 3));
         if (res.exitCode == 0) {
           final seen = <String>{};
           final pattern = RegExp(r'^card\s+(\d+):\s+\S+\s+\[([^\]]+)\]');
@@ -2601,8 +2680,11 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
     });
     if (widget.daemonService.simulate) return;
     try {
-      await Process.run('nmcli', ['radio', 'wifi', enabled ? 'on' : 'off'])
-          .timeout(const Duration(seconds: 3));
+      await Process.run('nmcli', [
+        'radio',
+        'wifi',
+        enabled ? 'on' : 'off',
+      ]).timeout(const Duration(seconds: 3));
     } catch (_) {}
   }
 
@@ -2615,10 +2697,10 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
     });
     if (widget.daemonService.simulate) return;
     try {
-      await Process.run(
-        'rfkill',
-        [enabled ? 'unblock' : 'block', 'bluetooth'],
-      ).timeout(const Duration(seconds: 3));
+      await Process.run('rfkill', [
+        enabled ? 'unblock' : 'block',
+        'bluetooth',
+      ]).timeout(const Duration(seconds: 3));
     } catch (_) {}
   }
 
@@ -2654,11 +2736,16 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
     if (widget.daemonService.simulate) return;
     try {
       if (type == 'wifi') {
-        await Process.run('nmcli', ['radio', 'wifi', on ? 'on' : 'off'])
-            .timeout(const Duration(seconds: 3));
+        await Process.run('nmcli', [
+          'radio',
+          'wifi',
+          on ? 'on' : 'off',
+        ]).timeout(const Duration(seconds: 3));
       } else {
-        await Process.run('rfkill', [on ? 'unblock' : 'block', 'bluetooth'])
-            .timeout(const Duration(seconds: 3));
+        await Process.run('rfkill', [
+          on ? 'unblock' : 'block',
+          'bluetooth',
+        ]).timeout(const Duration(seconds: 3));
       }
     } catch (_) {}
   }
@@ -2668,7 +2755,11 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
     if (widget.daemonService.simulate) {
       setState(() {
         _btDevices = const [
-          (mac: '00:11:22:33:44:55', name: 'Simulated Speaker', connected: true),
+          (
+            mac: '00:11:22:33:44:55',
+            name: 'Simulated Speaker',
+            connected: true,
+          ),
         ];
         _isScanningBt = false;
       });
@@ -2677,8 +2768,9 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
     setState(() => _isScanningBt = true);
     final found = <({String mac, String name, bool connected})>[];
     try {
-      final res = await Process.run('bluetoothctl', ['devices'])
-          .timeout(const Duration(seconds: 3));
+      final res = await Process.run('bluetoothctl', [
+        'devices',
+      ]).timeout(const Duration(seconds: 3));
       if (res.exitCode == 0) {
         for (final line in (res.stdout as String).split('\n')) {
           final m = RegExp(r'^Device\s+([0-9A-Fa-f:]{17})\s+(.+)$')
@@ -2688,8 +2780,10 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
             final name = m.group(2)!.trim();
             var isConnected = false;
             try {
-              final info = await Process.run('bluetoothctl', ['info', mac])
-                  .timeout(const Duration(seconds: 2));
+              final info = await Process.run('bluetoothctl', [
+                'info',
+                mac,
+              ]).timeout(const Duration(seconds: 2));
               if (info.exitCode == 0 &&
                   (info.stdout as String).contains('Connected: yes')) {
                 isConnected = true;
@@ -2720,10 +2814,10 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
       return;
     }
     try {
-      await Process.run(
-        'bluetoothctl',
-        [currentlyConnected ? 'disconnect' : 'connect', mac],
-      ).timeout(const Duration(seconds: 5));
+      await Process.run('bluetoothctl', [
+        currentlyConnected ? 'disconnect' : 'connect',
+        mac,
+      ]).timeout(const Duration(seconds: 5));
     } catch (_) {}
     await _scanBluetooth();
   }
@@ -2815,7 +2909,8 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
               ),
               const Spacer(),
               FilledButton.tonalIcon(
-                onPressed: (_airplaneMode || !_bluetoothEnabled || _isScanningBt)
+                onPressed:
+                    (_airplaneMode || !_bluetoothEnabled || _isScanningBt)
                     ? null
                     : _scanBluetooth,
                 icon: _isScanningBt
@@ -2864,108 +2959,110 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
                     ),
                   )
                 : _btDevices.isEmpty
-                    ? Container(
-                        decoration: BoxDecoration(
-                          color: const Color(0xFF1C1D21),
-                          borderRadius: BorderRadius.circular(20),
+                ? Container(
+                    decoration: BoxDecoration(
+                      color: const Color(0xFF1C1D21),
+                      borderRadius: BorderRadius.circular(20),
+                    ),
+                    child: Center(
+                      child: Text(
+                        _isScanningBt
+                            ? 'Scanning Bluetooth devices...'
+                            : 'No paired Bluetooth devices found',
+                        style: theme.textTheme.bodyMedium?.copyWith(
+                          color: scheme.onSurfaceVariant,
                         ),
-                        child: Center(
-                          child: Text(
-                            _isScanningBt
-                                ? 'Scanning Bluetooth devices...'
-                                : 'No paired Bluetooth devices found',
-                            style: theme.textTheme.bodyMedium?.copyWith(
-                              color: scheme.onSurfaceVariant,
-                            ),
-                          ),
+                      ),
+                    ),
+                  )
+                : ListView.builder(
+                    physics: const BouncingScrollPhysics(
+                      parent: AlwaysScrollableScrollPhysics(),
+                    ),
+                    itemCount: _btDevices.length,
+                    itemBuilder: (context, idx) {
+                      final dev = _btDevices[idx];
+                      final radius = BorderRadius.only(
+                        topLeft: Radius.circular(idx == 0 ? 20 : 6),
+                        topRight: Radius.circular(idx == 0 ? 20 : 6),
+                        bottomLeft: Radius.circular(
+                          idx == _btDevices.length - 1 ? 20 : 6,
                         ),
-                      )
-                    : ListView.builder(
-                        physics: const BouncingScrollPhysics(
-                          parent: AlwaysScrollableScrollPhysics(),
+                        bottomRight: Radius.circular(
+                          idx == _btDevices.length - 1 ? 20 : 6,
                         ),
-                        itemCount: _btDevices.length,
-                        itemBuilder: (context, idx) {
-                          final dev = _btDevices[idx];
-                          final radius = BorderRadius.only(
-                            topLeft: Radius.circular(idx == 0 ? 20 : 6),
-                            topRight: Radius.circular(idx == 0 ? 20 : 6),
-                            bottomLeft: Radius.circular(
-                              idx == _btDevices.length - 1 ? 20 : 6,
-                            ),
-                            bottomRight: Radius.circular(
-                              idx == _btDevices.length - 1 ? 20 : 6,
-                            ),
-                          );
-                          return Padding(
-                            padding: EdgeInsets.only(
-                              bottom: idx == _btDevices.length - 1 ? 0 : 2,
-                            ),
-                            child: Material(
-                              color: dev.connected
-                                  ? scheme.secondaryContainer
-                                  : const Color(0xFF1C1D21),
-                              borderRadius: radius,
-                              clipBehavior: Clip.antiAlias,
-                              child: InkWell(
-                                onTap: () =>
-                                    _toggleBtConnect(dev.mac, dev.connected),
-                                child: Padding(
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 18,
-                                    vertical: 14,
+                      );
+                      return Padding(
+                        padding: EdgeInsets.only(
+                          bottom: idx == _btDevices.length - 1 ? 0 : 2,
+                        ),
+                        child: Material(
+                          color: dev.connected
+                              ? scheme.secondaryContainer
+                              : const Color(0xFF1C1D21),
+                          borderRadius: radius,
+                          clipBehavior: Clip.antiAlias,
+                          child: InkWell(
+                            onTap: () =>
+                                _toggleBtConnect(dev.mac, dev.connected),
+                            child: Padding(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 18,
+                                vertical: 14,
+                              ),
+                              child: Row(
+                                children: [
+                                  Icon(
+                                    dev.connected
+                                        ? Icons.bluetooth_connected_rounded
+                                        : Icons.bluetooth_rounded,
+                                    color: dev.connected
+                                        ? scheme.onSecondaryContainer
+                                        : scheme.onSurfaceVariant,
                                   ),
-                                  child: Row(
-                                    children: [
-                                      Icon(
-                                        dev.connected
-                                            ? Icons.bluetooth_connected_rounded
-                                            : Icons.bluetooth_rounded,
-                                        color: dev.connected
-                                            ? scheme.onSecondaryContainer
-                                            : scheme.onSurfaceVariant,
-                                      ),
-                                      const SizedBox(width: 14),
-                                      Expanded(
-                                        child: Column(
-                                          crossAxisAlignment:
-                                              CrossAxisAlignment.start,
-                                          children: [
-                                            Text(
-                                              dev.name,
-                                              style: theme.textTheme.titleSmall
-                                                  ?.copyWith(
+                                  const SizedBox(width: 14),
+                                  Expanded(
+                                    child: Column(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
+                                      children: [
+                                        Text(
+                                          dev.name,
+                                          style: theme.textTheme.titleSmall
+                                              ?.copyWith(
                                                 color: dev.connected
                                                     ? scheme
-                                                        .onSecondaryContainer
+                                                          .onSecondaryContainer
                                                     : Colors.white,
                                                 fontWeight: FontWeight.w600,
                                               ),
-                                            ),
-                                            Text(
-                                              dev.connected
-                                                  ? 'Connected • ${dev.mac}'
-                                                  : dev.mac,
-                                              style: theme.textTheme.bodySmall
-                                                  ?.copyWith(
+                                        ),
+                                        Text(
+                                          dev.connected
+                                              ? 'Connected • ${dev.mac}'
+                                              : dev.mac,
+                                          style: theme.textTheme.bodySmall
+                                              ?.copyWith(
                                                 color: dev.connected
                                                     ? scheme
-                                                        .onSecondaryContainer
-                                                        .withValues(alpha: 0.78)
+                                                          .onSecondaryContainer
+                                                          .withValues(
+                                                            alpha: 0.78,
+                                                          )
                                                     : scheme.onSurfaceVariant,
                                               ),
-                                            ),
-                                          ],
                                         ),
-                                      ),
-                                    ],
+                                      ],
+                                    ),
                                   ),
-                                ),
+                                ],
                               ),
                             ),
-                          );
-                        },
-                      ),
+                          ),
+                        ),
+                      );
+                    },
+                  ),
           ),
         ],
       );
@@ -3021,10 +3118,7 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
                     color: scheme.outlineVariant.withValues(alpha: 0.45),
                   ),
                 ],
-                Switch(
-                  value: value,
-                  onChanged: onChanged,
-                ),
+                Switch(value: value, onChanged: onChanged),
               ],
             ),
           ),
@@ -3044,9 +3138,9 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
           subtitle: _airplaneMode
               ? _s('disabled_by_airplane', 'Disabled by Airplane mode')
               : (_wifiEnabled
-                  ? (_selectedWifi?.ssid ??
-                      _s('on_tap_configure', 'On • Tap to configure'))
-                  : _s('state_off', 'Off')),
+                    ? (_selectedWifi?.ssid ??
+                          _s('on_tap_configure', 'On • Tap to configure'))
+                    : _s('state_off', 'Off')),
           value: _wifiEnabled && !_airplaneMode,
           onChanged: _airplaneMode ? null : _toggleWifi,
           onTapTitle: () {
@@ -3069,8 +3163,8 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
           subtitle: _airplaneMode
               ? _s('disabled_by_airplane', 'Disabled by Airplane mode')
               : (_bluetoothEnabled
-                  ? _s('on_tap_manage', 'On • Tap to manage devices')
-                  : _s('state_off', 'Off')),
+                    ? _s('on_tap_manage', 'On • Tap to manage devices')
+                    : _s('state_off', 'Off')),
           value: _bluetoothEnabled && !_airplaneMode,
           onChanged: _airplaneMode ? null : _toggleBluetooth,
           onTapTitle: () {
@@ -3156,7 +3250,9 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
             _buildInputField(
               controller: _googleClientSecretController,
               label: _s(
-                  'google_oauth_client_secret', 'Google OAuth Client Secret'),
+                'google_oauth_client_secret',
+                'Google OAuth Client Secret',
+              ),
               hint: _savedSettings.hasGoogleClientSecret
                   ? _s('configured_keep', 'Configured; leave blank to keep')
                   : null,
@@ -3308,8 +3404,9 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
                                 eng.subtitle,
                                 style: theme.textTheme.bodySmall?.copyWith(
                                   color: selected
-                                      ? scheme.onSecondaryContainer
-                                          .withValues(alpha: 0.78)
+                                      ? scheme.onSecondaryContainer.withValues(
+                                          alpha: 0.78,
+                                        )
                                       : scheme.onSurfaceVariant,
                                 ),
                               ),
@@ -3341,16 +3438,13 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
         padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
         decoration: BoxDecoration(
           color: const Color(0xFF1C1D21),
-          borderRadius:
-              _selectedSmartHome == 'homeassistant' ? _groupTopRadius : _groupFullRadius,
+          borderRadius: _selectedSmartHome == 'homeassistant'
+              ? _groupTopRadius
+              : _groupFullRadius,
         ),
         child: Row(
           children: [
-            Icon(
-              Icons.home_outlined,
-              size: 20,
-              color: scheme.onSurfaceVariant,
-            ),
+            Icon(Icons.home_outlined, size: 20, color: scheme.onSurfaceVariant),
             const SizedBox(width: 14),
             Expanded(
               child: Column(
@@ -3409,10 +3503,7 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
         child: InkWell(
           onTap: widget.daemonService.importDocuments,
           child: Padding(
-            padding: const EdgeInsets.symmetric(
-              horizontal: 18,
-              vertical: 14,
-            ),
+            padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
             child: Row(
               children: [
                 Icon(
@@ -3433,8 +3524,10 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
                         ),
                       ),
                       Text(
-                        _s('import_usb_sub',
-                            'Import PDF, DOCX, or text files from a USB drive'),
+                        _s(
+                          'import_usb_sub',
+                          'Import PDF, DOCX, or text files from a USB drive',
+                        ),
                         style: theme.textTheme.bodySmall?.copyWith(
                           color: scheme.onSurfaceVariant,
                         ),
@@ -3466,10 +3559,7 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
                 DocumentViewerSheet(daemonService: widget.daemonService),
           ),
           child: Padding(
-            padding: const EdgeInsets.symmetric(
-              horizontal: 18,
-              vertical: 14,
-            ),
+            padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
             child: Row(
               children: [
                 Icon(
@@ -3490,8 +3580,10 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
                         ),
                       ),
                       Text(
-                        _s('documents_view_sub',
-                            'Read imported PDF, DOCX, or text files'),
+                        _s(
+                          'documents_view_sub',
+                          'Read imported PDF, DOCX, or text files',
+                        ),
                         style: theme.textTheme.bodySmall?.copyWith(
                           color: scheme.onSurfaceVariant,
                         ),
@@ -3583,7 +3675,8 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
   List<Widget> _buildSpotifyGroup(ThemeData theme, ColorScheme scheme) {
     final isDownloading = _soloistDownloadState == 'downloading';
     final isInstalled = _soloistDownloadState == 'installed';
-    final hasConfiguredSpotify = !_spotifyResetPending &&
+    final hasConfiguredSpotify =
+        !_spotifyResetPending &&
         (_savedSettings.hasSpotifySoloistApiKey ||
             _savedSettings.hasSpotifyWebApi ||
             widget.daemonService.currentMedia.isConfigured);
@@ -3613,231 +3706,223 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
         borderRadius: _groupTopRadius,
         clipBehavior: Clip.antiAlias,
         child: InkWell(
-            onTap: (isDownloading || isInstalled)
-                ? null
-                : () {
-                    if (!widget.daemonService.isConnected) {
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        const SnackBar(
-                          content: Text(
-                            'Connect to the daemon to download Soloist.',
-                          ),
+          onTap: (isDownloading || isInstalled)
+              ? null
+              : () {
+                  if (!widget.daemonService.isConnected) {
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      const SnackBar(
+                        content: Text(
+                          'Connect to the daemon to download Soloist.',
                         ),
-                      );
-                      return;
-                    }
-                    setState(() {
-                      _soloistDownloadState = 'downloading';
-                      _soloistDownloadProgress = 0;
-                      _soloistDownloadSpeedBps = 0;
-                      _soloistDownloadMessage = 'Downloading Soloist...';
-                    });
-                    widget.daemonService.downloadBinary('soloist');
-                  },
-            child: Padding(
-              padding: const EdgeInsets.symmetric(
-                horizontal: 18,
-                vertical: 14,
-              ),
-              child: Row(
-                children: [
-                  Icon(
-                    isInstalled
-                        ? Icons.check_circle_outline_rounded
-                        : Icons.download_rounded,
-                    size: 20,
-                    color: isInstalled
-                        ? DaqiaoTheme.googleGreen
-                        : scheme.onSurfaceVariant,
-                  ),
-                  const SizedBox(width: 14),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          _s('download_soloist', 'Download Soloist'),
-                          style: theme.textTheme.titleSmall?.copyWith(
-                            color: Colors.white,
-                            fontWeight: FontWeight.w600,
-                          ),
-                        ),
-                        Text(
-                          downloadSubtitle,
-                          style: theme.textTheme.bodySmall?.copyWith(
-                            color: scheme.onSurfaceVariant,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  if (isDownloading)
-                    SizedBox(
-                      width: 18,
-                      height: 18,
-                      child: CircularProgressIndicator(
-                        value: _soloistDownloadProgress > 0
-                            ? _soloistDownloadProgress / 100.0
-                            : null,
-                        strokeWidth: 2,
                       ),
-                    )
-                  else if (!isInstalled)
-                    Icon(
-                      Icons.chevron_right_rounded,
-                      size: 18,
-                      color: scheme.onSurfaceVariant,
+                    );
+                    return;
+                  }
+                  setState(() {
+                    _soloistDownloadState = 'downloading';
+                    _soloistDownloadProgress = 0;
+                    _soloistDownloadSpeedBps = 0;
+                    _soloistDownloadMessage = 'Downloading Soloist...';
+                  });
+                  widget.daemonService.downloadBinary('soloist');
+                },
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
+            child: Row(
+              children: [
+                Icon(
+                  isInstalled
+                      ? Icons.check_circle_outline_rounded
+                      : Icons.download_rounded,
+                  size: 20,
+                  color: isInstalled
+                      ? DaqiaoTheme.googleGreen
+                      : scheme.onSurfaceVariant,
+                ),
+                const SizedBox(width: 14),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        _s('download_soloist', 'Download Soloist'),
+                        style: theme.textTheme.titleSmall?.copyWith(
+                          color: Colors.white,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                      Text(
+                        downloadSubtitle,
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: scheme.onSurfaceVariant,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                if (isDownloading)
+                  SizedBox(
+                    width: 18,
+                    height: 18,
+                    child: CircularProgressIndicator(
+                      value: _soloistDownloadProgress > 0
+                          ? _soloistDownloadProgress / 100.0
+                          : null,
+                      strokeWidth: 2,
                     ),
-                ],
-              ),
+                  )
+                else if (!isInstalled)
+                  Icon(
+                    Icons.chevron_right_rounded,
+                    size: 18,
+                    color: scheme.onSurfaceVariant,
+                  ),
+              ],
             ),
           ),
         ),
-        const SizedBox(height: 2),
-        Material(
-          color: const Color(0xFF1C1D21),
-          borderRadius: _groupMidRadius,
-          clipBehavior: Clip.antiAlias,
-          child: SwitchListTile(
-            value: _spotifyAlbumWallpaper,
-            onChanged: (value) {
-              setState(() => _spotifyAlbumWallpaper = value);
-              saveSpotifyAlbumWallpaper(value);
-            },
-            secondary: Icon(
-              Icons.album_outlined,
-              size: 20,
-              color: DaqiaoTheme.googleGreen,
-            ),
-            title: Text(_s('spotify_album_wallpaper', 'Album art wallpaper')),
-            subtitle: Text(_s(
+      ),
+      const SizedBox(height: 2),
+      Material(
+        color: const Color(0xFF1C1D21),
+        borderRadius: _groupMidRadius,
+        clipBehavior: Clip.antiAlias,
+        child: SwitchListTile(
+          value: _spotifyAlbumWallpaper,
+          onChanged: (value) {
+            setState(() => _spotifyAlbumWallpaper = value);
+            saveSpotifyAlbumWallpaper(value);
+          },
+          secondary: Icon(
+            Icons.album_outlined,
+            size: 20,
+            color: DaqiaoTheme.googleGreen,
+          ),
+          title: Text(_s('spotify_album_wallpaper', 'Album art wallpaper')),
+          subtitle: Text(
+            _s(
               'spotify_album_wallpaper_sub',
               'Show playing album cover on home screen',
-            )),
+            ),
           ),
         ),
+      ),
+      const SizedBox(height: 2),
+      Material(
+        color: const Color(0xFF1C1D21),
+        borderRadius: hasConfiguredSpotify
+            ? _groupMidRadius
+            : _groupBottomRadius,
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: () {
+            if (!widget.daemonService.isConnected) {
+              ScaffoldMessenger.of(context).showSnackBar(
+                const SnackBar(
+                  content: Text('Connect to the daemon to configure Spotify.'),
+                ),
+              );
+              return;
+            }
+            widget.daemonService.startSetupPortal(page: 'spotify');
+          },
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
+            child: Row(
+              children: [
+                Icon(
+                  Icons.qr_code_2_rounded,
+                  size: 20,
+                  color: DaqiaoTheme.googleGreen,
+                ),
+                const SizedBox(width: 14),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        hasConfiguredSpotify
+                            ? _s('repair_spotify', 'Re-pair Spotify')
+                            : _s('configure_spotify', 'Configure Spotify'),
+                        style: theme.textTheme.titleSmall?.copyWith(
+                          color: Colors.white,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                      Text(
+                        hasConfiguredSpotify
+                            ? 'Configured • Scan QR on phone to update'
+                            : 'Scan QR on phone to link Soloist and Web API',
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: scheme.onSurfaceVariant,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                Icon(
+                  Icons.chevron_right_rounded,
+                  size: 18,
+                  color: scheme.onSurfaceVariant,
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+      if (hasConfiguredSpotify) ...[
         const SizedBox(height: 2),
         Material(
           color: const Color(0xFF1C1D21),
-          borderRadius:
-              hasConfiguredSpotify ? _groupMidRadius : _groupBottomRadius,
+          borderRadius: _groupBottomRadius,
           clipBehavior: Clip.antiAlias,
           child: InkWell(
             onTap: () {
               if (!widget.daemonService.isConnected) {
                 ScaffoldMessenger.of(context).showSnackBar(
                   const SnackBar(
-                    content: Text('Connect to the daemon to configure Spotify.'),
+                    content: Text('Connect to the daemon to reset Spotify.'),
                   ),
                 );
                 return;
               }
-              widget.daemonService.startSetupPortal(page: 'spotify');
+              widget.daemonService.updateConfig(
+                spotifySoloistApiKey: '',
+                spotifyClientId: '',
+                spotifyClientSecret: '',
+                spotifyRefreshToken: '',
+              );
+              setState(() => _spotifyResetPending = true);
+              ScaffoldMessenger.of(context).showSnackBar(
+                const SnackBar(content: Text('Spotify configuration cleared.')),
+              );
             },
             child: Padding(
-              padding: const EdgeInsets.symmetric(
-                horizontal: 18,
-                vertical: 14,
-              ),
+              padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
               child: Row(
                 children: [
                   Icon(
-                    Icons.qr_code_2_rounded,
+                    Icons.delete_outline_rounded,
                     size: 20,
-                    color: DaqiaoTheme.googleGreen,
+                    color: scheme.error,
                   ),
                   const SizedBox(width: 14),
                   Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          hasConfiguredSpotify
-                              ? _s('repair_spotify', 'Re-pair Spotify')
-                              : _s('configure_spotify', 'Configure Spotify'),
-                          style: theme.textTheme.titleSmall?.copyWith(
-                            color: Colors.white,
-                            fontWeight: FontWeight.w600,
-                          ),
-                        ),
-                        Text(
-                          hasConfiguredSpotify
-                              ? 'Configured • Scan QR on phone to update'
-                              : 'Scan QR on phone to link Soloist and Web API',
-                          style: theme.textTheme.bodySmall?.copyWith(
-                            color: scheme.onSurfaceVariant,
-                          ),
-                        ),
-                      ],
+                    child: Text(
+                      _s('reset_spotify', 'Delete / reset Spotify'),
+                      style: theme.textTheme.titleSmall?.copyWith(
+                        color: scheme.error,
+                        fontWeight: FontWeight.w600,
+                      ),
                     ),
-                  ),
-                  Icon(
-                    Icons.chevron_right_rounded,
-                    size: 18,
-                    color: scheme.onSurfaceVariant,
                   ),
                 ],
               ),
             ),
           ),
         ),
-        if (hasConfiguredSpotify) ...[
-          const SizedBox(height: 2),
-          Material(
-            color: const Color(0xFF1C1D21),
-            borderRadius: _groupBottomRadius,
-            clipBehavior: Clip.antiAlias,
-            child: InkWell(
-              onTap: () {
-                if (!widget.daemonService.isConnected) {
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(
-                      content: Text('Connect to the daemon to reset Spotify.'),
-                    ),
-                  );
-                  return;
-                }
-                widget.daemonService.updateConfig(
-                  spotifySoloistApiKey: '',
-                  spotifyClientId: '',
-                  spotifyClientSecret: '',
-                  spotifyRefreshToken: '',
-                );
-                setState(() => _spotifyResetPending = true);
-                ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(
-                    content: Text('Spotify configuration cleared.'),
-                  ),
-                );
-              },
-              child: Padding(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 18,
-                  vertical: 14,
-                ),
-                child: Row(
-                  children: [
-                    Icon(
-                      Icons.delete_outline_rounded,
-                      size: 20,
-                      color: scheme.error,
-                    ),
-                    const SizedBox(width: 14),
-                    Expanded(
-                      child: Text(
-                        _s('reset_spotify', 'Delete / reset Spotify'),
-                        style: theme.textTheme.titleSmall?.copyWith(
-                          color: scheme.error,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          ),
-        ],
+      ],
     ];
   }
 
@@ -3874,10 +3959,12 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
             color: scheme.onSurfaceVariant,
           ),
           title: Text(_s('webhost_title', 'Web Hosting')),
-          subtitle: Text(_s(
-            'webhost_subtitle',
-            'Host static files from /srv/daqiao/www/html (disabled by default)',
-          )),
+          subtitle: Text(
+            _s(
+              'webhost_subtitle',
+              'Host static files from /srv/daqiao/www/html (disabled by default)',
+            ),
+          ),
         ),
       ),
       const SizedBox(height: 2),
@@ -3896,11 +3983,15 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
             size: 20,
             color: scheme.onSurfaceVariant,
           ),
-          title: Text(_s('webhost_sftp_enable', 'SFTP deploy (chrooted webhost)')),
-          subtitle: Text(_s(
-            'webhost_sftp_sub',
-            'Allow sftp/rsync to /srv/daqiao/www without shell access',
-          )),
+          title: Text(
+            _s('webhost_sftp_enable', 'SFTP deploy (chrooted webhost)'),
+          ),
+          subtitle: Text(
+            _s(
+              'webhost_sftp_sub',
+              'Allow sftp/rsync to /srv/daqiao/www without shell access',
+            ),
+          ),
         ),
       ),
       const SizedBox(height: 2),
@@ -3919,11 +4010,15 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
             size: 20,
             color: scheme.onSurfaceVariant,
           ),
-          title: Text(_s('webhost_dev_ssh_enable', 'Developer SSH (daqiao shell)')),
-          subtitle: Text(_s(
-            'webhost_dev_ssh_sub',
-            'Key-only SSH shell access for custom apps',
-          )),
+          title: Text(
+            _s('webhost_dev_ssh_enable', 'Developer SSH (daqiao shell)'),
+          ),
+          subtitle: Text(
+            _s(
+              'webhost_dev_ssh_sub',
+              'Key-only SSH shell access for custom apps',
+            ),
+          ),
         ),
       ),
       if (expanded) ...[
@@ -4027,10 +4122,12 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
               color: DaqiaoTheme.googleGreen,
             ),
             title: Text(_s('spotify_album_wallpaper', 'Album art wallpaper')),
-            subtitle: Text(_s(
-              'spotify_album_wallpaper_sub',
-              'Show playing album cover on home screen',
-            )),
+            subtitle: Text(
+              _s(
+                'spotify_album_wallpaper_sub',
+                'Show playing album cover on home screen',
+              ),
+            ),
           ),
         ),
         const SizedBox(height: 2),
@@ -4091,10 +4188,12 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
             color: scheme.onSurfaceVariant,
           ),
           title: Text(_s('nas_title', 'Network Storage (NAS)')),
-          subtitle: Text(_s(
-            'nas_subtitle',
-            'Share /srv/daqiao/nas over SMB/CIFS (disabled by default)',
-          )),
+          subtitle: Text(
+            _s(
+              'nas_subtitle',
+              'Share /srv/daqiao/nas over SMB/CIFS (disabled by default)',
+            ),
+          ),
         ),
       ),
       if (_nasEnabled) ...[
@@ -4176,10 +4275,12 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
               color: DaqiaoTheme.googleGreen,
             ),
             title: Text(_s('spotify_album_wallpaper', 'Album art wallpaper')),
-            subtitle: Text(_s(
-              'spotify_album_wallpaper_sub',
-              'Show playing album cover on home screen',
-            )),
+            subtitle: Text(
+              _s(
+                'spotify_album_wallpaper_sub',
+                'Show playing album cover on home screen',
+              ),
+            ),
           ),
         ),
         const SizedBox(height: 2),
@@ -4231,10 +4332,12 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
             color: scheme.onSurfaceVariant,
           ),
           title: Text(_s('kodi_title', 'Kodi')),
-          subtitle: Text(_s(
-            'kodi_subtitle',
-            'Show Kodi launcher on home screen (disabled by default)',
-          )),
+          subtitle: Text(
+            _s(
+              'kodi_subtitle',
+              'Show Kodi launcher on home screen (disabled by default)',
+            ),
+          ),
         ),
       ),
       if (_kodiEnabled) ...[
@@ -4423,7 +4526,10 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
             icon: Icons.music_note_outlined,
             iconColor: DaqiaoTheme.googleGreen,
             title: _s('spotify', 'Spotify'),
-            subtitle: _s('integration_spotify_sub', 'Soloist and Spotify Connect'),
+            subtitle: _s(
+              'integration_spotify_sub',
+              'Soloist and Spotify Connect',
+            ),
             borderRadius: _groupTopRadius,
           ),
           const SizedBox(height: 2),
@@ -4494,7 +4600,7 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
   }
 
   static const Map<String, ({String title, List<String> steps, String url})>
-      _apiKeyHelpGuides = {
+  _apiKeyHelpGuides = {
     'gemini': (
       title: 'Get a Gemini API key',
       steps: [
@@ -4592,10 +4698,7 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
               OutlinedButton.icon(
                 onPressed: () => _openSoloistLink(guide.url),
                 icon: const Icon(Icons.open_in_new_rounded, size: 18),
-                label: Text(
-                  guide.url,
-                  overflow: TextOverflow.ellipsis,
-                ),
+                label: Text(guide.url, overflow: TextOverflow.ellipsis),
               ),
             ],
           ),
@@ -4715,8 +4818,10 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
           borderRadius: BorderRadius.circular(16),
           borderSide: BorderSide(color: scheme.primary, width: 1.5),
         ),
-        contentPadding:
-            const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+        contentPadding: const EdgeInsets.symmetric(
+          horizontal: 16,
+          vertical: 14,
+        ),
       ),
     );
   }
@@ -4844,7 +4949,6 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
       ],
     );
   }
-
 
   void _refresh(VoidCallback fn) => setState(fn);
 }

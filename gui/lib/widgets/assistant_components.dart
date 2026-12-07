@@ -27,9 +27,7 @@ class _GlassPill extends StatelessWidget {
       decoration: BoxDecoration(
         color: scheme.surfaceContainerHigh.withValues(alpha: 0.92),
         borderRadius: BorderRadius.circular(24),
-        border: Border.all(
-          color: scheme.outlineVariant.withValues(alpha: 0.5),
-        ),
+        border: Border.all(color: scheme.outlineVariant.withValues(alpha: 0.5)),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
@@ -56,10 +54,7 @@ class _TimerPill extends StatefulWidget {
   final DaemonService daemonService;
   final VoidCallback onTap;
 
-  const _TimerPill({
-    required this.daemonService,
-    required this.onTap,
-  });
+  const _TimerPill({required this.daemonService, required this.onTap});
 
   @override
   State<_TimerPill> createState() => _TimerPillState();
@@ -282,8 +277,13 @@ class _AmbientClockState extends State<_AmbientClock> {
   void _scheduleTick() {
     _timer?.cancel();
     final now = DateTime.now();
-    final nextMinute =
-        DateTime(now.year, now.month, now.day, now.hour, now.minute + 1);
+    final nextMinute = DateTime(
+      now.year,
+      now.month,
+      now.day,
+      now.hour,
+      now.minute + 1,
+    );
     _timer = Timer(nextMinute.difference(now), () {
       if (!mounted) return;
       setState(() => _now = DateTime.now());
@@ -352,7 +352,11 @@ class _AmbientClockState extends State<_AmbientClock> {
             letterSpacing: -2.5,
             height: 0.95,
             shadows: [
-              Shadow(color: Colors.black87, offset: Offset(0, 1), blurRadius: 2),
+              Shadow(
+                color: Colors.black87,
+                offset: Offset(0, 1),
+                blurRadius: 2,
+              ),
             ],
           ),
         ),
@@ -365,7 +369,11 @@ class _AmbientClockState extends State<_AmbientClock> {
             fontWeight: FontWeight.w500,
             letterSpacing: 0.2,
             shadows: const [
-              Shadow(color: Colors.black87, offset: Offset(0, 1), blurRadius: 2),
+              Shadow(
+                color: Colors.black87,
+                offset: Offset(0, 1),
+                blurRadius: 2,
+              ),
             ],
           ),
         ),
@@ -465,12 +473,7 @@ class _WaveformPainter extends CustomPainter {
       );
       canvas.drawRRect(
         RRect.fromRectAndRadius(
-          Rect.fromLTWH(
-            x,
-            (size.height - height) / 2,
-            _barWidth,
-            height,
-          ),
+          Rect.fromLTWH(x, (size.height - height) / 2, _barWidth, height),
           radius,
         ),
         corePaint,

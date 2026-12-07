@@ -121,7 +121,8 @@ class _AssistantScreenState extends State<AssistantScreen> {
     _eventsSubscription = widget.daemonService.events.listen((event) {
       if (!mounted) return;
       _registerActivity(
-        wake: widget.displaySettings.wakeOnVoice &&
+        wake:
+            widget.displaySettings.wakeOnVoice &&
             event.state != AssistantState.idle,
       );
       if (event.state == AssistantState.listening ||
@@ -144,7 +145,6 @@ class _AssistantScreenState extends State<AssistantScreen> {
           _spotifyOpen = false;
         }
       });
-
     });
 
     _languageSubscription = widget.daemonService.languageEvents.listen((_) {
@@ -249,7 +249,9 @@ class _AssistantScreenState extends State<AssistantScreen> {
   }
 
   void _goToPage(int page) {
-    debugPrint('[INFO] _goToPage($page) hasClients=${_pageController.hasClients}');
+    debugPrint(
+      '[INFO] _goToPage($page) hasClients=${_pageController.hasClients}',
+    );
     if (_pageController.hasClients) {
       _pageController.animateToPage(
         page,
@@ -297,19 +299,19 @@ class _AssistantScreenState extends State<AssistantScreen> {
           reverseTransitionDuration: const Duration(milliseconds: 220),
           pageBuilder: (context, animation, secondaryAnimation) =>
               _MetroAppLaunchWrapper(
-            backgroundColor: Colors.black,
-            logo: CustomPaint(painter: _SpotifyLogoPainter()),
-            child: SpotifyCarThingActivity(
-              daemonService: widget.daemonService,
-              startInPlayer: startInPlayer || widget.daemonService.simulate,
-              onConfigure: () {
-                Navigator.of(context).pop();
-                if (mounted) {
-                  _openSettingsActivity();
-                }
-              },
-            ),
-          ),
+                backgroundColor: Colors.black,
+                logo: CustomPaint(painter: _SpotifyLogoPainter()),
+                child: SpotifyCarThingActivity(
+                  daemonService: widget.daemonService,
+                  startInPlayer: startInPlayer || widget.daemonService.simulate,
+                  onConfigure: () {
+                    Navigator.of(context).pop();
+                    if (mounted) {
+                      _openSettingsActivity();
+                    }
+                  },
+                ),
+              ),
           transitionsBuilder: (context, animation, secondaryAnimation, child) {
             return FadeTransition(
               opacity: CurvedAnimation(
@@ -338,23 +340,23 @@ class _AssistantScreenState extends State<AssistantScreen> {
           reverseTransitionDuration: const Duration(milliseconds: 220),
           pageBuilder: (routeCtx, animation, secondaryAnimation) =>
               _MetroAppLaunchWrapper(
-            backgroundColor: bg,
-            logo: CustomPaint(
-              painter: _SettingsGearPainter(color: scheme.onSurface),
-            ),
-            child: Scaffold(
-              backgroundColor: bg,
-              body: SafeArea(
-                child: SetupWizardWidget(
-                  daemonService: widget.daemonService,
-                  settingsMode: true,
-                  onFinish: () {
-                    Navigator.of(routeCtx).pop();
-                  },
+                backgroundColor: bg,
+                logo: CustomPaint(
+                  painter: _SettingsGearPainter(color: scheme.onSurface),
+                ),
+                child: Scaffold(
+                  backgroundColor: bg,
+                  body: SafeArea(
+                    child: SetupWizardWidget(
+                      daemonService: widget.daemonService,
+                      settingsMode: true,
+                      onFinish: () {
+                        Navigator.of(routeCtx).pop();
+                      },
+                    ),
+                  ),
                 ),
               ),
-            ),
-          ),
           transitionsBuilder: (context, animation, secondaryAnimation, child) {
             return FadeTransition(
               opacity: CurvedAnimation(
@@ -371,8 +373,8 @@ class _AssistantScreenState extends State<AssistantScreen> {
         setState(() {
           _showSettings = false;
           _backdropMode = loadBackdropMode();
-    _spotifyAlbumWallpaper = loadSpotifyAlbumWallpaper();
-    _kodiEnabled = loadAssistantSettings().kodiEnabled;
+          _spotifyAlbumWallpaper = loadSpotifyAlbumWallpaper();
+          _kodiEnabled = loadAssistantSettings().kodiEnabled;
         });
       }
     }
@@ -467,68 +469,61 @@ class _AssistantScreenState extends State<AssistantScreen> {
                           child: Stack(
                             fit: StackFit.expand,
                             children: [
-                                    Offstage(
-                                      offstage:
-                                          _showSetupWizard || _showSettings,
-                                      child: TickerMode(
-                                        enabled:
-                                            !_showSetupWizard && !_showSettings,
-                                        child: PageView(
-                                          controller: _pageController,
-                                          onPageChanged: (page) => setState(
-                                            () => _currentPage = page,
-                                          ),
-                                          children: [
-                                            _KeepAlivePage(
-                                              child: TickerMode(
-                                                enabled: _currentPage == 0,
-                                                child: _buildAssistantPage(),
-                                              ),
-                                            ),
-                                            _KeepAlivePage(
-                                              child: TickerMode(
-                                                enabled: _currentPage == 1,
-                                                child: DecoratedBox(
-                                                  decoration: BoxDecoration(
-                                                    gradient: LinearGradient(
-                                                      begin: Alignment.topLeft,
-                                                      end:
-                                                          Alignment.bottomRight,
-                                                      colors: [
-                                                        scheme
-                                                            .surfaceContainerLow,
-                                                        scheme
-                                                            .surfaceContainerLowest,
-                                                      ],
-                                                    ),
-                                                  ),
-                                                  child: Padding(
-                                                    padding:
-                                                        const EdgeInsets
-                                                            .fromLTRB(
-                                                      0,
-                                                      52,
-                                                      0,
-                                                      12,
-                                                    ),
-                                                    child: SmartHomeGridWidget(
-                                                      daemonService:
-                                                          widget.daemonService,
-                                                      onOpenSpotify: () =>
-                                                          _openSpotifyActivity(),
-                                                    ),
-                                                  ),
-                                                ),
-                                              ),
-                                            ),
-                                          ],
+                              Offstage(
+                                offstage: _showSetupWizard || _showSettings,
+                                child: TickerMode(
+                                  enabled: !_showSetupWizard && !_showSettings,
+                                  child: PageView(
+                                    controller: _pageController,
+                                    onPageChanged: (page) =>
+                                        setState(() => _currentPage = page),
+                                    children: [
+                                      _KeepAlivePage(
+                                        child: TickerMode(
+                                          enabled: _currentPage == 0,
+                                          child: _buildAssistantPage(),
                                         ),
                                       ),
-                                    ),
-                                    if (_showSetupWizard) _buildSetupWizard(),
-                                  ],
+                                      _KeepAlivePage(
+                                        child: TickerMode(
+                                          enabled: _currentPage == 1,
+                                          child: DecoratedBox(
+                                            decoration: BoxDecoration(
+                                              gradient: LinearGradient(
+                                                begin: Alignment.topLeft,
+                                                end: Alignment.bottomRight,
+                                                colors: [
+                                                  scheme.surfaceContainerLow,
+                                                  scheme.surfaceContainerLowest,
+                                                ],
+                                              ),
+                                            ),
+                                            child: Padding(
+                                              padding:
+                                                  const EdgeInsets.fromLTRB(
+                                                    0,
+                                                    52,
+                                                    0,
+                                                    12,
+                                                  ),
+                                              child: SmartHomeGridWidget(
+                                                daemonService:
+                                                    widget.daemonService,
+                                                onOpenSpotify: () =>
+                                                    _openSpotifyActivity(),
+                                              ),
+                                            ),
+                                          ),
+                                        ),
+                                      ),
+                                    ],
+                                  ),
                                 ),
-                            ),
+                              ),
+                              if (_showSetupWizard) _buildSetupWizard(),
+                            ],
+                          ),
+                        ),
                         // Top bar only on Smart Home page (ambient page is edge-to-edge Nest Hub style).
                         if (!_showSettings &&
                             !_showSetupWizard &&
@@ -771,10 +766,7 @@ class _AssistantScreenState extends State<AssistantScreen> {
                     visualDensity: VisualDensity.compact,
                   ),
                 ),
-              Align(
-                alignment: Alignment.centerRight,
-                child: rightActions,
-              ),
+              Align(alignment: Alignment.centerRight, child: rightActions),
             ],
           ),
         ),
@@ -837,8 +829,8 @@ class _AssistantScreenState extends State<AssistantScreen> {
       _setupRequired = false;
       _showSetupWizard = false;
       _backdropMode = loadBackdropMode();
-    _spotifyAlbumWallpaper = loadSpotifyAlbumWallpaper();
-    _kodiEnabled = loadAssistantSettings().kodiEnabled;
+      _spotifyAlbumWallpaper = loadSpotifyAlbumWallpaper();
+      _kodiEnabled = loadAssistantSettings().kodiEnabled;
     });
   }
 
@@ -872,10 +864,7 @@ class _AssistantScreenState extends State<AssistantScreen> {
 
     final artUrl = _media.albumArtUrl ?? '';
     if (_spotifyAlbumWallpaper && _media.isPlaying && artUrl.isNotEmpty) {
-      return AlbumWallpaperView(
-        imageUrl: artUrl,
-        overlayContent: content,
-      );
+      return AlbumWallpaperView(imageUrl: artUrl, overlayContent: content);
     }
 
     switch (_backdropMode) {
@@ -886,7 +875,10 @@ class _AssistantScreenState extends State<AssistantScreen> {
             gradient: LinearGradient(
               begin: Alignment.topLeft,
               end: Alignment.bottomRight,
-              colors: [scheme.surfaceContainerLow, scheme.surfaceContainerLowest],
+              colors: [
+                scheme.surfaceContainerLow,
+                scheme.surfaceContainerLowest,
+              ],
             ),
           ),
           child: content,
@@ -1022,7 +1014,8 @@ class _AssistantScreenState extends State<AssistantScreen> {
           if (device.deviceType != 'sensor') continue;
           fallbackSensor ??= device;
           final deviceClass = device.attributes['device_class'];
-          final unit = device.attributes['unit_of_measurement'] ??
+          final unit =
+              device.attributes['unit_of_measurement'] ??
               device.attributes['unit'];
           if (deviceClass == 'temperature' || unit == '°C') {
             sensor = device;
@@ -1031,10 +1024,11 @@ class _AssistantScreenState extends State<AssistantScreen> {
         }
         sensor ??= fallbackSensor;
         if (sensor == null) return const SizedBox.shrink();
-        final unit = (sensor.attributes['unit_of_measurement'] ??
-                sensor.attributes['unit'] ??
-                '°C')
-            .toString();
+        final unit =
+            (sensor.attributes['unit_of_measurement'] ??
+                    sensor.attributes['unit'] ??
+                    '°C')
+                .toString();
         return _GlassPill(
           icon: Icons.thermostat_rounded,
           iconColor: DaqiaoTheme.googleGreen,
@@ -1114,7 +1108,11 @@ class _AssistantScreenState extends State<AssistantScreen> {
               color: Colors.white.withValues(alpha: 0.72),
               fontSize: 13,
               shadows: const [
-                Shadow(color: Colors.black87, offset: Offset(0, 1), blurRadius: 2),
+                Shadow(
+                  color: Colors.black87,
+                  offset: Offset(0, 1),
+                  blurRadius: 2,
+                ),
               ],
             ),
           ),
@@ -1170,9 +1168,7 @@ class _AssistantScreenState extends State<AssistantScreen> {
             children: [
               Text(
                 'Debug',
-                style: Theme.of(context)
-                    .textTheme
-                    .labelLarge
+                style: Theme.of(context).textTheme.labelLarge
                     ?.copyWith(fontWeight: FontWeight.w600),
               ),
               const SizedBox(width: 10),
@@ -1230,10 +1226,7 @@ class _AssistantScreenState extends State<AssistantScreen> {
                 'Spotify (7)',
                 () => _openSpotifyActivity(startInPlayer: true),
               ),
-              _debugBtn(
-                'Settings (8)',
-                _openSettingsActivity,
-              ),
+              _debugBtn('Settings (8)', _openSettingsActivity),
               _debugBtn('Ambient (F)', _toggleFroggy),
               _debugBtn(
                 'Music (M)',
@@ -1299,14 +1292,15 @@ class _MetroAppLaunchWrapperState extends State<_MetroAppLaunchWrapper>
   @override
   void initState() {
     super.initState();
-    _controller = AnimationController(
-      vsync: this,
-      duration: const Duration(milliseconds: 1650),
-    )..addStatusListener((status) {
-        if (status == AnimationStatus.completed && mounted) {
-          setState(() => _splashGone = true);
-        }
-      });
+    _controller =
+        AnimationController(
+          vsync: this,
+          duration: const Duration(milliseconds: 1650),
+        )..addStatusListener((status) {
+          if (status == AnimationStatus.completed && mounted) {
+            setState(() => _splashGone = true);
+          }
+        });
     _controller.forward();
   }
 
@@ -1327,12 +1321,15 @@ class _MetroAppLaunchWrapperState extends State<_MetroAppLaunchWrapper>
         // 0.22..0.78: Hold on splash (~0.92s)
         // 0.78..1.00: Metro 3D swing-out + reveal live app
         final enterT = Curves.easeOutExpo.transform((t / 0.22).clamp(0.0, 1.0));
-        final logoEnterT =
-            Curves.easeOutCubic.transform((t / 0.22).clamp(0.0, 1.0));
-        final exitT =
-            Curves.easeInCubic.transform(((t - 0.78) / 0.22).clamp(0.0, 1.0));
-        final revealT =
-            Curves.easeOutCubic.transform(((t - 0.78) / 0.22).clamp(0.0, 1.0));
+        final logoEnterT = Curves.easeOutCubic.transform(
+          (t / 0.22).clamp(0.0, 1.0),
+        );
+        final exitT = Curves.easeInCubic.transform(
+          ((t - 0.78) / 0.22).clamp(0.0, 1.0),
+        );
+        final revealT = Curves.easeOutCubic.transform(
+          ((t - 0.78) / 0.22).clamp(0.0, 1.0),
+        );
 
         final splashOpacity = (enterT * (1.0 - exitT)).clamp(0.0, 1.0);
         final splashScale = (0.86 + 0.14 * enterT) + 0.16 * exitT;
@@ -1348,10 +1345,7 @@ class _MetroAppLaunchWrapperState extends State<_MetroAppLaunchWrapper>
             ColoredBox(color: widget.backgroundColor),
             Opacity(
               opacity: appOpacity,
-              child: Transform.scale(
-                scale: appScale,
-                child: child,
-              ),
+              child: Transform.scale(scale: appScale, child: child),
             ),
             if (!_splashGone)
               IgnorePointer(

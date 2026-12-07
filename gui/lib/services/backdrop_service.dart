@@ -9,11 +9,7 @@ import 'dart:isolate';
 
 import 'package:flutter/foundation.dart';
 
-enum BackdropMode {
-  froggy,
-  googleBackdrop,
-  minimalDark,
-}
+enum BackdropMode { froggy, googleBackdrop, minimalDark }
 
 BackdropMode backdropModeFromString(String raw) {
   switch (raw.trim().toLowerCase()) {
@@ -101,10 +97,7 @@ class BackdropPhoto {
   final String url;
   final String attribution;
 
-  const BackdropPhoto({
-    required this.url,
-    this.attribution = '',
-  });
+  const BackdropPhoto({required this.url, this.attribution = ''});
 }
 
 class BackdropService {
@@ -124,8 +117,9 @@ class BackdropService {
 
   Future<List<BackdropPhoto>> fetchPhotos() async {
     try {
-      final request =
-          await _httpClient.getUrl(Uri.parse(feedUrl)).timeout(_timeout);
+      final request = await _httpClient
+          .getUrl(Uri.parse(feedUrl))
+          .timeout(_timeout);
       request.headers.set(
         HttpHeaders.userAgentHeader,
         'Mozilla/5.0 (X11; Linux aarch64) AppleWebKit/537.36',
