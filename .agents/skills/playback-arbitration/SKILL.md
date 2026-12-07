@@ -12,8 +12,8 @@ Exhaustively checks all reachable interleavings of `PlayAudio`, `PlayTestTone`, 
 - **Covered code:**
   - `daemon/src/server.rs`: `BrainCommand::PlayAudio`, `BrainCommand::PlayTestTone`, `BrainCommand::StopAudio`, `playback_gen`, `playback_task`, `is_playing`, and `DaemonEvent::PlaybackDone`.
   - `brain/daqiao_brain/client.py`: `_on_wake_word`, `_pause_spotify_for_assistant`, `_resume_spotify_after_assistant`, `audio_frame` (`_wake_pending` timeout), `playback_done`, and `utterance_audio`.
-- **Last confirmed in sync at commit:** `98bb170`
-- **Action for future agents:** Check `git log 98bb170..HEAD -- daemon/src/server.rs brain/daqiao_brain/client.py` first. If any covered function changed, update `check_model.py` to match the new code before moving the sync commit forward.
+- **Last confirmed in sync at commit:** `956fcd5`
+- **Action for future agents:** Check `git log 956fcd5..HEAD -- daemon/src/server.rs brain/daqiao_brain/client.py` first. If any covered function changed, update `check_model.py` to match the new code before moving the sync commit forward.
 
 ## Tool choice and bounds
 
