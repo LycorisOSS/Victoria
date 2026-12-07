@@ -81,91 +81,105 @@ extension _SetupWizardOAuth on _SetupWizardWidgetState {
                     painter: _SpotifyPairMarkPainter(),
                   ),
                   Expanded(
-                    child: Center(
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 28),
-                        child: ConstrainedBox(
-                          constraints: const BoxConstraints(maxWidth: 640),
-                          child: Row(
-                            mainAxisAlignment: MainAxisAlignment.center,
-                            crossAxisAlignment: CrossAxisAlignment.center,
-                            children: [
-                              Container(
-                                padding: const EdgeInsets.all(14),
-                                decoration: BoxDecoration(
-                                  color: Colors.white,
-                                  borderRadius: BorderRadius.circular(20),
+                    child: LayoutBuilder(
+                      builder: (context, constraints) {
+                        final compact = constraints.maxWidth < 460;
+                        final qrBox = Container(
+                          padding: const EdgeInsets.all(14),
+                          decoration: BoxDecoration(
+                            color: Colors.white,
+                            borderRadius: BorderRadius.circular(20),
+                          ),
+                          child: portalUrl.isNotEmpty
+                              ? QrImageView(
+                                  data: portalUrl,
+                                  size: compact ? 132 : 168,
+                                  padding: EdgeInsets.zero,
+                                  eyeStyle: const QrEyeStyle(
+                                    eyeShape: QrEyeShape.square,
+                                    color: Color(0xFF0B0D10),
+                                  ),
+                                  dataModuleStyle: const QrDataModuleStyle(
+                                    dataModuleShape: QrDataModuleShape.square,
+                                    color: Color(0xFF0B0D10),
+                                  ),
+                                )
+                              : SizedBox(
+                                  width: compact ? 132 : 168,
+                                  height: compact ? 132 : 168,
                                 ),
-                                child: portalUrl.isNotEmpty
-                                    ? QrImageView(
-                                        data: portalUrl,
-                                        size: 168,
-                                        padding: EdgeInsets.zero,
-                                        eyeStyle: const QrEyeStyle(
-                                          eyeShape: QrEyeShape.square,
-                                          color: Color(0xFF0B0D10),
-                                        ),
-                                        dataModuleStyle:
-                                            const QrDataModuleStyle(
-                                              dataModuleShape:
-                                                  QrDataModuleShape.square,
-                                              color: Color(0xFF0B0D10),
-                                            ),
-                                      )
-                                    : const SizedBox(width: 168, height: 168),
+                        );
+                        final details = Column(
+                          mainAxisSize: MainAxisSize.min,
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              'Configure Spotify',
+                              style: theme.textTheme.headlineSmall?.copyWith(
+                                color: Colors.white,
+                                fontWeight: FontWeight.w700,
                               ),
-                              const SizedBox(width: 32),
-                              Expanded(
-                                child: Column(
-                                  mainAxisSize: MainAxisSize.min,
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Text(
-                                      'Configure Spotify',
-                                      style: theme.textTheme.headlineSmall
-                                          ?.copyWith(
-                                            color: Colors.white,
-                                            fontWeight: FontWeight.w700,
-                                          ),
-                                    ),
-                                    const SizedBox(height: 12),
-                                    Text(
-                                      '1. Scan this QR and open the Spotify Developer page.',
-                                      style: theme.textTheme.bodyMedium
-                                          ?.copyWith(
-                                            color: Colors.white70,
-                                            height: 1.4,
-                                          ),
-                                    ),
-                                    const SizedBox(height: 6),
-                                    Text(
-                                      '2. Copy your Soloist API key and paste it on your phone.',
-                                      style: theme.textTheme.bodyMedium
-                                          ?.copyWith(
-                                            color: Colors.white70,
-                                            height: 1.4,
-                                          ),
-                                    ),
-                                    if (portalUrl.isNotEmpty) ...[
-                                      const SizedBox(height: 14),
-                                      SelectableText(
-                                        portalUrl,
-                                        style: theme.textTheme.bodySmall
-                                            ?.copyWith(
-                                              color: Colors.white.withValues(
-                                                alpha: 0.88,
-                                              ),
-                                              fontFamily: 'monospace',
-                                            ),
-                                      ),
-                                    ],
-                                  ],
+                            ),
+                            const SizedBox(height: 12),
+                            Text(
+                              '1. Scan this QR and open the Spotify Developer page.',
+                              style: theme.textTheme.bodyMedium?.copyWith(
+                                color: Colors.white70,
+                                height: 1.4,
+                              ),
+                            ),
+                            const SizedBox(height: 6),
+                            Text(
+                              '2. Copy your Soloist API key and paste it on your phone.',
+                              style: theme.textTheme.bodyMedium?.copyWith(
+                                color: Colors.white70,
+                                height: 1.4,
+                              ),
+                            ),
+                            if (portalUrl.isNotEmpty) ...[
+                              const SizedBox(height: 14),
+                              SelectableText(
+                                portalUrl,
+                                style: theme.textTheme.bodySmall?.copyWith(
+                                  color: Colors.white.withValues(alpha: 0.88),
+                                  fontFamily: 'monospace',
                                 ),
                               ),
                             ],
+                          ],
+                        );
+                        return SingleChildScrollView(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 20,
+                            vertical: 12,
                           ),
-                        ),
-                      ),
+                          child: Center(
+                            child: ConstrainedBox(
+                              constraints: const BoxConstraints(maxWidth: 640),
+                              child: compact
+                                  ? Column(
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
+                                        qrBox,
+                                        const SizedBox(height: 16),
+                                        details,
+                                      ],
+                                    )
+                                  : Row(
+                                      mainAxisAlignment:
+                                          MainAxisAlignment.center,
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.center,
+                                      children: [
+                                        qrBox,
+                                        const SizedBox(width: 32),
+                                        Expanded(child: details),
+                                      ],
+                                    ),
+                            ),
+                          ),
+                        );
+                      },
                     ),
                   ),
                 ],
@@ -257,10 +271,12 @@ extension _SetupWizardOAuth on _SetupWizardWidgetState {
             child: CircularProgressIndicator(strokeWidth: 2),
           ),
           const SizedBox(width: 8),
-          Text(
-            'Waiting for authorization...',
-            style: theme.textTheme.bodySmall?.copyWith(
-              color: scheme.onSurfaceVariant,
+          Flexible(
+            child: Text(
+              'Waiting for authorization...',
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: scheme.onSurfaceVariant,
+              ),
             ),
           ),
         ],
@@ -293,10 +309,12 @@ extension _SetupWizardOAuth on _SetupWizardWidgetState {
               color: scheme.onPrimaryContainer,
             ),
             const SizedBox(width: 8),
-            Text(
-              _oauthSuccessMessage!,
-              style: theme.textTheme.labelLarge?.copyWith(
-                color: scheme.onPrimaryContainer,
+            Flexible(
+              child: Text(
+                _oauthSuccessMessage!,
+                style: theme.textTheme.labelLarge?.copyWith(
+                  color: scheme.onPrimaryContainer,
+                ),
               ),
             ),
           ],

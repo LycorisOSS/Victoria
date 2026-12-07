@@ -1147,6 +1147,18 @@ class DaemonClient:
                 validate_share_name(str(raw_share or ""))
             except ValueError as exc:
                 return False, str(exc)
+        if "language" in payload and payload["language"] is not None:
+            if not isinstance(payload["language"], str):
+                return False, "Language must be a string"
+        if "webhost_port" in payload and payload["webhost_port"] is not None:
+            try:
+                port_val = int(payload["webhost_port"])
+            except (TypeError, ValueError):
+                return False, "WebHost port must be an integer"
+            if isinstance(payload["webhost_port"], bool) or not (
+                1024 <= port_val <= 65535
+            ):
+                return False, "WebHost port must be between 1024 and 65535"
         previous_provider = self.config.brain.default_provider
         previous_wake_phrase = self.config.wake.phrase
         previous_playback_device = self.config.audio.playback_device
@@ -1174,7 +1186,7 @@ class DaemonClient:
                     ).start()
         if self.config.wake.phrase != previous_wake_phrase:
             self._start_wake_word()
-        if "user_name" in payload and self.engine.db:
+        if payload.get("user_name") is not None and self.engine.db:
             self.engine.db.set_setting("user_name", str(payload["user_name"]).strip())
         saved_path = self.config.save()
         from .cli import reload_engine_providers

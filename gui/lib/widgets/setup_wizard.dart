@@ -720,6 +720,10 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
     }
 
     setState(() => _isSaving = true);
+    final webhostPort = int.tryParse(_webhostPortController.text.trim());
+    final nasShare = _nasShareController.text.trim();
+    final nasUser = _nasUserController.text.trim();
+    final nasPass = _nasPassController.text.trim();
     widget.daemonService.updateConfig(
       userName: _nameController.text.trim().isNotEmpty
           ? _nameController.text.trim()
@@ -764,6 +768,10 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
           ? _haTokenController.text.trim()
           : null,
       audioPlaybackDevice: _selectedAudioOutput,
+      webhostPort: webhostPort?.clamp(1024, 65535),
+      nasShareName: nasShare.isNotEmpty ? nasShare : null,
+      nasUsername: nasUser.isNotEmpty ? nasUser : null,
+      nasPassword: nasPass.isNotEmpty ? nasPass : null,
     );
     _saveTimer?.cancel();
     _saveTimer = Timer(const Duration(seconds: 12), () {
@@ -1862,7 +1870,9 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
                   ),
                 ],
                 const SizedBox(height: 12),
-                Row(
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
                   children: [
                     FilledButton.tonalIcon(
                       onPressed: () {
@@ -2085,11 +2095,12 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
 
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(
-          _s('choose_language', 'Choose assistant language'),
+    return SingleChildScrollView(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            _s('choose_language', 'Choose assistant language'),
           style: theme.textTheme.titleMedium?.copyWith(
             fontWeight: FontWeight.w600,
           ),
@@ -2129,12 +2140,13 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
           if (i < _languageOptions.length - 1) const SizedBox(height: 2),
         ],
         const SizedBox(height: 14),
-        _buildInputField(
-          controller: _nameController,
-          label: _s('your_name', 'Your name *'),
-          hint: _s('enter_your_name', 'Enter your name'),
-        ),
-      ],
+          _buildInputField(
+            controller: _nameController,
+            label: _s('your_name', 'Your name *'),
+            hint: _s('enter_your_name', 'Enter your name'),
+          ),
+        ],
+      ),
     );
   }
 
@@ -3641,6 +3653,20 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
     );
   }
 
+  bool _canApplyToggle() {
+    if (widget.daemonService.isConnected || widget.daemonService.simulate) {
+      return true;
+    }
+    if (mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Not connected to daemon; setting was not changed.'),
+        ),
+      );
+    }
+    return false;
+  }
+
   void _applyWebhostSettings() {
     final port = int.tryParse(_webhostPortController.text.trim()) ?? 8080;
     widget.daemonService.updateConfig(
@@ -3950,6 +3976,7 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
         child: SwitchListTile(
           value: _webhostEnabled,
           onChanged: (val) {
+            if (!_canApplyToggle()) return;
             setState(() => _webhostEnabled = val);
             _applyWebhostSettings();
           },
@@ -3975,6 +4002,7 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
         child: SwitchListTile(
           value: _webhostSftpEnabled,
           onChanged: (val) {
+            if (!_canApplyToggle()) return;
             setState(() => _webhostSftpEnabled = val);
             _applyWebhostSettings();
           },
@@ -4002,6 +4030,7 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
         child: SwitchListTile(
           value: _webhostDeveloperSshEnabled,
           onChanged: (val) {
+            if (!_canApplyToggle()) return;
             setState(() => _webhostDeveloperSshEnabled = val);
             _applyWebhostSettings();
           },
@@ -4179,6 +4208,7 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
         child: SwitchListTile(
           value: _nasEnabled,
           onChanged: (val) {
+            if (!_canApplyToggle()) return;
             setState(() => _nasEnabled = val);
             _applyNasSettings();
           },
@@ -4205,6 +4235,7 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
           child: SwitchListTile(
             value: _nasReadOnly,
             onChanged: (val) {
+              if (!_canApplyToggle()) return;
               setState(() => _nasReadOnly = val);
               _applyNasSettings();
             },
@@ -4224,6 +4255,7 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
           child: SwitchListTile(
             value: _nasGuestOk,
             onChanged: (val) {
+              if (!_canApplyToggle()) return;
               setState(() => _nasGuestOk = val);
               _applyNasSettings();
             },
@@ -4323,6 +4355,7 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
         child: SwitchListTile(
           value: _kodiEnabled,
           onChanged: (val) {
+            if (!_canApplyToggle()) return;
             setState(() => _kodiEnabled = val);
             widget.daemonService.updateConfig(kodiEnabled: val);
           },
@@ -4900,7 +4933,7 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
         );
       },
     );
-    draft.dispose();
+    Future<void>.delayed(const Duration(milliseconds: 350), draft.dispose);
     if (result != null && mounted) {
       setState(() => controller.text = result);
     }
@@ -4921,20 +4954,26 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
           )
         else
           const SizedBox(width: 48),
-        Row(
-          children: List.generate(_totalSteps, (index) {
-            final active = index == _currentStep;
-            return AnimatedContainer(
-              duration: const Duration(milliseconds: 200),
-              margin: const EdgeInsets.symmetric(horizontal: 3),
-              width: active ? 16 : 6,
-              height: 6,
-              decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(3),
-                color: active ? scheme.primary : scheme.outlineVariant,
-              ),
-            );
-          }),
+        Flexible(
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: List.generate(_totalSteps, (index) {
+                final active = index == _currentStep;
+                return AnimatedContainer(
+                  duration: const Duration(milliseconds: 200),
+                  margin: const EdgeInsets.symmetric(horizontal: 3),
+                  width: active ? 16 : 6,
+                  height: 6,
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(3),
+                    color: active ? scheme.primary : scheme.outlineVariant,
+                  ),
+                );
+              }),
+            ),
+          ),
         ),
         FilledButton(
           onPressed: _isSaving ? null : _nextStep,

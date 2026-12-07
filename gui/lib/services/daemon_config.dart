@@ -570,9 +570,48 @@ _TomlEntry? _parseTomlEntry(String line) {
   final rawValue = line.substring(equals + 1).trim();
   if (rawValue.isEmpty) return _TomlEntry(key, '');
 
-  if (rawValue.startsWith('"') || rawValue.startsWith("'")) {
-    final quote = rawValue[0];
-    final end = rawValue.indexOf(quote, 1);
+  if (rawValue.startsWith('"')) {
+    final buffer = StringBuffer();
+    var escaped = false;
+    for (var i = 1; i < rawValue.length; i++) {
+      final ch = rawValue[i];
+      if (escaped) {
+        switch (ch) {
+          case '"':
+            buffer.write('"');
+            break;
+          case '\\':
+            buffer.write('\\');
+            break;
+          case 'n':
+            buffer.write('\n');
+            break;
+          case 'r':
+            buffer.write('\r');
+            break;
+          case 't':
+            buffer.write('\t');
+            break;
+          default:
+            buffer.write(ch);
+        }
+        escaped = false;
+        continue;
+      }
+      if (ch == '\\') {
+        escaped = true;
+        continue;
+      }
+      if (ch == '"') {
+        return _TomlEntry(key, buffer.toString());
+      }
+      buffer.write(ch);
+    }
+    return _TomlEntry(key, '');
+  }
+
+  if (rawValue.startsWith("'")) {
+    final end = rawValue.indexOf("'", 1);
     if (end <= 0) return _TomlEntry(key, '');
     return _TomlEntry(key, rawValue.substring(1, end));
   }

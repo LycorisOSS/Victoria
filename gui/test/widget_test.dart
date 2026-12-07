@@ -560,6 +560,40 @@ void main() {
     expect(find.text('Living Room Light'), findsOneWidget);
     svc.dispose();
   });
+
+  test('parseAssistantConfigLines unescapes TOML quotes and backslashes', () {
+    final parsed = parseAssistantConfigLines([
+      '[user]',
+      r'name = "O\"Brien"',
+      '[nas]',
+      r'password = "p@ss\\word\"1"',
+    ]);
+    expect(parsed.userName, 'O"Brien');
+    expect(parsed.nasPassword, r'p@ss\word"1');
+  });
+
+  testWidgets('SetupWizard renders at 800x480 and 480x320 without overflow', (
+    tester,
+  ) async {
+    for (final size in [const Size(800, 480), const Size(480, 320)]) {
+      tester.view.physicalSize = size;
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
+      final svc = DaemonService(simulate: true, initialLanguage: 'en-US');
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: SetupWizardWidget(daemonService: svc, onFinish: () {}),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      svc.dispose();
+    }
+  });
 }
 
 class _TestDaemonService extends DaemonService {
