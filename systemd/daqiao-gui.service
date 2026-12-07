@@ -20,6 +20,7 @@ TTYPath=/dev/tty1
 TTYReset=yes
 NoNewPrivileges=true
 RestrictSUIDSGID=true
+ExecStartPre=-/bin/systemctl stop daqiao-splash.service
 ExecStart=/usr/local/bin/daqiao-gui
 # The launcher exits 0 when there is no DRM card or engine library; restarting
 # on that spins every 2 seconds forever and floods the journal.
