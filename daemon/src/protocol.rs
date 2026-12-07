@@ -447,6 +447,8 @@ pub enum BrainCommand {
         #[serde(default)]
         language: String,
     },
+    #[serde(rename = "text_query")]
+    TextQuery { text: String },
     #[serde(rename = "stop_audio")]
     StopAudio,
     #[serde(rename = "config_update")]
