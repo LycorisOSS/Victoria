@@ -224,7 +224,8 @@ class SoloistClient {
           final item = data['item'];
           final parsed = item is Map<String, dynamic> ? _parseItem(item) : null;
           final pos = data['position'];
-          final hasPos = pos is Map<String, dynamic> && pos['position_ms'] is num;
+          final hasPos =
+              pos is Map<String, dynamic> && pos['position_ms'] is num;
           final positionMs = hasPos
               ? (pos['position_ms'] as num).round()
               : _state.positionMs;
