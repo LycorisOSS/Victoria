@@ -96,8 +96,12 @@ jobs:
       - name: Install cross-build dependencies
         if: steps.cache-flutter-pi.outputs.cache-hit != 'true'
         run: |
+          # Bullseye is archived, so deb.debian.org returns 404 for the packages
+          # its own index still lists.
+          printf 'deb [trusted=yes] http://archive.debian.org/debian bullseye main\ndeb [trusted=yes] http://archive.debian.org/debian-security bullseye-security main\n' > /etc/apt/sources.list
           dpkg --add-architecture arm64
-          apt-get update && apt-get install -y --no-install-recommends \
+          apt-get -o Acquire::Check-Valid-Until=false -o Acquire::Retries=3 update
+          apt-get install -y --no-install-recommends \
             ca-certificates git cmake ninja-build clang lld pkg-config \
             gcc-aarch64-linux-gnu g++-aarch64-linux-gnu \
             libdrm-dev:arm64 libgbm-dev:arm64 libsystemd-dev:arm64 \
