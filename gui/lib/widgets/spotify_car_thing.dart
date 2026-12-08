@@ -543,10 +543,7 @@ class _SpotifyCarThingActivityState extends State<SpotifyCarThingActivity> {
   }
 
   Future<Color?> _extractDominantColor(String url) {
-    return fetchDominantAlbumColor(
-      url,
-      fallback: const Color(0xFF162238),
-    );
+    return fetchDominantAlbumColor(url, fallback: const Color(0xFF162238));
   }
 
   Future<void> _updatePlaylistAccentColor(_CarThingPlaylist playlist) async {
