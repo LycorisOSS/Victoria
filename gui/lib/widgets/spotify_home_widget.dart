@@ -44,6 +44,8 @@ class _SpotifyHomeWidgetState extends State<SpotifyHomeWidget> {
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
     final configured = _media.isConfigured;
     final hasActiveTrack =
         configured &&
@@ -55,101 +57,105 @@ class _SpotifyHomeWidgetState extends State<SpotifyHomeWidget> {
     final subtitle = !configured
         ? 'Tap to configure'
         : (hasActiveTrack ? _media.artist : 'Tap to browse');
+    final radius = BorderRadius.circular(20);
 
-    return GestureDetector(
-      onTap: widget.onTap,
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-        decoration: BoxDecoration(
-          color: const Color(0xFF121212).withValues(alpha: 0.85),
-          borderRadius: BorderRadius.circular(20),
-          border: Border.all(
-            color: hasActiveTrack
-                ? const Color(0xFF1DB954).withValues(alpha: 0.35)
-                : Colors.white.withValues(alpha: 0.12),
-            width: 1.2,
-          ),
+    return Material(
+      color: scheme.surfaceContainerHigh.withValues(alpha: 0.9),
+      shape: RoundedRectangleBorder(
+        borderRadius: radius,
+        side: BorderSide(
+          color: hasActiveTrack
+              ? _spotifyGreen.withValues(alpha: 0.45)
+              : scheme.outlineVariant.withValues(alpha: 0.5),
+          width: 1.2,
         ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            ClipRRect(
-              borderRadius: BorderRadius.circular(6),
-              child: Container(
-                width: 36,
-                height: 36,
-                color: const Color(0xFF1F2937),
-                child:
-                    _media.albumArtUrl != null && _media.albumArtUrl!.isNotEmpty
-                    ? Image.network(
-                        _media.albumArtUrl!,
-                        fit: BoxFit.cover,
-                        cacheWidth: 96,
-                        filterQuality: FilterQuality.low,
-                        errorBuilder: (_, __, ___) => const Icon(
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: widget.onTap,
+        borderRadius: radius,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(12, 6, 4, 6),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              ClipRRect(
+                borderRadius: BorderRadius.circular(6),
+                child: Container(
+                  width: 36,
+                  height: 36,
+                  color: scheme.surfaceContainerHighest,
+                  child:
+                      _media.albumArtUrl != null &&
+                          _media.albumArtUrl!.isNotEmpty
+                      ? Image.network(
+                          _media.albumArtUrl!,
+                          fit: BoxFit.cover,
+                          cacheWidth: 96,
+                          filterQuality: FilterQuality.low,
+                          errorBuilder: (_, __, ___) => const Icon(
+                            Icons.music_note,
+                            size: 18,
+                            color: _spotifyGreen,
+                          ),
+                        )
+                      : const Icon(
                           Icons.music_note,
                           size: 18,
-                          color: Color(0xFF1DB954),
+                          color: _spotifyGreen,
                         ),
-                      )
-                    : const Icon(
-                        Icons.music_note,
-                        size: 18,
-                        color: Color(0xFF1DB954),
-                      ),
-              ),
-            ),
-            const SizedBox(width: 10),
-            ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 170),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    title,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      color: Colors.white,
-                      fontSize: 13,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                  const SizedBox(height: 1),
-                  Text(
-                    subtitle,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      color: Colors.white.withValues(alpha: 0.65),
-                      fontSize: 11,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(width: 8),
-            GestureDetector(
-              onTap: configured
-                  ? () => widget.daemonService.togglePlayback()
-                  : null,
-              child: Container(
-                padding: const EdgeInsets.all(4),
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  color: Colors.white.withValues(alpha: 0.1),
                 ),
-                child: Icon(
+              ),
+              const SizedBox(width: 10),
+              ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 170),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      title,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: theme.textTheme.labelLarge?.copyWith(
+                        color: scheme.onSurface,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    const SizedBox(height: 1),
+                    Text(
+                      subtitle,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: theme.textTheme.labelSmall?.copyWith(
+                        color: scheme.onSurfaceVariant,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 4),
+              IconButton(
+                onPressed: configured
+                    ? () => widget.daemonService.togglePlayback()
+                    : widget.onTap,
+                tooltip: configured
+                    ? (_media.isPlaying ? 'Pause' : 'Play')
+                    : 'Configure Spotify',
+                icon: Icon(
                   configured
                       ? (_media.isPlaying ? Icons.pause : Icons.play_arrow)
                       : Icons.settings_outlined,
-                  size: 18,
-                  color: const Color(0xFF1DB954),
+                  size: 20,
+                ),
+                style: IconButton.styleFrom(
+                  backgroundColor: scheme.surfaceContainerHighest,
+                  foregroundColor: _spotifyGreen,
+                  minimumSize: const Size(48, 48),
                 ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );

@@ -1366,7 +1366,7 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
         return Padding(
           padding: EdgeInsets.only(bottom: isLastInGroup ? 14 : 2),
           child: Material(
-            color: active ? scheme.secondaryContainer : const Color(0xFF1C1D21),
+            color: active ? scheme.secondaryContainer : scheme.surfaceContainer,
             borderRadius: radius,
             clipBehavior: Clip.antiAlias,
             child: InkWell(
@@ -1394,7 +1394,7 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
                       child: Icon(
                         section.icon,
                         size: 20,
-                        color: const Color(0xFF141418),
+                        color: scheme.surfaceContainerLowest,
                       ),
                     ),
                     const SizedBox(width: 14),
@@ -1488,7 +1488,7 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
               width: double.infinity,
               padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
               decoration: BoxDecoration(
-                color: const Color(0xFF1C1D21),
+                color: scheme.surfaceContainer,
                 borderRadius: BorderRadius.only(
                   topLeft: Radius.circular(i == 0 ? 20 : 6),
                   topRight: Radius.circular(i == 0 ? 20 : 6),
@@ -1997,7 +1997,7 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
                 return Material(
                   color: isSelected
                       ? scheme.secondaryContainer
-                      : const Color(0xFF1C1D21),
+                      : scheme.surfaceContainer,
                   borderRadius: radius,
                   clipBehavior: Clip.antiAlias,
                   child: InkWell(
@@ -2197,7 +2197,7 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
         final listBox = _wifiNetworks.isEmpty
             ? Container(
                 decoration: BoxDecoration(
-                  color: const Color(0xFF1C1D21),
+                  color: scheme.surfaceContainer,
                   borderRadius: BorderRadius.circular(20),
                 ),
                 child: Center(
@@ -2234,7 +2234,7 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
                     child: Material(
                       color: selected
                           ? scheme.secondaryContainer
-                          : const Color(0xFF1C1D21),
+                          : scheme.surfaceContainer,
                       borderRadius: radius,
                       clipBehavior: Clip.antiAlias,
                       child: InkWell(
@@ -2324,7 +2324,7 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
         final headerCard = Container(
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
           decoration: BoxDecoration(
-            color: const Color(0xFF1C1D21),
+            color: scheme.surfaceContainer,
             borderRadius: BorderRadius.circular(20),
           ),
           child: Row(
@@ -2480,9 +2480,9 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
         const SizedBox(height: 14),
         Container(
           padding: const EdgeInsets.all(18),
-          decoration: const BoxDecoration(
-            color: Color(0xFF1C1D21),
-            borderRadius: BorderRadius.only(
+          decoration: BoxDecoration(
+            color: scheme.surfaceContainer,
+            borderRadius: const BorderRadius.only(
               topLeft: Radius.circular(20),
               topRight: Radius.circular(20),
               bottomLeft: Radius.circular(6),
@@ -2522,7 +2522,7 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
                 child: LinearProgressIndicator(
                   value: _micLevel,
                   minHeight: 8,
-                  backgroundColor: const Color(0xFF121316),
+                  backgroundColor: scheme.surfaceContainerLowest,
                   color: DaqiaoTheme.googleGreen,
                 ),
               ),
@@ -2562,7 +2562,7 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
         ),
         const SizedBox(height: 2),
         Material(
-          color: const Color(0xFF1C1D21),
+          color: scheme.surfaceContainer,
           borderRadius: const BorderRadius.only(
             topLeft: Radius.circular(6),
             topRight: Radius.circular(6),
@@ -2628,7 +2628,7 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
         Container(
           padding: const EdgeInsets.all(18),
           decoration: BoxDecoration(
-            color: const Color(0xFF1C1D21),
+            color: scheme.surfaceContainer,
             borderRadius: BorderRadius.circular(20),
           ),
           child: Column(
@@ -2955,7 +2955,7 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
           ),
           const SizedBox(height: 12),
           Material(
-            color: const Color(0xFF1C1D21),
+            color: scheme.surfaceContainer,
             borderRadius: BorderRadius.circular(20),
             child: SwitchListTile(
               value: _wifiEnabled && !_airplaneMode,
@@ -2975,7 +2975,7 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
             Expanded(
               child: Container(
                 decoration: BoxDecoration(
-                  color: const Color(0xFF1C1D21),
+                  color: scheme.surfaceContainer,
                   borderRadius: BorderRadius.circular(20),
                 ),
                 child: Center(
@@ -3032,7 +3032,7 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
           ),
           const SizedBox(height: 12),
           Material(
-            color: const Color(0xFF1C1D21),
+            color: scheme.surfaceContainer,
             borderRadius: BorderRadius.circular(20),
             child: SwitchListTile(
               value: _bluetoothEnabled && !_airplaneMode,
@@ -3050,7 +3050,7 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
             child: (!_bluetoothEnabled || _airplaneMode)
                 ? Container(
                     decoration: BoxDecoration(
-                      color: const Color(0xFF1C1D21),
+                      color: scheme.surfaceContainer,
                       borderRadius: BorderRadius.circular(20),
                     ),
                     child: Center(
@@ -3067,7 +3067,7 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
                 : _btDevices.isEmpty
                 ? Container(
                     decoration: BoxDecoration(
-                      color: const Color(0xFF1C1D21),
+                      color: scheme.surfaceContainer,
                       borderRadius: BorderRadius.circular(20),
                     ),
                     child: Center(
@@ -3107,7 +3107,7 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
                         child: Material(
                           color: dev.connected
                               ? scheme.secondaryContainer
-                              : const Color(0xFF1C1D21),
+                              : scheme.surfaceContainer,
                           borderRadius: radius,
                           clipBehavior: Clip.antiAlias,
                           child: InkWell(
@@ -3186,7 +3186,7 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
       required BorderRadius radius,
     }) {
       return Material(
-        color: const Color(0xFF1C1D21),
+        color: scheme.surfaceContainer,
         borderRadius: radius,
         clipBehavior: Clip.antiAlias,
         child: InkWell(
@@ -3475,7 +3475,7 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
               return Material(
                 color: selected
                     ? scheme.secondaryContainer
-                    : const Color(0xFF1C1D21),
+                    : scheme.surfaceContainer,
                 borderRadius: radius,
                 clipBehavior: Clip.antiAlias,
                 child: InkWell(
@@ -3545,7 +3545,7 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
       Container(
         padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
         decoration: BoxDecoration(
-          color: const Color(0xFF1C1D21),
+          color: scheme.surfaceContainer,
           borderRadius: _selectedSmartHome == 'homeassistant'
               ? _groupTopRadius
               : _groupFullRadius,
@@ -3605,7 +3605,7 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
   List<Widget> _buildDocumentsGroup(ThemeData theme, ColorScheme scheme) {
     return [
       Material(
-        color: const Color(0xFF1C1D21),
+        color: scheme.surfaceContainer,
         borderRadius: _groupFullRadius,
         clipBehavior: Clip.antiAlias,
         child: InkWell(
@@ -3655,7 +3655,7 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
       ),
       const SizedBox(height: 10),
       Material(
-        color: const Color(0xFF1C1D21),
+        color: scheme.surfaceContainer,
         borderRadius: _groupFullRadius,
         clipBehavior: Clip.antiAlias,
         child: InkWell(
@@ -3824,7 +3824,7 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
 
     return [
       Material(
-        color: const Color(0xFF1C1D21),
+        color: scheme.surfaceContainer,
         borderRadius: _groupTopRadius,
         clipBehavior: Clip.antiAlias,
         child: InkWell(
@@ -3907,7 +3907,7 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
       ),
       const SizedBox(height: 2),
       Material(
-        color: const Color(0xFF1C1D21),
+        color: scheme.surfaceContainer,
         borderRadius: _groupMidRadius,
         clipBehavior: Clip.antiAlias,
         child: SwitchListTile(
@@ -3932,7 +3932,7 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
       ),
       const SizedBox(height: 2),
       Material(
-        color: const Color(0xFF1C1D21),
+        color: scheme.surfaceContainer,
         borderRadius: hasConfiguredSpotify
             ? _groupMidRadius
             : _groupBottomRadius,
@@ -3996,7 +3996,7 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
       if (hasConfiguredSpotify) ...[
         const SizedBox(height: 2),
         Material(
-          color: const Color(0xFF1C1D21),
+          color: scheme.surfaceContainer,
           borderRadius: _groupBottomRadius,
           clipBehavior: Clip.antiAlias,
           child: InkWell(
@@ -4066,7 +4066,7 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
         _webhostEnabled || _webhostSftpEnabled || _webhostDeveloperSshEnabled;
     return [
       Material(
-        color: const Color(0xFF1C1D21),
+        color: scheme.surfaceContainer,
         borderRadius: _groupTopRadius,
         clipBehavior: Clip.antiAlias,
         child: SwitchListTile(
@@ -4092,7 +4092,7 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
       ),
       const SizedBox(height: 2),
       Material(
-        color: const Color(0xFF1C1D21),
+        color: scheme.surfaceContainer,
         borderRadius: _groupMidRadius,
         clipBehavior: Clip.antiAlias,
         child: SwitchListTile(
@@ -4120,7 +4120,7 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
       ),
       const SizedBox(height: 2),
       Material(
-        color: const Color(0xFF1C1D21),
+        color: scheme.surfaceContainer,
         borderRadius: expanded ? _groupMidRadius : _groupBottomRadius,
         clipBehavior: Clip.antiAlias,
         child: SwitchListTile(
@@ -4156,7 +4156,7 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
         ),
         const SizedBox(height: 2),
         Material(
-          color: const Color(0xFF1C1D21),
+          color: scheme.surfaceContainer,
           borderRadius: _groupMidRadius,
           clipBehavior: Clip.antiAlias,
           child: InkWell(
@@ -4205,7 +4205,7 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
         ),
         const SizedBox(height: 2),
         Material(
-          color: const Color(0xFF1C1D21),
+          color: scheme.surfaceContainer,
           borderRadius: _groupMidRadius,
           clipBehavior: Clip.antiAlias,
           child: InkWell(
@@ -4232,7 +4232,7 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
         ),
         const SizedBox(height: 2),
         Material(
-          color: const Color(0xFF1C1D21),
+          color: scheme.surfaceContainer,
           borderRadius: _groupMidRadius,
           clipBehavior: Clip.antiAlias,
           child: SwitchListTile(
@@ -4257,7 +4257,7 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
         ),
         const SizedBox(height: 2),
         Material(
-          color: const Color(0xFF1C1D21),
+          color: scheme.surfaceContainer,
           borderRadius: _groupBottomRadius,
           clipBehavior: Clip.antiAlias,
           child: InkWell(
@@ -4298,7 +4298,7 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
   List<Widget> _buildNasGroup(ThemeData theme, ColorScheme scheme) {
     return [
       Material(
-        color: const Color(0xFF1C1D21),
+        color: scheme.surfaceContainer,
         borderRadius: _nasEnabled ? _groupTopRadius : _groupFullRadius,
         clipBehavior: Clip.antiAlias,
         child: SwitchListTile(
@@ -4325,7 +4325,7 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
       if (_nasEnabled) ...[
         const SizedBox(height: 2),
         Material(
-          color: const Color(0xFF1C1D21),
+          color: scheme.surfaceContainer,
           borderRadius: _groupMidRadius,
           clipBehavior: Clip.antiAlias,
           child: SwitchListTile(
@@ -4345,7 +4345,7 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
         ),
         const SizedBox(height: 2),
         Material(
-          color: const Color(0xFF1C1D21),
+          color: scheme.surfaceContainer,
           borderRadius: _groupMidRadius,
           clipBehavior: Clip.antiAlias,
           child: SwitchListTile(
@@ -4388,7 +4388,7 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
         ],
         const SizedBox(height: 2),
         Material(
-          color: const Color(0xFF1C1D21),
+          color: scheme.surfaceContainer,
           borderRadius: _groupMidRadius,
           clipBehavior: Clip.antiAlias,
           child: SwitchListTile(
@@ -4413,7 +4413,7 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
         ),
         const SizedBox(height: 2),
         Material(
-          color: const Color(0xFF1C1D21),
+          color: scheme.surfaceContainer,
           borderRadius: _groupBottomRadius,
           clipBehavior: Clip.antiAlias,
           child: InkWell(
@@ -4445,7 +4445,7 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
   List<Widget> _buildKodiGroup(ThemeData theme, ColorScheme scheme) {
     return [
       Material(
-        color: const Color(0xFF1C1D21),
+        color: scheme.surfaceContainer,
         borderRadius: _kodiEnabled ? _groupTopRadius : _groupFullRadius,
         clipBehavior: Clip.antiAlias,
         child: SwitchListTile(
@@ -4472,7 +4472,7 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
       if (_kodiEnabled) ...[
         const SizedBox(height: 2),
         Material(
-          color: const Color(0xFF1C1D21),
+          color: scheme.surfaceContainer,
           borderRadius: _groupBottomRadius,
           clipBehavior: Clip.antiAlias,
           child: InkWell(
@@ -4543,7 +4543,7 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Material(
-              color: const Color(0xFF1C1D21),
+              color: scheme.surfaceContainer,
               borderRadius: _groupFullRadius,
               clipBehavior: Clip.antiAlias,
               child: InkWell(
@@ -4589,7 +4589,7 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
       required BorderRadius borderRadius,
     }) {
       return Material(
-        color: const Color(0xFF1C1D21),
+        color: scheme.surfaceContainer,
         borderRadius: borderRadius,
         clipBehavior: Clip.antiAlias,
         child: InkWell(
@@ -4718,13 +4718,10 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
   }
 
   Widget _buildSurfaceCard(ColorScheme scheme, {required Widget child}) {
-    return Container(
-      padding: const EdgeInsets.all(18),
-      decoration: BoxDecoration(
-        color: const Color(0xFF1C1D21),
-        borderRadius: BorderRadius.circular(20),
-      ),
-      child: child,
+    return Card(
+      color: scheme.surfaceContainer,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+      child: Padding(padding: const EdgeInsets.all(18), child: child),
     );
   }
 
@@ -4860,7 +4857,7 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
       final cleanLabel = label.replaceAll('*', '').trim();
       final radius = borderRadius ?? BorderRadius.circular(20);
       return Material(
-        color: const Color(0xFF1C1D21),
+        color: scheme.surfaceContainer,
         borderRadius: radius,
         clipBehavior: Clip.antiAlias,
         child: InkWell(
@@ -4927,7 +4924,7 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
         labelText: label,
         hintText: hint,
         filled: true,
-        fillColor: const Color(0xFF1C1D21),
+        fillColor: scheme.surfaceContainer,
         suffixIcon: helpKey != null
             ? IconButton(
                 icon: const Icon(Icons.help_outline_rounded, size: 20),
@@ -4971,7 +4968,7 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
         return StatefulBuilder(
           builder: (ctx, setDialogState) {
             return AlertDialog(
-              backgroundColor: const Color(0xFF1C1D21),
+              backgroundColor: scheme.surfaceContainer,
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(28),
               ),
@@ -4991,7 +4988,7 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
                   hintText: hint,
                   hintStyle: TextStyle(color: scheme.onSurfaceVariant),
                   filled: true,
-                  fillColor: const Color(0xFF121316),
+                  fillColor: scheme.surfaceContainerLowest,
                   border: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(16),
                     borderSide: BorderSide.none,

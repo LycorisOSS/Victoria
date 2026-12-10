@@ -21,6 +21,8 @@ import 'album_wallpaper_view.dart';
 
 part 'spotify_home_widget.dart';
 
+const Color _spotifyGreen = Color(0xFF1DB954);
+
 enum _CarThingModal { none, player, playlist, searchInput }
 
 class _CarThingTrack {
@@ -1096,8 +1098,9 @@ class _SpotifyCarThingActivityState extends State<SpotifyCarThingActivity> {
   }
 
   Widget _buildLayout() {
-    return Container(
-      color: Colors.black,
+    final scheme = Theme.of(context).colorScheme;
+    return ColoredBox(
+      color: scheme.surfaceContainerLowest,
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -1109,130 +1112,128 @@ class _SpotifyCarThingActivityState extends State<SpotifyCarThingActivity> {
   }
 
   Widget _buildTvRail() {
-    return Container(
-      width: 84,
-      color: const Color(0xFF0A0C0F),
-      child: LayoutBuilder(
-        builder: (context, constraints) => SingleChildScrollView(
-          padding: const EdgeInsets.symmetric(vertical: 16),
-          child: ConstrainedBox(
-            constraints: BoxConstraints(
-              minHeight: (constraints.maxHeight - 32).clamp(
-                0.0,
-                double.infinity,
+    final scheme = Theme.of(context).colorScheme;
+    final homeLabel = _s('spotify_home', 'Home');
+    final searchLabel = _s('spotify_search', 'Search');
+    final libraryLabel = _s('spotify_library', 'Your Library');
+
+    return NavigationRail(
+      minWidth: 84,
+      backgroundColor: scheme.surfaceContainerLow,
+      indicatorColor: scheme.surfaceContainerHighest,
+      selectedIndex: _currentTab.clamp(0, 2),
+      labelType: NavigationRailLabelType.none,
+      groupAlignment: 0.0,
+      onDestinationSelected: (index) {
+        setState(() {
+          _currentTab = index;
+          if (index == 1) {
+            _currentModal = _CarThingModal.searchInput;
+          }
+        });
+      },
+      leading: Padding(
+        padding: const EdgeInsets.only(top: 12),
+        child: IconButton(
+          icon: Icon(Icons.close_rounded, color: scheme.onSurfaceVariant),
+          iconSize: 28,
+          tooltip: 'Close Spotify',
+          onPressed: () => Navigator.of(context).pop(),
+        ),
+      ),
+      trailing: Expanded(
+        child: Align(
+          alignment: Alignment.bottomCenter,
+          child: Padding(
+            padding: const EdgeInsets.only(bottom: 12),
+            child: IconButton(
+              icon: Icon(
+                Icons.music_note_rounded,
+                color: _hasActiveTrack
+                    ? _spotifyGreen
+                    : scheme.onSurfaceVariant,
               ),
-            ),
-            child: IntrinsicHeight(
-              child: Column(
-                children: [
-                  IconButton(
-                    icon: const Icon(
-                      Icons.close_rounded,
-                      color: Color(0xFF9CA3AF),
+              iconSize: 30,
+              tooltip: _s('spotify_now_playing', 'Now Playing'),
+              onPressed: () {
+                if (!_hasActiveTrack) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(
+                      content: Text(
+                        _s(
+                          'spotify_play_first',
+                          'Play a song first to open Now Playing.',
+                        ),
+                      ),
                     ),
-                    iconSize: 32,
-                    tooltip: 'Close Spotify',
-                    onPressed: () => Navigator.of(context).pop(),
-                  ),
-                  const Spacer(),
-                  _buildRailButton(
-                    index: 0,
-                    icon: Icons.home_rounded,
-                    tooltip: _s('spotify_home', 'Home'),
-                  ),
-                  const SizedBox(height: 18),
-                  _buildRailButton(
-                    index: 1,
-                    icon: Icons.search_rounded,
-                    tooltip: _s('spotify_search', 'Search'),
-                    onTap: () {
-                      setState(() {
-                        _currentTab = 1;
-                        _currentModal = _CarThingModal.searchInput;
-                      });
-                    },
-                  ),
-                  const SizedBox(height: 18),
-                  _buildRailButton(
-                    index: 2,
-                    icon: Icons.library_music_rounded,
-                    tooltip: _s('spotify_library', 'Your Library'),
-                  ),
-                  const Spacer(),
-                  IconButton(
-                    icon: Icon(
-                      Icons.music_note_rounded,
-                      color: _hasActiveTrack
-                          ? const Color(0xFF1DB954)
-                          : const Color(0xFF6B7280),
-                    ),
-                    iconSize: 34,
-                    tooltip: _s('spotify_now_playing', 'Now Playing'),
-                    onPressed: () {
-                      if (!_hasActiveTrack) {
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          SnackBar(
-                            content: Text(
-                              _s(
-                                'spotify_play_first',
-                                'Play a song first to open Now Playing.',
-                              ),
-                            ),
-                          ),
-                        );
-                        return;
-                      }
-                      setState(() {
-                        _currentModal = _CarThingModal.player;
-                      });
-                    },
-                  ),
-                ],
-              ),
+                  );
+                  return;
+                }
+                setState(() {
+                  _currentModal = _CarThingModal.player;
+                });
+              },
             ),
           ),
         ),
       ),
-    );
-  }
-
-  Widget _buildRailButton({
-    required int index,
-    required IconData icon,
-    required String tooltip,
-    VoidCallback? onTap,
-  }) {
-    final isActive = _currentTab == index;
-    return Container(
-      width: 56,
-      height: 56,
-      decoration: BoxDecoration(
-        color: isActive ? const Color(0xFF1F2937) : Colors.transparent,
-        borderRadius: BorderRadius.circular(14),
-      ),
-      child: IconButton(
-        icon: Icon(
-          icon,
-          color: isActive ? Colors.white : const Color(0xFF9CA3AF),
+      destinations: [
+        NavigationRailDestination(
+          icon: Tooltip(
+            message: homeLabel,
+            child: Icon(Icons.home_rounded, size: 30, color: scheme.onSurfaceVariant),
+          ),
+          selectedIcon: Tooltip(
+            message: homeLabel,
+            child: Icon(Icons.home_rounded, size: 30, color: scheme.onSurface),
+          ),
+          label: Text(homeLabel),
         ),
-        iconSize: 34,
-        tooltip: tooltip,
-        onPressed: onTap ?? () => setState(() => _currentTab = index),
-      ),
+        NavigationRailDestination(
+          icon: Tooltip(
+            message: searchLabel,
+            child: Icon(Icons.search_rounded, size: 30, color: scheme.onSurfaceVariant),
+          ),
+          selectedIcon: Tooltip(
+            message: searchLabel,
+            child: Icon(Icons.search_rounded, size: 30, color: scheme.onSurface),
+          ),
+          label: Text(searchLabel),
+        ),
+        NavigationRailDestination(
+          icon: Tooltip(
+            message: libraryLabel,
+            child: Icon(
+              Icons.library_music_rounded,
+              size: 30,
+              color: scheme.onSurfaceVariant,
+            ),
+          ),
+          selectedIcon: Tooltip(
+            message: libraryLabel,
+            child: Icon(
+              Icons.library_music_rounded,
+              size: 30,
+              color: scheme.onSurface,
+            ),
+          ),
+          label: Text(libraryLabel),
+        ),
+      ],
     );
   }
 
   Widget _buildTabContent() {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
     switch (_currentTab) {
       case 0:
         if (_isLoadingPlaylists) {
-          return const Center(
+          return Center(
             child: Text(
               'Loading playlists...',
-              style: TextStyle(
-                color: Color(0xFF9CA3AF),
-                fontSize: 18,
-                fontWeight: FontWeight.w500,
+              style: theme.textTheme.titleMedium?.copyWith(
+                color: scheme.onSurfaceVariant,
               ),
             ),
           );
@@ -1608,8 +1609,10 @@ class _SpotifyCarThingActivityState extends State<SpotifyCarThingActivity> {
                     .toList());
     const quickTags = ['Pop', 'Chill', 'Hip-Hop', 'Indie', 'Workout'];
 
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
     return Container(
-      color: const Color(0xFF0D0D10),
+      color: scheme.surfaceContainerLowest,
       padding: const EdgeInsets.fromLTRB(32, 24, 32, 16),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -1617,37 +1620,40 @@ class _SpotifyCarThingActivityState extends State<SpotifyCarThingActivity> {
           Container(
             height: 54,
             decoration: BoxDecoration(
-              color: const Color(0xFF1A1A22),
+              color: scheme.surfaceContainerHigh,
               borderRadius: BorderRadius.circular(28),
-              border: Border.all(color: Colors.white.withValues(alpha: 0.10)),
+              border: Border.all(
+                color: scheme.outlineVariant.withValues(alpha: 0.5),
+              ),
             ),
             padding: const EdgeInsets.symmetric(horizontal: 18),
             child: Row(
               children: [
                 Icon(
                   Icons.search_rounded,
-                  color: Colors.white.withValues(alpha: 0.72),
+                  color: scheme.onSurfaceVariant,
                   size: 24,
                 ),
                 const SizedBox(width: 12),
                 Expanded(
                   child: TextField(
                     controller: _searchController,
-                    style: const TextStyle(
-                      color: Colors.white,
-                      fontSize: 16,
+                    style: theme.textTheme.bodyLarge?.copyWith(
+                      color: scheme.onSurface,
                       fontWeight: FontWeight.w500,
                     ),
-                    cursorColor: Colors.white,
+                    cursorColor: scheme.primary,
                     decoration: InputDecoration(
+                      filled: false,
                       border: InputBorder.none,
+                      enabledBorder: InputBorder.none,
+                      focusedBorder: InputBorder.none,
                       hintText: _s(
                         'spotify_search_hint',
                         'Search songs, albums, playlists...',
                       ),
-                      hintStyle: TextStyle(
-                        color: Colors.white.withValues(alpha: 0.45),
-                        fontSize: 16,
+                      hintStyle: theme.textTheme.bodyLarge?.copyWith(
+                        color: scheme.onSurfaceVariant.withValues(alpha: 0.65),
                       ),
                     ),
                     onChanged: (value) {
@@ -1666,9 +1672,9 @@ class _SpotifyCarThingActivityState extends State<SpotifyCarThingActivity> {
                 ),
                 if (_searchQuery.isNotEmpty)
                   IconButton(
-                    icon: const Icon(
+                    icon: Icon(
                       Icons.close_rounded,
-                      color: Colors.white70,
+                      color: scheme.onSurfaceVariant,
                     ),
                     tooltip: 'Clear search',
                     onPressed: () {
@@ -1690,17 +1696,7 @@ class _SpotifyCarThingActivityState extends State<SpotifyCarThingActivity> {
               children: quickTags
                   .map(
                     (tag) => ActionChip(
-                      backgroundColor: const Color(0xFF1A1A22),
-                      side: BorderSide(
-                        color: Colors.white.withValues(alpha: 0.12),
-                      ),
-                      label: Text(
-                        tag,
-                        style: const TextStyle(
-                          color: Colors.white,
-                          fontWeight: FontWeight.w500,
-                        ),
-                      ),
+                      label: Text(tag),
                       onPressed: () {
                         _searchController.text = tag;
                         setState(() => _searchQuery = tag);
@@ -2792,7 +2788,7 @@ class _SpotifyCarThingActivityState extends State<SpotifyCarThingActivity> {
                     ),
                   ),
                 Positioned.fill(
-                  child: Container(
+                  child: DecoratedBox(
                     decoration: BoxDecoration(
                       gradient: LinearGradient(
                         begin: Alignment.topLeft,

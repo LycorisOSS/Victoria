@@ -18,6 +18,32 @@ from .auth import build_spotify_auth_url, exchange_spotify_code
 
 logger = logging.getLogger(__name__)
 
+_PORTAL_THEME_CSS = """
+  :root {
+    --bg: #0B0D10;
+    --surface: #111318;
+    --surface-container: #171A1F;
+    --surface-high: #1E2127;
+    --primary: #A8C7FA;
+    --on-primary: #062E6F;
+    --primary-container: #174EA6;
+    --on-primary-container: #D3E3FD;
+    --secondary-container: #2C3A4F;
+    --on-secondary-container: #D6E3F7;
+    --on-surface: #E6E0E9;
+    --on-surface-variant: #B8BCC6;
+    --outline: #8E9199;
+    --outline-variant: #3A3E46;
+    --green: #81C995;
+    --spotify: #1DB954;
+    --spotify-hover: #1ED760;
+  }
+  input:focus-visible, button:focus-visible, a:focus-visible {
+    outline: 2px solid var(--primary);
+    outline-offset: 2px;
+  }
+"""
+
 
 def get_lan_ip() -> str:
     try:
@@ -55,16 +81,7 @@ def render_spotify_portal_html(snapshot: Dict[str, Any]) -> str:
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Configure Spotify — Daqiao</title>
 <style>
-  :root {{
-    --bg: #121212;
-    --surface: #181818;
-    --surface-high: #242424;
-    --outline: #383838;
-    --text: #FFFFFF;
-    --muted: #B3B3B3;
-    --spotify: #1DB954;
-    --spotify-hover: #1ED760;
-  }}
+  {_PORTAL_THEME_CSS}
   * {{ box-sizing: border-box; }}
   body {{
     margin: 0;
@@ -73,14 +90,14 @@ def render_spotify_portal_html(snapshot: Dict[str, Any]) -> str:
     align-items: center;
     justify-content: center;
     font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-    background: radial-gradient(circle at top, #1b3a26 0%, var(--bg) 52%);
-    color: var(--text);
+    background: var(--bg);
+    color: var(--on-surface);
     padding: 20px 16px;
   }}
   .wrap {{ width: 100%; max-width: 440px; }}
   .card {{
     background: var(--surface);
-    border: 1px solid var(--outline);
+    border: 1px solid var(--outline-variant);
     border-radius: 28px;
     padding: 24px 22px;
     box-shadow: 0 18px 40px rgba(0, 0, 0, 0.45);
@@ -105,23 +122,21 @@ def render_spotify_portal_html(snapshot: Dict[str, Any]) -> str:
     color: #000;
     display: grid;
     place-items: center;
-    font-weight: 800;
-    font-size: 20px;
   }}
   h1 {{ margin: 0; font-size: 21px; font-weight: 700; letter-spacing: -0.2px; }}
-  .sub {{ margin: 2px 0 0; color: var(--muted); font-size: 13px; }}
+  .sub {{ margin: 2px 0 0; color: var(--on-surface-variant); font-size: 13px; }}
   .badge {{
     font-size: 11px;
     font-weight: 600;
     padding: 4px 10px;
     border-radius: 999px;
     background: var(--surface-high);
-    color: var(--muted);
+    color: var(--on-surface-variant);
     white-space: nowrap;
   }}
   .badge.ok {{ background: rgba(29, 185, 84, 0.18); color: #6ee7a0; }}
   .step {{
-    background: var(--surface-high);
+    background: var(--surface-container);
     border-radius: 20px;
     padding: 16px;
     margin-bottom: 12px;
@@ -134,16 +149,15 @@ def render_spotify_portal_html(snapshot: Dict[str, Any]) -> str:
     color: var(--spotify);
     margin-bottom: 6px;
   }}
-  .step p {{ margin: 0 0 12px; font-size: 14px; color: var(--muted); line-height: 1.45; }}
+  .step p {{ margin: 0 0 12px; font-size: 14px; color: var(--on-surface-variant); line-height: 1.45; }}
   input {{
     width: 100%;
     padding: 14px 16px;
     border-radius: 14px;
-    border: 1px solid var(--outline);
+    border: 1px solid var(--outline-variant);
     background: var(--bg);
-    color: var(--text);
+    color: var(--on-surface);
     font-size: 15px;
-    outline: none;
     margin-bottom: 12px;
   }}
   input:focus {{ border-color: var(--spotify); }}
@@ -164,15 +178,15 @@ def render_spotify_portal_html(snapshot: Dict[str, Any]) -> str:
   .btn:active {{ transform: scale(0.98); }}
   .btn-primary {{ background: var(--spotify); color: #000; }}
   .btn-primary:hover {{ background: var(--spotify-hover); }}
-  .btn-tonal {{ background: #2a2a2a; color: var(--text); border: 1px solid var(--outline); }}
+  .btn-tonal {{ background: var(--surface-high); color: var(--on-surface); border: 1px solid var(--outline-variant); }}
   .toast {{
     position: fixed;
     left: 50%;
     bottom: 20px;
     transform: translateX(-50%);
-    background: #282828;
-    color: var(--text);
-    border: 1px solid var(--outline);
+    background: var(--surface-high);
+    color: var(--on-surface);
+    border: 1px solid var(--outline-variant);
     padding: 12px 18px;
     border-radius: 14px;
     font-size: 14px;
@@ -187,7 +201,13 @@ def render_spotify_portal_html(snapshot: Dict[str, Any]) -> str:
   <div class="card">
     <div class="head">
       <div class="brand">
-        <div class="logo">S</div>
+        <div class="logo" aria-hidden="true">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round">
+            <path d="M4 9.5c4.8-1.4 11.2-1 16 1.5"/>
+            <path d="M5.5 13.8c4-1.1 9.2-.8 13 1.3"/>
+            <path d="M7 17.8c3.2-.8 7.2-.6 10 1"/>
+          </svg>
+        </div>
         <div>
           <h1>Configure Spotify</h1>
           <p class="sub">Daqiao Spotify Soloist</p>
@@ -438,24 +458,7 @@ def render_portal_html(snapshot: Dict[str, Any]) -> str:
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Daqiao Setup</title>
 <style>
-  :root {{
-    --bg: #141218;
-    --surface: #1D1B20;
-    --surface-container: #211F26;
-    --surface-high: #2B2930;
-    --primary: #A8C7FA;
-    --on-primary: #062E6F;
-    --primary-container: #0842A0;
-    --on-primary-container: #D3E3FD;
-    --secondary-container: #334457;
-    --on-secondary-container: #D3E3FD;
-    --on-surface: #E6E0E9;
-    --on-surface-variant: #CAC4D0;
-    --outline: #938F99;
-    --outline-variant: #49454F;
-    --green: #81C995;
-    --spotify: #1DB954;
-  }}
+  {_PORTAL_THEME_CSS}
   * {{ box-sizing: border-box; }}
   body {{
     margin: 0;
@@ -526,7 +529,6 @@ def render_portal_html(snapshot: Dict[str, Any]) -> str:
     background: var(--surface);
     color: var(--on-surface);
     font-size: 14px;
-    outline: none;
   }}
   input:focus {{ border-color: var(--primary); }}
   .btn {{
@@ -558,7 +560,14 @@ def render_portal_html(snapshot: Dict[str, Any]) -> str:
 <body>
 <div class="wrap">
   <div class="hero">
-    <div class="avatar">D</div>
+    <div class="avatar" aria-hidden="true">
+      <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <rect x="9" y="2" width="6" height="11" rx="3"/>
+        <path d="M5 10a7 7 0 0 0 14 0"/>
+        <line x1="12" y1="17" x2="12" y2="21"/>
+        <line x1="8" y1="21" x2="16" y2="21"/>
+      </svg>
+    </div>
     <div>
       <h1>Daqiao Phone Setup</h1>
       <p>Configure your assistant using your phone keyboard</p>
@@ -569,14 +578,14 @@ def render_portal_html(snapshot: Dict[str, Any]) -> str:
     <div class="card">
       <div class="card-head"><h2 class="card-title">Profile &amp; Language</h2></div>
       <div class="field">
-        <label>Your Name</label>
+        <label for="user_name">Your Name</label>
         <input id="user_name" name="user_name" value="{user_name}" placeholder="Enter your name">
       </div>
       <div class="field">
-        <label>Wake Phrase (Assistant Name)</label>
+        <label for="wake_phrase">Wake Phrase (Assistant Name)</label>
         <input id="wake_phrase" name="wake_phrase" value="{wake_phrase}" placeholder="hey daqiao">
       </div>
-      <label>Language</label>
+      <label for="language">Language</label>
       <div class="chips">
         {chip("language", "vi-VN", "Tiếng Việt", language)}
         {chip("language", "en-US", "English", language)}
@@ -597,40 +606,40 @@ def render_portal_html(snapshot: Dict[str, Any]) -> str:
 
       <div id="pane-gemini" class="pane">
         <div class="field">
-          <label>Gemini API Key {badge(has_gemini)}</label>
+          <label for="gemini_api_key">Gemini API Key {badge(has_gemini)}</label>
           <input id="gemini_api_key" type="password" placeholder="Leave blank to keep existing">
         </div>
       </div>
 
       <div id="pane-local" class="pane">
         <div class="field">
-          <label>Ollama / Local Endpoint</label>
+          <label for="ollama_endpoint">Ollama / Local Endpoint</label>
           <input id="ollama_endpoint" value="{ollama_endpoint}">
         </div>
         <div class="field">
-          <label>Model</label>
+          <label for="ollama_model">Model</label>
           <input id="ollama_model" value="{ollama_model}">
         </div>
       </div>
 
       <div id="pane-openai" class="pane">
         <div class="field">
-          <label>OpenAI API Key {badge(has_openai)}</label>
+          <label for="openai_api_key">OpenAI API Key {badge(has_openai)}</label>
           <input id="openai_api_key" type="password" placeholder="sk-... (leave blank to keep)">
         </div>
         <div class="field">
-          <label>Model</label>
+          <label for="openai_model">Model</label>
           <input id="openai_model" value="{openai_model}">
         </div>
       </div>
 
       <div id="pane-groq" class="pane">
         <div class="field">
-          <label>Groq API Key {badge(has_groq)}</label>
+          <label for="groq_api_key">Groq API Key {badge(has_groq)}</label>
           <input id="groq_api_key" type="password" placeholder="gsk_... (leave blank to keep)">
         </div>
         <div class="field">
-          <label>Model</label>
+          <label for="groq_model">Model</label>
           <input id="groq_model" value="{groq_model}">
         </div>
       </div>
@@ -642,11 +651,11 @@ def render_portal_html(snapshot: Dict[str, Any]) -> str:
         {badge(has_ha_token)}
       </div>
       <div class="field">
-        <label>Home Assistant URL</label>
+        <label for="ha_url">Home Assistant URL</label>
         <input id="ha_url" value="{ha_url}" placeholder="http://homeassistant.local:8123">
       </div>
       <div class="field">
-        <label>Long-Lived Access Token</label>
+        <label for="ha_token">Long-Lived Access Token</label>
         <input id="ha_token" type="password" placeholder="Leave blank to keep existing">
       </div>
     </div>
@@ -664,7 +673,7 @@ def render_portal_html(snapshot: Dict[str, Any]) -> str:
         Open Spotify Soloist Dashboard
       </a>
       <div class="field">
-        <label>Soloist API Key {badge(has_soloist_key, "soloist-badge")}</label>
+        <label for="spotify_soloist_api_key">Soloist API Key {badge(has_soloist_key, "soloist-badge")}</label>
         <input id="spotify_soloist_api_key" type="password" placeholder="spak_... (Leave blank to keep existing)">
       </div>
       <button type="button" class="btn btn-tonal" onclick="saveSoloistKey()">
@@ -673,22 +682,22 @@ def render_portal_html(snapshot: Dict[str, Any]) -> str:
     </div>
 
     <div class="card">
-      <h2>Web Hosting &amp; SSH</h2>
+      <div class="card-head"><h2 class="card-title">Web Hosting &amp; SSH</h2></div>
       <div class="field">
-        <label><input id="webhost_enabled" type="checkbox" style="width:auto;margin-right:8px;" {"checked" if snapshot.get("webhost_enabled") else ""}>Enable static web server</label>
+        <label for="webhost_enabled"><input id="webhost_enabled" type="checkbox" style="width:auto;margin-right:8px;" {"checked" if snapshot.get("webhost_enabled") else ""}>Enable static web server</label>
       </div>
       <div class="field">
-        <label>Port</label>
+        <label for="webhost_port">Port</label>
         <input id="webhost_port" type="number" value="{int(snapshot.get("webhost_port") or 8080)}">
       </div>
       <div class="field">
-        <label><input id="webhost_sftp_enabled" type="checkbox" style="width:auto;margin-right:8px;" {"checked" if snapshot.get("webhost_sftp_enabled") else ""}>Enable SFTP deploy (chrooted webhost user)</label>
+        <label for="webhost_sftp_enabled"><input id="webhost_sftp_enabled" type="checkbox" style="width:auto;margin-right:8px;" {"checked" if snapshot.get("webhost_sftp_enabled") else ""}>Enable SFTP deploy (chrooted webhost user)</label>
       </div>
       <div class="field">
-        <label><input id="webhost_developer_ssh_enabled" type="checkbox" style="width:auto;margin-right:8px;" {"checked" if snapshot.get("webhost_developer_ssh_enabled") else ""}>Enable Developer SSH (daqiao shell)</label>
+        <label for="webhost_developer_ssh_enabled"><input id="webhost_developer_ssh_enabled" type="checkbox" style="width:auto;margin-right:8px;" {"checked" if snapshot.get("webhost_developer_ssh_enabled") else ""}>Enable Developer SSH (daqiao shell)</label>
       </div>
       <div class="field">
-        <label>SSH Public Key {badge(bool(snapshot.get("has_webhost_ssh_public_key")))}</label>
+        <label for="webhost_ssh_public_key">SSH Public Key {badge(bool(snapshot.get("has_webhost_ssh_public_key")))}</label>
         <input id="webhost_ssh_public_key" type="text" placeholder="ssh-ed25519 AAAA... (Leave blank to keep existing)">
       </div>
     </div>
@@ -814,42 +823,34 @@ def render_webhost_portal_html(snapshot: Dict[str, Any]) -> str:
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Daqiao Web Hosting Setup</title>
 <style>
-  :root {{
-    --bg: #141218;
-    --surface: #1D1B20;
-    --outline: #49454F;
-    --text: #E6E0E9;
-    --muted: #CAC4D0;
-    --primary: #D0BCFF;
-    --on-primary: #381E72;
-  }}
+  {_PORTAL_THEME_CSS}
   * {{ box-sizing: border-box; margin: 0; padding: 0; }}
   body {{
     font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-    background: var(--bg); color: var(--text);
+    background: var(--bg); color: var(--on-surface);
     padding: 20px 16px 40px; line-height: 1.45;
   }}
   .wrap {{ max-width: 480px; margin: 0 auto; }}
   h1 {{ font-size: 22px; font-weight: 600; margin-bottom: 6px; }}
-  .sub {{ color: var(--muted); font-size: 13px; margin-bottom: 18px; }}
+  .sub {{ color: var(--on-surface-variant); font-size: 13px; margin-bottom: 18px; }}
   .card {{
-    background: var(--surface); border: 1px solid var(--outline);
+    background: var(--surface-container); border: 1px solid var(--outline-variant);
     border-radius: 18px; padding: 16px; margin-bottom: 14px;
   }}
   .field {{ margin-bottom: 12px; }}
   .field:last-child {{ margin-bottom: 0; }}
-  label {{ display: block; font-size: 13px; color: var(--muted); margin-bottom: 6px; }}
+  label {{ display: block; font-size: 13px; color: var(--on-surface-variant); margin-bottom: 6px; }}
   input[type=text], input[type=number] {{
-    width: 100%; background: var(--bg); color: var(--text);
-    border: 1px solid var(--outline); border-radius: 12px;
-    padding: 11px 12px; font-size: 14px; outline: none;
+    width: 100%; background: var(--surface); color: var(--on-surface);
+    border: 1px solid var(--outline-variant); border-radius: 12px;
+    padding: 11px 12px; font-size: 14px;
   }}
   input:focus {{ border-color: var(--primary); }}
   .badge {{
     display: inline-block; font-size: 11px; padding: 2px 7px; border-radius: 999px;
-    background: #2B2930; color: var(--muted); margin-left: 6px;
+    background: var(--surface-high); color: var(--on-surface-variant); margin-left: 6px;
   }}
-  .badge.ok {{ background: #1E3A2A; color: #81C995; }}
+  .badge.ok {{ background: rgba(129,201,149,0.16); color: var(--green); }}
   .btn {{
     width: 100%; border: 0; border-radius: 999px; padding: 13px 16px;
     font-size: 14px; font-weight: 600; cursor: pointer;
@@ -858,7 +859,8 @@ def render_webhost_portal_html(snapshot: Dict[str, Any]) -> str:
   code {{ background: var(--bg); padding: 2px 6px; border-radius: 6px; font-size: 12px; }}
   .toast {{
     position: fixed; left: 50%; bottom: 20px; transform: translateX(-50%);
-    background: #322F35; color: #F5EFF7; padding: 10px 18px;
+    background: var(--surface-high); color: var(--on-surface);
+    border: 1px solid var(--primary); padding: 10px 18px;
     border-radius: 999px; font-size: 13px; display: none;
   }}
 </style>
@@ -870,20 +872,20 @@ def render_webhost_portal_html(snapshot: Dict[str, Any]) -> str:
   <form onsubmit="return saveWebhost(event)">
     <div class="card">
       <div class="field">
-        <label><input id="webhost_enabled" type="checkbox" style="width:auto;margin-right:8px;" {"checked" if enabled else ""}>Enable static web server</label>
+        <label for="webhost_enabled"><input id="webhost_enabled" type="checkbox" style="width:auto;margin-right:8px;" {"checked" if enabled else ""}>Enable static web server</label>
       </div>
       <div class="field">
-        <label>Port</label>
+        <label for="webhost_port">Port</label>
         <input id="webhost_port" type="number" value="{port}">
       </div>
       <div class="field">
-        <label><input id="webhost_sftp_enabled" type="checkbox" style="width:auto;margin-right:8px;" {"checked" if sftp_enabled else ""}>SFTP deploy (<code>sftp webhost@{lan_ip}:/html</code>)</label>
+        <label for="webhost_sftp_enabled"><input id="webhost_sftp_enabled" type="checkbox" style="width:auto;margin-right:8px;" {"checked" if sftp_enabled else ""}>SFTP deploy (<code>sftp webhost@{lan_ip}:/html</code>)</label>
       </div>
       <div class="field">
-        <label><input id="webhost_developer_ssh_enabled" type="checkbox" style="width:auto;margin-right:8px;" {"checked" if dev_ssh_enabled else ""}>Developer SSH (<code>ssh daqiao@{lan_ip}</code>)</label>
+        <label for="webhost_developer_ssh_enabled"><input id="webhost_developer_ssh_enabled" type="checkbox" style="width:auto;margin-right:8px;" {"checked" if dev_ssh_enabled else ""}>Developer SSH (<code>ssh daqiao@{lan_ip}</code>)</label>
       </div>
       <div class="field">
-        <label>SSH Public Key {badge}</label>
+        <label for="webhost_ssh_public_key">SSH Public Key {badge}</label>
         <input id="webhost_ssh_public_key" type="text" placeholder="ssh-ed25519 AAAA... (Leave blank to keep existing)">
       </div>
     </div>
