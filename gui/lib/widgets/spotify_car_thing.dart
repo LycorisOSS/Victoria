@@ -1181,7 +1181,11 @@ class _SpotifyCarThingActivityState extends State<SpotifyCarThingActivity> {
         NavigationRailDestination(
           icon: Tooltip(
             message: homeLabel,
-            child: Icon(Icons.home_rounded, size: 30, color: scheme.onSurfaceVariant),
+            child: Icon(
+              Icons.home_rounded,
+              size: 30,
+              color: scheme.onSurfaceVariant,
+            ),
           ),
           selectedIcon: Tooltip(
             message: homeLabel,
@@ -1192,11 +1196,19 @@ class _SpotifyCarThingActivityState extends State<SpotifyCarThingActivity> {
         NavigationRailDestination(
           icon: Tooltip(
             message: searchLabel,
-            child: Icon(Icons.search_rounded, size: 30, color: scheme.onSurfaceVariant),
+            child: Icon(
+              Icons.search_rounded,
+              size: 30,
+              color: scheme.onSurfaceVariant,
+            ),
           ),
           selectedIcon: Tooltip(
             message: searchLabel,
-            child: Icon(Icons.search_rounded, size: 30, color: scheme.onSurface),
+            child: Icon(
+              Icons.search_rounded,
+              size: 30,
+              color: scheme.onSurface,
+            ),
           ),
           label: Text(searchLabel),
         ),
