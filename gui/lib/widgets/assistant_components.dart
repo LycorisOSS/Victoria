@@ -125,9 +125,8 @@ class _TimerPillState extends State<_TimerPill> {
         child: Text(
           '${_formatRemaining(remaining)}$extra',
           style: Theme.of(context).textTheme.labelMedium?.copyWith(
-            color: Theme.of(context).colorScheme.onSurface.withValues(
-              alpha: 0.92,
-            ),
+            color: Theme.of(context).colorScheme.onSurface
+                .withValues(alpha: 0.92),
             fontWeight: FontWeight.w600,
             letterSpacing: 0.4,
             fontFeatures: const [ui.FontFeature.tabularFigures()],
