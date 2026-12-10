@@ -295,12 +295,14 @@ class _AssistantScreenState extends State<AssistantScreen> {
     try {
       await Navigator.of(context).push(
         PageRouteBuilder(
-          transitionDuration: const Duration(milliseconds: 180),
-          reverseTransitionDuration: const Duration(milliseconds: 220),
+          transitionDuration: const Duration(milliseconds: 160),
+          reverseTransitionDuration: const Duration(milliseconds: 200),
           pageBuilder: (context, animation, secondaryAnimation) =>
-              _MetroAppLaunchWrapper(
-                backgroundColor: Colors.black,
+              _AppLaunchTransition(
+                label: 'Spotify',
+                accentColor: const Color(0xFF1DB954),
                 logo: CustomPaint(painter: _SpotifyLogoPainter()),
+                logoFramed: false,
                 child: SpotifyCarThingActivity(
                   daemonService: widget.daemonService,
                   startInPlayer: startInPlayer || widget.daemonService.simulate,
@@ -332,17 +334,20 @@ class _AssistantScreenState extends State<AssistantScreen> {
     if (!mounted || _showSettings) return;
     setState(() => _showSettings = true);
     final scheme = Theme.of(context).colorScheme;
-    const bg = Colors.black;
+    final bg = scheme.surfaceContainerLowest;
     try {
       await Navigator.of(context).push(
         PageRouteBuilder(
-          transitionDuration: const Duration(milliseconds: 180),
-          reverseTransitionDuration: const Duration(milliseconds: 220),
+          transitionDuration: const Duration(milliseconds: 160),
+          reverseTransitionDuration: const Duration(milliseconds: 200),
           pageBuilder: (routeCtx, animation, secondaryAnimation) =>
-              _MetroAppLaunchWrapper(
-                backgroundColor: bg,
-                logo: CustomPaint(
-                  painter: _SettingsGearPainter(color: scheme.onSurface),
+              _AppLaunchTransition(
+                label: _s('settings_title', 'Settings'),
+                accentColor: scheme.primary,
+                logo: Icon(
+                  Icons.settings_rounded,
+                  size: 44,
+                  color: scheme.primary,
                 ),
                 child: Scaffold(
                   backgroundColor: bg,
@@ -502,7 +507,7 @@ class _AssistantScreenState extends State<AssistantScreen> {
                                               padding:
                                                   const EdgeInsets.fromLTRB(
                                                     0,
-                                                    52,
+                                                    60,
                                                     0,
                                                     12,
                                                   ),
@@ -571,12 +576,14 @@ class _AssistantScreenState extends State<AssistantScreen> {
     if (_launchingKodi) return;
     _launchingKodi = true;
     _kodiLaunchTimer?.cancel();
-    _kodiLaunchTimer = Timer(const Duration(milliseconds: 1350), () {
+    _kodiLaunchTimer = Timer(const Duration(milliseconds: 450), () {
       if (mounted) {
         widget.daemonService.sendKodiCommand('launch');
       }
     });
     final navigator = Navigator.of(context);
+    final scheme = Theme.of(context).colorScheme;
+    final kodiLabel = _s('kodi_title', 'Kodi');
     Future.delayed(const Duration(seconds: 5), () {
       if (mounted && _launchingKodi && navigator.canPop()) {
         navigator.pop();
@@ -585,11 +592,13 @@ class _AssistantScreenState extends State<AssistantScreen> {
     try {
       await navigator.push<void>(
         PageRouteBuilder<void>(
-          transitionDuration: const Duration(milliseconds: 220),
-          pageBuilder: (_, __, ___) => const _MetroAppLaunchWrapper(
-            backgroundColor: Colors.black,
-            logo: Icon(Icons.tv_rounded, size: 72, color: Colors.white),
-            child: ColoredBox(color: Colors.black),
+          transitionDuration: const Duration(milliseconds: 160),
+          pageBuilder: (ctx, _, __) => _AppLaunchTransition(
+            label: kodiLabel,
+            accentColor: scheme.primary,
+            holdOpen: true,
+            logo: Icon(Icons.tv_rounded, size: 44, color: scheme.primary),
+            child: ColoredBox(color: scheme.surfaceContainerLowest),
           ),
           transitionsBuilder: (context, animation, secondaryAnimation, child) {
             return FadeTransition(
@@ -613,7 +622,6 @@ class _AssistantScreenState extends State<AssistantScreen> {
     showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
-      backgroundColor: Colors.transparent,
       builder: (_) => DocumentViewerSheet(daemonService: widget.daemonService),
     );
   }
@@ -654,7 +662,7 @@ class _AssistantScreenState extends State<AssistantScreen> {
       left: 20,
       right: 20,
       child: Material(
-        color: const Color(0xFF1A1C20),
+        color: scheme.surfaceContainerHigh,
         elevation: 6,
         borderRadius: BorderRadius.circular(18),
         child: Padding(
@@ -671,7 +679,7 @@ class _AssistantScreenState extends State<AssistantScreen> {
                     Text(
                       _s('usb_connected_title', 'USB connected'),
                       style: theme.textTheme.labelLarge?.copyWith(
-                        color: Colors.white,
+                        color: scheme.onSurface,
                         fontWeight: FontWeight.w600,
                       ),
                     ),
@@ -715,12 +723,12 @@ class _AssistantScreenState extends State<AssistantScreen> {
     );
 
     return Positioned(
-      top: 20,
+      top: 16,
       left: 28,
       right: 28,
       child: RepaintBoundary(
         child: SizedBox(
-          height: 40,
+          height: 48,
           child: Stack(
             alignment: Alignment.center,
             children: [
@@ -805,13 +813,11 @@ class _AssistantScreenState extends State<AssistantScreen> {
       onPressed: onPressed,
       tooltip: tooltip,
       iconSize: 20,
-      visualDensity: VisualDensity.compact,
       style: IconButton.styleFrom(
         backgroundColor: scheme.surfaceContainerHigh,
         foregroundColor: color ?? scheme.onSurfaceVariant,
-        minimumSize: const Size(40, 40),
+        minimumSize: const Size(48, 48),
         padding: EdgeInsets.zero,
-        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
         shape: CircleBorder(
           side: borderColor != null
               ? BorderSide(color: borderColor, width: 1.5)
@@ -935,11 +941,13 @@ class _AssistantScreenState extends State<AssistantScreen> {
                               _weatherService.cityName != null
                                   ? '${_outdoorWeather!.temperatureC.round()}${_weatherService.temperatureUnit} · ${_weatherService.cityName}'
                                   : '${_outdoorWeather!.temperatureC.round()}${_weatherService.temperatureUnit} · ${_outdoorWeather!.description}',
-                              style: TextStyle(
-                                color: Colors.white.withValues(alpha: 0.85),
-                                fontSize: 12,
-                                fontWeight: FontWeight.w500,
-                              ),
+                              style: Theme.of(context).textTheme.labelMedium
+                                  ?.copyWith(
+                                    color: Theme.of(context)
+                                        .colorScheme
+                                        .onSurface
+                                        .withValues(alpha: 0.9),
+                                  ),
                             ),
                           ),
                         _buildTemperaturePill(),
@@ -1034,10 +1042,10 @@ class _AssistantScreenState extends State<AssistantScreen> {
           iconColor: DaqiaoTheme.googleGreen,
           child: Text(
             '${sensor.state}$unit · ${sensor.room}',
-            style: TextStyle(
-              color: Colors.white.withValues(alpha: 0.85),
-              fontSize: 12,
-              fontWeight: FontWeight.w500,
+            style: Theme.of(context).textTheme.labelMedium?.copyWith(
+              color: Theme.of(context).colorScheme.onSurface.withValues(
+                alpha: 0.9,
+              ),
             ),
           ),
         );
@@ -1046,6 +1054,8 @@ class _AssistantScreenState extends State<AssistantScreen> {
   }
 
   Widget _buildListeningScreen() {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
     final isVi = widget.daemonService.language == 'vi-VN';
     return Column(
       mainAxisSize: MainAxisSize.min,
@@ -1055,10 +1065,8 @@ class _AssistantScreenState extends State<AssistantScreen> {
         _GlassPill(
           child: Text(
             isVi ? 'Đang lắng nghe...' : 'Listening...',
-            style: const TextStyle(
-              color: Colors.white,
-              fontSize: 17,
-              fontWeight: FontWeight.w500,
+            style: theme.textTheme.titleMedium?.copyWith(
+              color: scheme.onSurface,
             ),
           ),
         ),
@@ -1067,6 +1075,8 @@ class _AssistantScreenState extends State<AssistantScreen> {
   }
 
   Widget _buildThinkingScreen() {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
@@ -1075,9 +1085,8 @@ class _AssistantScreenState extends State<AssistantScreen> {
             child: Text(
               '"$_query"',
               textAlign: TextAlign.center,
-              style: TextStyle(
-                color: Colors.white.withValues(alpha: 0.9),
-                fontSize: 15,
+              style: theme.textTheme.bodyLarge?.copyWith(
+                color: scheme.onSurface.withValues(alpha: 0.9),
                 fontStyle: FontStyle.italic,
               ),
             ),
@@ -1097,6 +1106,8 @@ class _AssistantScreenState extends State<AssistantScreen> {
   }
 
   Widget _buildSpeakingScreen() {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
@@ -1104,9 +1115,8 @@ class _AssistantScreenState extends State<AssistantScreen> {
           Text(
             _query!,
             textAlign: TextAlign.center,
-            style: TextStyle(
-              color: Colors.white.withValues(alpha: 0.72),
-              fontSize: 13,
+            style: theme.textTheme.bodySmall?.copyWith(
+              color: scheme.onSurface.withValues(alpha: 0.78),
               shadows: const [
                 Shadow(
                   color: Colors.black87,
@@ -1122,16 +1132,17 @@ class _AssistantScreenState extends State<AssistantScreen> {
           constraints: const BoxConstraints(maxWidth: 640),
           padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
           decoration: BoxDecoration(
-            color: Colors.black.withValues(alpha: 0.55),
+            color: scheme.surfaceContainerLowest.withValues(alpha: 0.78),
             borderRadius: BorderRadius.circular(24),
-            border: Border.all(color: Colors.white.withValues(alpha: 0.12)),
+            border: Border.all(
+              color: scheme.outlineVariant.withValues(alpha: 0.5),
+            ),
           ),
           child: Text(
             _response ?? '',
             textAlign: TextAlign.center,
-            style: const TextStyle(
-              color: Colors.white,
-              fontSize: 20,
+            style: theme.textTheme.titleLarge?.copyWith(
+              color: scheme.onSurface,
               fontWeight: FontWeight.w400,
               height: 1.3,
             ),
@@ -1269,22 +1280,28 @@ class _KeepAlivePageState extends State<_KeepAlivePage>
   }
 }
 
-class _MetroAppLaunchWrapper extends StatefulWidget {
-  final Color backgroundColor;
+class _AppLaunchTransition extends StatefulWidget {
+  final String label;
+  final Color accentColor;
   final Widget logo;
   final Widget child;
+  final bool logoFramed;
+  final bool holdOpen;
 
-  const _MetroAppLaunchWrapper({
-    required this.backgroundColor,
+  const _AppLaunchTransition({
+    required this.label,
+    required this.accentColor,
     required this.logo,
     required this.child,
+    this.logoFramed = true,
+    this.holdOpen = false,
   });
 
   @override
-  State<_MetroAppLaunchWrapper> createState() => _MetroAppLaunchWrapperState();
+  State<_AppLaunchTransition> createState() => _AppLaunchTransitionState();
 }
 
-class _MetroAppLaunchWrapperState extends State<_MetroAppLaunchWrapper>
+class _AppLaunchTransitionState extends State<_AppLaunchTransition>
     with SingleTickerProviderStateMixin {
   late final AnimationController _controller;
   bool _splashGone = false;
@@ -1295,13 +1312,19 @@ class _MetroAppLaunchWrapperState extends State<_MetroAppLaunchWrapper>
     _controller =
         AnimationController(
           vsync: this,
-          duration: const Duration(milliseconds: 1650),
+          duration: const Duration(milliseconds: 620),
         )..addStatusListener((status) {
-          if (status == AnimationStatus.completed && mounted) {
+          if (status == AnimationStatus.completed &&
+              !widget.holdOpen &&
+              mounted) {
             setState(() => _splashGone = true);
           }
         });
-    _controller.forward();
+    if (widget.holdOpen) {
+      _controller.animateTo(0.62);
+    } else {
+      _controller.forward();
+    }
   }
 
   @override
@@ -1312,62 +1335,118 @@ class _MetroAppLaunchWrapperState extends State<_MetroAppLaunchWrapper>
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final bg = scheme.surfaceContainerLowest;
+
     return AnimatedBuilder(
       animation: _controller,
       builder: (context, child) {
         final t = _controller.value;
 
-        // 0.00..0.22: Metro 3D turnstile swing-in + logo pop
-        // 0.22..0.78: Hold on splash (~0.92s)
-        // 0.78..1.00: Metro 3D swing-out + reveal live app
-        final enterT = Curves.easeOutExpo.transform((t / 0.22).clamp(0.0, 1.0));
-        final logoEnterT = Curves.easeOutCubic.transform(
-          (t / 0.22).clamp(0.0, 1.0),
-        );
-        final exitT = Curves.easeInCubic.transform(
-          ((t - 0.78) / 0.22).clamp(0.0, 1.0),
-        );
-        final revealT = Curves.easeOutCubic.transform(
-          ((t - 0.78) / 0.22).clamp(0.0, 1.0),
+        // 0.00..0.34: Crisp perspective swing-in + icon settle
+        // 0.34..0.64: Brief opening beat with progress bar sweep
+        // 0.64..1.00: Smooth scale-out reveal of the live app
+        final enterT = Curves.easeOutExpo.transform((t / 0.34).clamp(0.0, 1.0));
+        final exitT = widget.holdOpen
+            ? 0.0
+            : Curves.easeInCubic.transform(((t - 0.64) / 0.36).clamp(0.0, 1.0));
+        final revealT = widget.holdOpen
+            ? 0.0
+            : Curves.easeOutCubic.transform(
+                ((t - 0.64) / 0.36).clamp(0.0, 1.0),
+              );
+        final barT = Curves.easeInOutCubic.transform(
+          ((t - 0.12) / 0.52).clamp(0.0, 1.0),
         );
 
         final splashOpacity = (enterT * (1.0 - exitT)).clamp(0.0, 1.0);
-        final splashScale = (0.86 + 0.14 * enterT) + 0.16 * exitT;
-        final splashRotateY = 0.24 * (1.0 - enterT) - 0.20 * exitT;
-        final logoScale = 0.92 + 0.08 * logoEnterT;
-
-        final appScale = _splashGone ? 1.0 : (0.93 + 0.07 * revealT);
+        final splashScale = (0.92 + 0.08 * enterT) + 0.07 * exitT;
+        final splashRotateY = 0.16 * (1.0 - enterT) - 0.08 * exitT;
+        final appScale = _splashGone ? 1.0 : (0.96 + 0.04 * revealT);
         final appOpacity = _splashGone ? 1.0 : revealT;
 
         return Stack(
           fit: StackFit.expand,
           children: [
-            ColoredBox(color: widget.backgroundColor),
-            Opacity(
-              opacity: appOpacity,
-              child: Transform.scale(scale: appScale, child: child),
-            ),
+            ColoredBox(color: bg),
+            if (!widget.holdOpen)
+              Opacity(
+                opacity: appOpacity,
+                child: Transform.scale(scale: appScale, child: child),
+              ),
             if (!_splashGone)
               IgnorePointer(
-                ignoring: t >= 0.78,
+                ignoring: !widget.holdOpen && t >= 0.64,
                 child: Opacity(
                   opacity: splashOpacity,
                   child: Transform(
                     alignment: Alignment.center,
                     transform: Matrix4.identity()
-                      ..setEntry(3, 2, 0.0012)
+                      ..setEntry(3, 2, 0.001)
                       ..rotateY(splashRotateY)
                       ..scaleByDouble(splashScale, splashScale, 1.0, 1.0),
-                    child: Container(
-                      color: widget.backgroundColor,
+                    child: ColoredBox(
+                      color: bg,
                       child: Center(
-                        child: Transform.scale(
-                          scale: logoScale,
-                          child: SizedBox(
-                            width: 112,
-                            height: 112,
-                            child: widget.logo,
-                          ),
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            if (widget.logoFramed)
+                              Container(
+                                width: 88,
+                                height: 88,
+                                decoration: BoxDecoration(
+                                  color: widget.accentColor.withValues(
+                                    alpha: 0.14,
+                                  ),
+                                  borderRadius: BorderRadius.circular(26),
+                                  border: Border.all(
+                                    color: widget.accentColor.withValues(
+                                      alpha: 0.35,
+                                    ),
+                                  ),
+                                ),
+                                child: Center(child: widget.logo),
+                              )
+                            else
+                              SizedBox(
+                                width: 92,
+                                height: 92,
+                                child: widget.logo,
+                              ),
+                            const SizedBox(height: 18),
+                            Text(
+                              widget.label,
+                              style: theme.textTheme.titleMedium?.copyWith(
+                                color: scheme.onSurface,
+                                letterSpacing: 0.3,
+                              ),
+                            ),
+                            const SizedBox(height: 14),
+                            ClipRRect(
+                              borderRadius: BorderRadius.circular(2),
+                              child: SizedBox(
+                                width: 84,
+                                height: 3,
+                                child: Stack(
+                                  fit: StackFit.expand,
+                                  children: [
+                                    ColoredBox(
+                                      color: scheme.surfaceContainerHighest,
+                                    ),
+                                    FractionallySizedBox(
+                                      alignment: Alignment.centerLeft,
+                                      widthFactor: barT,
+                                      child: ColoredBox(
+                                        color: widget.accentColor,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ),
+                          ],
                         ),
                       ),
                     ),
@@ -1380,69 +1459,6 @@ class _MetroAppLaunchWrapperState extends State<_MetroAppLaunchWrapper>
       child: widget.child,
     );
   }
-}
-
-class _SettingsGearPainter extends CustomPainter {
-  final Color color;
-
-  const _SettingsGearPainter({required this.color});
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    canvas.save();
-    canvas.scale(size.width / 24.0, size.height / 24.0);
-
-    final path = Path()
-      ..fillType = PathFillType.evenOdd
-      ..moveTo(19.14, 12.94)
-      ..relativeCubicTo(0.04, -0.3, 0.06, -0.61, 0.06, -0.94)
-      ..relativeCubicTo(0, -0.32, -0.02, -0.64, -0.07, -0.94)
-      ..relativeLineTo(2.03, -1.58)
-      ..relativeCubicTo(0.18, -0.14, 0.23, -0.41, 0.12, -0.61)
-      ..relativeLineTo(-1.92, -3.32)
-      ..relativeCubicTo(-0.12, -0.22, -0.37, -0.29, -0.59, -0.22)
-      ..relativeLineTo(-2.39, 0.96)
-      ..relativeCubicTo(-0.5, -0.38, -1.03, -0.7, -1.62, -0.94)
-      ..lineTo(14.4, 2.81)
-      ..relativeCubicTo(-0.04, -0.24, -0.24, -0.41, -0.48, -0.41)
-      ..relativeLineTo(-3.84, 0)
-      ..relativeCubicTo(-0.24, 0, -0.43, 0.17, -0.47, 0.41)
-      ..lineTo(9.25, 5.35)
-      ..cubicTo(8.66, 5.59, 8.12, 5.92, 7.63, 6.29)
-      ..lineTo(5.24, 5.33)
-      ..relativeCubicTo(-0.22, -0.08, -0.47, 0, -0.59, 0.22)
-      ..lineTo(2.74, 8.87)
-      ..cubicTo(2.62, 9.08, 2.66, 9.34, 2.86, 9.48)
-      ..relativeLineTo(2.03, 1.58)
-      ..cubicTo(4.84, 11.36, 4.8, 11.69, 4.8, 12.0)
-      ..relativeCubicTo(0, 0.31, 0.02, 0.64, 0.07, 0.94)
-      ..relativeLineTo(-2.03, 1.58)
-      ..relativeCubicTo(-0.18, 0.14, -0.23, 0.41, -0.12, 0.61)
-      ..relativeLineTo(1.92, 3.32)
-      ..relativeCubicTo(0.12, 0.22, 0.37, 0.29, 0.59, 0.22)
-      ..relativeLineTo(2.39, -0.96)
-      ..relativeCubicTo(0.5, 0.38, 1.03, 0.7, 1.62, 0.94)
-      ..relativeLineTo(0.36, 2.54)
-      ..relativeCubicTo(0.05, 0.24, 0.24, 0.41, 0.48, 0.41)
-      ..relativeLineTo(3.84, 0)
-      ..relativeCubicTo(0.24, 0, 0.44, -0.17, 0.47, -0.41)
-      ..relativeLineTo(0.36, -2.54)
-      ..relativeCubicTo(0.59, -0.24, 1.13, -0.56, 1.62, -0.94)
-      ..relativeLineTo(2.39, 0.96)
-      ..relativeCubicTo(0.22, 0.08, 0.47, 0, 0.59, -0.22)
-      ..relativeLineTo(1.92, -3.32)
-      ..relativeCubicTo(0.12, -0.22, 0.07, -0.47, -0.12, -0.61)
-      ..lineTo(19.14, 12.94)
-      ..close()
-      ..addOval(Rect.fromCircle(center: const Offset(12, 12), radius: 3.6));
-
-    canvas.drawPath(path, Paint()..color = color);
-    canvas.restore();
-  }
-
-  @override
-  bool shouldRepaint(_SettingsGearPainter oldDelegate) =>
-      oldDelegate.color != color;
 }
 
 class _SpotifyLogoPainter extends CustomPainter {

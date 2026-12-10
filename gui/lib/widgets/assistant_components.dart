@@ -21,32 +21,38 @@ class _GlassPill extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    final pill = Container(
+    final radius = BorderRadius.circular(24);
+    final content = ConstrainedBox(
       constraints: const BoxConstraints(maxWidth: 560),
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
-      decoration: BoxDecoration(
-        color: scheme.surfaceContainerHigh.withValues(alpha: 0.92),
-        borderRadius: BorderRadius.circular(24),
-        border: Border.all(color: scheme.outlineVariant.withValues(alpha: 0.5)),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          if (icon != null) ...[
-            Icon(icon, size: 14, color: iconColor ?? scheme.onSurfaceVariant),
-            const SizedBox(width: 6),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (icon != null) ...[
+              Icon(icon, size: 14, color: iconColor ?? scheme.onSurfaceVariant),
+              const SizedBox(width: 6),
+            ],
+            Flexible(child: child),
           ],
-          Flexible(child: child),
-        ],
+        ),
       ),
     );
 
-    if (onTap == null) return pill;
-    return GestureDetector(
-      behavior: HitTestBehavior.opaque,
-      onTap: onTap,
-      child: pill,
+    final pill = Material(
+      color: scheme.surfaceContainerHigh.withValues(alpha: 0.92),
+      shape: RoundedRectangleBorder(
+        borderRadius: radius,
+        side: BorderSide(color: scheme.outlineVariant.withValues(alpha: 0.5)),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: onTap == null
+          ? content
+          : InkWell(onTap: onTap, borderRadius: radius, child: content),
     );
+
+    if (onTap == null) return pill;
+    return Semantics(button: true, child: pill);
   }
 }
 
@@ -118,9 +124,10 @@ class _TimerPillState extends State<_TimerPill> {
         onTap: widget.onTap,
         child: Text(
           '${_formatRemaining(remaining)}$extra',
-          style: TextStyle(
-            color: Colors.white.withValues(alpha: 0.9),
-            fontSize: 12,
+          style: Theme.of(context).textTheme.labelMedium?.copyWith(
+            color: Theme.of(context).colorScheme.onSurface.withValues(
+              alpha: 0.92,
+            ),
             fontWeight: FontWeight.w600,
             letterSpacing: 0.4,
             fontFeatures: const [ui.FontFeature.tabularFigures()],

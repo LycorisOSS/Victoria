@@ -81,12 +81,8 @@ class _DocumentViewerSheetState extends State<DocumentViewerSheet> {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
 
-    return Container(
-      decoration: const BoxDecoration(
-        color: Color(0xFF0E0E10),
-        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-      ),
-      padding: const EdgeInsets.fromLTRB(18, 14, 18, 18),
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(18, 0, 18, 18),
       child: SafeArea(
         top: false,
         child: Column(
@@ -98,7 +94,7 @@ class _DocumentViewerSheetState extends State<DocumentViewerSheet> {
                 if (_activeDoc != null)
                   IconButton(
                     icon: const Icon(Icons.arrow_back_rounded, size: 20),
-                    color: Colors.white,
+                    color: scheme.onSurface,
                     onPressed: () => setState(() => _activeDoc = null),
                   )
                 else
@@ -114,7 +110,7 @@ class _DocumentViewerSheetState extends State<DocumentViewerSheet> {
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: theme.textTheme.titleMedium?.copyWith(
-                      color: Colors.white,
+                      color: scheme.onSurface,
                       fontWeight: FontWeight.w600,
                     ),
                   ),
@@ -173,7 +169,7 @@ class _DocumentViewerSheetState extends State<DocumentViewerSheet> {
               width: double.infinity,
               padding: const EdgeInsets.all(14),
               decoration: BoxDecoration(
-                color: const Color(0xFF17181C),
+                color: scheme.surfaceContainer,
                 borderRadius: BorderRadius.circular(14),
               ),
               child: SingleChildScrollView(
