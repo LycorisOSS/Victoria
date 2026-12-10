@@ -1043,9 +1043,8 @@ class _AssistantScreenState extends State<AssistantScreen> {
           child: Text(
             '${sensor.state}$unit · ${sensor.room}',
             style: Theme.of(context).textTheme.labelMedium?.copyWith(
-              color: Theme.of(context).colorScheme.onSurface.withValues(
-                alpha: 0.9,
-              ),
+              color: Theme.of(context).colorScheme.onSurface
+                  .withValues(alpha: 0.9),
             ),
           ),
         );
