@@ -136,19 +136,24 @@ class FasterWhisperSTTEngine(BaseSTTEngine):
         # The daemon already sends a RIFF/WAVE container; wrapping it again
         # injects the header as audio and corrupts the transcription.
         already_wav = pcm_bytes[:4] == b"RIFF"
-        with tempfile.NamedTemporaryFile(suffix=".wav", delete=True) as tmp:
+        with tempfile.NamedTemporaryFile(suffix=".wav", delete=False) as tmp:
             path = tmp.name
+        try:
             if already_wav:
-                tmp.write(pcm_bytes)
-                tmp.flush()
+                with open(path, "wb") as fh:
+                    fh.write(pcm_bytes)
             else:
-                tmp.close()
                 with wave.open(path, "wb") as wf:
                     wf.setnchannels(1)
                     wf.setsampwidth(2)
                     wf.setframerate(sample_rate)
                     wf.writeframes(pcm_bytes)
             return self.transcribe_file(path)
+        finally:
+            try:
+                os.unlink(path)
+            except OSError:
+                pass
 
 
 def create_stt_engine(

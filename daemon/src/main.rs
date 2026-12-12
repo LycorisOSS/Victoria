@@ -99,7 +99,9 @@ async fn main() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
         .or_else(|| std::env::var("DAQIAO_AUTH_TOKEN").ok())
         .filter(|t| !t.trim().is_empty());
 
-    if (host == "0.0.0.0" || host == "::") && auth_token.is_none() {
+    let addr: SocketAddr = format!("{host}:{port}").parse()?;
+
+    if !addr.ip().is_loopback() && auth_token.is_none() {
         if !cli.allow_insecure {
             eprintln!("[ERROR] Refusing to bind IPC server to {host} without authentication. Set auth_token in daqiao.toml, pass --auth-token, or pass --allow-insecure.");
             std::process::exit(1);
@@ -116,23 +118,33 @@ async fn main() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
     let preroll_frames = cli.preroll_frames.unwrap_or(audio_cfg.preroll_frames);
     let capture_device = audio_cfg.capture_device;
     let sample_rate = audio_cfg.sample_rate;
+    let channels = audio_cfg.channels;
     let device_hints = audio_cfg.device_hints.clone();
     let playback_device =
         audio::detect_best_playback_device(&audio_cfg.playback_device, &device_hints);
     println!("[INFO] Playback device: {playback_device}");
 
-    let preamble_frames = if audio_cfg.preamble_ms > 0 {
+    let preamble_frames = if let Some(explicit_preroll) = cli.preroll_frames {
+        explicit_preroll
+    } else if audio_cfg.preamble_ms > 0 {
         ((audio_cfg.preamble_ms as u32 * sample_rate) / (512 * 1000)).max(1) as usize
     } else {
         preroll_frames
     };
 
-    let addr: SocketAddr = format!("{host}:{port}").parse()?;
-    let server = IpcServer::new(addr, auth_token, playback_device);
+    let server = IpcServer::new(
+        addr,
+        auth_token,
+        playback_device,
+        device_hints.clone(),
+        sample_rate,
+        channels,
+    );
     let event_tx = server.event_sender();
+    let audio_frame_tx = server.audio_frame_sender();
     let is_playing = server.playback_state();
-    let audio_monitor = server.audio_monitor();
-    let wake_monitor = server.wake_monitor();
+    let audio_monitor_count = server.audio_monitor_count();
+    let wake_monitor_count = server.wake_monitor_count();
     let wake_detected = server.wake_detected();
 
     let test_query = cli.test_query;
@@ -155,6 +167,8 @@ async fn main() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
         max_utterance_frames: audio_cfg.max_utterance_frames,
         stop_threshold: threshold * audio_cfg.hysteresis_ratio,
         preroll_frames: preamble_frames,
+        adaptive_noise: audio_cfg.adaptive_noise,
+        max_adaptive_threshold_ratio: audio_cfg.max_adaptive_threshold_ratio,
     };
 
     let use_virtual = cli.pulse_interval.is_some() || capture_device == "virtual";
@@ -214,7 +228,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
                     utterance_samples.clear();
                     continue;
                 }
-                if audio_monitor.load(Ordering::Relaxed) {
+                if audio_monitor_count.load(Ordering::Acquire) > 0 {
                     unavailable_counter = unavailable_counter.wrapping_add(1);
                     if unavailable_counter % 16 == 0 {
                         let _ = event_tx_clone.send(DaemonEvent::AudioLevel {
@@ -254,16 +268,21 @@ async fn main() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
             }
 
             if let Some(samples) = frame {
-                if wake_monitor.load(Ordering::Relaxed) {
+                if wake_monitor_count.load(Ordering::Acquire) > 0 {
+                    if !utterance_samples.is_empty() || !preroll_buffer.is_empty() {
+                        trigger.reset();
+                        utterance_samples.clear();
+                        preroll_buffer.clear();
+                    }
                     let detected = wake_detected.swap(false, Ordering::SeqCst);
                     let wake_out = wake_gate.process_frame(&samples, detected);
 
-                    if audio_monitor.load(Ordering::Relaxed) {
+                    if audio_monitor_count.load(Ordering::Acquire) > 0 {
                         level_counter = level_counter.wrapping_add(1);
                         if level_counter % 4 == 0 {
                             let _ = event_tx_clone.send(DaemonEvent::AudioLevel {
                                 rms: wake_out.rms,
-                                noise_floor: 0.0,
+                                noise_floor: wake_out.noise_floor,
                                 virtual_source: use_virtual,
                                 unavailable: false,
                             });
@@ -306,7 +325,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
                             .duration_since(std::time::UNIX_EPOCH)
                             .map(|duration| duration.as_secs_f64())
                             .unwrap_or(0.0);
-                        let _ = event_tx_clone.send(DaemonEvent::AudioFrame {
+                        let _ = audio_frame_tx.send(DaemonEvent::AudioFrame {
                             data_base64: BASE64_STANDARD.encode(bytes),
                             timestamp,
                         });
@@ -320,7 +339,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
 
                 let res = trigger.process_frame(&samples);
 
-                if audio_monitor.load(Ordering::Relaxed) {
+                if audio_monitor_count.load(Ordering::Acquire) > 0 {
                     level_counter = level_counter.wrapping_add(1);
                     if level_counter % 4 == 0 {
                         let _ = event_tx_clone.send(DaemonEvent::AudioLevel {
@@ -387,13 +406,33 @@ async fn main() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
 
     let usb_event_tx = event_tx.clone();
     tokio::spawn(async move {
-        let state_path = std::path::Path::new("/run/daqiao/usb-state.json");
+        let state_path = std::path::PathBuf::from("/run/daqiao/usb-state.json");
         let mut last_raw = String::new();
+        let mut was_mounted = false;
         let mut usb_interval = tokio::time::interval(Duration::from_secs(1));
         loop {
             usb_interval.tick().await;
-            let raw = std::fs::read_to_string(state_path).unwrap_or_default();
-            if raw.is_empty() || raw == last_raw {
+            let path_clone = state_path.clone();
+            let raw = tokio::task::spawn_blocking(move || std::fs::read_to_string(path_clone))
+                .await
+                .ok()
+                .and_then(|res| res.ok())
+                .unwrap_or_default();
+            if raw.is_empty() {
+                if was_mounted {
+                    was_mounted = false;
+                    last_raw.clear();
+                    let _ = usb_event_tx.send(DaemonEvent::UsbStorageChanged {
+                        mounted: false,
+                        device: String::new(),
+                        mount_point: String::new(),
+                        doc_count: 0,
+                        audio_count: 0,
+                    });
+                }
+                continue;
+            }
+            if raw == last_raw {
                 continue;
             }
             if let Ok(val) = serde_json::from_str::<serde_json::Value>(&raw) {
@@ -402,6 +441,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
                     .get("mounted")
                     .and_then(|v| v.as_bool())
                     .unwrap_or(false);
+                was_mounted = mounted;
                 let device = val
                     .get("device")
                     .and_then(|v| v.as_str())

@@ -534,8 +534,6 @@ class TestDaqiaoBrain(unittest.TestCase):
             self.assertEqual(
                 run.call_args.args[0],
                 [
-                    "sudo",
-                    "-n",
                     "systemctl",
                     "--no-block",
                     "start",
@@ -547,13 +545,24 @@ class TestDaqiaoBrain(unittest.TestCase):
             client._sync_local_llm("local")
             self.assertEqual(
                 run.call_args.args[0],
-                ["sudo", "-n", "systemctl", "--no-block", "stop", "daqiao-llm.service"],
+                ["systemctl", "--no-block", "stop", "daqiao-llm.service"],
             )
 
-            # A failed switch is logged, not raised.
+            # Falls back to sudo -n if polkit systemctl fails, and logs on failure.
             run.return_value = MagicMock(returncode=1, stderr=b"denied")
             cfg.brain.default_provider = "local"
             client._sync_local_llm("gemini")
+            self.assertEqual(
+                run.call_args.args[0],
+                [
+                    "sudo",
+                    "-n",
+                    "systemctl",
+                    "--no-block",
+                    "start",
+                    "daqiao-llm.service",
+                ],
+            )
 
     def test_daemon_client_wake_phrase_gate(self):
         from daqiao_brain.client import DaemonClient

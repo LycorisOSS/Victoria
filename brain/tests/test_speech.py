@@ -68,6 +68,28 @@ class TestSpeechEngines(unittest.TestCase):
         tts = create_tts_engine("piper")
         self.assertIn(tts.name, ("piper", "espeak", "pyttsx3"))
 
+    def test_transcribe_bytes_raw_pcm_does_not_leak_tempfile(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            seen_paths = []
+            stt = FasterWhisperSTTEngine(model_size_or_path="tiny", language="en")
+            stt._model = object()
+            stt.transcribe_file = lambda p: seen_paths.append(p) or "hello"
+            with mock.patch("tempfile.gettempdir", return_value=tmpdir):
+                out = stt.transcribe_bytes(b"\x01\x00" * 160, sample_rate=16000)
+            self.assertEqual(out, "hello")
+            self.assertEqual(len(seen_paths), 1)
+            self.assertEqual(list(Path(tmpdir).iterdir()), [])
+
+    def test_piper_is_unavailable_when_phonemizer_missing(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            model = Path(tmp) / "ja.onnx"
+            model.write_bytes(b"")
+            Path(f"{model}.json").write_text('{"phoneme_type": "japanese"}')
+            tts = PiperTTSEngine(model_path=str(model))
+            with mock.patch("shutil.which", return_value="/usr/bin/piper"):
+                with mock.patch.dict(sys.modules, {"pyopenjtalk": None}):
+                    self.assertFalse(tts.is_available())
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -59,7 +59,7 @@ class DaemonClient:
         self._sock: Optional[socket.socket] = None
         self._send_lock = threading.Lock()
         self._wake_lock = threading.Lock()
-        self._tts_queue: queue.PriorityQueue[tuple[int, int, str]] = (
+        self._tts_queue: queue.PriorityQueue[tuple[int, int, Optional[str]]] = (
             queue.PriorityQueue()
         )
         self._tts_seq = itertools.count()
@@ -68,6 +68,9 @@ class DaemonClient:
         self._tts_stream_seq = itertools.count(1)
         self._ipc_executor = ThreadPoolExecutor(
             max_workers=3, thread_name_prefix="daqiao-ipc"
+        )
+        self._utterance_executor = ThreadPoolExecutor(
+            max_workers=1, thread_name_prefix="daqiao-utterance"
         )
         self._spotify_pause_lock = threading.Lock()
         self._spotify_paused_for_assistant = False
@@ -135,6 +138,14 @@ class DaemonClient:
             self._alarm_scheduler.stop()
         if self._ha_live:
             self._ha_live.stop()
+        with self._tts_worker_lock:
+            if (
+                self._tts_worker_thread is not None
+                and self._tts_worker_thread.is_alive()
+            ):
+                self._tts_queue.put((0, next(self._tts_seq), None))
+        self._ipc_executor.shutdown(wait=False)
+        self._utterance_executor.shutdown(wait=False)
         if self._sock:
             try:
                 self._sock.close()
@@ -429,7 +440,7 @@ class DaemonClient:
                         self._emit_media_state(state)
                 except Exception:
                     logger.debug("Spotify background poll failed", exc_info=True)
-            self._media_poll_stop.wait(5.0)
+            ev.wait(5.0)
 
     def _start_wake_word(self) -> None:
         self._stop_wake_word(send_disable=False)
@@ -516,6 +527,8 @@ class DaemonClient:
             self.config.save()
             self._start_wake_word()
         target = clean or (self.config.wake.phrase if self.config else "hey daqiao")
+        if self._phrase_matcher is None:
+            self._phrase_matcher = WakePhraseMatcher(target)
         self._enroll_prompts = enrollment_prompts_for(target)
         self._enroll_step = 0
         self._send_message(
@@ -606,10 +619,11 @@ class DaemonClient:
             self._resume_spotify_after_assistant()
             return
 
-        in_followup = time.monotonic() <= self._followup_until
-        if in_followup:
-            wake_triggered = True
-            self._followup_until = 0.0
+        with self._wake_lock:
+            in_followup = time.monotonic() <= self._followup_until
+            if in_followup:
+                wake_triggered = True
+                self._followup_until = 0.0
 
         if self._phrase_matcher is not None:
             remainder = self._phrase_matcher.extract(text)
@@ -617,8 +631,13 @@ class DaemonClient:
                 text = remainder
                 self._pause_spotify_for_assistant()
                 if not text.strip():
-                    self._followup_until = time.monotonic() + 10.0
-                    ack = "Tôi đang nghe." if self._language() == "vi" else "Listening."
+                    with self._wake_lock:
+                        self._followup_until = time.monotonic() + 10.0
+                    ack = (
+                        "Tôi đang nghe."
+                        if self._language().lower().startswith("vi")
+                        else "Listening."
+                    )
                     self._send_message(
                         IPCMessage(
                             "assistant_response",
@@ -665,10 +684,9 @@ class DaemonClient:
 
     MAX_LINE_LENGTH = 5 * 1024 * 1024
 
+    _ORDERED_IPC_TYPES = frozenset({"utterance_audio", "utterance_transcribed"})
     _ASYNC_IPC_TYPES = frozenset(
         {
-            "utterance_audio",
-            "utterance_transcribed",
             "text_query",
             "config_update",
             "media_command",
@@ -682,7 +700,11 @@ class DaemonClient:
     def _read_stream(self, sock: socket.socket) -> None:
         with sock.makefile("r", encoding="utf-8") as f:
             while self._running:
-                line = f.readline(self.MAX_LINE_LENGTH + 1)
+                try:
+                    line = f.readline(self.MAX_LINE_LENGTH + 1)
+                except UnicodeDecodeError as exc:
+                    logger.warning("Ignoring non-UTF-8 IPC line: %s", exc)
+                    continue
                 if not line:
                     break
                 if len(line) > self.MAX_LINE_LENGTH:
@@ -691,10 +713,16 @@ class DaemonClient:
                         self.MAX_LINE_LENGTH,
                     )
                     break
-                msg = IPCMessage.from_line(line)
+                try:
+                    msg = IPCMessage.from_line(line)
+                except (json.JSONDecodeError, ValueError) as exc:
+                    logger.warning("Ignoring malformed IPC line: %s", exc)
+                    continue
                 if not msg:
                     continue
-                if msg.msg_type in self._ASYNC_IPC_TYPES:
+                if msg.msg_type in self._ORDERED_IPC_TYPES:
+                    self._utterance_executor.submit(self._handle_message, msg)
+                elif msg.msg_type in self._ASYNC_IPC_TYPES:
                     self._ipc_executor.submit(self._handle_message, msg)
                 else:
                     self._handle_message(msg)
@@ -792,13 +820,15 @@ class DaemonClient:
                 # The capture hit its length cap and continues; hold this chunk
                 # so the follow-up is transcribed with full context.
                 if transcribed:
-                    self._utterance_buffer.append(transcribed)
+                    with self._wake_lock:
+                        self._utterance_buffer.append(transcribed)
                 return
-            if self._utterance_buffer:
-                if transcribed:
-                    self._utterance_buffer.append(transcribed)
-                transcribed = " ".join(self._utterance_buffer).strip()
-                self._utterance_buffer = []
+            with self._wake_lock:
+                if self._utterance_buffer:
+                    if transcribed:
+                        self._utterance_buffer.append(transcribed)
+                    transcribed = " ".join(self._utterance_buffer).strip()
+                    self._utterance_buffer = []
             if transcribed:
                 with self._wake_lock:
                     self._wake_pending = False
@@ -950,9 +980,10 @@ class DaemonClient:
         if not self.config or not os.path.exists("/etc/systemd/system/soloist.service"):
             return
         key = (self.config.spotify.soloist_api_key or "").strip()
-        if not key:
+        if "\n" in key or "\r" in key:
+            logger.warning("Rejected invalid Soloist API key containing newlines")
             return
-        content = f"SOLOIST_API_KEY={key}\n"
+        content = f"SOLOIST_API_KEY={key}\n" if key else ""
         try:
             with open("/etc/default/soloist", "w", encoding="utf-8") as f:
                 f.write(content)
@@ -965,27 +996,29 @@ class DaemonClient:
                 timeout=5,
                 check=False,
             )
+        action = "restart" if key else "stop"
         try:
             res = subprocess.run(
-                ["systemctl", "restart", "soloist.service"],
+                ["systemctl", action, "soloist.service"],
                 capture_output=True,
                 timeout=5,
                 check=False,
             )
             if res.returncode != 0:
                 res = subprocess.run(
-                    ["sudo", "-n", "systemctl", "restart", "soloist.service"],
+                    ["sudo", "-n", "systemctl", action, "soloist.service"],
                     capture_output=True,
                     timeout=5,
                     check=False,
                 )
             if res.returncode != 0:
                 logger.warning(
-                    "Failed to restart soloist.service: %s",
+                    "Failed to %s soloist.service: %s",
+                    action,
                     (res.stderr or b"").decode("utf-8", errors="replace").strip(),
                 )
         except Exception:
-            logger.warning("Failed to restart soloist.service", exc_info=True)
+            logger.warning("Failed to %s soloist.service", action, exc_info=True)
 
     def _sync_audio_output(self) -> None:
         """Rebuild ALSA playback config and restart audio services."""
@@ -1030,11 +1063,25 @@ class DaemonClient:
         try:
             # --no-block: loading the model takes long enough to stall the IPC loop.
             result = subprocess.run(
-                ["sudo", "-n", "systemctl", "--no-block", action, "daqiao-llm.service"],
+                ["systemctl", "--no-block", action, "daqiao-llm.service"],
                 capture_output=True,
                 timeout=15,
                 check=False,
             )
+            if result.returncode != 0:
+                result = subprocess.run(
+                    [
+                        "sudo",
+                        "-n",
+                        "systemctl",
+                        "--no-block",
+                        action,
+                        "daqiao-llm.service",
+                    ],
+                    capture_output=True,
+                    timeout=15,
+                    check=False,
+                )
         except Exception:
             logger.warning("Could not %s the local LLM service", action, exc_info=True)
             return
@@ -1392,10 +1439,18 @@ class DaemonClient:
                 self._enqueue_tts(response, priority=1)
             return
 
-        if result.source == "spotify" or (
-            isinstance(getattr(result, "metadata", None), dict)
-            and "playback" in result.metadata
-        ):
+        meta = getattr(result, "metadata", None)
+        action = meta.get("action") if isinstance(meta, dict) else None
+        suppress_resume = (
+            (result.source == "spotify" and action != "query")
+            or (isinstance(meta, dict) and bool(meta.get("suppress_spotify_resume")))
+            or (
+                isinstance(meta, dict)
+                and "playback" in meta
+                and action in ("play", "pause", "resume", "next", "previous")
+            )
+        )
+        if suppress_resume:
             self._suppress_spotify_resume = True
         self._send_message(
             IPCMessage(
@@ -1413,6 +1468,8 @@ class DaemonClient:
         self._send_timers()
         if self.tts_engine:
             self._enqueue_tts(result.response, priority=1)
+        else:
+            self._resume_spotify_after_assistant()
 
     def _on_alarm_due(self, alarm: Dict[str, Any]) -> None:
         lang = "en"
@@ -1439,14 +1496,13 @@ class DaemonClient:
         if spotify is None:
             return
         with self._spotify_pause_lock:
-            if self._spotify_paused_for_assistant:
+            if self._spotify_paused_for_assistant or self._suppress_spotify_resume:
                 return
             try:
                 state = spotify.get_playback_state()
                 if getattr(state, "is_playing", False):
                     if spotify.pause():
                         self._spotify_paused_for_assistant = True
-                        self._suppress_spotify_resume = False
             except Exception:
                 logger.debug("Spotify pause before assistant failed", exc_info=True)
 
@@ -1483,6 +1539,9 @@ class DaemonClient:
     def _tts_worker(self) -> None:
         while True:
             _, _, text = self._tts_queue.get()
+            if text is None:
+                self._tts_queue.task_done()
+                break
             try:
                 self._synthesize_and_play(text)
             except Exception:
@@ -1513,3 +1572,4 @@ class DaemonClient:
             logger.error(
                 "Text-to-speech failed for the current engine; the reply stays on screen"
             )
+        self._resume_spotify_after_assistant()
