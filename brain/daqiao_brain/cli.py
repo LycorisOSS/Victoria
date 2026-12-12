@@ -472,10 +472,17 @@ def main() -> None:
 
         client.start()
         try:
-            while True:
+            while (
+                client._running
+                and client._thread is not None
+                and client._thread.is_alive()
+            ):
                 time.sleep(1)
         except KeyboardInterrupt:
             client.stop()
+            return
+        if not client._running:
+            sys.exit(1)
 
 
 if __name__ == "__main__":

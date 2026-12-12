@@ -13,6 +13,8 @@ pub struct WakeGateConfig {
     pub max_utterance_frames: usize,
     pub stop_threshold: f32,
     pub preroll_frames: usize,
+    pub adaptive_noise: bool,
+    pub max_adaptive_threshold_ratio: f32,
 }
 
 #[derive(Debug, PartialEq)]
@@ -29,6 +31,7 @@ pub enum WakeGateEvent {
 #[derive(Debug)]
 pub struct WakeGateOutput {
     pub rms: f32,
+    pub noise_floor: f32,
     pub stream: bool,
     pub event: Option<WakeGateEvent>,
 }
@@ -84,6 +87,7 @@ impl WakeGate {
                 self.captured_frames = 1;
                 return WakeGateOutput {
                     rms,
+                    noise_floor: self.noise_floor,
                     stream: false,
                     event: Some(WakeGateEvent::WakeStarted),
                 };
@@ -95,11 +99,14 @@ impl WakeGate {
                     self.preroll.pop_front();
                 }
             }
-            if rms < self.config.stop_threshold.max(self.noise_floor * 2.5) {
+            if self.config.adaptive_noise
+                && rms < self.config.stop_threshold.max(self.noise_floor * 2.5)
+            {
                 self.noise_floor = 0.95 * self.noise_floor + 0.05 * rms;
             }
             return WakeGateOutput {
                 rms,
+                noise_floor: self.noise_floor,
                 stream: true,
                 event: None,
             };
@@ -108,7 +115,15 @@ impl WakeGate {
         self.captured_frames += 1;
         self.samples.extend_from_slice(samples);
 
-        let effective_stop = self.config.stop_threshold.max(self.noise_floor * 1.5);
+        let effective_stop = if self.config.adaptive_noise {
+            let max_adaptive =
+                self.config.stop_threshold * self.config.max_adaptive_threshold_ratio.max(1.0);
+            self.config
+                .stop_threshold
+                .max((self.noise_floor * 1.5).min(max_adaptive))
+        } else {
+            self.config.stop_threshold
+        };
         if rms >= effective_stop {
             self.silent_frames = 0;
         } else {
@@ -126,6 +141,7 @@ impl WakeGate {
             let samples = std::mem::take(&mut self.samples);
             return WakeGateOutput {
                 rms,
+                noise_floor: self.noise_floor,
                 stream: false,
                 event: Some(WakeGateEvent::Utterance {
                     samples,
@@ -142,6 +158,7 @@ impl WakeGate {
             self.silent_frames = 0;
             return WakeGateOutput {
                 rms,
+                noise_floor: self.noise_floor,
                 stream: false,
                 event: Some(WakeGateEvent::Utterance {
                     samples,
@@ -152,6 +169,7 @@ impl WakeGate {
 
         WakeGateOutput {
             rms,
+            noise_floor: self.noise_floor,
             stream: false,
             event: None,
         }
@@ -169,6 +187,8 @@ mod tests {
             max_utterance_frames: 20,
             stop_threshold: 100.0,
             preroll_frames: 2,
+            adaptive_noise: true,
+            max_adaptive_threshold_ratio: 1.25,
         }
     }
 

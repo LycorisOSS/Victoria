@@ -171,10 +171,18 @@ fn default_device_hints() -> Vec<String> {
 impl DaemonConfig {
     pub fn find_and_load(explicit_path: Option<&Path>) -> Self {
         if let Some(path) = explicit_path {
-            if let Ok(content) = fs::read_to_string(path) {
-                if let Ok(cfg) = toml::from_str(&content) {
-                    return cfg;
-                }
+            match fs::read_to_string(path) {
+                Ok(content) => match toml::from_str(&content) {
+                    Ok(cfg) => return cfg,
+                    Err(e) => eprintln!(
+                        "[WARN] Failed to parse config '{}': {e}",
+                        path.display()
+                    ),
+                },
+                Err(e) => eprintln!(
+                    "[WARN] Failed to read config '{}': {e}",
+                    path.display()
+                ),
             }
         }
 
@@ -186,10 +194,18 @@ impl DaemonConfig {
 
         for candidate in candidates {
             if candidate.exists() {
-                if let Ok(content) = fs::read_to_string(&candidate) {
-                    if let Ok(cfg) = toml::from_str(&content) {
-                        return cfg;
-                    }
+                match fs::read_to_string(&candidate) {
+                    Ok(content) => match toml::from_str(&content) {
+                        Ok(cfg) => return cfg,
+                        Err(e) => eprintln!(
+                            "[WARN] Failed to parse config '{}': {e}",
+                            candidate.display()
+                        ),
+                    },
+                    Err(e) => eprintln!(
+                        "[WARN] Failed to read config '{}': {e}",
+                        candidate.display()
+                    ),
                 }
             }
         }

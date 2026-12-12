@@ -136,25 +136,53 @@ read_device_setting() {
     ' "$CONFIG_PATH"
 }
 
+_pick_from_spec() {
+    local line="$1" preferred="$2"
+    local is_range=0
+    [[ "$line" == *"["* ]] && is_range=1
+    local clean
+    clean="$(tr -d '[]' <<< "$line")"
+    local nums=() tok
+    for tok in $clean; do
+        [[ "$tok" =~ ^[0-9]+$ ]] && nums+=("$tok")
+    done
+    if (( is_range )) && (( ${#nums[@]} == 2 )); then
+        local min="${nums[0]}" max="${nums[1]}"
+        if (( preferred >= min && preferred <= max )); then
+            echo "$preferred"
+            return
+        fi
+        echo "$max"
+        return
+    fi
+    local first=""
+    for tok in "${nums[@]}"; do
+        if [[ "$tok" == "$preferred" ]]; then
+            echo "$preferred"
+            return
+        fi
+        [[ -z "$first" ]] && first="$tok"
+    done
+    echo "$first"
+}
+
 detect_format() {
     local card="$1" direction="$2" params rate_line ch_line
-    local value rate="" channels=""
+    local rate="" channels=""
     if [[ "$direction" == "p" ]]; then
         params="$(aplay -D "hw:${card},0" --dump-hw-params /dev/null 2>&1 </dev/null)" || true
     else
-        params="$(arecord -D "hw:${card},0" --dump-hw-params /dev/null 2>&1 </dev/null)" || true
+        if command -v timeout >/dev/null 2>&1; then
+            params="$(timeout 2 arecord -d 1 -D "hw:${card},0" --dump-hw-params /dev/null 2>&1 </dev/null)" || true
+        else
+            params="$(arecord -d 1 -D "hw:${card},0" --dump-hw-params /dev/null 2>&1 </dev/null)" || true
+        fi
     fi
-    rate_line="$(grep -m1 '^RATE:' <<< "$params" | sed 's/^RATE:[[:space:]]*//' | tr -d '[]')"
-    ch_line="$(grep -m1 '^CHANNELS:' <<< "$params" | sed 's/^CHANNELS:[[:space:]]*//' | tr -d '[]')"
+    rate_line="$(grep -m1 '^RATE:' <<< "$params" | sed 's/^RATE:[[:space:]]*//')"
+    ch_line="$(grep -m1 '^CHANNELS:' <<< "$params" | sed 's/^CHANNELS:[[:space:]]*//')"
 
-    for value in $rate_line; do
-        [[ "$value" == "48000" ]] && { rate=48000; break; }
-        [[ -z "$rate" && "$value" =~ ^[0-9]+$ ]] && rate="$value"
-    done
-    for value in $ch_line; do
-        [[ "$value" == "2" ]] && { channels=2; break; }
-        [[ -z "$channels" && "$value" =~ ^[0-9]+$ ]] && channels="$value"
-    done
+    rate="$(_pick_from_spec "$rate_line" 48000)"
+    channels="$(_pick_from_spec "$ch_line" 2)"
 
     echo "${rate:-48000} ${channels:-2}"
 }

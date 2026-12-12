@@ -85,4 +85,9 @@ class KodiHook(BaseHook):
             except Exception:
                 pass
         _, msg = control_kodi(action)
-        return HookResult(handled=True, response=msg)
+        data = (
+            {"action": action, "suppress_spotify_resume": True}
+            if action == "launch"
+            else None
+        )
+        return HookResult(handled=True, response=msg, data=data)

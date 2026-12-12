@@ -121,7 +121,9 @@ class PiperTTSEngine(BaseTTSEngine):
         if not model_exists:
             logger.warning("No Piper voice model found; using a fallback engine")
             return False
-        if self._piper_api_available() and not self._missing_phonemizer():
+        if self._missing_phonemizer():
+            return False
+        if self._piper_api_available():
             return True
         if shutil.which(self.piper_bin) is None:
             logger.warning("Piper binary '%s' not found in PATH", self.piper_bin)

@@ -75,6 +75,7 @@ impl AudioDriver for VirtualAudioDriver {
 }
 
 use std::io::Read;
+use std::path::Path;
 use std::process::{Child, Command, Stdio};
 
 pub struct AlsaAudioDriver {
@@ -233,7 +234,26 @@ pub fn encode_pcm_to_wav(samples: &[i16], sample_rate: u32, channels: u16) -> Ve
     header
 }
 
+#[cfg(test)]
 pub fn parse_asound_cards(content: &str, hints: &[String]) -> Option<String> {
+    parse_asound_cards_for_direction(content, hints, Path::new("/proc/asound"), false)
+}
+
+fn card_supports_direction(asound_root: &Path, card_num: &str, is_playback: bool) -> bool {
+    let card_dir = asound_root.join(format!("card{card_num}"));
+    if !card_dir.exists() {
+        return true;
+    }
+    let pcm = if is_playback { "pcm0p" } else { "pcm0c" };
+    card_dir.join(pcm).exists()
+}
+
+pub fn parse_asound_cards_for_direction(
+    content: &str,
+    hints: &[String],
+    asound_root: &Path,
+    is_playback: bool,
+) -> Option<String> {
     let lines: Vec<&str> = content.lines().collect();
 
     for hint in hints {
@@ -242,7 +262,9 @@ pub fn parse_asound_cards(content: &str, hints: &[String]) -> Option<String> {
             let lower = line.to_lowercase();
             if lower.contains(&hint_lower) {
                 if let Some(card_num) = line.split_whitespace().next() {
-                    if card_num.parse::<u32>().is_ok() {
+                    if card_num.parse::<u32>().is_ok()
+                        && card_supports_direction(asound_root, card_num, is_playback)
+                    {
                         return Some(format!("plughw:{card_num},0"));
                     }
                 }
@@ -252,15 +274,18 @@ pub fn parse_asound_cards(content: &str, hints: &[String]) -> Option<String> {
 
     for line in &lines {
         let lower = line.to_lowercase();
+        let skip_bcm = !is_playback && lower.contains("bcm2835");
         if !lower.contains("dummy")
             && !lower.contains("loopback")
-            && !lower.contains("bcm2835")
+            && !skip_bcm
             && !lower.contains("hdmi")
             && !lower.contains("nvidia")
             && line.contains('[')
         {
             if let Some(card_num) = line.split_whitespace().next() {
-                if card_num.parse::<u32>().is_ok() {
+                if card_num.parse::<u32>().is_ok()
+                    && card_supports_direction(asound_root, card_num, is_playback)
+                {
                     return Some(format!("plughw:{card_num},0"));
                 }
             }
@@ -272,35 +297,45 @@ pub fn parse_asound_cards(content: &str, hints: &[String]) -> Option<String> {
 
 const ALSA_CONF_PATH: &str = "/etc/asound.conf";
 const ALSA_PROFILE_MARKER: &str = "daqiao_dmix";
+const ALSA_CAPTURE_PROFILE_MARKER: &str = "daqiao_dsnoop";
 
 /// True when the appliance audio profile is installed, meaning `default`
 /// already routes through dmix/dsnoop and every process should use it.
+#[cfg(test)]
 fn shared_profile_available(path: &str) -> bool {
+    shared_playback_profile_available(path)
+}
+
+fn shared_playback_profile_available(path: &str) -> bool {
     std::fs::read_to_string(path)
         .map(|content| content.contains(ALSA_PROFILE_MARKER))
         .unwrap_or(false)
 }
 
+fn shared_capture_profile_available(path: &str) -> bool {
+    std::fs::read_to_string(path)
+        .map(|content| content.contains(ALSA_CAPTURE_PROFILE_MARKER))
+        .unwrap_or(false)
+}
+
 pub fn detect_best_capture_device(preferred: &str, hints: &[String]) -> String {
-    if preferred != "default" && preferred != "auto" && !preferred.is_empty() {
+    if preferred != "auto" && !preferred.is_empty() {
         return preferred.to_string();
     }
 
-    if shared_profile_available(ALSA_CONF_PATH) {
+    if shared_capture_profile_available(ALSA_CONF_PATH) {
         return "default".to_string();
     }
 
     if let Ok(content) = std::fs::read_to_string("/proc/asound/cards") {
-        if let Some(dev) = parse_asound_cards(&content, hints) {
+        if let Some(dev) =
+            parse_asound_cards_for_direction(&content, hints, Path::new("/proc/asound"), false)
+        {
             return dev;
         }
     }
 
-    if preferred == "auto" || preferred.is_empty() {
-        "default".to_string()
-    } else {
-        preferred.to_string()
-    }
+    "default".to_string()
 }
 
 pub fn detect_best_playback_device(preferred: &str, hints: &[String]) -> String {
@@ -308,12 +343,14 @@ pub fn detect_best_playback_device(preferred: &str, hints: &[String]) -> String 
         return preferred.to_string();
     }
 
-    if shared_profile_available(ALSA_CONF_PATH) {
+    if shared_playback_profile_available(ALSA_CONF_PATH) {
         return "default".to_string();
     }
 
     if let Ok(content) = std::fs::read_to_string("/proc/asound/cards") {
-        if let Some(dev) = parse_asound_cards(&content, hints) {
+        if let Some(dev) =
+            parse_asound_cards_for_direction(&content, hints, Path::new("/proc/asound"), true)
+        {
             return dev;
         }
     }
@@ -382,8 +419,32 @@ mod tests {
         let conf = dir.join("asound.conf");
         std::fs::write(&conf, "pcm.daqiao_dmix {\n    type dmix\n}\n").unwrap();
         assert!(shared_profile_available(conf.to_str().unwrap()));
+        std::fs::write(&conf, "pcm.daqiao_dsnoop {\n    type dsnoop\n}\n").unwrap();
+        assert!(shared_capture_profile_available(conf.to_str().unwrap()));
+        assert!(!shared_playback_profile_available(conf.to_str().unwrap()));
         std::fs::write(&conf, "pcm.!default {\n    type hw\n}\n").unwrap();
         assert!(!shared_profile_available(conf.to_str().unwrap()));
+        std::fs::remove_dir_all(&dir).ok();
+    }
+
+    #[test]
+    fn test_split_capture_and_playback_cards() {
+        let dir = std::env::temp_dir().join(format!("daqiao-cards-{}", std::process::id()));
+        std::fs::create_dir_all(dir.join("card0/pcm0p")).unwrap();
+        std::fs::create_dir_all(dir.join("card1/pcm0c")).unwrap();
+        let cards = r#"
+ 0 [bcm2835_headpho]: bcm2835 - bcm2835 Headphones
+ 1 [USB            ]: USB-Audio - USB Microphone
+"#;
+        let hints = vec!["usb".to_string()];
+        assert_eq!(
+            parse_asound_cards_for_direction(cards, &hints, &dir, false),
+            Some("plughw:1,0".to_string())
+        );
+        assert_eq!(
+            parse_asound_cards_for_direction(cards, &hints, &dir, true),
+            Some("plughw:0,0".to_string())
+        );
         std::fs::remove_dir_all(&dir).ok();
     }
 }
