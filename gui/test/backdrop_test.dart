@@ -23,7 +23,7 @@ void main() {
     expect(photos.length, 2);
     expect(
       photos[0].url,
-      'https://ccp-lh.googleusercontent.com/proxy/abc123=w1920-h1080-p-k-no-nd-mv',
+      'https://ccp-lh.googleusercontent.com/proxy/abc123=w1280-h720-p-k-no-nd-mv',
     );
     expect(photos[1].url, 'https://lh5.googleusercontent.com/xyz789');
   });

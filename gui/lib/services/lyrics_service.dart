@@ -99,7 +99,10 @@ class LyricsService {
       final req = await _httpClient.getUrl(uri).timeout(_timeout);
       req.headers.set(HttpHeaders.userAgentHeader, 'Daqiao/1.0');
       final resp = await req.close().timeout(_timeout);
-      if (resp.statusCode != 200) return null;
+      if (resp.statusCode != 200) {
+        await resp.drain<void>();
+        return null;
+      }
       final body = await resp.transform(utf8.decoder).join().timeout(_timeout);
       final data = jsonDecode(body);
       if (data is! Map<String, dynamic>) return null;

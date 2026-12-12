@@ -11,6 +11,7 @@ import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../main.dart';
 import '../models/assistant_state.dart';
 import '../models/weather_data.dart';
 import '../services/app_strings.dart';
@@ -59,21 +60,18 @@ class _AssistantScreenState extends State<AssistantScreen> {
   bool _spotifyAlbumWallpaper = false;
   bool _kodiEnabled = false;
   bool _wifiOnline = true;
+  bool _wifiPollInFlight = false;
   Timer? _wifiStatusTimer;
   bool _launchingKodi = false;
   Timer? _kodiLaunchTimer;
   Timer? _kodiDismissTimer;
   MediaState _media = const MediaState();
   bool get _enableFroggy => _backdropMode != BackdropMode.minimalDark;
-  bool _dimmed = false;
-  bool _blanked = false;
   bool _spotifyOpen = false;
   // Simulation and debug hotkeys stay off on a shipped appliance; pass
   // DAQIAO_DEBUG_KEYS=1 to flutter-pi to get the development bindings back.
   final bool _debugKeys = Platform.environment['DAQIAO_DEBUG_KEYS'] == '1';
 
-  Timer? _dimTimer;
-  Timer? _blankTimer;
   Timer? _weatherPollTimer;
   late final WeatherService _weatherService;
   WeatherData? _outdoorWeather;
@@ -116,16 +114,8 @@ class _AssistantScreenState extends State<AssistantScreen> {
       }
     });
 
-    HardwareKeyboard.instance.addHandler(_handleGlobalKey);
-    _scheduleIdleTimers();
-
     _eventsSubscription = widget.daemonService.events.listen((event) {
       if (!mounted) return;
-      _registerActivity(
-        wake:
-            widget.displaySettings.wakeOnVoice &&
-            event.state != AssistantState.idle,
-      );
       if (event.state == AssistantState.listening ||
           event.state == AssistantState.speaking) {
         if (_spotifyOpen || Navigator.of(context).canPop()) {
@@ -155,7 +145,7 @@ class _AssistantScreenState extends State<AssistantScreen> {
       if (!mounted) return;
       _usbBannerTimer?.cancel();
       if (usb.mounted) {
-        _registerActivity(wake: true);
+        IdleScreenGuard.registerActivityOf(context, wake: true);
         setState(() => _usbBanner = usb);
         _usbBannerTimer = Timer(const Duration(seconds: 10), () {
           if (mounted) setState(() => _usbBanner = null);
@@ -165,7 +155,20 @@ class _AssistantScreenState extends State<AssistantScreen> {
       }
     });
     _mediaSubscription = widget.daemonService.mediaEvents.listen((media) {
-      if (mounted) setState(() => _media = media);
+      if (!mounted) return;
+      final changed =
+          media.isConfigured != _media.isConfigured ||
+          media.isPlaying != _media.isPlaying ||
+          media.deviceId != _media.deviceId ||
+          media.volumePercent != _media.volumePercent ||
+          media.trackId != _media.trackId ||
+          media.title != _media.title ||
+          media.albumArtUrl != _media.albumArtUrl;
+      if (changed) {
+        setState(() => _media = media);
+      } else {
+        _media = media;
+      }
     });
     if (!widget.daemonService.simulate &&
         !Platform.environment.containsKey('FLUTTER_TEST') &&
@@ -179,17 +182,21 @@ class _AssistantScreenState extends State<AssistantScreen> {
   }
 
   Future<void> _refreshWifiStatus() async {
-    final status = await WifiService.checkStatus();
-    if (mounted && status.isOnline != _wifiOnline) {
-      setState(() => _wifiOnline = status.isOnline);
+    if (_wifiPollInFlight || _spotifyOpen) return;
+    if (mounted && IdleScreenGuard.isDimmedOrBlankedOf(context)) return;
+    _wifiPollInFlight = true;
+    try {
+      final status = await WifiService.checkStatus();
+      if (mounted && status.isOnline != _wifiOnline) {
+        setState(() => _wifiOnline = status.isOnline);
+      }
+    } finally {
+      _wifiPollInFlight = false;
     }
   }
 
   @override
   void dispose() {
-    HardwareKeyboard.instance.removeHandler(_handleGlobalKey);
-    _dimTimer?.cancel();
-    _blankTimer?.cancel();
     _weatherPollTimer?.cancel();
     _weatherService.dispose();
     _shortcutFocus.dispose();
@@ -203,45 +210,6 @@ class _AssistantScreenState extends State<AssistantScreen> {
     _kodiLaunchTimer?.cancel();
     _kodiDismissTimer?.cancel();
     super.dispose();
-  }
-
-  bool _handleGlobalKey(KeyEvent event) {
-    if (event is KeyDownEvent) {
-      _registerActivity(wake: true);
-    }
-    return false;
-  }
-
-  void _registerActivity({bool wake = false}) {
-    if (wake && (_dimmed || _blanked)) {
-      setState(() {
-        _dimmed = false;
-        _blanked = false;
-      });
-    }
-    _scheduleIdleTimers();
-  }
-
-  void _scheduleIdleTimers() {
-    _dimTimer?.cancel();
-    _blankTimer?.cancel();
-
-    final display = widget.displaySettings;
-    if (display.dimAfterSeconds > 0) {
-      _dimTimer = Timer(Duration(seconds: display.dimAfterSeconds), () {
-        if (!mounted || _blanked) return;
-        setState(() => _dimmed = true);
-      });
-    }
-    if (display.blankAfterSeconds > 0) {
-      _blankTimer = Timer(Duration(seconds: display.blankAfterSeconds), () {
-        if (!mounted) return;
-        setState(() {
-          _blanked = true;
-          _dimmed = false;
-        });
-      });
-    }
   }
 
   Future<void> _loadOutdoorWeather() async {
@@ -455,120 +423,88 @@ class _AssistantScreenState extends State<AssistantScreen> {
     return KeyboardListener(
       focusNode: _shortcutFocus,
       onKeyEvent: _handleShortcut,
-      child: Listener(
-        behavior: HitTestBehavior.opaque,
-        onPointerDown: (_) => _registerActivity(wake: true),
-        child: Scaffold(
-          backgroundColor: theme.colorScheme.surfaceContainerLowest,
-          body: Stack(
-            children: [
-              Positioned.fill(
-                child: Visibility(
-                  visible: !_blanked,
-                  maintainState: true,
-                  // Stop every ticker (border glow, waveform, Flare actor)
-                  // while the screen is dimmed or blanked.
-                  child: TickerMode(
-                    enabled: !_blanked && !_dimmed && !_spotifyOpen,
-                    child: Stack(
-                      children: [
-                        Positioned.fill(
-                          child: Stack(
-                            fit: StackFit.expand,
-                            children: [
-                              Offstage(
-                                offstage: _showSetupWizard || _showSettings,
-                                child: TickerMode(
-                                  enabled: !_showSetupWizard && !_showSettings,
-                                  child: PageView(
-                                    controller: _pageController,
-                                    onPageChanged: (page) =>
-                                        setState(() => _currentPage = page),
-                                    children: [
-                                      _KeepAlivePage(
-                                        child: TickerMode(
-                                          enabled: _currentPage == 0,
-                                          child: _buildAssistantPage(),
+      child: Scaffold(
+        backgroundColor: theme.colorScheme.surfaceContainerLowest,
+        body: Stack(
+          children: [
+            Positioned.fill(
+              child: TickerMode(
+                enabled: !_spotifyOpen,
+                child: Stack(
+                  children: [
+                    Positioned.fill(
+                      child: Stack(
+                        fit: StackFit.expand,
+                        children: [
+                          Offstage(
+                            offstage: _showSetupWizard || _showSettings,
+                            child: TickerMode(
+                              enabled: !_showSetupWizard && !_showSettings,
+                              child: PageView(
+                                controller: _pageController,
+                                onPageChanged: (page) =>
+                                    setState(() => _currentPage = page),
+                                children: [
+                                  _KeepAlivePage(
+                                    child: TickerMode(
+                                      enabled: _currentPage == 0,
+                                      child: _buildAssistantPage(),
+                                    ),
+                                  ),
+                                  _KeepAlivePage(
+                                    child: TickerMode(
+                                      enabled: _currentPage == 1,
+                                      child: DecoratedBox(
+                                        decoration: BoxDecoration(
+                                          gradient: LinearGradient(
+                                            begin: Alignment.topLeft,
+                                            end: Alignment.bottomRight,
+                                            colors: [
+                                              scheme.surfaceContainerLow,
+                                              scheme.surfaceContainerLowest,
+                                            ],
+                                          ),
                                         ),
-                                      ),
-                                      _KeepAlivePage(
-                                        child: TickerMode(
-                                          enabled: _currentPage == 1,
-                                          child: DecoratedBox(
-                                            decoration: BoxDecoration(
-                                              gradient: LinearGradient(
-                                                begin: Alignment.topLeft,
-                                                end: Alignment.bottomRight,
-                                                colors: [
-                                                  scheme.surfaceContainerLow,
-                                                  scheme.surfaceContainerLowest,
-                                                ],
-                                              ),
-                                            ),
-                                            child: Padding(
-                                              padding:
-                                                  const EdgeInsets.fromLTRB(
-                                                    0,
-                                                    60,
-                                                    0,
-                                                    12,
-                                                  ),
-                                              child: SmartHomeGridWidget(
-                                                daemonService:
-                                                    widget.daemonService,
-                                                onOpenSpotify: () =>
-                                                    _openSpotifyActivity(),
-                                              ),
-                                            ),
+                                        child: Padding(
+                                          padding: const EdgeInsets.fromLTRB(
+                                            0,
+                                            60,
+                                            0,
+                                            12,
+                                          ),
+                                          child: SmartHomeGridWidget(
+                                            daemonService: widget.daemonService,
+                                            onOpenSpotify: () =>
+                                                _openSpotifyActivity(),
                                           ),
                                         ),
                                       ),
-                                    ],
+                                    ),
                                   ),
-                                ),
+                                ],
                               ),
-                              if (_showSetupWizard) _buildSetupWizard(),
-                            ],
+                            ),
                           ),
-                        ),
-                        // Top bar only on Smart Home page (ambient page is edge-to-edge Nest Hub style).
-                        if (!_showSettings &&
-                            !_showSetupWizard &&
-                            _currentPage == 1)
-                          _buildTopBar(scheme),
-                        if (_showDebugPanel && _debugKeys)
-                          Positioned(
-                            bottom: 24,
-                            left: 24,
-                            right: 24,
-                            child: _buildDebugPanel(scheme),
-                          ),
-                      ],
+                          if (_showSetupWizard) _buildSetupWizard(),
+                        ],
+                      ),
                     ),
-                  ),
+                    // Top bar only on Smart Home page (ambient page is edge-to-edge Nest Hub style).
+                    if (!_showSettings && !_showSetupWizard && _currentPage == 1)
+                      _buildTopBar(scheme),
+                    if (_showDebugPanel && _debugKeys)
+                      Positioned(
+                        bottom: 24,
+                        left: 24,
+                        right: 24,
+                        child: _buildDebugPanel(scheme),
+                      ),
+                  ],
                 ),
               ),
-              if (_dimmed)
-                Positioned.fill(
-                  child: GestureDetector(
-                    behavior: HitTestBehavior.opaque,
-                    onTap: () => _registerActivity(wake: true),
-                    child: ColoredBox(
-                      color: Colors.black.withValues(alpha: 0.55),
-                    ),
-                  ),
-                ),
-              if (_usbBanner != null) _buildUsbBanner(scheme, theme),
-              if (_blanked)
-                Positioned.fill(
-                  child: GestureDetector(
-                    behavior: HitTestBehavior.opaque,
-                    onTap: () => _registerActivity(wake: true),
-                    child: const ColoredBox(color: Colors.black),
-                  ),
-                ),
-            ],
-          ),
+            ),
+            if (_usbBanner != null) _buildUsbBanner(scheme, theme),
+          ],
         ),
       ),
     );

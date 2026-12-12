@@ -148,6 +148,18 @@ class DisplaySettings {
 
 String? activeConfigPath;
 
+String? _cachedConfigFilePath;
+DateTime? _cachedConfigModified;
+int? _cachedConfigSize;
+List<String>? _cachedConfigLines;
+
+void clearDaemonConfigCache() {
+  _cachedConfigFilePath = null;
+  _cachedConfigModified = null;
+  _cachedConfigSize = null;
+  _cachedConfigLines = null;
+}
+
 List<String>? _readConfigLines({String? configPath}) {
   final home = Platform.environment['HOME'] ?? '';
   final effectivePath = (configPath != null && configPath.isNotEmpty)
@@ -164,7 +176,19 @@ List<String>? _readConfigLines({String? configPath}) {
     final file = File(path);
     if (!file.existsSync()) continue;
     try {
-      return file.readAsLinesSync();
+      final stat = file.statSync();
+      if (_cachedConfigFilePath == path &&
+          _cachedConfigModified == stat.modified &&
+          _cachedConfigSize == stat.size &&
+          _cachedConfigLines != null) {
+        return _cachedConfigLines;
+      }
+      final lines = file.readAsLinesSync();
+      _cachedConfigFilePath = path;
+      _cachedConfigModified = stat.modified;
+      _cachedConfigSize = stat.size;
+      _cachedConfigLines = lines;
+      return lines;
     } catch (_) {
       continue;
     }
