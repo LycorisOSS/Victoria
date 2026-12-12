@@ -75,6 +75,32 @@ class TestWakePhraseMatcher(unittest.TestCase):
         with self.assertRaises(WakeWordUnavailable):
             WakeWordListener("/nonexistent/hey_daqiao.onnx")
 
+    def test_resolve_wake_model_presets_and_custom_fallback(self):
+        import os
+        import tempfile
+
+        from daqiao_brain.wake import resolve_wake_model
+
+        with tempfile.TemporaryDirectory() as td:
+            alexa_path = os.path.join(td, "alexa_v0.1.onnx")
+            daqiao_path = os.path.join(td, "hey_daqiao.onnx")
+            open(alexa_path, "wb").close()
+            open(daqiao_path, "wb").close()
+
+            self.assertEqual(
+                resolve_wake_model("Hey Alexa", search_dirs=[td]),
+                os.path.abspath(alexa_path),
+            )
+            self.assertEqual(
+                resolve_wake_model("Hey Daqiao", search_dirs=[td]),
+                os.path.abspath(daqiao_path),
+            )
+            self.assertEqual(
+                resolve_wake_model("custom", explicit_model_path=daqiao_path),
+                os.path.abspath(daqiao_path),
+            )
+            self.assertIsNone(resolve_wake_model("Hey Buddy", search_dirs=[td]))
+
 
 if __name__ == "__main__":
     unittest.main()

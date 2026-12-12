@@ -586,6 +586,13 @@ class DaemonService {
           break;
 
         case 'trigger_detected':
+          final triggerType = json['trigger_type'] as String?;
+          if (triggerType == 'energy_peak') {
+            // In phrase-gate mode, raw energy peaks are not yet confirmed wake
+            // words; wait for wake_word, wake_prompt, or utterance_transcribed
+            // so room noise does not pop open the listening overlay.
+            break;
+          }
           _speechTimeoutTimer?.cancel();
           _updateState(AssistantState.listening);
           _speechTimeoutTimer = Timer(const Duration(seconds: 15), () {
@@ -618,6 +625,16 @@ class DaemonService {
             _speechTimeoutTimer = Timer(const Duration(seconds: 4), () {
               if (lastResponse == json['response']) {
                 lastResponse = null;
+                _updateState(AssistantState.idle);
+              }
+            });
+            break;
+          }
+          if (json['source'] == 'wake_prompt') {
+            _updateState(AssistantState.listening);
+            _speechTimeoutTimer?.cancel();
+            _speechTimeoutTimer = Timer(const Duration(seconds: 15), () {
+              if (currentState == AssistantState.listening) {
                 _updateState(AssistantState.idle);
               }
             });

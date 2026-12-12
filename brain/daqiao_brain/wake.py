@@ -103,6 +103,77 @@ _BUILTIN_PHONETIC_ALIASES = {
 _SAMPLE_RATE = 16000
 _FRAME_SAMPLES = 1280  # 80 ms at 16 kHz
 
+_WAKE_MODEL_DIRS = (
+    "/opt/daqiao/models/wake",
+    "/var/lib/daqiao/models/wake",
+    "/var/lib/daqiao/models",
+    "models/wake",
+    os.path.join(
+        os.path.dirname(os.path.dirname(os.path.dirname(__file__))), "models", "wake"
+    ),
+)
+
+_PRESET_WAKE_MODELS: dict[str, tuple[str, ...]] = {
+    "alexa": ("alexa_v0.1.onnx", "alexa.onnx"),
+    "hey alexa": ("alexa_v0.1.onnx", "alexa.onnx"),
+    "hey jarvis": ("hey_jarvis_v0.1.onnx", "hey_jarvis.onnx"),
+    "jarvis": ("hey_jarvis_v0.1.onnx", "hey_jarvis.onnx"),
+    "hey mycroft": ("hey_mycroft_v0.1.onnx", "hey_mycroft.onnx"),
+    "mycroft": ("hey_mycroft_v0.1.onnx", "hey_mycroft.onnx"),
+    "hey rhasspy": ("hey_rhasspy_v0.1.onnx", "hey_rhasspy.onnx"),
+    "rhasspy": ("hey_rhasspy_v0.1.onnx", "hey_rhasspy.onnx"),
+    "hey daqiao": ("hey_daqiao.onnx", "hey_daqiao_v0.1.onnx"),
+    "daqiao": ("hey_daqiao.onnx", "hey_daqiao_v0.1.onnx"),
+}
+
+
+def resolve_wake_model(
+    phrase: str = "",
+    explicit_model_path: str = "",
+    search_dirs: Optional[Iterable[str]] = None,
+) -> Optional[str]:
+    """Resolve an ONNX wake model from an explicit path or a preset phrase."""
+    explicit = (explicit_model_path or "").strip()
+    if explicit:
+        resolved = os.path.abspath(os.path.expanduser(explicit))
+        if os.path.isfile(resolved):
+            return resolved
+        return None
+
+    normalized = normalize_query(phrase or "", strip_diacritics=True)
+    if not normalized:
+        return None
+
+    slug = normalized.replace(" ", "_")
+    candidates: list[str] = list(_PRESET_WAKE_MODELS.get(normalized, ()))
+    for name in (f"{slug}.onnx", f"{slug}_v0.1.onnx"):
+        if name not in candidates:
+            candidates.append(name)
+
+    dirs: list[str] = (
+        list(search_dirs) if search_dirs is not None else list(_WAKE_MODEL_DIRS)
+    )
+    if search_dirs is None:
+        try:
+            import openwakeword  # type: ignore
+
+            pkg_models = os.path.join(
+                os.path.dirname(openwakeword.__file__), "resources", "models"
+            )
+            if os.path.isdir(pkg_models):
+                dirs.append(pkg_models)
+        except Exception:
+            pass
+
+    for directory in dirs:
+        if not directory or not os.path.isdir(directory):
+            continue
+        for filename in candidates:
+            path = os.path.join(directory, filename)
+            if os.path.isfile(path):
+                return os.path.abspath(path)
+    return None
+
 
 class WakeWordUnavailable(RuntimeError):
     """Raised when the configured wake word engine cannot be started."""

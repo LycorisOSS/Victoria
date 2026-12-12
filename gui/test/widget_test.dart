@@ -690,6 +690,25 @@ void main() {
     expect(svc.currentState, AssistantState.listening);
     await tester.pump(const Duration(seconds: 11));
     expect(svc.currentState, AssistantState.idle);
+
+    // Raw energy_peak in phrase-gate mode must not prematurely pop listening.
+    svc.onMessage(
+      '{"type":"trigger_detected","trigger_type":"energy_peak","confidence":0.8}',
+    );
+    expect(svc.currentState, AssistantState.idle);
+
+    // Confirmed wake_word and wake_prompt both enter listening.
+    svc.onMessage(
+      '{"type":"trigger_detected","trigger_type":"wake_word","confidence":0.95}',
+    );
+    expect(svc.currentState, AssistantState.listening);
+    svc.onMessage('{"type":"utterance_rejected"}');
+    expect(svc.currentState, AssistantState.idle);
+
+    svc.onMessage(
+      '{"type":"assistant_response","query":"hey daqiao","response":"Listening.","source":"wake_prompt"}',
+    );
+    expect(svc.currentState, AssistantState.listening);
     svc.dispose();
   });
 
