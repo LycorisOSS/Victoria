@@ -660,6 +660,10 @@ if [[ -f "${REPO_ROOT}/scripts/usb_mount.sh" ]]; then
     cp "${REPO_ROOT}/scripts/usb_mount.sh" "${ROOT_MNT}/usr/local/bin/daqiao-usb-mount"
     chmod 755 "${ROOT_MNT}/usr/local/bin/daqiao-usb-mount"
 fi
+if [[ -f "${REPO_ROOT}/scripts/daqiao_update.sh" ]]; then
+    cp "${REPO_ROOT}/scripts/daqiao_update.sh" "${ROOT_MNT}/usr/local/bin/daqiao-update"
+    chmod 755 "${ROOT_MNT}/usr/local/bin/daqiao-update"
+fi
 mkdir -p "${ROOT_MNT}/run/daqiao/usb"
 
 # 2. Brain codebase, GUI assets, and scripts
@@ -877,6 +881,7 @@ polkit.addRule(function(action, subject) {
             unit === "soloist.service" ||
             unit === "daqiao-audio-hotplug.service" ||
             unit === "daqiao-llm.service" ||
+            unit === "daqiao-update.service" ||
             unit === "ssh.service" ||
             unit === "smbd.service" ||
             unit === "nmbd.service") {
