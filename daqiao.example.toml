@@ -22,19 +22,19 @@ capture_device = "auto"        # "auto" (probes device_hints), "default", or exp
 playback_device = "auto"       # "auto" (probes device_hints), "default", or explicit "plughw:0,0"
 sample_rate = 16000
 channels = 1
-energy_threshold = 450.0
+energy_threshold = 750.0
 silence_frames = 25
 preroll_frames = 3             # Ring buffer to preserve initial consonants/plosives
 # Priority device hints for auto-discovery (matches /proc/asound/cards)
 device_hints = ["usb-audio", "usb", "respeaker", "seeed", "jabra", "emeet", "luna"]
 
 # Advanced SoundTrigger settings
-min_speech_frames = 2          # Impulse rejection: consecutive active frames before trigger
+min_speech_frames = 5          # Impulse rejection: consecutive active frames before trigger
 max_utterance_frames = 350     # Chunk length (~11s); capture continues into the next chunk
-hysteresis_ratio = 0.6         # Deactivation threshold = energy_threshold * hysteresis_ratio
+hysteresis_ratio = 0.7         # Deactivation threshold = energy_threshold * hysteresis_ratio
 preamble_ms = 300              # Time-based audio buffer preserved before speech onset (ms)
 adaptive_noise = true          # Track ambient noise floor dynamically with exponential moving average
-max_adaptive_threshold_ratio = 1.25  # Cap on the adaptive start threshold vs energy_threshold
+max_adaptive_threshold_ratio = 4.0  # Cap on the adaptive start threshold vs energy_threshold
 
 
 [user]
@@ -92,10 +92,12 @@ blank_after_seconds = 180          # Draw a black screen after this much inactiv
 wake_on_voice = true               # Wake on assistant activity as well as touch/keys
 
 [wake]
-# Wake word gating; "openwakeword" needs a custom model, "phrase" uses STT
+# Wake word gating: "auto"/"openwakeword" uses a matching .onnx model in
+# /opt/daqiao/models/wake/ (or model_path) and falls back to "phrase" STT
+# gating automatically for custom user-renamed wake phrases.
 enabled = true
-engine = "phrase"                  # "phrase" works now; "openwakeword" needs model_path
-model_path = ""                    # e.g. /var/lib/daqiao/models/hey_daqiao.onnx
+engine = "auto"                    # "auto", "openwakeword", or "phrase"
+model_path = ""                    # Optional explicit .onnx path override
 threshold = 0.5
 phrase = "hey daqiao"              # Phrase gate and wake phrase stripping
 

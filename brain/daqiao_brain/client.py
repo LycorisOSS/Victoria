@@ -31,6 +31,7 @@ from .wake import (
     WakeWordListener,
     WakeWordUnavailable,
     enrollment_prompts_for,
+    resolve_wake_model,
 )
 
 logger = logging.getLogger(__name__)
@@ -506,22 +507,23 @@ class DaemonClient:
                 phrase, extra_aliases=extra_aliases
             )
 
-        if wake.engine == "openwakeword":
+        if wake.engine in ("openwakeword", "auto"):
+            resolved_model = resolve_wake_model(phrase, wake.model_path)
             if self.config.audio.sample_rate != 16000:
                 logger.warning(
                     "Wake word requires 16000 Hz audio (configured: %d); "
                     "using transcript phrase gate",
                     self.config.audio.sample_rate,
                 )
-            elif not wake.model_path:
-                logger.warning(
-                    "No wake word model configured; using transcript phrase gate for '%s'",
+            elif not resolved_model:
+                logger.info(
+                    "No ONNX wake model matches '%s'; using transcript phrase gate",
                     phrase,
                 )
             else:
                 try:
                     self._wake_listener = WakeWordListener(
-                        model_path=wake.model_path,
+                        model_path=resolved_model,
                         threshold=wake.threshold,
                         on_detect=self._on_wake_word,
                     )
