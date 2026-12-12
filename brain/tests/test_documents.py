@@ -184,3 +184,28 @@ def test_hook_targets_named_document():
     assert result.handled is False
     assert "Beta project" in context["documents"]
     assert "Alpha project" not in context["documents"]
+
+
+def test_document_queries_bypass_question_cache():
+    db = AssistantDB(":memory:")
+    db.cache_answer("what is the budget?", "Old cached answer", source="fake")
+    db.add_document(
+        "/run/daqiao/usb/budget.pdf",
+        "budget.pdf",
+        [(0, "The budget is 4200 dollars.", 1)],
+    )
+    engine = AssistantEngine(db=db)
+    engine.router.route_request = lambda messages: type(
+        "R",
+        (),
+        {
+            "content": "The budget is 4200 dollars.",
+            "provider": "fake",
+            "latency_ms": 1.0,
+        },
+    )()
+
+    res = engine.process_query("what is the budget?")
+    assert res.source == "llm:fake"
+    assert "4200" in res.response
+    assert db.get_cached_answer("what is the budget?").answer == "Old cached answer"

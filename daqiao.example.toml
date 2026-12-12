@@ -112,11 +112,9 @@ ha_url = "http://localhost:8123"
 ha_token = ""                      # Home Assistant Long-Lived Access Token
 
 [spotify]
-# Spotify Connect & Web API integration
-client_id = ""                     # Spotify Developer Dashboard Client ID
-client_secret = ""                 # Optional with PKCE; required for client credentials
-refresh_token = ""                 # Filled by Setup > Sign in with Spotify
-redirect_uri = "http://127.0.0.1:8888/callback"  # Register this in the Spotify dashboard
+# Spotify Connect & Web API integration (via Soloist)
+soloist_api_key = ""               # Soloist API key (configured via Setup > Spotify)
+soloist_ws_url = "ws://127.0.0.1:9455"
 device_name = "Daqiao Speaker"     # Target Spotify Connect playback device
 
 [i18n]

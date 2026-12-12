@@ -142,6 +142,8 @@ class HomeAssistantClient(BaseSmartHomeClient):
         service = "turn_on" if state in ("on", "open", "unlocked") else "turn_off"
         if domain == "lock":
             service = "lock" if state == "locked" else "unlock"
+        elif domain == "cover":
+            service = "open_cover" if state in ("open", "on") else "close_cover"
 
         payload = {"entity_id": device_id, **kwargs}
         res = self._request(

@@ -18,6 +18,10 @@ class SpotifyIntent:
     raw_query: str = ""
 
 
+def _has_phrase(folded: str, phrase: str) -> bool:
+    return bool(re.search(rf"\b{re.escape(phrase)}\b", folded))
+
+
 class SpotifyIntentParser:
     """Parses natural language music playback commands in Vietnamese and English."""
 
@@ -27,14 +31,14 @@ class SpotifyIntentParser:
             return None
 
         # 1. Volume command
-        if any(w in folded for w in ["am luong", "volume"]):
+        if any(_has_phrase(folded, w) for w in ["am luong", "volume"]):
             num_match = re.search(r"\b(\d+)\s*(%|percent)?\b", folded)
             vol = int(num_match.group(1)) if num_match else 70
             return SpotifyIntent(action="volume", target_value=vol, raw_query=text)
 
         # 2. Skip / next track
         if any(
-            w in folded
+            _has_phrase(folded, w)
             for w in [
                 "bai tiep theo",
                 "chuyen bai",
@@ -50,7 +54,7 @@ class SpotifyIntentParser:
 
         # 3. Previous track
         if any(
-            w in folded
+            _has_phrase(folded, w)
             for w in [
                 "bai truoc",
                 "quay lai bai truoc",
@@ -63,7 +67,7 @@ class SpotifyIntentParser:
 
         # 4. Pause / Stop music
         if any(
-            w in folded
+            _has_phrase(folded, w)
             for w in [
                 "tam dung nhac",
                 "tam dung",
@@ -78,7 +82,7 @@ class SpotifyIntentParser:
 
         # 5. Resume
         if any(
-            w in folded
+            _has_phrase(folded, w)
             for w in [
                 "tiep tuc phat",
                 "tiep tuc",
@@ -91,7 +95,7 @@ class SpotifyIntentParser:
 
         # 6. Query currently playing
         if any(
-            w in folded
+            _has_phrase(folded, w)
             for w in [
                 "dang phat bai gi",
                 "bai hat gi day",
@@ -118,13 +122,11 @@ class SpotifyIntentParser:
             "play",
         ]
         for p in play_prefixes:
-            if folded.startswith(p) or f" {p}" in folded:
-                idx = folded.find(p)
-                if idx != -1:
-                    words_before = len(folded[:idx].split()) + len(p.split())
-                    raw_sub = " ".join(text.split()[words_before:]).strip()
-                else:
-                    raw_sub = ""
+            m = re.search(rf"\b{re.escape(p)}\b", folded)
+            if m:
+                idx = m.start()
+                words_before = len(folded[:idx].split()) + len(p.split())
+                raw_sub = " ".join(text.split()[words_before:]).strip()
                 sub = raw_sub if raw_sub else None
                 return SpotifyIntent(action="play", query=sub, raw_query=text)
 

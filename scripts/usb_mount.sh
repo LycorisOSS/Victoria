@@ -31,23 +31,38 @@ write_state() {
 # udev cannot pass the device name to a systemd unit, so record it first.
 if [[ "${1:-}" == "--request" ]]; then
     printf 'DEVNAME=%s\nACTION=%s\n' "${DEVNAME:-}" "${ACTION:-add}" > "$ENV_FILE"
-    systemctl --no-block start daqiao-usb-mount.service
+    systemctl --no-block restart daqiao-usb-mount.service
     exit 0
 fi
 
 device="${DEVNAME:-}"
 action="${ACTION:-add}"
 
+should_unmount_target() {
+    local target="$1"
+    if ! mountpoint -q "$target"; then
+        return 1
+    fi
+    if [[ -z "$device" ]]; then
+        return 0
+    fi
+    local src
+    src="$(findmnt -n -o SOURCE "$target" 2>/dev/null || true)"
+    [[ -z "$src" || "$src" == "$device" || ! -b "$src" ]]
+}
+
 if [[ "$action" == "remove" ]]; then
-    if mountpoint -q "$MOUNT_POINT"; then
+    if should_unmount_target "$MOUNT_POINT"; then
         umount "$MOUNT_POINT" 2>/dev/null || umount -l "$MOUNT_POINT" 2>/dev/null || true
         echo "[INFO] Unmounted $MOUNT_POINT after device removal"
     fi
-    if mountpoint -q "$NAS_MOUNT_POINT"; then
+    if should_unmount_target "$NAS_MOUNT_POINT"; then
         umount "$NAS_MOUNT_POINT" 2>/dev/null || umount -l "$NAS_MOUNT_POINT" 2>/dev/null || true
         echo "[INFO] Unmounted $NAS_MOUNT_POINT after device removal"
     fi
-    write_state "false" "$device"
+    if ! mountpoint -q "$MOUNT_POINT"; then
+        write_state "false" "$device"
+    fi
     exit 0
 fi
 

@@ -47,7 +47,7 @@ def detect_language(query: str) -> str:
         "ban la ai",
     ]
     for kw in vi_keywords:
-        if kw in folded:
+        if re.search(rf"\b{re.escape(kw)}\b", folded):
             return "vi"
 
     return "en"

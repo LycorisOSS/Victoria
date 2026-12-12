@@ -49,6 +49,16 @@ def _safe_bool(value: Any, default: bool) -> bool:
     return value if isinstance(value, bool) else default
 
 
+def _parse_port(value: Any, default: int = 8080) -> int:
+    if isinstance(value, bool):
+        return default
+    try:
+        port = int(value or default)
+        return port if 1 <= port <= 65535 else default
+    except (TypeError, ValueError):
+        return default
+
+
 def _toml_string(value: Any) -> str:
     escaped = []
     for char in str(value):
@@ -485,7 +495,7 @@ class AppConfig:
             ),
             webhost=WebHostConfig(
                 enabled=bool(data.get("webhost", {}).get("enabled", False)),
-                port=int(data.get("webhost", {}).get("port", 8080) or 8080),
+                port=_parse_port(data.get("webhost", {}).get("port", 8080)),
                 root_dir=str(
                     data.get("webhost", {}).get("root_dir", "/srv/daqiao/www")
                     or "/srv/daqiao/www"
@@ -687,6 +697,11 @@ class AppConfig:
             f"max_tokens = {self.providers.groq.max_tokens}",
             "",
             "[providers.ollama]",
+            *(
+                [f"api_key = {_toml_string(self.providers.ollama.api_key)}"]
+                if self.providers.ollama.api_key
+                else []
+            ),
             f"base_url = {_toml_string(self.providers.ollama.base_url)}",
             f"model = {_toml_string(self.providers.ollama.model)}",
             f"max_tokens = {self.providers.ollama.max_tokens}",

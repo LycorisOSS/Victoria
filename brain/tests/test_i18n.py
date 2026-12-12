@@ -104,6 +104,15 @@ class TestI18n(unittest.TestCase):
                 != "gui.spotify_unconfigured_title"
             )
 
+    def test_detect_language_uses_word_boundaries(self):
+        from daqiao_brain.i18n.manager import detect_language
+
+        self.assertEqual(
+            detect_language("Good morning, check battery status in the garden"),
+            "en",
+        )
+        self.assertEqual(detect_language("bat den phong khach"), "vi")
+
 
 if __name__ == "__main__":
     unittest.main()

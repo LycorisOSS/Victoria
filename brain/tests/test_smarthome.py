@@ -329,6 +329,29 @@ class TestSmartHome(unittest.TestCase):
             self.assertTrue(ok)
             self.assertIn("Locked", reply)
 
+    def test_failed_action_returns_error_message_and_cover_uses_cover_services(self):
+        from daqiao_brain.smarthome.parser import SmartHomeIntent
+
+        with patch.object(self.client, "_request", return_value=None):
+            ok, reply = self.manager.execute_intent(
+                SmartHomeIntent(
+                    action="turn_on",
+                    device_id="light.living_room",
+                    device_type="light",
+                    room="living",
+                    raw_query="turn on living room light",
+                ),
+                lang="en",
+            )
+            self.assertFalse(ok)
+            self.assertTrue(bool(reply.strip()))
+
+        with patch.object(self.client, "_request", return_value={}) as req:
+            self.assertTrue(self.client.set_state("cover.blinds", "open"))
+            self.assertIn("/api/services/cover/open_cover", req.call_args.args[0])
+            self.assertTrue(self.client.set_state("cover.blinds", "closed"))
+            self.assertIn("/api/services/cover/close_cover", req.call_args.args[0])
+
 
 if __name__ == "__main__":
     unittest.main()

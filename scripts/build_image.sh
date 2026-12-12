@@ -25,7 +25,7 @@ WIFI_PASS=""
 WIFI_COUNTRY="VN"
 APPLIANCE_PASS=""
 SSH_KEY_PATH=""
-ENABLE_SSH=true
+ENABLE_SSH=false
 EXPAND_MB=3500
 EXTRA_DEBS_DIR=""
 SPEECH_BUNDLE_DIR=""
@@ -126,11 +126,11 @@ while [[ $# -gt 0 ]]; do
             ;;
         --ssh-key)
             SSH_KEY_PATH="$2"
-            ENABLE_SSH=true
+            ENABLE_SSH=false
             shift 2
             ;;
         --enable-ssh)
-            ENABLE_SSH=true
+            ENABLE_SSH=false
             shift 1
             ;;
         --extra-debs)
@@ -661,9 +661,6 @@ if [[ -f "${REPO_ROOT}/scripts/usb_mount.sh" ]]; then
     chmod 755 "${ROOT_MNT}/usr/local/bin/daqiao-usb-mount"
 fi
 mkdir -p "${ROOT_MNT}/run/daqiao/usb"
-mkdir -p "${ROOT_MNT}/etc/systemd/system/multi-user.target.wants"
-ln -sf /etc/systemd/system/daqiao-usb-mount.service \
-    "${ROOT_MNT}/etc/systemd/system/multi-user.target.wants/daqiao-usb-mount.service"
 
 # 2. Brain codebase, GUI assets, and scripts
 mkdir -p "${ROOT_MNT}/opt/daqiao"
@@ -740,11 +737,12 @@ sed -i "s/auth_token = \"\"/auth_token = \"${IPC_AUTH_TOKEN}\"/g" "$CONFIG_DEST"
 
 # Inject build-time Spotify Soloist configuration if provided
 mkdir -p "${ROOT_MNT}/etc/default"
-if [[ -n "$SPOTIFY_SOLOIST_API_KEY" ]]; then
-    printf 'SOLOIST_API_KEY=%s\n' "$SPOTIFY_SOLOIST_API_KEY" > "${ROOT_MNT}/etc/default/soloist"
-else
-    : > "${ROOT_MNT}/etc/default/soloist"
-fi
+{
+    printf 'SOLOIST_DEVICE_NAME=%s\n' "${SPOTIFY_DEVICE_NAME:-Daqiao Speaker}"
+    if [[ -n "$SPOTIFY_SOLOIST_API_KEY" ]]; then
+        printf 'SOLOIST_API_KEY=%s\n' "$SPOTIFY_SOLOIST_API_KEY"
+    fi
+} > "${ROOT_MNT}/etc/default/soloist"
 chmod 600 "${ROOT_MNT}/etc/default/soloist"
 chown 1000:1000 "${ROOT_MNT}/etc/default/soloist"
 if [[ -n "$SPOTIFY_SOLOIST_API_KEY" || -n "$SPOTIFY_DEVICE_NAME" ]]; then
@@ -832,15 +830,15 @@ if ! grep -q "^daqiao:" "${ROOT_MNT}/etc/passwd"; then
     echo "daqiao:x:1000:1000:Daqiao Appliance User:/home/daqiao:/bin/bash" >> "${ROOT_MNT}/etc/passwd"
     echo "daqiao:x:1000:" >> "${ROOT_MNT}/etc/group"
     echo "daqiao:${USER_HASH}:19000:0:99999:7:::" >> "${ROOT_MNT}/etc/shadow"
-    for grp in sudo audio video render input gpio dialout tty netdev; do
-        if grep -q "^${grp}:" "${ROOT_MNT}/etc/group"; then
-            sed -i "s/^${grp}:.*/&,daqiao/" "${ROOT_MNT}/etc/group"
-            sed -i "s/:,daqiao/:daqiao/" "${ROOT_MNT}/etc/group"
-        fi
-    done
 else
     sed -i "s|^daqiao:[^:]*:|daqiao:${USER_HASH}:|" "${ROOT_MNT}/etc/shadow"
 fi
+for grp in sudo audio video render input gpio dialout tty netdev; do
+    if grep -q "^${grp}:" "${ROOT_MNT}/etc/group" && ! grep -Eq "^${grp}:.*\\bdaqiao\\b" "${ROOT_MNT}/etc/group"; then
+        sed -i "s/^${grp}:.*/&,daqiao/" "${ROOT_MNT}/etc/group"
+        sed -i "s/:,daqiao/:daqiao/" "${ROOT_MNT}/etc/group"
+    fi
+done
 
 # A renamed uid 1000 account keeps its original login shell, which on newer
 # base images is nologin and makes sshd refuse every session.
@@ -912,7 +910,7 @@ EOF
 cat << 'EOF' > "${ROOT_MNT}/etc/systemd/system/daqiao-bootlog.service"
 [Unit]
 Description=Daqiao Boot Log Archiver
-After=systemd-journald.service local-fs.target
+After=multi-user.target
 
 [Service]
 Type=oneshot
@@ -1054,9 +1052,8 @@ if [[ "$can_run_arm64" == "true" ]]; then
     rm -f "${ROOT_MNT}/etc/systemd/user/default.target.wants/pulseaudio.service" \
           "${ROOT_MNT}/etc/systemd/user/sockets.target.wants/pulseaudio.socket"
 
-    # Preserve downloaded deb packages in rootfs and host build cache
-    mkdir -p "${ROOT_MNT}/opt/daqiao/packages" "${CACHE_DIR}/debs"
-    cp "${ROOT_MNT}/var/cache/apt/archives/"*.deb "${ROOT_MNT}/opt/daqiao/packages/" 2>/dev/null || true
+    # Preserve downloaded deb packages in host build cache
+    mkdir -p "${CACHE_DIR}/debs"
     cp "${ROOT_MNT}/var/cache/apt/archives/"*.deb "${CACHE_DIR}/debs/" 2>/dev/null || true
 
     DEBIAN_FRONTEND=noninteractive chroot "${ROOT_MNT}" ldconfig 2>/dev/null || true
@@ -1070,8 +1067,7 @@ if [[ "$can_run_arm64" == "true" ]]; then
     if [[ -f "${ROOT_MNT}/etc/samba/smb.conf" ]] && ! grep -q "daqiao-shares.conf" "${ROOT_MNT}/etc/samba/smb.conf"; then
         printf '\ninclude = /etc/samba/daqiao-shares.conf\n' >> "${ROOT_MNT}/etc/samba/smb.conf"
     fi
-    chroot "${ROOT_MNT}" systemctl disable smbd nmbd 2>/dev/null || true
-    chroot "${ROOT_MNT}" systemctl disable daqiao-kodi 2>/dev/null || true
+    chroot "${ROOT_MNT}" systemctl disable smbd nmbd nginx 2>/dev/null || true
 
     umount -l "${ROOT_MNT}/sys" 2>/dev/null || true
     umount -l "${ROOT_MNT}/proc" 2>/dev/null || true
@@ -1145,9 +1141,7 @@ if command -v nmcli 1>/dev/null 2>&1; then
     done
 fi
 if [ ! -d "/opt/daqiao/venv" ]; then
-    if python3 -m venv /opt/daqiao/venv 2>/dev/null; then
-        /opt/daqiao/venv/bin/pip install --upgrade pip 2>/dev/null || true
-    fi
+    python3 -m venv /opt/daqiao/venv 2>/dev/null || true
 fi
 if [ -x "/opt/daqiao/venv/bin/pip" ]; then
     echo "[INFO] Installing offline speech stack into /opt/daqiao/venv"
@@ -1191,7 +1185,7 @@ if [ -x "/usr/local/bin/daqiao-audio-setup" ]; then
     /usr/local/bin/daqiao-audio-setup --force || true
 fi
 touch /run/daqiao-audio-ready 2>/dev/null || true
-systemctl restart daqiao-daemon.service daqiao-brain.service soloist.service 2>/dev/null || true
+systemctl restart daqiao-pulse.service daqiao-daemon.service daqiao-brain.service soloist.service 2>/dev/null || true
 if [ -x "/usr/local/bin/daqiao-dump" ]; then
     /usr/local/bin/daqiao-dump 2>/dev/null || true
 fi

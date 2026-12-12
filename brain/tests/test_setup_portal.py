@@ -195,6 +195,65 @@ class TestSetupPortal(unittest.TestCase):
         finally:
             portal.stop()
 
+    def test_session_token_enforced_and_on_stop_fires(self):
+        import http.client
+        from unittest.mock import MagicMock
+
+        from daqiao_brain.client import DaemonClient
+        from daqiao_brain.config import AppConfig
+        from daqiao_brain.engine import AssistantEngine
+
+        stopped = []
+        saved = []
+        portal = SetupPortalServer(
+            port=0,
+            get_snapshot=lambda: {"user_name": "Alexa"},
+            on_save=lambda data: (saved.append(data) is None, "Saved!"),
+            session_token="secret-tok",
+            on_stop=lambda: stopped.append(True),
+        )
+        url = portal.start(timeout_seconds=10)
+        try:
+            self.assertIn("token=secret-tok", url)
+            conn = http.client.HTTPConnection("127.0.0.1", portal.port, timeout=3)
+            conn.request("GET", "/")
+            self.assertEqual(conn.getresponse().status, 403)
+            conn.close()
+
+            conn = http.client.HTTPConnection("127.0.0.1", portal.port, timeout=3)
+            conn.request(
+                "POST",
+                "/api/save",
+                body=json.dumps({"user_name": "Bad"}),
+                headers={"Content-Type": "application/json"},
+            )
+            self.assertEqual(conn.getresponse().status, 403)
+            conn.close()
+
+            conn = http.client.HTTPConnection("127.0.0.1", portal.port, timeout=3)
+            conn.request(
+                "POST",
+                "/api/save",
+                body=json.dumps({"user_name": "Good"}),
+                headers={
+                    "Content-Type": "application/json",
+                    "X-Daqiao-Token": "secret-tok",
+                },
+            )
+            self.assertEqual(conn.getresponse().status, 200)
+            conn.close()
+            self.assertEqual(saved, [{"user_name": "Good"}])
+        finally:
+            portal.stop()
+        self.assertEqual(stopped, [True])
+
+        cfg = AppConfig()
+        cfg.daemon.auth_token = "keep-me"
+        client = DaemonClient(engine=AssistantEngine(db=MagicMock()), config=cfg)
+        client._apply_config_update = MagicMock(return_value=(True, "ok"))
+        client._portal_save({"auth_token": "hijack", "user_name": "Alexa"})
+        client._apply_config_update.assert_called_once_with({"user_name": "Alexa"})
+
 
 if __name__ == "__main__":
     unittest.main()
