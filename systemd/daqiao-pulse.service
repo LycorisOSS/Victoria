@@ -7,6 +7,8 @@
 Description=PulseAudio Bridge to Daqiao ALSA dmix
 After=sound.target daqiao-audio.service
 Wants=daqiao-audio.service
+StartLimitIntervalSec=60
+StartLimitBurst=5
 
 [Service]
 Type=simple
@@ -14,6 +16,8 @@ User=daqiao
 Group=daqiao
 RuntimeDirectory=daqiao-pulse
 Environment=HOME=/home/daqiao
+MemoryMax=96M
+ExecCondition=/bin/grep -qE '^SOLOIST_API_KEY=.+' /etc/default/soloist
 ExecStart=/usr/bin/pulseaudio --daemonize=no --disallow-exit --exit-idle-time=-1 -n -F /etc/daqiao/pulse.pa
 Restart=on-failure
 RestartSec=3

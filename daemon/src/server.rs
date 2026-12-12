@@ -10,15 +10,42 @@ use base64::Engine;
 use std::net::SocketAddr;
 use std::sync::atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering};
 use std::sync::Arc;
-use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
+use std::time::Duration;
+use tokio::io::{AsyncBufReadExt, AsyncReadExt, AsyncWriteExt, BufReader};
 use tokio::net::{TcpListener, TcpStream};
-use tokio::sync::{broadcast, Mutex};
+use tokio::sync::{broadcast, Mutex, Semaphore};
 use tokio::task::JoinHandle;
 
 pub const MAX_IPC_MESSAGE_BYTES: usize = 5 * 1024 * 1024;
+const MAX_IPC_CLIENTS: usize = 32;
+const IPC_WRITE_TIMEOUT: Duration = Duration::from_secs(5);
+const IPC_AUTH_TIMEOUT: Duration = Duration::from_secs(10);
+
+pub type BroadcastLine = (u64, Arc<str>);
+
+struct MonitorGuard {
+    monitoring: bool,
+    wake_streaming: bool,
+    audio_monitor_count: Arc<AtomicUsize>,
+    wake_monitor_count: Arc<AtomicUsize>,
+    wake_detected: Arc<AtomicBool>,
+}
+
+impl Drop for MonitorGuard {
+    fn drop(&mut self) {
+        if self.monitoring {
+            self.audio_monitor_count.fetch_sub(1, Ordering::SeqCst);
+        }
+        if self.wake_streaming && self.wake_monitor_count.fetch_sub(1, Ordering::SeqCst) == 1 {
+            self.wake_detected.store(false, Ordering::SeqCst);
+        }
+    }
+}
 
 struct ServerState {
-    tx_events: broadcast::Sender<DaemonEvent>,
+    tx_events: broadcast::Sender<BroadcastLine>,
+    tx_audio_frames: broadcast::Sender<BroadcastLine>,
+    next_client_id: AtomicU64,
     is_playing: Arc<AtomicBool>,
     auth_token: Option<String>,
     audio_monitor_count: Arc<AtomicUsize>,
@@ -35,8 +62,8 @@ struct ServerState {
 pub struct IpcServer {
     addr: SocketAddr,
     auth_token: Option<String>,
-    tx_events: broadcast::Sender<DaemonEvent>,
-    tx_audio_frames: broadcast::Sender<DaemonEvent>,
+    tx_events: broadcast::Sender<BroadcastLine>,
+    tx_audio_frames: broadcast::Sender<BroadcastLine>,
     is_playing: Arc<AtomicBool>,
     audio_monitor_count: Arc<AtomicUsize>,
     wake_monitor_count: Arc<AtomicUsize>,
@@ -78,11 +105,26 @@ impl IpcServer {
         }
     }
 
-    pub fn event_sender(&self) -> broadcast::Sender<DaemonEvent> {
+    pub fn broadcast_event(
+        tx: &broadcast::Sender<BroadcastLine>,
+        sender_id: u64,
+        event: &DaemonEvent,
+    ) {
+        match event.to_line() {
+            Ok(line) => {
+                let _ = tx.send((sender_id, Arc::<str>::from(line)));
+            }
+            Err(e) => {
+                eprintln!("[WARN] Failed to serialize IPC event: {e}");
+            }
+        }
+    }
+
+    pub fn event_sender(&self) -> broadcast::Sender<BroadcastLine> {
         self.tx_events.clone()
     }
 
-    pub fn audio_frame_sender(&self) -> broadcast::Sender<DaemonEvent> {
+    pub fn audio_frame_sender(&self) -> broadcast::Sender<BroadcastLine> {
         self.tx_audio_frames.clone()
     }
 
@@ -170,6 +212,8 @@ impl IpcServer {
 
         let state = Arc::new(ServerState {
             tx_events: self.tx_events.clone(),
+            tx_audio_frames: self.tx_audio_frames.clone(),
+            next_client_id: AtomicU64::new(1),
             is_playing: self.is_playing.clone(),
             auth_token: self.auth_token.clone(),
             audio_monitor_count: self.audio_monitor_count.clone(),
@@ -182,26 +226,31 @@ impl IpcServer {
             sample_rate: self.sample_rate,
             channels: self.channels,
         });
+        let client_semaphore = Arc::new(Semaphore::new(MAX_IPC_CLIENTS));
 
         loop {
             let (stream, peer) = match listener.accept().await {
                 Ok(pair) => pair,
                 Err(e) => {
                     eprintln!("[WARN] IPC accept error: {e}");
-                    tokio::time::sleep(std::time::Duration::from_millis(50)).await;
+                    tokio::time::sleep(Duration::from_millis(50)).await;
                     continue;
                 }
             };
+            let permit = match client_semaphore.clone().try_acquire_owned() {
+                Ok(p) => p,
+                Err(_) => {
+                    eprintln!("[WARN] Rejecting IPC client {peer}: connection limit reached");
+                    continue;
+                }
+            };
+            let _ = stream.set_nodelay(true);
             println!("[INFO] Connection accepted from {peer}");
-            let mut rx_events = self.tx_events.subscribe();
-            let mut rx_audio_frames = self.tx_audio_frames.subscribe();
             let client_state = Arc::clone(&state);
 
             tokio::spawn(async move {
-                if let Err(e) =
-                    Self::handle_client(stream, &mut rx_events, &mut rx_audio_frames, client_state)
-                        .await
-                {
+                let _permit = permit;
+                if let Err(e) = Self::handle_client(stream, client_state).await {
                     eprintln!("[ERROR] Error handling client {peer}: {e}");
                 }
                 println!("[INFO] Connection closed for {peer}");
@@ -209,14 +258,33 @@ impl IpcServer {
         }
     }
 
+    async fn write_line_timeout(
+        write_half: &mut tokio::net::tcp::OwnedWriteHalf,
+        bytes: &[u8],
+    ) -> bool {
+        matches!(
+            tokio::time::timeout(IPC_WRITE_TIMEOUT, write_half.write_all(bytes)).await,
+            Ok(Ok(()))
+        )
+    }
+
+    async fn recv_optional(
+        rx: &mut Option<broadcast::Receiver<BroadcastLine>>,
+    ) -> Result<BroadcastLine, broadcast::error::RecvError> {
+        match rx.as_mut() {
+            Some(receiver) => receiver.recv().await,
+            None => std::future::pending().await,
+        }
+    }
+
     async fn handle_client(
         stream: TcpStream,
-        rx_events: &mut broadcast::Receiver<DaemonEvent>,
-        rx_audio_frames: &mut broadcast::Receiver<DaemonEvent>,
         state: Arc<ServerState>,
     ) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
         let ServerState {
             tx_events,
+            tx_audio_frames,
+            next_client_id,
             is_playing,
             auth_token,
             audio_monitor_count,
@@ -229,14 +297,28 @@ impl IpcServer {
             sample_rate,
             channels,
         } = &*state;
+        let client_id = next_client_id.fetch_add(1, Ordering::Relaxed);
         let (read_half, mut write_half) = stream.into_split();
         let mut reader = BufReader::new(read_half);
         let mut raw_buf = Vec::new();
         let mut line_buf = String::new();
         let mut authenticated = auth_token.is_none();
-        let mut monitoring = false;
-        let mut wake_streaming = false;
         let mut is_brain = false;
+        let mut rx_events = if authenticated {
+            Some(tx_events.subscribe())
+        } else {
+            None
+        };
+        let mut rx_audio_frames: Option<broadcast::Receiver<BroadcastLine>> = None;
+        let mut monitors = MonitorGuard {
+            monitoring: false,
+            wake_streaming: false,
+            audio_monitor_count: audio_monitor_count.clone(),
+            wake_monitor_count: wake_monitor_count.clone(),
+            wake_detected: wake_detected.clone(),
+        };
+        let auth_deadline = tokio::time::sleep(IPC_AUTH_TIMEOUT);
+        tokio::pin!(auth_deadline);
 
         // Handshake: Announce daemon ready
         let ready_msg = DaemonEvent::Ready {
@@ -244,10 +326,17 @@ impl IpcServer {
             channels: *channels,
         }
         .to_line()?;
-        write_half.write_all(ready_msg.as_bytes()).await?;
+        if !Self::write_line_timeout(&mut write_half, ready_msg.as_bytes()).await {
+            return Ok(());
+        }
 
         loop {
             tokio::select! {
+                _ = &mut auth_deadline, if !authenticated => {
+                    println!("[WARN] Closing unauthenticated IPC connection after auth timeout");
+                    break;
+                }
+
                 // Incoming commands from brain or gui client (bounded to 5MB to prevent memory exhaustion)
                 read_res = Self::read_line_bounded_with_buf(&mut reader, &mut raw_buf, &mut line_buf, MAX_IPC_MESSAGE_BYTES) => {
                     let bytes_read = match read_res {
@@ -265,6 +354,9 @@ impl IpcServer {
                         Err(e) => {
                             eprintln!("[WARN] Ignoring malformed IPC command: {e}");
                             line_buf.clear();
+                            if line_buf.capacity() > 64 * 1024 {
+                                line_buf = String::new();
+                            }
                             continue;
                         }
                     };
@@ -275,6 +367,10 @@ impl IpcServer {
                                     if client_token.as_deref() == auth_token.as_deref() {
                                         authenticated = true;
                                         is_brain = client == "daqiao-brain";
+                                        rx_events = Some(tx_events.subscribe());
+                                        if is_brain {
+                                            rx_audio_frames = Some(tx_audio_frames.subscribe());
+                                        }
                                         println!("[INFO] Authenticated and registered client: {client}");
                                     } else {
                                         println!("[WARN] Unauthorized client connection attempt: {client}");
@@ -282,7 +378,7 @@ impl IpcServer {
                                             message: "Invalid or missing auth_token".to_string(),
                                         }
                                         .to_line()?;
-                                        let _ = write_half.write_all(auth_err.as_bytes()).await;
+                                        let _ = Self::write_line_timeout(&mut write_half, auth_err.as_bytes()).await;
                                         break;
                                     }
                                 }
@@ -292,7 +388,7 @@ impl IpcServer {
                                         message: "Authentication required before sending commands".to_string(),
                                     }
                                     .to_line()?;
-                                    let _ = write_half.write_all(auth_err.as_bytes()).await;
+                                    let _ = Self::write_line_timeout(&mut write_half, auth_err.as_bytes()).await;
                                     break;
                                 }
                             }
@@ -300,13 +396,18 @@ impl IpcServer {
                             match cmd {
                                 BrainCommand::ClientHello { client, .. } => {
                                     is_brain = client == "daqiao-brain";
+                                    if is_brain && rx_audio_frames.is_none() {
+                                        rx_audio_frames = Some(tx_audio_frames.subscribe());
+                                    } else if !is_brain {
+                                        rx_audio_frames = None;
+                                    }
                                     println!("[INFO] Registered client: {client}");
                                 }
                                 BrainCommand::AssistantResponse { query, response, source, latency_ms } => {
                                     println!(
                                         "[INFO] Assistant response for '{query}' [{source}] ({latency_ms:.1}ms): {response}"
                                     );
-                                    let _ = tx_events.send(DaemonEvent::AssistantResponse {
+                                    Self::broadcast_event(tx_events, client_id, &DaemonEvent::AssistantResponse {
                                         query,
                                         response,
                                         source,
@@ -315,7 +416,9 @@ impl IpcServer {
                                 }
                                 BrainCommand::Ping => {
                                     let pong = DaemonEvent::Pong.to_line()?;
-                                    write_half.write_all(pong.as_bytes()).await?;
+                                    if !Self::write_line_timeout(&mut write_half, pong.as_bytes()).await {
+                                        break;
+                                    }
                                 }
                                 BrainCommand::PlayAudio { stream_id, format, data_base64 } => {
                                     println!("[INFO] Playing high-priority audio stream {stream_id} ({format})");
@@ -337,10 +440,24 @@ impl IpcServer {
                                     let pcm_channels = *channels;
 
                                     let handle = tokio::spawn(async move {
-                                        match BASE64_STANDARD.decode(&data_base64) {
-                                            Ok(bytes) => {
+                                        let decoded = if data_base64.len() > 64 * 1024 {
+                                            tokio::task::spawn_blocking(move || BASE64_STANDARD.decode(&data_base64))
+                                                .await
+                                                .unwrap_or_else(|e| {
+                                                    eprintln!("[WARN] Base64 decode task failed for {stream_id}: {e}");
+                                                    Ok(Vec::new())
+                                                })
+                                        } else {
+                                            let res = BASE64_STANDARD.decode(&data_base64);
+                                            drop(data_base64);
+                                            res
+                                        };
+                                        match decoded {
+                                            Ok(bytes) if !bytes.is_empty() => {
                                                 let mut cmd = tokio::process::Command::new("aplay");
-                                                cmd.arg("-q").kill_on_drop(true);
+                                                cmd.arg("-q")
+                                                    .stdout(std::process::Stdio::null())
+                                                    .kill_on_drop(true);
                                                 if format.eq_ignore_ascii_case("pcm") {
                                                     cmd.arg("-t")
                                                         .arg("raw")
@@ -360,25 +477,35 @@ impl IpcServer {
                                                     .spawn()
                                                 {
                                                     Ok(mut child) => {
-                                                        if let Some(mut stdin) = child.stdin.take()
-                                                        {
-                                                            if let Err(e) =
-                                                                stdin.write_all(&bytes).await
-                                                            {
-                                                                eprintln!(
-                                                                    "[WARN] Failed to write audio stream {stream_id} to aplay: {e}"
-                                                                );
-                                                            }
-                                                        }
-                                                        match child.wait_with_output().await {
-                                                            Ok(out) if !out.status.success() => {
-                                                                let err_msg =
-                                                                    String::from_utf8_lossy(
-                                                                        &out.stderr,
+                                                        let stdin_opt = child.stdin.take();
+                                                        let stderr_opt = child.stderr.take();
+                                                        let stream_id_write = stream_id.clone();
+                                                        let write_fut = async move {
+                                                            if let Some(mut stdin) = stdin_opt {
+                                                                if let Err(e) = stdin.write_all(&bytes).await {
+                                                                    eprintln!(
+                                                                        "[WARN] Failed to write audio stream {stream_id_write} to aplay: {e}"
                                                                     );
+                                                                }
+                                                            }
+                                                            drop(bytes);
+                                                        };
+                                                        let stderr_fut = async move {
+                                                            let mut captured = Vec::new();
+                                                            if let Some(stderr) = stderr_opt {
+                                                                let mut limited = stderr.take(8192);
+                                                                let _ = limited.read_to_end(&mut captured).await;
+                                                                let mut rest = limited.into_inner();
+                                                                let _ = tokio::io::copy(&mut rest, &mut tokio::io::sink()).await;
+                                                            }
+                                                            captured
+                                                        };
+                                                        let (_, captured_stderr) = tokio::join!(write_fut, stderr_fut);
+                                                        match child.wait().await {
+                                                            Ok(status) if !status.success() => {
+                                                                let err_msg = String::from_utf8_lossy(&captured_stderr);
                                                                 eprintln!(
-                                                                    "[WARN] aplay exited with {} for {stream_id}: {}",
-                                                                    out.status,
+                                                                    "[WARN] aplay exited with {status} for {stream_id}: {}",
                                                                     err_msg.trim()
                                                                 );
                                                             }
@@ -397,6 +524,7 @@ impl IpcServer {
                                                     }
                                                 }
                                             }
+                                            Ok(_) => {}
                                             Err(e) => {
                                                 eprintln!(
                                                     "[WARN] Failed to decode base64 audio for {stream_id}: {e}"
@@ -405,7 +533,7 @@ impl IpcServer {
                                         }
                                         if playback_gen_done.load(Ordering::SeqCst) == my_gen {
                                             is_playing_done.store(false, Ordering::SeqCst);
-                                            let _ = tx_done.send(DaemonEvent::PlaybackDone);
+                                            Self::broadcast_event(&tx_done, 0, &DaemonEvent::PlaybackDone);
                                         }
                                     });
                                     *task_guard = Some(handle);
@@ -420,7 +548,7 @@ impl IpcServer {
                                 device_id,
                                 access_token,
                             } => {
-                                let _ = tx_events.send(DaemonEvent::MediaStatus {
+                                Self::broadcast_event(tx_events, client_id, &DaemonEvent::MediaStatus {
                                     is_configured,
                                     is_playing: media_playing,
                                     current_track,
@@ -433,60 +561,60 @@ impl IpcServer {
                             }
                             BrainCommand::MediaCommand { action } => {
                                 println!("[INFO] Media command received: {action}");
-                                let _ = tx_events.send(DaemonEvent::MediaCommand { action });
+                                Self::broadcast_event(tx_events, client_id, &DaemonEvent::MediaCommand { action });
                             }
                             BrainCommand::DeviceCommand { device_id, state, brightness } => {
                                 println!("[INFO] SmartHome device command: {device_id} -> {state}");
-                                let _ = tx_events.send(DaemonEvent::DeviceCommand {
+                                Self::broadcast_event(tx_events, client_id, &DaemonEvent::DeviceCommand {
                                     device_id,
                                     state,
                                     brightness,
                                 });
                             }
                             BrainCommand::DeviceStateChanged { id, state, attributes } => {
-                                let _ = tx_events.send(DaemonEvent::DeviceStateChanged {
+                                Self::broadcast_event(tx_events, client_id, &DaemonEvent::DeviceStateChanged {
                                     id,
                                     state,
                                     attributes,
                                 });
                             }
                             BrainCommand::DeviceList { devices } => {
-                                let _ = tx_events.send(DaemonEvent::DeviceList { devices });
+                                Self::broadcast_event(tx_events, client_id, &DaemonEvent::DeviceList { devices });
                             }
                             BrainCommand::GetDevices => {
-                                let _ = tx_events.send(DaemonEvent::GetDevices);
+                                Self::broadcast_event(tx_events, client_id, &DaemonEvent::GetDevices);
                             }
                             BrainCommand::GetMediaStatus => {
-                                let _ = tx_events.send(DaemonEvent::GetMediaStatus);
+                                Self::broadcast_event(tx_events, client_id, &DaemonEvent::GetMediaStatus);
                             }
                             BrainCommand::GetTimers => {
-                                let _ = tx_events.send(DaemonEvent::GetTimers);
+                                Self::broadcast_event(tx_events, client_id, &DaemonEvent::GetTimers);
                             }
                             BrainCommand::TimerUpdate { timers } => {
-                                let _ = tx_events.send(DaemonEvent::TimerUpdate { timers });
+                                Self::broadcast_event(tx_events, client_id, &DaemonEvent::TimerUpdate { timers });
                             }
                             BrainCommand::TimerCommand { action, id, seconds } => {
-                                let _ = tx_events.send(DaemonEvent::TimerCommand {
+                                Self::broadcast_event(tx_events, client_id, &DaemonEvent::TimerCommand {
                                     action,
                                     id,
                                     seconds,
                                 });
                             }
                             BrainCommand::SetAudioMonitor { enabled } => {
-                                if enabled && !monitoring {
-                                    monitoring = true;
+                                if enabled && !monitors.monitoring {
+                                    monitors.monitoring = true;
                                     audio_monitor_count.fetch_add(1, Ordering::SeqCst);
-                                } else if !enabled && monitoring {
-                                    monitoring = false;
+                                } else if !enabled && monitors.monitoring {
+                                    monitors.monitoring = false;
                                     audio_monitor_count.fetch_sub(1, Ordering::SeqCst);
                                 }
                             }
                             BrainCommand::SetWakeMonitor { enabled } => {
-                                if enabled && !wake_streaming {
-                                    wake_streaming = true;
+                                if enabled && !monitors.wake_streaming {
+                                    monitors.wake_streaming = true;
                                     wake_monitor_count.fetch_add(1, Ordering::SeqCst);
-                                } else if !enabled && wake_streaming {
-                                    wake_streaming = false;
+                                } else if !enabled && monitors.wake_streaming {
+                                    monitors.wake_streaming = false;
                                     if wake_monitor_count.fetch_sub(1, Ordering::SeqCst) == 1 {
                                         wake_detected.store(false, Ordering::SeqCst);
                                     }
@@ -499,7 +627,7 @@ impl IpcServer {
                                 wake_detected.store(true, Ordering::SeqCst);
                             }
                             BrainCommand::UtteranceRejected => {
-                                let _ = tx_events.send(DaemonEvent::UtteranceRejected);
+                                Self::broadcast_event(tx_events, client_id, &DaemonEvent::UtteranceRejected);
                             }
                             BrainCommand::StopAudio => {
                                 let mut task_guard = playback_task.lock().await;
@@ -509,7 +637,7 @@ impl IpcServer {
                                 }
                                 playback_gen.fetch_add(1, Ordering::SeqCst);
                                 is_playing.store(false, Ordering::SeqCst);
-                                let _ = tx_events.send(DaemonEvent::PlaybackDone);
+                                Self::broadcast_event(tx_events, 0, &DaemonEvent::PlaybackDone);
                             }
                             BrainCommand::PlayTestTone => {
                                 let mut task_guard = playback_task.lock().await;
@@ -530,6 +658,7 @@ impl IpcServer {
                                     let wav = audio::test_tone_wav();
                                     let mut cmd = tokio::process::Command::new("aplay");
                                     cmd.arg("-q")
+                                        .stdout(std::process::Stdio::null())
                                         .stderr(std::process::Stdio::null())
                                         .kill_on_drop(true);
                                     if !device.is_empty() {
@@ -555,15 +684,14 @@ impl IpcServer {
                                     };
                                     if playback_gen_done.load(Ordering::SeqCst) == my_gen {
                                         is_playing_flag.store(false, Ordering::SeqCst);
-                                        let _ = tx_events
-                                            .send(DaemonEvent::TestToneResult { success });
-                                        let _ = tx_events.send(DaemonEvent::PlaybackDone);
+                                        Self::broadcast_event(&tx_events, 0, &DaemonEvent::TestToneResult { success });
+                                        Self::broadcast_event(&tx_events, 0, &DaemonEvent::PlaybackDone);
                                     }
                                 });
                                 *task_guard = Some(handle);
                             }
                             BrainCommand::SpeakTest { name, language } => {
-                                let _ = tx_events.send(DaemonEvent::SpeakTest { name, language });
+                                Self::broadcast_event(tx_events, client_id, &DaemonEvent::SpeakTest { name, language });
                             }
                             BrainCommand::ConfigUpdate(payload) => {
                                 if let Some(ref dev) = payload.audio_playback_device {
@@ -579,14 +707,14 @@ impl IpcServer {
                                     }
                                 }
                                 println!("[INFO] Config update forwarded to brain");
-                                let _ = tx_events.send(DaemonEvent::ConfigUpdate(payload));
+                                Self::broadcast_event(tx_events, client_id, &DaemonEvent::ConfigUpdate(payload));
                             }
                             BrainCommand::StartOAuth { provider } => {
                                 println!("[INFO] Start OAuth request for {provider}");
-                                let _ = tx_events.send(DaemonEvent::StartOAuth { provider });
+                                Self::broadcast_event(tx_events, client_id, &DaemonEvent::StartOAuth { provider });
                             }
                             BrainCommand::ConfigResponse { success, message } => {
-                                let _ = tx_events.send(DaemonEvent::ConfigResponse { success, message });
+                                Self::broadcast_event(tx_events, client_id, &DaemonEvent::ConfigResponse { success, message });
                             }
                             BrainCommand::OAuthPrompt {
                                 provider,
@@ -596,7 +724,7 @@ impl IpcServer {
                                 redirect_uri,
                                 expires_in,
                             } => {
-                                let _ = tx_events.send(DaemonEvent::OAuthPrompt {
+                                Self::broadcast_event(tx_events, client_id, &DaemonEvent::OAuthPrompt {
                                     provider,
                                     user_code,
                                     verification_url,
@@ -609,29 +737,29 @@ impl IpcServer {
                                 provider,
                                 callback_url,
                             } => {
-                                let _ = tx_events.send(DaemonEvent::OAuthCallback {
+                                Self::broadcast_event(tx_events, client_id, &DaemonEvent::OAuthCallback {
                                     provider,
                                     callback_url,
                                 });
                             }
                             BrainCommand::OAuthSuccess { provider } => {
                                 println!("[INFO] OAuth succeeded for {provider}");
-                                let _ = tx_events.send(DaemonEvent::OAuthSuccess { provider });
+                                Self::broadcast_event(tx_events, client_id, &DaemonEvent::OAuthSuccess { provider });
                             }
                             BrainCommand::StartSetupPortal { page } => {
-                                let _ = tx_events.send(DaemonEvent::StartSetupPortal { page });
+                                Self::broadcast_event(tx_events, client_id, &DaemonEvent::StartSetupPortal { page });
                             }
                             BrainCommand::StopSetupPortal => {
-                                let _ = tx_events.send(DaemonEvent::StopSetupPortal);
+                                Self::broadcast_event(tx_events, client_id, &DaemonEvent::StopSetupPortal);
                             }
                             BrainCommand::SetupPortalStatus { active, url } => {
-                                let _ = tx_events.send(DaemonEvent::SetupPortalStatus { active, url });
+                                Self::broadcast_event(tx_events, client_id, &DaemonEvent::SetupPortalStatus { active, url });
                             }
                             BrainCommand::WakeEnrollStart { phrase } => {
-                                let _ = tx_events.send(DaemonEvent::WakeEnrollStart { phrase });
+                                Self::broadcast_event(tx_events, client_id, &DaemonEvent::WakeEnrollStart { phrase });
                             }
                             BrainCommand::WakeEnrollStop => {
-                                let _ = tx_events.send(DaemonEvent::WakeEnrollStop);
+                                Self::broadcast_event(tx_events, client_id, &DaemonEvent::WakeEnrollStop);
                             }
                             BrainCommand::WakeEnrollStatus {
                                 step,
@@ -641,7 +769,7 @@ impl IpcServer {
                                 learned_alias,
                                 done,
                             } => {
-                                let _ = tx_events.send(DaemonEvent::WakeEnrollStatus {
+                                Self::broadcast_event(tx_events, client_id, &DaemonEvent::WakeEnrollStatus {
                                     step,
                                     total,
                                     prompt,
@@ -657,7 +785,7 @@ impl IpcServer {
                                 doc_count,
                                 audio_count,
                             } => {
-                                let _ = tx_events.send(DaemonEvent::UsbStorageChanged {
+                                Self::broadcast_event(tx_events, client_id, &DaemonEvent::UsbStorageChanged {
                                     mounted,
                                     device,
                                     mount_point,
@@ -666,19 +794,19 @@ impl IpcServer {
                                 });
                             }
                             BrainCommand::GetUsbStatus => {
-                                let _ = tx_events.send(DaemonEvent::GetUsbStatus);
+                                Self::broadcast_event(tx_events, client_id, &DaemonEvent::GetUsbStatus);
                             }
                             BrainCommand::DocumentsImport => {
-                                let _ = tx_events.send(DaemonEvent::DocumentsImport);
+                                Self::broadcast_event(tx_events, client_id, &DaemonEvent::DocumentsImport);
                             }
                             BrainCommand::DocumentsList => {
-                                let _ = tx_events.send(DaemonEvent::DocumentsList);
+                                Self::broadcast_event(tx_events, client_id, &DaemonEvent::DocumentsList);
                             }
                             BrainCommand::Documents { documents } => {
-                                let _ = tx_events.send(DaemonEvent::Documents { documents });
+                                Self::broadcast_event(tx_events, client_id, &DaemonEvent::Documents { documents });
                             }
                             BrainCommand::DocumentGet { id } => {
-                                let _ = tx_events.send(DaemonEvent::DocumentGet { id });
+                                Self::broadcast_event(tx_events, client_id, &DaemonEvent::DocumentGet { id });
                             }
                             BrainCommand::DocumentContent {
                                 id,
@@ -686,7 +814,7 @@ impl IpcServer {
                                 source_path,
                                 pages,
                             } => {
-                                let _ = tx_events.send(DaemonEvent::DocumentContent {
+                                Self::broadcast_event(tx_events, client_id, &DaemonEvent::DocumentContent {
                                     id,
                                     title,
                                     source_path,
@@ -694,7 +822,7 @@ impl IpcServer {
                                 });
                             }
                             BrainCommand::DownloadBinary { id } => {
-                                let _ = tx_events.send(DaemonEvent::DownloadBinary { id });
+                                Self::broadcast_event(tx_events, client_id, &DaemonEvent::DownloadBinary { id });
                             }
                             BrainCommand::DownloadBinaryStatus {
                                 id,
@@ -703,7 +831,7 @@ impl IpcServer {
                                 speed_bps,
                                 message,
                             } => {
-                                let _ = tx_events.send(DaemonEvent::DownloadBinaryStatus {
+                                Self::broadcast_event(tx_events, client_id, &DaemonEvent::DownloadBinaryStatus {
                                     id,
                                     state,
                                     progress,
@@ -712,29 +840,27 @@ impl IpcServer {
                                 });
                             }
                             BrainCommand::KodiCommand { action } => {
-                                let _ = tx_events.send(DaemonEvent::KodiCommand { action });
+                                Self::broadcast_event(tx_events, client_id, &DaemonEvent::KodiCommand { action });
                             }
                             BrainCommand::TextQuery { text } => {
-                                let _ = tx_events.send(DaemonEvent::TextQuery { text });
+                                Self::broadcast_event(tx_events, 0, &DaemonEvent::TextQuery { text });
                             }
                         }
                     }
                 }
                 line_buf.clear();
+                if line_buf.capacity() > 64 * 1024 {
+                    line_buf = String::new();
+                }
                 }
 
                 // Outgoing events broadcast from daemon (only after authentication)
-                event_res = rx_events.recv(), if authenticated => {
+                event_res = Self::recv_optional(&mut rx_events), if authenticated => {
                     match event_res {
-                        Ok(event) => {
-                            match event.to_line() {
-                                Ok(line) => {
-                                    if write_half.write_all(line.as_bytes()).await.is_err() {
-                                        break;
-                                    }
-                                }
-                                Err(e) => {
-                                    eprintln!("[WARN] Failed to serialize IPC event: {e}");
+                        Ok((sender_id, line)) => {
+                            if sender_id == 0 || sender_id != client_id {
+                                if !Self::write_line_timeout(&mut write_half, line.as_bytes()).await {
+                                    break;
                                 }
                             }
                         }
@@ -748,18 +874,11 @@ impl IpcServer {
                 }
 
                 // Outgoing audio frames (only to authenticated brain clients)
-                frame_res = rx_audio_frames.recv(), if authenticated && is_brain => {
+                frame_res = Self::recv_optional(&mut rx_audio_frames), if authenticated && is_brain => {
                     match frame_res {
-                        Ok(event) => {
-                            match event.to_line() {
-                                Ok(line) => {
-                                    if write_half.write_all(line.as_bytes()).await.is_err() {
-                                        break;
-                                    }
-                                }
-                                Err(e) => {
-                                    eprintln!("[WARN] Failed to serialize IPC audio frame: {e}");
-                                }
+                        Ok((_sender_id, line)) => {
+                            if !Self::write_line_timeout(&mut write_half, line.as_bytes()).await {
+                                break;
                             }
                         }
                         Err(broadcast::error::RecvError::Lagged(n)) => {
@@ -771,13 +890,6 @@ impl IpcServer {
                     }
                 }
             }
-        }
-
-        if monitoring {
-            audio_monitor_count.fetch_sub(1, Ordering::SeqCst);
-        }
-        if wake_streaming && wake_monitor_count.fetch_sub(1, Ordering::SeqCst) == 1 {
-            wake_detected.store(false, Ordering::SeqCst);
         }
 
         Ok(())

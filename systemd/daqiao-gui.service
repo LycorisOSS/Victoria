@@ -9,6 +9,8 @@ Description=Daqiao OLED Assistant GUI (flutter-pi DRM/KMS)
 # line is a no-op and the GUI starts immediately.
 After=daqiao-daemon.service daqiao-brain.service daqiao-firstboot.service
 Wants=daqiao-daemon.service
+StartLimitIntervalSec=60
+StartLimitBurst=5
 
 [Service]
 Type=simple
@@ -20,6 +22,9 @@ TTYPath=/dev/tty1
 TTYReset=yes
 NoNewPrivileges=true
 RestrictSUIDSGID=true
+MemoryHigh=384M
+MemoryMax=512M
+OOMScoreAdjust=0
 ExecStartPre=-+/bin/systemctl stop daqiao-splash.service
 ExecStart=/usr/local/bin/daqiao-gui
 # The launcher exits 0 when there is no DRM card or engine library; restarting
