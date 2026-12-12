@@ -116,37 +116,11 @@ class _WifiPickerSheetState extends State<WifiPickerSheet> {
     await _connect(network, password: password);
   }
 
-  Future<String?> _askPassword(WifiNetwork network) async {
-    final controller = TextEditingController();
-    final result = await showDialog<String>(
+  Future<String?> _askPassword(WifiNetwork network) {
+    return showDialog<String>(
       context: context,
-      builder: (context) => AlertDialog(
-        icon: const Icon(Icons.lock_outline),
-        title: Text(network.ssid),
-        content: TextField(
-          controller: controller,
-          autofocus: true,
-          obscureText: true,
-          decoration: const InputDecoration(labelText: 'Password'),
-          onSubmitted: (value) => Navigator.of(context).pop(value),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(),
-            child: const Text('Cancel'),
-          ),
-          FilledButton(
-            onPressed: () {
-              if (!network.isOpen && controller.text.isEmpty) return;
-              Navigator.of(context).pop(controller.text);
-            },
-            child: const Text('Connect'),
-          ),
-        ],
-      ),
+      builder: (_) => _WifiPasswordDialog(network: network),
     );
-    controller.dispose();
-    return result;
   }
 
   Widget _buildNetworkList(ThemeData theme, ColorScheme scheme) {
@@ -269,6 +243,56 @@ class _WifiPickerSheetState extends State<WifiPickerSheet> {
           Expanded(child: _buildNetworkList(theme, scheme)),
         ],
       ),
+    );
+  }
+}
+
+class _WifiPasswordDialog extends StatefulWidget {
+  final WifiNetwork network;
+
+  const _WifiPasswordDialog({required this.network});
+
+  @override
+  State<_WifiPasswordDialog> createState() => _WifiPasswordDialogState();
+}
+
+class _WifiPasswordDialogState extends State<_WifiPasswordDialog> {
+  final TextEditingController _controller = TextEditingController();
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      icon: const Icon(Icons.lock_outline),
+      title: Text(widget.network.ssid),
+      content: TextField(
+        controller: _controller,
+        autofocus: true,
+        obscureText: true,
+        decoration: const InputDecoration(labelText: 'Password'),
+        onSubmitted: (value) {
+          if (!widget.network.isOpen && value.isEmpty) return;
+          Navigator.of(context).pop(value);
+        },
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: const Text('Cancel'),
+        ),
+        FilledButton(
+          onPressed: () {
+            if (!widget.network.isOpen && _controller.text.isEmpty) return;
+            Navigator.of(context).pop(_controller.text);
+          },
+          child: const Text('Connect'),
+        ),
+      ],
     );
   }
 }

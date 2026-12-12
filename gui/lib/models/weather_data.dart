@@ -128,18 +128,24 @@ String wmoDescription(int code) {
   }
 }
 
+DateTime _wallClockUtc(DateTime d) =>
+    DateTime.utc(d.year, d.month, d.day, d.hour, d.minute, d.second);
+
 DayPart dayPartFor(DateTime now, DateTime? sunrise, DateTime? sunset) {
+  final wallNow = _wallClockUtc(now);
   if (sunrise != null && sunset != null) {
-    final morningEnd = sunrise.add(const Duration(minutes: 150));
-    final sunsetStart = sunset.subtract(const Duration(hours: 1));
-    final sunsetEnd = sunset.add(const Duration(minutes: 30));
-    if (now.isBefore(sunrise)) return DayPart.night;
-    if (now.isBefore(morningEnd)) return DayPart.morning;
-    if (now.isBefore(sunsetStart)) return DayPart.day;
-    if (now.isBefore(sunsetEnd)) return DayPart.sunset;
+    final wallSunrise = _wallClockUtc(sunrise);
+    final wallSunset = _wallClockUtc(sunset);
+    final morningEnd = wallSunrise.add(const Duration(minutes: 150));
+    final sunsetStart = wallSunset.subtract(const Duration(hours: 1));
+    final sunsetEnd = wallSunset.add(const Duration(minutes: 30));
+    if (wallNow.isBefore(wallSunrise)) return DayPart.night;
+    if (wallNow.isBefore(morningEnd)) return DayPart.morning;
+    if (wallNow.isBefore(sunsetStart)) return DayPart.day;
+    if (wallNow.isBefore(sunsetEnd)) return DayPart.sunset;
     return DayPart.night;
   }
-  final h = now.hour;
+  final h = wallNow.hour;
   if (h >= 5 && h < 9) return DayPart.morning;
   if (h >= 9 && h < 17) return DayPart.day;
   if (h >= 17 && h < 19) return DayPart.sunset;

@@ -51,27 +51,42 @@ class _DocumentViewerSheetState extends State<DocumentViewerSheet> {
     });
     _contentSub = widget.daemonService.documentContentEvents.listen((doc) {
       if (!mounted) return;
+      _loadTimeout?.cancel();
       setState(() {
         _activeDoc = doc;
         _pageIndex = 0;
         _loadingContent = false;
+        _loadError = null;
       });
     });
     widget.daemonService.requestDocuments();
   }
 
+  Timer? _loadTimeout;
+  String? _loadError;
+
   @override
   void dispose() {
+    _loadTimeout?.cancel();
     _docsSub?.cancel();
     _contentSub?.cancel();
     super.dispose();
   }
 
   void _openDocument(DocumentSummary doc) {
+    _loadTimeout?.cancel();
     setState(() {
       _loadingContent = true;
+      _loadError = null;
       _activeDoc = null;
       _pageIndex = 0;
+    });
+    _loadTimeout = Timer(const Duration(seconds: 10), () {
+      if (!mounted || !_loadingContent) return;
+      setState(() {
+        _loadingContent = false;
+        _loadError = _s('documents_load_failed', 'Could not load document.');
+      });
     });
     widget.daemonService.requestDocumentContent(doc.id);
   }
@@ -91,11 +106,18 @@ class _DocumentViewerSheetState extends State<DocumentViewerSheet> {
           children: [
             Row(
               children: [
-                if (_activeDoc != null)
+                if (_activeDoc != null || _loadingContent || _loadError != null)
                   IconButton(
                     icon: const Icon(Icons.arrow_back_rounded, size: 20),
                     color: scheme.onSurface,
-                    onPressed: () => setState(() => _activeDoc = null),
+                    onPressed: () {
+                      _loadTimeout?.cancel();
+                      setState(() {
+                        _activeDoc = null;
+                        _loadingContent = false;
+                        _loadError = null;
+                      });
+                    },
                   )
                 else
                   Icon(
@@ -147,6 +169,16 @@ class _DocumentViewerSheetState extends State<DocumentViewerSheet> {
   Widget _buildBody(ThemeData theme, ColorScheme scheme) {
     if (_loadingContent) {
       return const Center(child: CircularProgressIndicator(strokeWidth: 2));
+    }
+    if (_loadError != null) {
+      return Center(
+        child: Text(
+          _loadError!,
+          style: theme.textTheme.bodyMedium?.copyWith(
+            color: scheme.onSurfaceVariant,
+          ),
+        ),
+      );
     }
     final active = _activeDoc;
     if (active != null) {

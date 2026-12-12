@@ -670,6 +670,53 @@ void main() {
     expect(tester.takeException(), isNull);
     svc.dispose();
   });
+
+  testWidgets('trigger_detected cancels stale speechTimeoutTimer', (
+    WidgetTester tester,
+  ) async {
+    final svc = DaemonService(simulate: true);
+    svc.onMessage(
+      '{"type":"assistant_response","query":"hi","response":"Hello there!","source":"llm"}',
+    );
+    expect(svc.currentState, AssistantState.speaking);
+
+    svc.onMessage('{"type":"playback_done"}');
+    expect(svc.currentState, AssistantState.idle);
+
+    svc.onMessage('{"type":"trigger_detected"}');
+    expect(svc.currentState, AssistantState.listening);
+
+    await tester.pump(const Duration(seconds: 5));
+    expect(svc.currentState, AssistantState.listening);
+    svc.dispose();
+  });
+
+  test('dayPartFor compares wall clock regardless of DateTime isUtc', () {
+    final middayUtc = DateTime.utc(2026, 5, 1, 12, 0);
+    final sunriseLocal = DateTime(2026, 5, 1, 5, 30);
+    final sunsetLocal = DateTime(2026, 5, 1, 18, 15);
+    expect(dayPartFor(middayUtc, sunriseLocal, sunsetLocal), DayPart.day);
+  });
+
+  test('DaemonService.dispose closes all broadcast controllers', () async {
+    final svc = DaemonService(simulate: true);
+    var usbDone = false;
+    var docsDone = false;
+    var docContentDone = false;
+    var dlDone = false;
+    svc.usbStorageEvents.listen((_) {}, onDone: () => usbDone = true);
+    svc.documentsEvents.listen((_) {}, onDone: () => docsDone = true);
+    svc.documentContentEvents.listen((_) {}, onDone: () => docContentDone = true);
+    svc.downloadBinaryEvents.listen((_) {}, onDone: () => dlDone = true);
+
+    svc.dispose();
+    await Future<void>.delayed(Duration.zero);
+
+    expect(usbDone, isTrue);
+    expect(docsDone, isTrue);
+    expect(docContentDone, isTrue);
+    expect(dlDone, isTrue);
+  });
 }
 
 class _TestDaemonService extends DaemonService {
