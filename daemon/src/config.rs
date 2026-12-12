@@ -117,7 +117,7 @@ fn default_channels() -> u16 {
 }
 
 fn default_threshold() -> f32 {
-    450.0
+    750.0
 }
 
 fn default_silence_frames() -> usize {
@@ -133,7 +133,7 @@ fn default_preroll_frames() -> usize {
 }
 
 fn default_min_speech_frames() -> usize {
-    2
+    5
 }
 
 fn default_max_utterance_frames() -> usize {
@@ -141,7 +141,7 @@ fn default_max_utterance_frames() -> usize {
 }
 
 fn default_hysteresis_ratio() -> f32 {
-    0.6
+    0.7
 }
 
 fn default_preamble_ms() -> usize {
@@ -153,7 +153,7 @@ fn default_adaptive_noise() -> bool {
 }
 
 fn default_max_adaptive_threshold_ratio() -> f32 {
-    1.25
+    4.0
 }
 
 fn default_device_hints() -> Vec<String> {
@@ -247,7 +247,7 @@ energy_threshold = 1500.0
         assert_eq!(audio.energy_threshold, 1500.0);
         assert_eq!(audio.sample_rate, 16000);
         assert_eq!(audio.preroll_frames, 3);
-        assert_eq!(audio.min_speech_frames, 2);
+        assert_eq!(audio.min_speech_frames, 5);
         assert_eq!(audio.max_utterance_frames, 350);
         assert_eq!(audio.preamble_ms, 300);
         assert!(audio.adaptive_noise);

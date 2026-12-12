@@ -15,6 +15,7 @@ pub struct WakeGateConfig {
     pub preroll_frames: usize,
     pub adaptive_noise: bool,
     pub max_adaptive_threshold_ratio: f32,
+    pub max_continuations: usize,
 }
 
 #[derive(Debug, PartialEq)]
@@ -42,6 +43,8 @@ pub struct WakeGate {
     samples: Vec<i16>,
     silent_frames: usize,
     captured_frames: usize,
+    continuations: usize,
+    min_active_rms: f32,
     preroll: VecDeque<Vec<i16>>,
     noise_floor: f32,
 }
@@ -55,6 +58,8 @@ impl WakeGate {
             samples: Vec::new(),
             silent_frames: 0,
             captured_frames: 0,
+            continuations: 0,
+            min_active_rms: f32::MAX,
             preroll: VecDeque::new(),
             noise_floor: initial_noise,
         }
@@ -72,6 +77,8 @@ impl WakeGate {
         }
         self.silent_frames = 0;
         self.captured_frames = 0;
+        self.continuations = 0;
+        self.min_active_rms = f32::MAX;
         self.preroll.clear();
     }
 
@@ -88,6 +95,8 @@ impl WakeGate {
                 self.samples.extend_from_slice(samples);
                 self.silent_frames = 0;
                 self.captured_frames = 1;
+                self.continuations = 0;
+                self.min_active_rms = rms;
                 return WakeGateOutput {
                     rms,
                     noise_floor: self.noise_floor,
@@ -116,6 +125,9 @@ impl WakeGate {
         }
 
         self.captured_frames += 1;
+        if rms < self.min_active_rms {
+            self.min_active_rms = rms;
+        }
         self.samples.extend_from_slice(samples);
 
         let effective_stop = if self.config.adaptive_noise {
@@ -141,6 +153,8 @@ impl WakeGate {
             self.capturing = false;
             self.silent_frames = 0;
             self.captured_frames = 0;
+            self.continuations = 0;
+            self.min_active_rms = f32::MAX;
             let samples = std::mem::take(&mut self.samples);
             return WakeGateOutput {
                 rms,
@@ -154,18 +168,34 @@ impl WakeGate {
         }
 
         if max_duration_reached {
-            // Hand off what was captured and keep recording into the next chunk
-            // instead of dropping the rest of the command on the floor.
             let samples = std::mem::take(&mut self.samples);
             self.captured_frames = 0;
             self.silent_frames = 0;
+            if self.continuations < self.config.max_continuations {
+                self.continuations += 1;
+                return WakeGateOutput {
+                    rms,
+                    noise_floor: self.noise_floor,
+                    stream: false,
+                    event: Some(WakeGateEvent::Utterance {
+                        samples,
+                        more: true,
+                    }),
+                };
+            }
+            if self.config.adaptive_noise && self.min_active_rms < f32::MAX {
+                self.noise_floor = self.noise_floor.max(self.min_active_rms);
+            }
+            self.capturing = false;
+            self.continuations = 0;
+            self.min_active_rms = f32::MAX;
             return WakeGateOutput {
                 rms,
                 noise_floor: self.noise_floor,
                 stream: false,
                 event: Some(WakeGateEvent::Utterance {
                     samples,
-                    more: true,
+                    more: false,
                 }),
             };
         }
@@ -192,6 +222,7 @@ mod tests {
             preroll_frames: 2,
             adaptive_noise: true,
             max_adaptive_threshold_ratio: 1.25,
+            max_continuations: 2,
         }
     }
 
@@ -279,10 +310,10 @@ mod tests {
                 }
             }
         }
-        // 3 frames per chunk: 9 further frames must not be discarded.
+        // 3 frames per chunk: 2 continuations + 1 final forced end.
         assert_eq!(chunks, 3);
         assert_eq!(total, 9 * 128);
-        assert!(gate.is_active());
+        assert!(!gate.is_active());
     }
 
     #[test]

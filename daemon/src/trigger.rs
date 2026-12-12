@@ -34,19 +34,23 @@ pub struct SoundTriggerConfig {
     /// Upper bound on the adaptive start threshold as a multiple of
     /// `energy_threshold`. Prevents a loud room from making the assistant deaf.
     pub max_adaptive_threshold_ratio: f32,
+    /// Maximum consecutive max-duration continuation chunks before forcing
+    /// the utterance to finish and adapting the noise floor.
+    pub max_continuations: usize,
 }
 
 impl Default for SoundTriggerConfig {
     fn default() -> Self {
         Self {
-            energy_threshold: 450.0,
+            energy_threshold: 750.0,
             silence_timeout_frames: 15,
-            min_speech_frames: 2,
+            min_speech_frames: 5,
             max_utterance_frames: 350,
-            hysteresis_ratio: 0.6,
+            hysteresis_ratio: 0.7,
             adaptive_noise: true,
             noise_adapt_rate: 0.05,
-            max_adaptive_threshold_ratio: 1.25,
+            max_adaptive_threshold_ratio: 4.0,
+            max_continuations: 2,
         }
     }
 }
@@ -57,6 +61,8 @@ pub struct SoundTrigger {
     silent_frames_count: usize,
     active_frames_count: usize,
     consecutive_speech_frames: usize,
+    continuations_count: usize,
+    min_active_rms: f32,
     noise_floor: f32,
 }
 
@@ -79,6 +85,8 @@ impl SoundTrigger {
             silent_frames_count: 0,
             active_frames_count: 0,
             consecutive_speech_frames: 0,
+            continuations_count: 0,
+            min_active_rms: f32::MAX,
             noise_floor: initial_noise,
         }
     }
@@ -126,6 +134,8 @@ impl SoundTrigger {
                         self.state = TriggerState::Active;
                         self.silent_frames_count = 0;
                         self.active_frames_count = self.consecutive_speech_frames;
+                        self.continuations_count = 0;
+                        self.min_active_rms = rms;
                         trigger_started = true;
                     }
                 } else {
@@ -134,6 +144,9 @@ impl SoundTrigger {
             }
             TriggerState::Active => {
                 self.active_frames_count += 1;
+                if rms < self.min_active_rms {
+                    self.min_active_rms = rms;
+                }
 
                 if rms >= effective_stop_threshold {
                     self.silent_frames_count = 0;
@@ -151,14 +164,33 @@ impl SoundTrigger {
                     self.silent_frames_count = 0;
                     self.active_frames_count = 0;
                     self.consecutive_speech_frames = 0;
+                    self.continuations_count = 0;
+                    self.min_active_rms = f32::MAX;
                     trigger_ended = true;
                 } else if max_duration_reached {
-                    // Emit the chunk and keep listening for the rest of the
-                    // command instead of discarding it at the cap.
-                    self.active_frames_count = 0;
-                    self.silent_frames_count = 0;
-                    trigger_ended = true;
-                    trigger_continued = true;
+                    if self.continuations_count < self.config.max_continuations {
+                        // Emit the chunk and keep listening for the rest of the
+                        // command instead of discarding it at the cap.
+                        self.continuations_count += 1;
+                        self.active_frames_count = 0;
+                        self.silent_frames_count = 0;
+                        trigger_ended = true;
+                        trigger_continued = true;
+                    } else {
+                        // Sustained noise (e.g. speakerphone AGC) never dropped
+                        // below the stop threshold; force-end and lift the floor.
+                        if self.config.adaptive_noise && self.min_active_rms < f32::MAX {
+                            self.noise_floor = self.noise_floor.max(self.min_active_rms);
+                        }
+                        self.state = TriggerState::Idle;
+                        self.silent_frames_count = 0;
+                        self.active_frames_count = 0;
+                        self.consecutive_speech_frames = 0;
+                        self.continuations_count = 0;
+                        self.min_active_rms = f32::MAX;
+                        trigger_ended = true;
+                        trigger_continued = false;
+                    }
                 }
             }
         }
@@ -191,6 +223,8 @@ impl SoundTrigger {
         self.silent_frames_count = 0;
         self.active_frames_count = 0;
         self.consecutive_speech_frames = 0;
+        self.continuations_count = 0;
+        self.min_active_rms = f32::MAX;
     }
 }
 
@@ -332,6 +366,7 @@ mod tests {
             energy_threshold: 500.0,
             min_speech_frames: 1,
             max_utterance_frames: 3,
+            max_continuations: 2,
             adaptive_noise: false,
             ..Default::default()
         };
@@ -339,16 +374,46 @@ mod tests {
         let mut trigger = SoundTrigger::with_config(config);
         let loud_frame = vec![800i16; 256];
 
-        let mut chunks = 0;
+        let mut continued_chunks = 0;
+        let mut final_chunks = 0;
         for _ in 0..9 {
             let r = trigger.process_frame(&loud_frame);
-            if r.ended && r.continued {
-                chunks += 1;
+            if r.ended {
+                if r.continued {
+                    continued_chunks += 1;
+                } else {
+                    final_chunks += 1;
+                }
             }
         }
-        // Every 3 loud frames produce another hand-off; capture never drops.
-        assert_eq!(chunks, 3);
-        assert_eq!(trigger.state(), TriggerState::Active);
+        // Two continuation hand-offs followed by a forced final chunk so an
+        // AGC mic can never trap the daemon in Active forever.
+        assert_eq!(continued_chunks, 2);
+        assert_eq!(final_chunks, 1);
+        assert_eq!(trigger.state(), TriggerState::Idle);
+    }
+
+    #[test]
+    fn test_agc_noise_floor_forces_end_and_adapts() {
+        let config = SoundTriggerConfig {
+            energy_threshold: 500.0,
+            min_speech_frames: 1,
+            max_utterance_frames: 3,
+            max_continuations: 1,
+            adaptive_noise: true,
+            max_adaptive_threshold_ratio: 4.0,
+            ..Default::default()
+        };
+        let mut trigger = SoundTrigger::with_config(config);
+        let agc_floor = vec![650i16; 256];
+
+        for _ in 0..6 {
+            trigger.process_frame(&agc_floor);
+        }
+        assert_eq!(trigger.state(), TriggerState::Idle);
+        assert!(trigger.noise_floor() >= 640.0);
+        // After adapting to the AGC floor, the same floor must not re-trigger.
+        assert!(!trigger.process_frame(&agc_floor).started);
     }
 
     #[test]

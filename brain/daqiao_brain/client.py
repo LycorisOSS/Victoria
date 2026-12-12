@@ -722,6 +722,7 @@ class DaemonClient:
             self._send_message(IPCMessage("utterance_rejected", {}))
             self._resume_spotify_after_assistant()
             return
+        self._send_message(IPCMessage("utterance_transcribed", {"text": text}))
         self._process_and_reply(text)
 
     MAX_LINE_LENGTH = 5 * 1024 * 1024
@@ -867,11 +868,19 @@ class DaemonClient:
                 self._handle_wake_enroll_sample(transcribed)
                 return
             if continuation:
-                # The capture hit its length cap and continues; hold this chunk
-                # so the follow-up is transcribed with full context.
+                # The capture hit its length cap and continues; hold up to two
+                # chunks so sustained AGC noise can never stall replies forever.
+                with self._wake_lock:
+                    if transcribed:
+                        self._utterance_buffer.append(transcribed)
+                    if len(self._utterance_buffer) < 2:
+                        return
+                    transcribed = " ".join(self._utterance_buffer).strip()
+                    self._utterance_buffer = []
                 if transcribed:
                     with self._wake_lock:
-                        self._utterance_buffer.append(transcribed)
+                        self._wake_pending = False
+                    self._handle_voice_query(transcribed, wake_triggered=wake_triggered)
                 return
             with self._wake_lock:
                 if self._utterance_buffer:

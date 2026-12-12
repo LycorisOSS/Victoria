@@ -588,6 +588,11 @@ class DaemonService {
         case 'trigger_detected':
           _speechTimeoutTimer?.cancel();
           _updateState(AssistantState.listening);
+          _speechTimeoutTimer = Timer(const Duration(seconds: 15), () {
+            if (currentState == AssistantState.listening) {
+              _updateState(AssistantState.idle);
+            }
+          });
           break;
 
         case 'text_query':
@@ -595,6 +600,11 @@ class DaemonService {
           _speechTimeoutTimer?.cancel();
           lastQuery = json['text'] as String?;
           _updateState(AssistantState.thinking, query: lastQuery);
+          _speechTimeoutTimer = Timer(const Duration(seconds: 20), () {
+            if (currentState == AssistantState.thinking) {
+              _updateState(AssistantState.idle);
+            }
+          });
           break;
 
         case 'assistant_response':
