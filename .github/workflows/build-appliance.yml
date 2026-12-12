@@ -369,6 +369,29 @@ jobs:
           ./scripts/split_release_image.sh dist/daqiao-pi4b-arm64.img.xz
           ls -lh dist
 
+      - name: Package app-layer OTA bundle
+        run: |
+          OTA_STAGE="$(mktemp -d)"
+          mkdir -p "${OTA_STAGE}/bin" "${OTA_STAGE}/brain" "${OTA_STAGE}/gui/build" "${OTA_STAGE}/scripts" "${OTA_STAGE}/systemd"
+          cp target/aarch64-unknown-linux-gnu/release/daqiao-daemon "${OTA_STAGE}/bin/"
+          if [ -f target/aarch64-unknown-linux-gnu/release/daqiao-splash ]; then
+            cp target/aarch64-unknown-linux-gnu/release/daqiao-splash "${OTA_STAGE}/bin/"
+          fi
+          cp bin-aarch64/flutter-pi "${OTA_STAGE}/bin/"
+          if [ -d gui/build/flutter_engine ]; then
+            mkdir -p "${OTA_STAGE}/lib"
+            cp -a gui/build/flutter_engine/*.so* "${OTA_STAGE}/lib/" 2>/dev/null || true
+          fi
+          cp -a brain/daqiao_brain brain/pyproject.toml "${OTA_STAGE}/brain/"
+          cp -a gui/build/flutter_assets "${OTA_STAGE}/gui/build/"
+          cp -a scripts/*.sh "${OTA_STAGE}/scripts/"
+          cp -a systemd/*.service "${OTA_STAGE}/systemd/"
+          OTA_VER="${{ startsWith(github.ref, 'refs/tags/') && github.ref_name || inputs.release_tag || format('appliance-{0}', github.run_number) }}"
+          printf '{"version":"%s","commit":"%s"}\n' "${OTA_VER}" "${{ github.sha }}" > "${OTA_STAGE}/manifest.json"
+          tar -cJf dist/daqiao-ota-arm64.tar.xz -C "${OTA_STAGE}" .
+          (cd dist && sha256sum daqiao-ota-arm64.tar.xz > daqiao-ota-arm64.tar.xz.sha256)
+          rm -rf "${OTA_STAGE}"
+
       - name: Publish to GitHub release
         uses: softprops/action-gh-release@v2
         with:

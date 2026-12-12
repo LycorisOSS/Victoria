@@ -1,0 +1,148 @@
+#
+# SPDX-FileCopyrightText: LycorisOSS
+# SPDX-License-Identifier: Apache-2.0
+#
+
+import hashlib
+import os
+import subprocess
+import tarfile
+import tempfile
+import unittest
+from pathlib import Path
+
+OTA_SCRIPT = Path(__file__).resolve().parents[2] / "scripts" / "daqiao_update.sh"
+
+
+def _make_ota_bundle(
+    work: Path, version: str, daemon_bytes: bytes, brain_marker: str
+) -> tuple[Path, Path]:
+    stage = work / f"stage-{version}"
+    (stage / "bin").mkdir(parents=True)
+    (stage / "brain" / "daqiao_brain").mkdir(parents=True)
+    (stage / "gui" / "build" / "flutter_assets").mkdir(parents=True)
+    (stage / "scripts").mkdir(parents=True)
+    (stage / "systemd").mkdir(parents=True)
+
+    (stage / "manifest.json").write_text(f'{{"version": "{version}"}}\n')
+    (stage / "bin" / "daqiao-daemon").write_bytes(daemon_bytes)
+    (stage / "brain" / "daqiao_brain" / "__init__.py").write_text(
+        f'VERSION = "{brain_marker}"\n'
+    )
+    (stage / "gui" / "build" / "flutter_assets" / "AssetManifest.json").write_text(
+        f'{{"v": "{version}"}}\n'
+    )
+    (stage / "scripts" / "audio_setup.sh").write_text("#!/usr/bin/env bash\n")
+    (stage / "systemd" / "daqiao-daemon.service").write_text(
+        f"[Unit]\nDescription=Daemon {version}\n"
+    )
+
+    bundle = work / f"daqiao-ota-{version}.tar.xz"
+    with tarfile.open(bundle, "w:xz") as tf:
+        for item in stage.iterdir():
+            tf.add(item, arcname=item.name)
+
+    digest = hashlib.sha256(bundle.read_bytes()).hexdigest()
+    sha_file = work / f"daqiao-ota-{version}.tar.xz.sha256"
+    sha_file.write_text(f"{digest}  {bundle.name}\n")
+    return bundle, sha_file
+
+
+class TestOtaUpdate(unittest.TestCase):
+    def setUp(self) -> None:
+        self.tmp = tempfile.TemporaryDirectory()
+        self.work = Path(self.tmp.name)
+        self.root = self.work / "rootfs"
+        (self.root / "usr" / "local" / "bin").mkdir(parents=True)
+        (self.root / "opt" / "daqiao" / "brain" / "daqiao_brain").mkdir(parents=True)
+        (self.root / "opt" / "daqiao" / "gui" / "build" / "flutter_assets").mkdir(
+            parents=True
+        )
+        (self.root / "opt" / "daqiao" / "scripts").mkdir(parents=True)
+        (self.root / "etc" / "daqiao").mkdir(parents=True)
+        (self.root / "etc" / "systemd" / "system").mkdir(parents=True)
+
+        (self.root / "usr" / "local" / "bin" / "daqiao-daemon").write_bytes(b"old-bin")
+        (
+            self.root / "opt" / "daqiao" / "brain" / "daqiao_brain" / "__init__.py"
+        ).write_text('VERSION = "v1"\n')
+        (self.root / "etc" / "systemd" / "system" / "daqiao-daemon.service").write_text(
+            "[Unit]\nDescription=Daemon v1\n"
+        )
+        (self.root / "etc" / "daqiao" / "daqiao.toml").write_text("user = 'keep'\n")
+        (self.root / "opt" / "daqiao" / "daqiao.db").write_bytes(b"sqlite-keep")
+
+    def tearDown(self) -> None:
+        self.tmp.cleanup()
+
+    def _run_ota(self, bundle: Path, sha: Path, health_cmd: str = "true"):
+        env = os.environ.copy()
+        env["DAQIAO_OTA_ROOT"] = str(self.root)
+        env["DAQIAO_OTA_SKIP_SYSTEMCTL"] = "1"
+        env["DAQIAO_OTA_HEALTHCHECK_CMD"] = health_cmd
+        return subprocess.run(
+            ["bash", str(OTA_SCRIPT), "--bundle", str(bundle), "--sha256", str(sha)],
+            env=env,
+            capture_output=True,
+            text=True,
+        )
+
+    def test_valid_bundle_applies_and_preserves_user_data(self):
+        bundle, sha = _make_ota_bundle(self.work, "v2.0.0", b"new-bin", "v2")
+        res = self._run_ota(bundle, sha)
+        self.assertEqual(res.returncode, 0, res.stderr)
+        self.assertEqual(
+            (self.root / "usr" / "local" / "bin" / "daqiao-daemon").read_bytes(),
+            b"new-bin",
+        )
+        self.assertIn(
+            'VERSION = "v2"',
+            (
+                self.root / "opt" / "daqiao" / "brain" / "daqiao_brain" / "__init__.py"
+            ).read_text(),
+        )
+        self.assertEqual(
+            (self.root / "etc" / "daqiao" / "daqiao.toml").read_text(),
+            "user = 'keep'\n",
+        )
+        self.assertEqual(
+            (self.root / "opt" / "daqiao" / "daqiao.db").read_bytes(),
+            b"sqlite-keep",
+        )
+        self.assertTrue((self.root / "opt" / "daqiao" / "current").is_symlink())
+
+    def test_tampered_sha256_is_rejected_without_changes(self):
+        bundle, sha = _make_ota_bundle(self.work, "v2.0.0", b"new-bin", "v2")
+        sha.write_text("0" * 64 + "  daqiao-ota.tar.xz\n")
+        res = self._run_ota(bundle, sha)
+        self.assertNotEqual(res.returncode, 0)
+        self.assertEqual(
+            (self.root / "usr" / "local" / "bin" / "daqiao-daemon").read_bytes(),
+            b"old-bin",
+        )
+
+    def test_failed_healthcheck_rolls_back_cleanly(self):
+        bundle, sha = _make_ota_bundle(self.work, "v2.1.0", b"bad-bin", "v2.1")
+        res = self._run_ota(bundle, sha, health_cmd="false")
+        self.assertNotEqual(res.returncode, 0)
+        self.assertIn("rolled back", res.stderr.lower())
+        self.assertEqual(
+            (self.root / "usr" / "local" / "bin" / "daqiao-daemon").read_bytes(),
+            b"old-bin",
+        )
+        self.assertEqual(
+            (
+                self.root / "opt" / "daqiao" / "brain" / "daqiao_brain" / "__init__.py"
+            ).read_text(),
+            'VERSION = "v1"\n',
+        )
+        self.assertEqual(
+            (
+                self.root / "etc" / "systemd" / "system" / "daqiao-daemon.service"
+            ).read_text(),
+            "[Unit]\nDescription=Daemon v1\n",
+        )
+
+
+if __name__ == "__main__":
+    unittest.main()
