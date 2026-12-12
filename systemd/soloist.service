@@ -7,6 +7,8 @@
 Description=Spotify Soloist Connect Receiver for Daqiao
 After=sound.target network.target avahi-daemon.service daqiao-audio.service daqiao-pulse.service
 Wants=daqiao-audio.service daqiao-pulse.service
+StartLimitIntervalSec=60
+StartLimitBurst=5
 
 [Service]
 Type=simple
@@ -16,6 +18,7 @@ NoNewPrivileges=true
 ProtectSystem=full
 ProtectHome=false
 RestrictSUIDSGID=true
+MemoryMax=128M
 Environment=HOME=/home/daqiao
 Environment=PULSE_SERVER=unix:/run/daqiao-pulse/native
 Environment=SOLOIST_DEVICE_NAME=Daqiao Speaker

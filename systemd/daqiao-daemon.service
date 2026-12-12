@@ -7,6 +7,8 @@
 Description=Daqiao Audio Trigger & ALSA IPC Daemon
 After=sound.target network.target daqiao-audio.service
 Wants=sound.target daqiao-audio.service
+StartLimitIntervalSec=60
+StartLimitBurst=5
 
 [Service]
 Type=simple
@@ -16,6 +18,9 @@ NoNewPrivileges=true
 ProtectSystem=full
 ProtectHome=false
 RestrictSUIDSGID=true
+Nice=-5
+OOMScoreAdjust=-200
+MemoryMax=128M
 ExecStart=/usr/local/bin/daqiao-daemon --config /etc/daqiao/daqiao.toml
 Restart=always
 RestartSec=3

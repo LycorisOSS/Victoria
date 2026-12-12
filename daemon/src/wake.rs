@@ -67,6 +67,9 @@ impl WakeGate {
     pub fn reset(&mut self) {
         self.capturing = false;
         self.samples.clear();
+        if self.samples.capacity() > 32768 {
+            self.samples.shrink_to(16384);
+        }
         self.silent_frames = 0;
         self.captured_frames = 0;
         self.preroll.clear();

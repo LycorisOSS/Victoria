@@ -8,9 +8,11 @@ Description=Daqiao Boot Splash Animation
 DefaultDependencies=no
 After=systemd-udev-settle.service local-fs.target
 Before=daqiao-gui.service
+ConditionPathExists=/dev/fb0
 
 [Service]
 Type=simple
+Nice=10
 ExecStart=/usr/local/bin/daqiao-splash
 StandardOutput=journal
 StandardError=journal

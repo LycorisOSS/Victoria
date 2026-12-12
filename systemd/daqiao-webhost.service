@@ -7,6 +7,8 @@
 Description=Daqiao Static Web Hosting Server
 After=network.target
 ConditionPathExists=/etc/daqiao/webhost-nginx.conf
+StartLimitIntervalSec=60
+StartLimitBurst=5
 
 [Service]
 Type=simple

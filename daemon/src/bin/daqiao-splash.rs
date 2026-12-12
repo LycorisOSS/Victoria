@@ -44,6 +44,37 @@ fn read_fb_info() -> Option<FbInfo> {
     })
 }
 
+struct RingPixel {
+    x: usize,
+    y: usize,
+    edge: f32,
+    base_theta: f32,
+}
+
+fn build_ring_lut() -> Vec<RingPixel> {
+    let center = (BOX_SIZE as f32 - 1.0) * 0.5;
+    let mut lut = Vec::with_capacity(4096);
+    for y in 0..BOX_SIZE {
+        let dy = y as f32 - center;
+        for x in 0..BOX_SIZE {
+            let dx = x as f32 - center;
+            let r = dx.hypot(dy);
+            if (42.0..=54.0).contains(&r) {
+                let edge = ((r - 42.0).min(54.0 - r) * 0.6 + 0.4).min(1.0);
+                let base_theta = dy.atan2(dx);
+                lut.push(RingPixel {
+                    x,
+                    y,
+                    edge,
+                    base_theta,
+                });
+            }
+        }
+    }
+    lut
+}
+
+#[cfg(test)]
 fn render_ring_row(y: usize, angle: f32, bpp: usize, out: &mut [u8]) {
     let center = (BOX_SIZE as f32 - 1.0) * 0.5;
     let dy = y as f32 - center;
@@ -109,19 +140,46 @@ fn main() {
     let x0 = (info.width - BOX_SIZE) / 2;
     let y0 = (info.height - BOX_SIZE) / 2;
     let bytes_per_pixel = info.bpp / 8;
-    let mut row_buf = vec![0u8; BOX_SIZE * bytes_per_pixel];
+    let mut box_buf = vec![0u8; BOX_SIZE * BOX_SIZE * bytes_per_pixel];
+    let lut = build_ring_lut();
+    let tau = std::f32::consts::TAU;
     let mut angle = 0.0f32;
     let start = Instant::now();
 
     while start.elapsed() < MAX_SPLASH_DURATION {
+        for px in &lut {
+            let theta = (px.base_theta - angle).rem_euclid(tau);
+            let fade = (theta / tau).max(0.08);
+            let intensity = px.edge * fade;
+            let r_col = (96.0 * intensity) as u8;
+            let g_col = (210.0 * intensity) as u8;
+            let b_col = (255.0 * intensity) as u8;
+            let i = (px.y * BOX_SIZE + px.x) * bytes_per_pixel;
+            if info.bpp == 32 {
+                box_buf[i] = b_col;
+                box_buf[i + 1] = g_col;
+                box_buf[i + 2] = r_col;
+                box_buf[i + 3] = 0xFF;
+            } else {
+                let rgb565 = (((r_col as u16) >> 3) << 11)
+                    | (((g_col as u16) >> 2) << 5)
+                    | ((b_col as u16) >> 3);
+                let bytes = rgb565.to_le_bytes();
+                box_buf[i] = bytes[0];
+                box_buf[i + 1] = bytes[1];
+            }
+        }
+        let row_bytes = BOX_SIZE * bytes_per_pixel;
         for y in 0..BOX_SIZE {
-            render_ring_row(y, angle, info.bpp, &mut row_buf);
             let offset = ((y0 + y) * info.stride + x0 * bytes_per_pixel) as u64;
-            if fb.seek(SeekFrom::Start(offset)).is_err() || fb.write_all(&row_buf).is_err() {
+            let row_start = y * row_bytes;
+            if fb.seek(SeekFrom::Start(offset)).is_err()
+                || fb.write_all(&box_buf[row_start..row_start + row_bytes]).is_err()
+            {
                 return;
             }
         }
-        angle = (angle + 0.14) % std::f32::consts::TAU;
+        angle = (angle + 0.14) % tau;
         thread::sleep(Duration::from_millis(33));
     }
 }

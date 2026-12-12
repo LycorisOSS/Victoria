@@ -74,19 +74,22 @@ impl AudioDriver for VirtualAudioDriver {
     }
 }
 
-use std::io::Read;
 use std::path::Path;
-use std::process::{Child, Command, Stdio};
+use std::process::Stdio;
+use std::time::Duration;
+use tokio::io::AsyncReadExt;
+use tokio::process::{Child, Command};
 
 pub struct AlsaAudioDriver {
     sample_rate: u32,
     channels: u16,
     frame_size: usize,
+    byte_buf: Vec<u8>,
     child: Option<Child>,
 }
 
 impl AlsaAudioDriver {
-    pub fn new(device: &str, sample_rate: u32, channels: u16, frame_size: usize) -> Self {
+    pub async fn new(device: &str, sample_rate: u32, channels: u16, frame_size: usize) -> Self {
         let mut child = Command::new("arecord")
             .args([
                 "-q",
@@ -103,11 +106,12 @@ impl AlsaAudioDriver {
             ])
             .stdout(Stdio::piped())
             .stderr(Stdio::null())
+            .kill_on_drop(true)
             .spawn()
             .ok();
 
         if let Some(ref mut c) = child {
-            std::thread::sleep(std::time::Duration::from_millis(30));
+            tokio::time::sleep(Duration::from_millis(30)).await;
             if let Ok(Some(_)) = c.try_wait() {
                 child = None;
             }
@@ -117,18 +121,18 @@ impl AlsaAudioDriver {
             sample_rate,
             channels,
             frame_size,
+            byte_buf: vec![0u8; frame_size * 2],
             child,
         }
     }
 
-    pub fn is_alive(&mut self) -> bool {
+    pub async fn is_alive(&mut self) -> bool {
         if let Some(ref mut c) = self.child {
             match c.try_wait() {
                 Ok(None) => true,
                 _ => {
                     if let Some(mut child) = self.child.take() {
-                        let _ = child.kill();
-                        let _ = child.wait();
+                        let _ = child.kill().await;
                     }
                     false
                 }
@@ -137,45 +141,46 @@ impl AlsaAudioDriver {
             false
         }
     }
-}
 
-impl Drop for AlsaAudioDriver {
-    fn drop(&mut self) {
-        if let Some(mut child) = self.child.take() {
-            let _ = child.kill();
-            let _ = child.wait();
-        }
-    }
-}
-
-impl AudioDriver for AlsaAudioDriver {
-    fn next_frame(&mut self) -> Option<Vec<i16>> {
+    pub async fn next_frame_into(
+        &mut self,
+        out_samples: &mut Vec<i16>,
+        out_raw: &mut Vec<u8>,
+    ) -> bool {
         if let Some(child) = &mut self.child {
             if let Some(stdout) = child.stdout.as_mut() {
-                let mut byte_buf = vec![0u8; self.frame_size * 2];
-                if stdout.read_exact(&mut byte_buf).is_ok() {
-                    let samples: Vec<i16> = byte_buf
-                        .as_chunks::<2>()
-                        .0
-                        .iter()
-                        .map(|c| i16::from_le_bytes(*c))
-                        .collect();
-                    return Some(samples);
+                let expected = self.frame_size * 2;
+                if self.byte_buf.len() != expected {
+                    self.byte_buf.resize(expected, 0);
+                }
+                if stdout.read_exact(&mut self.byte_buf).await.is_ok() {
+                    out_raw.clear();
+                    out_raw.extend_from_slice(&self.byte_buf);
+                    out_samples.clear();
+                    out_samples.extend(
+                        self.byte_buf
+                            .as_chunks::<2>()
+                            .0
+                            .iter()
+                            .map(|c| i16::from_le_bytes(*c)),
+                    );
+                    return true;
                 }
             }
             if let Some(mut child) = self.child.take() {
-                let _ = child.kill();
-                let _ = child.wait();
+                let _ = child.kill().await;
             }
         }
-        None
+        false
     }
 
-    fn sample_rate(&self) -> u32 {
+    #[allow(dead_code)]
+    pub fn sample_rate(&self) -> u32 {
         self.sample_rate
     }
 
-    fn channels(&self) -> u16 {
+    #[allow(dead_code)]
+    pub fn channels(&self) -> u16 {
         self.channels
     }
 }

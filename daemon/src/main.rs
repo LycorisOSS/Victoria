@@ -72,7 +72,7 @@ struct Cli {
     allow_root: bool,
 }
 
-#[tokio::main]
+#[tokio::main(worker_threads = 2)]
 async fn main() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
     let cli = Cli::parse();
 
@@ -177,17 +177,17 @@ async fn main() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
     tokio::spawn(async move {
         let mut alsa = if !use_virtual && !capture_disabled {
             let active_device = audio::detect_best_capture_device(&capture_device, &device_hints);
-            let mut driver = AlsaAudioDriver::new(&active_device, sample_rate, 1, 512);
-            if !driver.is_alive() && active_device != "default" {
+            let mut driver = AlsaAudioDriver::new(&active_device, sample_rate, 1, 512).await;
+            if !driver.is_alive().await && active_device != "default" {
                 eprintln!("[WARN] ALSA capture on '{active_device}' failed; retrying 'default'");
-                driver = AlsaAudioDriver::new("default", sample_rate, 1, 512);
-                if driver.is_alive() {
+                driver = AlsaAudioDriver::new("default", sample_rate, 1, 512).await;
+                if driver.is_alive().await {
                     println!("[INFO] Capturing from ALSA device: default");
                 }
-            } else if driver.is_alive() {
+            } else if driver.is_alive().await {
                 println!("[INFO] Capturing from ALSA device: {active_device}");
             }
-            if driver.is_alive() {
+            if driver.is_alive().await {
                 Some(driver)
             } else {
                 eprintln!(
@@ -209,17 +209,18 @@ async fn main() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
         let mut virtual_driver = VirtualAudioDriver::new(sample_rate, 512, pulse_interval);
         let mut trigger = SoundTrigger::with_config(trigger_config);
         let mut wake_gate = WakeGate::new(wake_gate_config);
-        let mut interval = tokio::time::interval(Duration::from_millis(32));
+        let frame_ms = ((512u64 * 1000) / u64::from(sample_rate.max(1))).max(1);
+        let mut interval = tokio::time::interval(Duration::from_millis(frame_ms));
         interval.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
         let mut utterance_samples: Vec<i16> = Vec::new();
         let mut preroll_buffer: VecDeque<Vec<i16>> = VecDeque::with_capacity(preamble_frames + 1);
+        let mut frame_samples: Vec<i16> = Vec::with_capacity(512);
+        let mut frame_raw: Vec<u8> = Vec::with_capacity(1024);
         let mut level_counter: usize = 0;
-        let mut unavailable_counter: usize = 0;
 
         loop {
-            interval.tick().await;
-
             if input_unavailable {
+                tokio::time::sleep(Duration::from_millis(500)).await;
                 if is_playing.load(Ordering::Acquire) {
                     trigger.reset();
                     wake_gate.reset();
@@ -229,33 +230,43 @@ async fn main() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
                     continue;
                 }
                 if audio_monitor_count.load(Ordering::Acquire) > 0 {
-                    unavailable_counter = unavailable_counter.wrapping_add(1);
-                    if unavailable_counter % 16 == 0 {
-                        let _ = event_tx_clone.send(DaemonEvent::AudioLevel {
+                    IpcServer::broadcast_event(
+                        &event_tx_clone,
+                        0,
+                        &DaemonEvent::AudioLevel {
                             rms: 0.0,
                             noise_floor: 0.0,
                             virtual_source: false,
                             unavailable: true,
-                        });
-                    }
+                        },
+                    );
                 }
                 continue;
             }
 
-            let frame = if let Some(ref mut driver) = alsa {
-                // arecord reads block until the next audio frame is available.
+            let has_frame = if let Some(ref mut driver) = alsa {
+                // arecord stdout reads pace the loop to the hardware sample clock.
                 // Drain frames even while playing so the pipe never stalls.
-                let f = tokio::task::block_in_place(|| driver.next_frame());
-                if f.is_none() {
+                if driver
+                    .next_frame_into(&mut frame_samples, &mut frame_raw)
+                    .await
+                {
+                    true
+                } else {
                     eprintln!("[ERROR] ALSA capture stream ended; audio input disabled");
                     alsa = None;
                     input_unavailable = true;
-                    None
-                } else {
-                    f
+                    false
                 }
             } else {
-                virtual_driver.next_frame()
+                interval.tick().await;
+                frame_raw.clear();
+                if let Some(v) = virtual_driver.next_frame() {
+                    frame_samples = v;
+                    true
+                } else {
+                    false
+                }
             };
 
             if is_playing.load(Ordering::Acquire) {
@@ -264,38 +275,52 @@ async fn main() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
                 wake_detected.store(false, Ordering::SeqCst);
                 preroll_buffer.clear();
                 utterance_samples.clear();
+                if utterance_samples.capacity() > 32768 {
+                    utterance_samples.shrink_to(16384);
+                }
                 continue;
             }
 
-            if let Some(samples) = frame {
+            if has_frame {
                 if wake_monitor_count.load(Ordering::Acquire) > 0 {
                     if !utterance_samples.is_empty() || !preroll_buffer.is_empty() {
                         trigger.reset();
                         utterance_samples.clear();
+                        if utterance_samples.capacity() > 32768 {
+                            utterance_samples.shrink_to(16384);
+                        }
                         preroll_buffer.clear();
                     }
                     let detected = wake_detected.swap(false, Ordering::SeqCst);
-                    let wake_out = wake_gate.process_frame(&samples, detected);
+                    let wake_out = wake_gate.process_frame(&frame_samples, detected);
 
                     if audio_monitor_count.load(Ordering::Acquire) > 0 {
                         level_counter = level_counter.wrapping_add(1);
-                        if level_counter % 4 == 0 {
-                            let _ = event_tx_clone.send(DaemonEvent::AudioLevel {
-                                rms: wake_out.rms,
-                                noise_floor: wake_out.noise_floor,
-                                virtual_source: use_virtual,
-                                unavailable: false,
-                            });
+                        if level_counter.is_multiple_of(4) {
+                            IpcServer::broadcast_event(
+                                &event_tx_clone,
+                                0,
+                                &DaemonEvent::AudioLevel {
+                                    rms: wake_out.rms,
+                                    noise_floor: wake_out.noise_floor,
+                                    virtual_source: use_virtual,
+                                    unavailable: false,
+                                },
+                            );
                         }
                     }
 
                     match wake_out.event {
                         Some(WakeGateEvent::WakeStarted) => {
                             println!("[INFO] Wake word capture started");
-                            let _ = event_tx_clone.send(DaemonEvent::TriggerDetected {
-                                trigger_type: "wake_word".to_string(),
-                                confidence: 1.0,
-                            });
+                            IpcServer::broadcast_event(
+                                &event_tx_clone,
+                                0,
+                                &DaemonEvent::TriggerDetected {
+                                    trigger_type: "wake_word".to_string(),
+                                    confidence: 1.0,
+                                },
+                            );
                         }
                         Some(WakeGateEvent::Utterance { samples, more }) => {
                             println!(
@@ -304,12 +329,19 @@ async fn main() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
                                 more
                             );
                             if !samples.is_empty() {
-                                let wav_bytes = audio::encode_pcm_to_wav(&samples, sample_rate, 1);
-                                let b64 = BASE64_STANDARD.encode(&wav_bytes);
-                                let _ = event_tx_clone.send(DaemonEvent::UtteranceAudio {
-                                    format: "wav".to_string(),
-                                    data_base64: b64,
-                                    continuation: more,
+                                let tx = event_tx_clone.clone();
+                                tokio::task::spawn_blocking(move || {
+                                    let wav_bytes = audio::encode_pcm_to_wav(&samples, sample_rate, 1);
+                                    let b64 = BASE64_STANDARD.encode(&wav_bytes);
+                                    IpcServer::broadcast_event(
+                                        &tx,
+                                        0,
+                                        &DaemonEvent::UtteranceAudio {
+                                            format: "wav".to_string(),
+                                            data_base64: b64,
+                                            continuation: more,
+                                        },
+                                    );
                                 });
                             }
                         }
@@ -317,18 +349,27 @@ async fn main() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
                     }
 
                     if wake_out.stream {
-                        let mut bytes = Vec::with_capacity(samples.len() * 2);
-                        for sample in &samples {
-                            bytes.extend_from_slice(&sample.to_le_bytes());
-                        }
+                        let b64 = if !frame_raw.is_empty() {
+                            BASE64_STANDARD.encode(&frame_raw)
+                        } else {
+                            let mut bytes = Vec::with_capacity(frame_samples.len() * 2);
+                            for sample in &frame_samples {
+                                bytes.extend_from_slice(&sample.to_le_bytes());
+                            }
+                            BASE64_STANDARD.encode(&bytes)
+                        };
                         let timestamp = std::time::SystemTime::now()
                             .duration_since(std::time::UNIX_EPOCH)
                             .map(|duration| duration.as_secs_f64())
                             .unwrap_or(0.0);
-                        let _ = audio_frame_tx.send(DaemonEvent::AudioFrame {
-                            data_base64: BASE64_STANDARD.encode(bytes),
-                            timestamp,
-                        });
+                        IpcServer::broadcast_event(
+                            &audio_frame_tx,
+                            0,
+                            &DaemonEvent::AudioFrame {
+                                data_base64: b64,
+                                timestamp,
+                            },
+                        );
                     }
                     continue;
                 }
@@ -337,17 +378,21 @@ async fn main() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
                     wake_gate.reset();
                 }
 
-                let res = trigger.process_frame(&samples);
+                let res = trigger.process_frame(&frame_samples);
 
                 if audio_monitor_count.load(Ordering::Acquire) > 0 {
                     level_counter = level_counter.wrapping_add(1);
-                    if level_counter % 4 == 0 {
-                        let _ = event_tx_clone.send(DaemonEvent::AudioLevel {
-                            rms: res.rms,
-                            noise_floor: res.noise_floor,
-                            virtual_source: use_virtual,
-                            unavailable: false,
-                        });
+                    if level_counter.is_multiple_of(4) {
+                        IpcServer::broadcast_event(
+                            &event_tx_clone,
+                            0,
+                            &DaemonEvent::AudioLevel {
+                                rms: res.rms,
+                                noise_floor: res.noise_floor,
+                                virtual_source: use_virtual,
+                                unavailable: false,
+                            },
+                        );
                     }
                 }
 
@@ -360,15 +405,19 @@ async fn main() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
                     for pre_frame in preroll_buffer.drain(..) {
                         utterance_samples.extend(pre_frame);
                     }
-                    utterance_samples.extend_from_slice(&samples);
-                    let _ = event_tx_clone.send(DaemonEvent::TriggerDetected {
-                        trigger_type: "energy_peak".to_string(),
-                        confidence: res.confidence,
-                    });
+                    utterance_samples.extend_from_slice(&frame_samples);
+                    IpcServer::broadcast_event(
+                        &event_tx_clone,
+                        0,
+                        &DaemonEvent::TriggerDetected {
+                            trigger_type: "energy_peak".to_string(),
+                            confidence: res.confidence,
+                        },
+                    );
                 } else if res.state == trigger::TriggerState::Active {
-                    utterance_samples.extend_from_slice(&samples);
+                    utterance_samples.extend_from_slice(&frame_samples);
                 } else if preamble_frames > 0 {
-                    preroll_buffer.push_back(samples.clone());
+                    preroll_buffer.push_back(frame_samples.clone());
                     if preroll_buffer.len() > preamble_frames {
                         preroll_buffer.pop_front();
                     }
@@ -385,20 +434,35 @@ async fn main() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
                     }
 
                     if let Some(ref q) = test_query {
-                        let _ = event_tx_clone.send(DaemonEvent::TextQuery { text: q.clone() });
+                        IpcServer::broadcast_event(
+                            &event_tx_clone,
+                            0,
+                            &DaemonEvent::TextQuery { text: q.clone() },
+                        );
                     } else if !utterance_samples.is_empty() {
-                        let wav_bytes =
-                            audio::encode_pcm_to_wav(&utterance_samples, sample_rate, 1);
-                        let b64 = BASE64_STANDARD.encode(&wav_bytes);
-                        let _ = event_tx_clone.send(DaemonEvent::UtteranceAudio {
-                            format: "wav".to_string(),
-                            data_base64: b64,
-                            continuation: res.continued,
+                        let samples = std::mem::take(&mut utterance_samples);
+                        let continued = res.continued;
+                        let tx = event_tx_clone.clone();
+                        tokio::task::spawn_blocking(move || {
+                            let wav_bytes = audio::encode_pcm_to_wav(&samples, sample_rate, 1);
+                            let b64 = BASE64_STANDARD.encode(&wav_bytes);
+                            IpcServer::broadcast_event(
+                                &tx,
+                                0,
+                                &DaemonEvent::UtteranceAudio {
+                                    format: "wav".to_string(),
+                                    data_base64: b64,
+                                    continuation: continued,
+                                },
+                            );
                         });
                     } else {
                         println!("[WARN] Trigger ended without captured audio");
                     }
                     utterance_samples.clear();
+                    if utterance_samples.capacity() > 32768 {
+                        utterance_samples.shrink_to(16384);
+                    }
                 }
             }
         }
@@ -422,13 +486,17 @@ async fn main() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
                 if was_mounted {
                     was_mounted = false;
                     last_raw.clear();
-                    let _ = usb_event_tx.send(DaemonEvent::UsbStorageChanged {
-                        mounted: false,
-                        device: String::new(),
-                        mount_point: String::new(),
-                        doc_count: 0,
-                        audio_count: 0,
-                    });
+                    IpcServer::broadcast_event(
+                        &usb_event_tx,
+                        0,
+                        &DaemonEvent::UsbStorageChanged {
+                            mounted: false,
+                            device: String::new(),
+                            mount_point: String::new(),
+                            doc_count: 0,
+                            audio_count: 0,
+                        },
+                    );
                 }
                 continue;
             }
@@ -455,13 +523,17 @@ async fn main() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
                 let doc_count = val.get("doc_count").and_then(|v| v.as_u64()).unwrap_or(0) as usize;
                 let audio_count =
                     val.get("audio_count").and_then(|v| v.as_u64()).unwrap_or(0) as usize;
-                let _ = usb_event_tx.send(DaemonEvent::UsbStorageChanged {
-                    mounted,
-                    device,
-                    mount_point,
-                    doc_count,
-                    audio_count,
-                });
+                IpcServer::broadcast_event(
+                    &usb_event_tx,
+                    0,
+                    &DaemonEvent::UsbStorageChanged {
+                        mounted,
+                        device,
+                        mount_point,
+                        doc_count,
+                        audio_count,
+                    },
+                );
             }
         }
     });

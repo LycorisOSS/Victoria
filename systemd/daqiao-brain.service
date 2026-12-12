@@ -7,6 +7,8 @@
 Description=Daqiao Assistant Brain Engine (STT, TTS, LLM, Smart Home)
 After=daqiao-daemon.service
 Wants=daqiao-daemon.service
+StartLimitIntervalSec=60
+StartLimitBurst=5
 
 [Service]
 Type=simple
@@ -21,6 +23,9 @@ ProtectSystem=full
 ReadWritePaths=/etc/daqiao -/etc/samba -/etc/ssh -/etc/default
 ProtectHome=false
 RestrictSUIDSGID=true
+MemoryHigh=512M
+MemoryMax=768M
+OOMScoreAdjust=100
 ExecStart=/usr/local/bin/daqiao-brain --config /etc/daqiao/daqiao.toml connect
 Restart=always
 RestartSec=3
