@@ -688,6 +688,8 @@ void main() {
 
     await tester.pump(const Duration(seconds: 5));
     expect(svc.currentState, AssistantState.listening);
+    await tester.pump(const Duration(seconds: 11));
+    expect(svc.currentState, AssistantState.idle);
     svc.dispose();
   });
 

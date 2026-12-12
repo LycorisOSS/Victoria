@@ -442,6 +442,8 @@ pub enum BrainCommand {
         #[serde(default)]
         confidence: f32,
     },
+    #[serde(rename = "utterance_transcribed")]
+    UtteranceTranscribed { text: String },
     #[serde(rename = "utterance_rejected")]
     UtteranceRejected,
     #[serde(rename = "play_test_tone")]

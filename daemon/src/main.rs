@@ -150,15 +150,27 @@ async fn main() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
     let test_query = cli.test_query;
     let event_tx_clone = event_tx.clone();
 
+    let use_virtual = cli.pulse_interval.is_some() || capture_device == "virtual";
+    let capture_disabled = capture_device == "none";
+
+    let effective_min_speech_frames = if use_virtual {
+        audio_cfg
+            .min_speech_frames
+            .min(if pulse_interval > 3 { 2 } else { 1 })
+    } else {
+        audio_cfg.min_speech_frames
+    };
+
     let trigger_config = SoundTriggerConfig {
         energy_threshold: threshold,
         silence_timeout_frames: silence_frames,
-        min_speech_frames: audio_cfg.min_speech_frames,
+        min_speech_frames: effective_min_speech_frames,
         max_utterance_frames: audio_cfg.max_utterance_frames,
         hysteresis_ratio: audio_cfg.hysteresis_ratio,
         adaptive_noise: audio_cfg.adaptive_noise,
         noise_adapt_rate: 0.05,
         max_adaptive_threshold_ratio: audio_cfg.max_adaptive_threshold_ratio,
+        max_continuations: 2,
     };
 
     let wake_gate_config = WakeGateConfig {
@@ -169,10 +181,8 @@ async fn main() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
         preroll_frames: preamble_frames,
         adaptive_noise: audio_cfg.adaptive_noise,
         max_adaptive_threshold_ratio: audio_cfg.max_adaptive_threshold_ratio,
+        max_continuations: 2,
     };
-
-    let use_virtual = cli.pulse_interval.is_some() || capture_device == "virtual";
-    let capture_disabled = capture_device == "none";
 
     tokio::spawn(async move {
         let mut alsa = if !use_virtual && !capture_disabled {

@@ -106,30 +106,47 @@ class FasterWhisperSTTEngine(BaseSTTEngine):
     def is_available(self) -> bool:
         return self._model is not None
 
+    def _run_transcribe(
+        self, audio_source, lang: Optional[str], vad_filter: bool
+    ) -> str:
+        kwargs = {
+            "language": lang,
+            "beam_size": getattr(self, "beam_size", 2),
+            "vad_filter": vad_filter,
+            "condition_on_previous_text": False,
+            "no_speech_threshold": 0.6,
+        }
+        if vad_filter:
+            kwargs["vad_parameters"] = {
+                "min_silence_duration_ms": 400,
+                "speech_pad_ms": 250,
+            }
+        segments, _ = self._model.transcribe(audio_source, **kwargs)
+        kept = []
+        for s in segments:
+            # faster-whisper skips a segment only when both signals agree;
+            # either one alone also fires on quiet real speech.
+            no_speech_prob = getattr(s, "no_speech_prob", 0.0)
+            avg_logprob = getattr(s, "avg_logprob", 0.0)
+            if no_speech_prob > 0.6 and avg_logprob < -1.0:
+                continue
+            if s.text and s.text.strip():
+                kept.append(s.text.strip())
+        return " ".join(kept).strip()
+
     def transcribe_file(self, wav_path: str) -> str:
         if not self._model:
             return ""
         lang = (self.language or "").split("-")[0].strip().lower() or None
         try:
-            segments, _ = self._model.transcribe(
-                wav_path,
-                language=lang,
-                beam_size=getattr(self, "beam_size", 2),
-                vad_filter=True,
-                condition_on_previous_text=False,
-                no_speech_threshold=0.6,
-            )
-            kept = []
-            for s in segments:
-                # faster-whisper skips a segment only when both signals agree;
-                # either one alone also fires on quiet real speech.
-                no_speech_prob = getattr(s, "no_speech_prob", 0.0)
-                avg_logprob = getattr(s, "avg_logprob", 0.0)
-                if no_speech_prob > 0.6 and avg_logprob < -1.0:
-                    continue
-                if s.text and s.text.strip():
-                    kept.append(s.text.strip())
-            return " ".join(kept).strip()
+            text = self._run_transcribe(wav_path, lang, vad_filter=True)
+            if text:
+                return text
+            # Silero VAD can clip quiet or AGC-compressed speakerphone commands;
+            # retry once without VAD before giving up on the utterance.
+            if hasattr(wav_path, "seek"):
+                wav_path.seek(0)  # type: ignore[union-attr]
+            return self._run_transcribe(wav_path, lang, vad_filter=False)
         except Exception:
             return ""
 

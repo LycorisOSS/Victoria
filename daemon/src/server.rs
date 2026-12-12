@@ -626,6 +626,13 @@ impl IpcServer {
                                 );
                                 wake_detected.store(true, Ordering::SeqCst);
                             }
+                            BrainCommand::UtteranceTranscribed { text } => {
+                                Self::broadcast_event(
+                                    tx_events,
+                                    client_id,
+                                    &DaemonEvent::UtteranceTranscribed { text },
+                                );
+                            }
                             BrainCommand::UtteranceRejected => {
                                 Self::broadcast_event(tx_events, client_id, &DaemonEvent::UtteranceRejected);
                             }
