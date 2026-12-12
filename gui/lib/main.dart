@@ -152,9 +152,9 @@ class IdleScreenGuard extends StatefulWidget {
   }
 
   static void registerActivityOf(BuildContext context, {bool wake = false}) {
-    context
-        .getInheritedWidgetOfExactType<_IdleScreenScope>()
-        ?.registerActivity(wake: wake);
+    context.getInheritedWidgetOfExactType<_IdleScreenScope>()?.registerActivity(
+      wake: wake,
+    );
   }
 
   @override

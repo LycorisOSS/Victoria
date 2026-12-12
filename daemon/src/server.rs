@@ -947,9 +947,10 @@ mod tests {
         assert!(!raw_buf.is_empty());
 
         writer.write_all(b"audio\"}\n").await.unwrap();
-        let n = IpcServer::read_line_bounded_with_buf(&mut buf_reader, &mut raw_buf, &mut line, 1024)
-            .await
-            .unwrap();
+        let n =
+            IpcServer::read_line_bounded_with_buf(&mut buf_reader, &mut raw_buf, &mut line, 1024)
+                .await
+                .unwrap();
         assert_eq!(n, line.len());
         assert_eq!(line, "{\"type\":\"play_audio\"}\n");
         assert!(raw_buf.is_empty());

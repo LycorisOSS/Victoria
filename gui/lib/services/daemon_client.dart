@@ -864,11 +864,7 @@ class DaemonService {
   }
 
   void testSpeaker(String name) {
-    _send({
-      'type': 'speak_test',
-      'name': name,
-      'language': _language,
-    });
+    _send({'type': 'speak_test', 'name': name, 'language': _language});
   }
 
   void stopAudio() {
@@ -889,11 +885,7 @@ class DaemonService {
       return;
     }
     if (seconds > 0) {
-      _send({
-        'type': 'timer_command',
-        'action': 'set',
-        'seconds': seconds,
-      });
+      _send({'type': 'timer_command', 'action': 'set', 'seconds': seconds});
     }
   }
 
@@ -903,11 +895,7 @@ class DaemonService {
       _timerController.add(List.from(timers));
       return;
     }
-    _send({
-      'type': 'timer_command',
-      'action': 'cancel',
-      'id': id,
-    });
+    _send({'type': 'timer_command', 'action': 'cancel', 'id': id});
   }
 
   void togglePlayback() {
