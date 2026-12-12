@@ -26,7 +26,7 @@ WIFI_COUNTRY="VN"
 APPLIANCE_PASS=""
 SSH_KEY_PATH=""
 ENABLE_SSH=false
-EXPAND_MB=3500
+EXPAND_MB=5500
 EXTRA_DEBS_DIR=""
 SPEECH_BUNDLE_DIR=""
 LLM_BUNDLE_DIR=""
@@ -400,8 +400,8 @@ if [[ -n "$LLM_BUNDLE_DIR" && -x "${LLM_BUNDLE_DIR}/bin/llama-server" ]] &&
     compgen -G "${LLM_BUNDLE_DIR}/models/*.gguf" > /dev/null; then
     echo "[INFO] Using offline LLM bundle: $LLM_BUNDLE_DIR"
     LLM_MB=$(du -sm "${LLM_BUNDLE_DIR}/models" | cut -f1)
-    if ((EXPAND_MB < LLM_MB + 1500)); then
-        echo "[WARN] LLM bundle is ${LLM_MB}MB; use --expand $((LLM_MB + 1500)) or more." >&2
+    if ((EXPAND_MB < LLM_MB + 3500)); then
+        echo "[WARN] LLM bundle is ${LLM_MB}MB; use --expand $((LLM_MB + 3500)) or more." >&2
     fi
 else
     LLM_BUNDLE_DIR=""
