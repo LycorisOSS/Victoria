@@ -13,6 +13,7 @@ import 'package:flutter/material.dart';
 import '../models/assistant_state.dart';
 import '../services/app_strings.dart';
 import '../services/daemon_client.dart';
+import '../services/daemon_config.dart';
 import '../services/lyrics_service.dart';
 import '../services/soloist_client.dart';
 import '../services/spotify_api.dart';
@@ -84,7 +85,9 @@ class SpotifyCarThingActivity extends StatefulWidget {
 
 class _SpotifyCarThingActivityState extends State<SpotifyCarThingActivity> {
   final SpotifyApiClient _api = SpotifyApiClient();
-  final SoloistClient _soloist = SoloistClient();
+  late final SoloistClient _soloist = SoloistClient(
+    wsUrl: loadAssistantSettings().spotifySoloistWsUrl,
+  );
   final LyricsService _lyricsService = LyricsService();
   int _currentTab = 0; // 0: Home, 1: Search, 2: Your Library
   _CarThingModal _currentModal = _CarThingModal.none;
@@ -97,6 +100,7 @@ class _SpotifyCarThingActivityState extends State<SpotifyCarThingActivity> {
   StreamSubscription<SoloistState>? _soloistSubscription;
   Timer? _progressTimer;
   Timer? _tokenRefreshTimer;
+  Timer? _searchDebounce;
   final ValueNotifier<double> _progress = ValueNotifier<double>(0.0);
   bool _isLiked = false;
   int? _volumeDraft;
@@ -333,6 +337,7 @@ class _SpotifyCarThingActivityState extends State<SpotifyCarThingActivity> {
   void dispose() {
     _progressTimer?.cancel();
     _tokenRefreshTimer?.cancel();
+    _searchDebounce?.cancel();
     _mediaSubscription?.cancel();
     _soloistSubscription?.cancel();
     _searchController.dispose();
@@ -366,7 +371,7 @@ class _SpotifyCarThingActivityState extends State<SpotifyCarThingActivity> {
       durationMs: _media.durationMs,
     );
     if (!mounted ||
-        '$_media.artist|$_media.title' != '${_media.artist}|${_media.title}' &&
+        '${_media.artist}|${_media.title}' != key &&
             _lyricsTrackKey != key) {
       return;
     }
@@ -808,7 +813,7 @@ class _SpotifyCarThingActivityState extends State<SpotifyCarThingActivity> {
             );
           }
         }
-        if (mounted) {
+        if (mounted && query == _searchQuery.trim()) {
           setState(() {
             _searchResults = results;
           });
@@ -839,6 +844,7 @@ class _SpotifyCarThingActivityState extends State<SpotifyCarThingActivity> {
       trackId: track.id,
       progressMs: 0,
       durationMs: track.durationMs,
+      volumePercent: _media.volumePercent,
       deviceId: _media.deviceId,
       deviceName: _soloist.deviceName,
       accessToken: _media.accessToken,
@@ -1670,11 +1676,17 @@ class _SpotifyCarThingActivityState extends State<SpotifyCarThingActivity> {
                     ),
                     onChanged: (value) {
                       setState(() => _searchQuery = value);
-                      if (value.trim().length >= 2) {
-                        _performSearch(value.trim());
+                      _searchDebounce?.cancel();
+                      final trimmed = value.trim();
+                      if (trimmed.length >= 2) {
+                        _searchDebounce = Timer(
+                          const Duration(milliseconds: 300),
+                          () => _performSearch(trimmed),
+                        );
                       }
                     },
                     onSubmitted: (value) {
+                      _searchDebounce?.cancel();
                       setState(() => _searchQuery = value);
                       if (value.trim().isNotEmpty) {
                         _performSearch(value.trim());
@@ -1976,11 +1988,17 @@ class _SpotifyCarThingActivityState extends State<SpotifyCarThingActivity> {
                       ),
                     ),
                     onChanged: (value) {
-                      if (value.trim().length >= 2) {
-                        _performSearch(value.trim());
+                      _searchDebounce?.cancel();
+                      final trimmed = value.trim();
+                      if (trimmed.length >= 2) {
+                        _searchDebounce = Timer(
+                          const Duration(milliseconds: 300),
+                          () => _performSearch(trimmed),
+                        );
                       }
                     },
                     onSubmitted: (value) {
+                      _searchDebounce?.cancel();
                       setState(() {
                         _searchQuery = value;
                         _currentModal = _CarThingModal.none;

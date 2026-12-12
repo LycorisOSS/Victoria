@@ -62,6 +62,7 @@ class _AssistantScreenState extends State<AssistantScreen> {
   Timer? _wifiStatusTimer;
   bool _launchingKodi = false;
   Timer? _kodiLaunchTimer;
+  Timer? _kodiDismissTimer;
   MediaState _media = const MediaState();
   bool get _enableFroggy => _backdropMode != BackdropMode.minimalDark;
   bool _dimmed = false;
@@ -200,6 +201,7 @@ class _AssistantScreenState extends State<AssistantScreen> {
     _usbBannerTimer?.cancel();
     _wifiStatusTimer?.cancel();
     _kodiLaunchTimer?.cancel();
+    _kodiDismissTimer?.cancel();
     super.dispose();
   }
 
@@ -584,7 +586,8 @@ class _AssistantScreenState extends State<AssistantScreen> {
     final navigator = Navigator.of(context);
     final scheme = Theme.of(context).colorScheme;
     final kodiLabel = _s('kodi_title', 'Kodi');
-    Future.delayed(const Duration(seconds: 5), () {
+    _kodiDismissTimer?.cancel();
+    _kodiDismissTimer = Timer(const Duration(seconds: 5), () {
       if (mounted && _launchingKodi && navigator.canPop()) {
         navigator.pop();
       }
@@ -613,6 +616,7 @@ class _AssistantScreenState extends State<AssistantScreen> {
       );
     } finally {
       _kodiLaunchTimer?.cancel();
+      _kodiDismissTimer?.cancel();
       _launchingKodi = false;
     }
   }
@@ -892,7 +896,10 @@ class _AssistantScreenState extends State<AssistantScreen> {
       case BackdropMode.googleBackdrop:
         return BackdropAmbientView(overlayContent: content);
       case BackdropMode.froggy:
-        return FroggyAmbientView(overlayContent: content);
+        return FroggyAmbientView(
+          weatherService: _weatherService,
+          overlayContent: content,
+        );
     }
   }
 

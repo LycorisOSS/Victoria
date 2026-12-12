@@ -49,6 +49,7 @@ class AssistantSettings {
   final String haUrl;
   final String haToken;
   final String spotifySoloistApiKey;
+  final String spotifySoloistWsUrl;
   final String spotifyClientId;
   final String spotifyClientSecret;
   final String spotifyRefreshToken;
@@ -84,6 +85,7 @@ class AssistantSettings {
     this.haUrl = 'http://localhost:8123',
     this.haToken = '',
     this.spotifySoloistApiKey = '',
+    this.spotifySoloistWsUrl = 'ws://127.0.0.1:9455',
     this.spotifyClientId = '',
     this.spotifyClientSecret = '',
     this.spotifyRefreshToken = '',
@@ -241,6 +243,7 @@ AssistantSettings parseAssistantConfigLines(List<String> lines) {
   var haUrl = 'http://localhost:8123';
   var haToken = '';
   var spotifySoloistApiKey = '';
+  var spotifySoloistWsUrl = 'ws://127.0.0.1:9455';
   var spotifyClientId = '';
   var spotifyClientSecret = '';
   var spotifyRefreshToken = '';
@@ -331,6 +334,8 @@ AssistantSettings parseAssistantConfigLines(List<String> lines) {
       case '[spotify]':
         if (entry.key == 'soloist_api_key') {
           spotifySoloistApiKey = entry.value;
+        } else if (entry.key == 'soloist_ws_url' && entry.value.isNotEmpty) {
+          spotifySoloistWsUrl = entry.value;
         } else if (entry.key == 'client_id') {
           spotifyClientId = entry.value;
         } else if (entry.key == 'client_secret') {
@@ -398,6 +403,7 @@ AssistantSettings parseAssistantConfigLines(List<String> lines) {
     haUrl: haUrl,
     haToken: haToken,
     spotifySoloistApiKey: spotifySoloistApiKey,
+    spotifySoloistWsUrl: spotifySoloistWsUrl,
     spotifyClientId: spotifyClientId,
     spotifyClientSecret: spotifyClientSecret,
     spotifyRefreshToken: spotifyRefreshToken,

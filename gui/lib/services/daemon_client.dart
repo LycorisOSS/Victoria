@@ -254,14 +254,21 @@ class DaemonService {
     _mediaController.add(currentMedia);
   }
 
+  void _send(Map<String, dynamic> payload) {
+    final socket = _socket;
+    if (socket == null || !_isConnected) return;
+    try {
+      socket.writeln(jsonEncode(payload));
+    } catch (_) {
+      _onDisconnected();
+    }
+  }
+
   void setLanguage(String lang) {
     if (_language != lang) {
       _language = lang;
       _languageController.add(_language);
-      if (_socket != null && _isConnected) {
-        final cmd = jsonEncode({'type': 'config_update', 'language': lang});
-        _socket!.writeln(cmd);
-      }
+      _send({'type': 'config_update', 'language': lang});
     }
   }
 
@@ -361,32 +368,24 @@ class DaemonService {
         if (nasPassword != null) 'nas_password': nasPassword,
         if (kodiEnabled != null) 'kodi_enabled': kodiEnabled,
       };
-      _socket!.writeln(jsonEncode(payload));
+      _send(payload);
     }
   }
 
   void importDocuments() {
-    if (_socket != null && _isConnected) {
-      _socket!.writeln(jsonEncode({'type': 'documents_import'}));
-    }
+    _send({'type': 'documents_import'});
   }
 
   void requestDocuments() {
-    if (_socket != null && _isConnected) {
-      _socket!.writeln(jsonEncode({'type': 'documents_list'}));
-    }
+    _send({'type': 'documents_list'});
   }
 
   void requestDocumentContent(int id) {
-    if (_socket != null && _isConnected) {
-      _socket!.writeln(jsonEncode({'type': 'document_get', 'id': id}));
-    }
+    _send({'type': 'document_get', 'id': id});
   }
 
   void sendKodiCommand(String action) {
-    if (_socket != null && _isConnected) {
-      _socket!.writeln(jsonEncode({'type': 'kodi_command', 'action': action}));
-    }
+    _send({'type': 'kodi_command', 'action': action});
   }
 
   void downloadBinary(String id) {
@@ -402,27 +401,19 @@ class DaemonService {
       });
       return;
     }
-    if (_socket != null && _isConnected) {
-      _socket!.writeln(jsonEncode({'type': 'download_binary', 'id': id}));
-    }
+    _send({'type': 'download_binary', 'id': id});
   }
 
   void startOAuth(String provider) {
-    if (_socket != null && _isConnected) {
-      final cmd = jsonEncode({'type': 'start_oauth', 'provider': provider});
-      _socket!.writeln(cmd);
-    }
+    _send({'type': 'start_oauth', 'provider': provider});
   }
 
   void submitOAuthCallback(String provider, String callbackUrl) {
-    if (_socket != null && _isConnected) {
-      final cmd = jsonEncode({
-        'type': 'oauth_callback',
-        'provider': provider,
-        'callback_url': callbackUrl,
-      });
-      _socket!.writeln(cmd);
-    }
+    _send({
+      'type': 'oauth_callback',
+      'provider': provider,
+      'callback_url': callbackUrl,
+    });
   }
 
   void startSetupPortal({String? page}) {
@@ -437,14 +428,10 @@ class DaemonService {
       });
       return;
     }
-    if (_socket != null && _isConnected) {
-      _socket!.writeln(
-        jsonEncode({
-          'type': 'start_setup_portal',
-          if (suffix.isNotEmpty) 'page': suffix,
-        }),
-      );
-    }
+    _send({
+      'type': 'start_setup_portal',
+      if (suffix.isNotEmpty) 'page': suffix,
+    });
   }
 
   void stopSetupPortal() {
@@ -452,9 +439,7 @@ class DaemonService {
       _setupPortalController.add({'active': false, 'url': ''});
       return;
     }
-    if (_socket != null && _isConnected) {
-      _socket!.writeln(jsonEncode({'type': 'stop_setup_portal'}));
-    }
+    _send({'type': 'stop_setup_portal'});
   }
 
   void startWakeEnroll(String phrase) {
@@ -497,20 +482,14 @@ class DaemonService {
       });
       return;
     }
-    if (_socket != null && _isConnected) {
-      _socket!.writeln(
-        jsonEncode({'type': 'wake_enroll_start', 'phrase': phrase}),
-      );
-    }
+    _send({'type': 'wake_enroll_start', 'phrase': phrase});
   }
 
   void stopWakeEnroll() {
     _simEnrollTimer?.cancel();
     _simEnrollTimer = null;
     if (simulate) return;
-    if (_socket != null && _isConnected) {
-      _socket!.writeln(jsonEncode({'type': 'wake_enroll_stop'}));
-    }
+    _send({'type': 'wake_enroll_stop'});
   }
 
   void dispose() {
@@ -531,6 +510,10 @@ class DaemonService {
     _oauthSuccessController.close();
     _setupPortalController.close();
     _wakeEnrollController.close();
+    _usbStorageController.close();
+    _documentsController.close();
+    _documentContentController.close();
+    _downloadBinaryController.close();
   }
 
   void _connect() async {
@@ -603,11 +586,13 @@ class DaemonService {
           break;
 
         case 'trigger_detected':
+          _speechTimeoutTimer?.cancel();
           _updateState(AssistantState.listening);
           break;
 
         case 'text_query':
         case 'utterance_transcribed':
+          _speechTimeoutTimer?.cancel();
           lastQuery = json['text'] as String?;
           _updateState(AssistantState.thinking, query: lastQuery);
           break;
@@ -641,12 +626,15 @@ class DaemonService {
             10000,
           );
           _speechTimeoutTimer = Timer(Duration(milliseconds: durationMs), () {
-            _updateState(AssistantState.idle);
+            if (currentState == AssistantState.speaking) {
+              _updateState(AssistantState.idle);
+            }
           });
           break;
 
         case 'playback_done':
         case 'utterance_rejected':
+          _speechTimeoutTimer?.cancel();
           _updateState(AssistantState.idle);
           break;
 
@@ -801,12 +789,11 @@ class DaemonService {
 
       // Send to daemon if connected
       if (_socket != null && _isConnected) {
-        final cmd = jsonEncode({
+        _send({
           'type': 'device_command',
           'device_id': deviceId,
           'state': nextState,
         });
-        _socket!.writeln(cmd);
       }
     }
   }
@@ -829,52 +816,36 @@ class DaemonService {
     );
     _deviceController.add(List.from(devices));
 
-    if (_socket != null && _isConnected) {
-      final cmd = jsonEncode({
-        'type': 'device_command',
-        'device_id': deviceId,
-        'state': 'on',
-        'brightness': value,
-      });
-      _socket!.writeln(cmd);
-    }
+    _send({
+      'type': 'device_command',
+      'device_id': deviceId,
+      'state': 'on',
+      'brightness': value,
+    });
   }
 
   void sendMediaCommand(String action) {
-    if (_socket != null && _isConnected) {
-      final cmd = jsonEncode({'type': 'media_command', 'action': action});
-      _socket!.writeln(cmd);
-    }
+    _send({'type': 'media_command', 'action': action});
   }
 
   void requestMediaStatus() {
-    if (_socket != null && _isConnected) {
-      _socket!.writeln(jsonEncode({'type': 'get_media_status'}));
-    }
+    _send({'type': 'get_media_status'});
   }
 
   void setAudioMonitor(bool enabled) {
-    if (_socket != null && _isConnected) {
-      final cmd = jsonEncode({'type': 'audio_monitor', 'enabled': enabled});
-      _socket!.writeln(cmd);
-    }
+    _send({'type': 'audio_monitor', 'enabled': enabled});
   }
 
   void testSpeaker(String name) {
-    if (_socket != null && _isConnected) {
-      final cmd = jsonEncode({
-        'type': 'speak_test',
-        'name': name,
-        'language': _language,
-      });
-      _socket!.writeln(cmd);
-    }
+    _send({
+      'type': 'speak_test',
+      'name': name,
+      'language': _language,
+    });
   }
 
   void stopAudio() {
-    if (_socket != null && _isConnected) {
-      _socket!.writeln(jsonEncode({'type': 'stop_audio'}));
-    }
+    _send({'type': 'stop_audio'});
   }
 
   void setTimer(int seconds) {
@@ -890,13 +861,12 @@ class DaemonService {
       _timerController.add(List.from(timers));
       return;
     }
-    if (_socket != null && _isConnected && seconds > 0) {
-      final cmd = jsonEncode({
+    if (seconds > 0) {
+      _send({
         'type': 'timer_command',
         'action': 'set',
         'seconds': seconds,
       });
-      _socket!.writeln(cmd);
     }
   }
 
@@ -906,14 +876,11 @@ class DaemonService {
       _timerController.add(List.from(timers));
       return;
     }
-    if (_socket != null && _isConnected) {
-      final cmd = jsonEncode({
-        'type': 'timer_command',
-        'action': 'cancel',
-        'id': id,
-      });
-      _socket!.writeln(cmd);
-    }
+    _send({
+      'type': 'timer_command',
+      'action': 'cancel',
+      'id': id,
+    });
   }
 
   void togglePlayback() {

@@ -148,25 +148,32 @@ class _AlbumWallpaperViewState extends State<AlbumWallpaperView> {
     }
     final provider = ResizeImage(NetworkImage(url), width: 24, height: 24);
     final stream = provider.resolve(const ImageConfiguration());
-    final listener = ImageStreamListener(
+    late final ImageStreamListener listener;
+    listener = ImageStreamListener(
       (ImageInfo info, bool _) async {
+        stream.removeListener(listener);
         try {
           final byteData = await info.image.toByteData(
             format: ui.ImageByteFormat.rawRgba,
           );
-          info.dispose();
-          if (byteData == null || !mounted) return;
+          if (byteData == null || !mounted || url != widget.imageUrl) return;
           final color = extractDominantAlbumColor(
             byteData.buffer.asUint8List(),
             fallback: _defaultBg,
           );
-          if (mounted) {
+          if (mounted && url == widget.imageUrl) {
             setState(() => _dominantColor = color);
           }
-        } catch (_) {}
+        } catch (_) {
+        } finally {
+          info.dispose();
+        }
       },
       onError: (_, __) {
-        if (mounted) setState(() => _dominantColor = _defaultBg);
+        stream.removeListener(listener);
+        if (mounted && url == widget.imageUrl) {
+          setState(() => _dominantColor = _defaultBg);
+        }
       },
     );
     _sampleStream = stream;

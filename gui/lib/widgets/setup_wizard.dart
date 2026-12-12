@@ -370,8 +370,10 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
           });
         }
         if (widget.settingsMode) {
-          ScaffoldMessenger.of(context)
-              .showSnackBar(const SnackBar(content: Text('Settings saved.')));
+          final msg = (response['message'] as String? ?? '').trim();
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text(msg.isNotEmpty ? msg : 'Settings saved.')),
+          );
         }
         return;
       }
@@ -722,9 +724,19 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
 
     setState(() => _isSaving = true);
     final webhostPort = int.tryParse(_webhostPortController.text.trim());
+    final clampedWebhostPort = webhostPort?.clamp(1024, 65535);
     final nasShare = _nasShareController.text.trim();
     final nasUser = _nasUserController.text.trim();
     final nasPass = _nasPassController.text.trim();
+    final sendWebhost =
+        _webhostEnabled ||
+        (clampedWebhostPort != null &&
+            clampedWebhostPort != _savedSettings.webhostPort);
+    final sendNas =
+        _nasEnabled ||
+        (nasShare.isNotEmpty && nasShare != _savedSettings.nasShareName) ||
+        (nasUser.isNotEmpty && nasUser != _savedSettings.nasUsername) ||
+        nasPass.isNotEmpty;
     widget.daemonService.updateConfig(
       userName: _nameController.text.trim().isNotEmpty
           ? _nameController.text.trim()
@@ -769,10 +781,10 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
           ? _haTokenController.text.trim()
           : null,
       audioPlaybackDevice: _selectedAudioOutput,
-      webhostPort: webhostPort?.clamp(1024, 65535),
-      nasShareName: nasShare.isNotEmpty ? nasShare : null,
-      nasUsername: nasUser.isNotEmpty ? nasUser : null,
-      nasPassword: nasPass.isNotEmpty ? nasPass : null,
+      webhostPort: sendWebhost ? clampedWebhostPort : null,
+      nasShareName: sendNas && nasShare.isNotEmpty ? nasShare : null,
+      nasUsername: sendNas && nasUser.isNotEmpty ? nasUser : null,
+      nasPassword: sendNas && nasPass.isNotEmpty ? nasPass : null,
     );
     _saveTimer?.cancel();
     _saveTimer = Timer(const Duration(seconds: 12), () {
@@ -867,6 +879,7 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
   void _selectWifi(WifiNetwork network) {
     setState(() {
       _selectedWifi = network;
+      _wifiPasswordController.clear();
       _wifiStatus = null;
       _wifiError = false;
     });
@@ -913,7 +926,7 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
     }
   }
 
-  void _startGoogleOAuth() {
+  Future<void> _startGoogleOAuth() async {
     if (!widget.daemonService.isConnected) {
       ScaffoldMessenger.of(context)
           .showSnackBar(const SnackBar(content: Text('Daemon not connected')));
@@ -929,11 +942,19 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
       return;
     }
     final secret = _googleClientSecretController.text.trim();
+    final nextResponse = widget.daemonService.configResponses.first.timeout(
+      const Duration(seconds: 5),
+      onTimeout: () => <String, dynamic>{'success': true},
+    );
     widget.daemonService.updateConfig(
       googleClientId: clientId,
       googleClientSecret: secret.isNotEmpty ? secret : null,
     );
-    widget.daemonService.startOAuth('google');
+    final resp = await nextResponse;
+    if (!mounted) return;
+    if (resp['success'] == true) {
+      widget.daemonService.startOAuth('google');
+    }
   }
 
   Future<void> _openSoloistLink(String url) async {
@@ -2241,8 +2262,9 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
                         onTap: () async {
                           _selectWifi(network);
                           if (widget.settingsMode) {
+                            var confirmed = true;
                             if (!network.isOpen) {
-                              await _openEditPreferenceDialog(
+                              confirmed = await _openEditPreferenceDialog(
                                 controller: _wifiPasswordController,
                                 title: network.ssid,
                                 hint: 'Wi-Fi password',
@@ -2250,6 +2272,7 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
                               );
                             }
                             if (mounted &&
+                                confirmed &&
                                 (network.isOpen ||
                                     _wifiPasswordController.text.isNotEmpty)) {
                               _connectWifi();
@@ -4233,31 +4256,6 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
         const SizedBox(height: 2),
         Material(
           color: scheme.surfaceContainer,
-          borderRadius: _groupMidRadius,
-          clipBehavior: Clip.antiAlias,
-          child: SwitchListTile(
-            value: _spotifyAlbumWallpaper,
-            onChanged: (value) {
-              setState(() => _spotifyAlbumWallpaper = value);
-              saveSpotifyAlbumWallpaper(value);
-            },
-            secondary: Icon(
-              Icons.album_outlined,
-              size: 20,
-              color: DaqiaoTheme.googleGreen,
-            ),
-            title: Text(_s('spotify_album_wallpaper', 'Album art wallpaper')),
-            subtitle: Text(
-              _s(
-                'spotify_album_wallpaper_sub',
-                'Show playing album cover on home screen',
-              ),
-            ),
-          ),
-        ),
-        const SizedBox(height: 2),
-        Material(
-          color: scheme.surfaceContainer,
           borderRadius: _groupBottomRadius,
           clipBehavior: Clip.antiAlias,
           child: InkWell(
@@ -4386,31 +4384,6 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
             borderRadius: _groupMidRadius,
           ),
         ],
-        const SizedBox(height: 2),
-        Material(
-          color: scheme.surfaceContainer,
-          borderRadius: _groupMidRadius,
-          clipBehavior: Clip.antiAlias,
-          child: SwitchListTile(
-            value: _spotifyAlbumWallpaper,
-            onChanged: (value) {
-              setState(() => _spotifyAlbumWallpaper = value);
-              saveSpotifyAlbumWallpaper(value);
-            },
-            secondary: Icon(
-              Icons.album_outlined,
-              size: 20,
-              color: DaqiaoTheme.googleGreen,
-            ),
-            title: Text(_s('spotify_album_wallpaper', 'Album art wallpaper')),
-            subtitle: Text(
-              _s(
-                'spotify_album_wallpaper_sub',
-                'Show playing album cover on home screen',
-              ),
-            ),
-          ),
-        ),
         const SizedBox(height: 2),
         Material(
           color: scheme.surfaceContainer,
@@ -4952,7 +4925,7 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
     );
   }
 
-  Future<void> _openEditPreferenceDialog({
+  Future<bool> _openEditPreferenceDialog({
     required TextEditingController controller,
     required String title,
     String? hint,
@@ -5030,6 +5003,7 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
     if (result != null && mounted) {
       setState(() => controller.text = result);
     }
+    return result != null;
   }
 
   Widget _buildFooterNavigation(ColorScheme scheme) {
