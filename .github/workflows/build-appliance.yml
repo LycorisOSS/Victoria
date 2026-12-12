@@ -64,7 +64,7 @@ on:
       expand_mb:
         description: 'Megabytes to expand root partition'
         required: false
-        default: '3500'
+        default: '5500'
       release_tag:
         description: 'Release tag for the image (default: appliance-<run number>)'
         required: false
@@ -319,7 +319,7 @@ jobs:
             --flutter-pi-bin bin-aarch64/flutter-pi
             --lang "${{ inputs.default_language || 'vi' }}"
             --hostname "${{ inputs.hostname || 'daqiao' }}"
-            --expand "${{ inputs.expand_mb || '3500' }}"
+            --expand "${{ inputs.expand_mb || '5500' }}"
             --speech-bundle "${DAQIAO_CACHE_DIR}/speech"
             --output dist/daqiao-pi4b-arm64.img.xz
           )
