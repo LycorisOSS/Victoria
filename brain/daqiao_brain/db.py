@@ -570,10 +570,13 @@ class AssistantDB:
                     """,
                     (doc_id, chunk_index, content, page),
                 ).lastrowid
-                conn.execute(
-                    "INSERT INTO document_chunks_fts (rowid, content) VALUES (?, ?)",
-                    (row, content),
-                )
+                try:
+                    conn.execute(
+                        "INSERT INTO document_chunks_fts (rowid, content) VALUES (?, ?)",
+                        (row, content),
+                    )
+                except sqlite3.OperationalError:
+                    pass
             return doc_id
 
     def list_documents(self, limit: int = 20) -> list[dict]:

@@ -282,8 +282,11 @@ class AlarmHook(BaseHook):
         now = time.time()
         pending = db.get_pending_alarms()
 
-        cancel_words = ("cancel", "stop", "delete", "huy", "tat", "キャンセル")
-        if any(word in folded for word in cancel_words) or "キャンセル" in query:
+        cancel_words = ("cancel", "stop", "delete", "huy", "tat")
+        if (
+            any(re.search(rf"\b{re.escape(word)}\b", folded) for word in cancel_words)
+            or "キャンセル" in query
+        ):
             if not pending:
                 return HookResult(
                     handled=True,

@@ -9,10 +9,12 @@ import json
 import logging
 import os
 import queue
+import secrets
 import socket
 import subprocess
 import threading
 import time
+import urllib.parse
 from concurrent.futures import ThreadPoolExecutor
 from typing import Any, Dict, Optional
 
@@ -1238,6 +1240,10 @@ class DaemonClient:
                 1024 <= port_val <= 65535
             ):
                 return False, "WebHost port must be between 1024 and 65535"
+        if "spotify_soloist_api_key" in payload:
+            raw_key = str(payload.get("spotify_soloist_api_key") or "")
+            if "\n" in raw_key or "\r" in raw_key:
+                return False, "Invalid Soloist API key"
         previous_provider = self.config.brain.default_provider
         previous_wake_phrase = self.config.wake.phrase
         previous_playback_device = self.config.audio.playback_device
@@ -1286,7 +1292,14 @@ class DaemonClient:
         return True, f"Saved configuration to {saved_path.name} and reloaded providers"
 
     def _portal_save(self, payload: Dict[str, Any]) -> tuple[bool, str]:
-        return self._apply_config_update(payload)
+        sanitized = {k: v for k, v in payload.items() if k != "auth_token"}
+        return self._apply_config_update(sanitized)
+
+    def _on_setup_portal_stopped(self) -> None:
+        if self._sock is not None:
+            self._send_message(
+                IPCMessage("setup_portal_status", {"active": False, "url": ""})
+            )
 
     def _start_setup_portal(self, page: str = "") -> None:
         self._stop_setup_portal()
@@ -1297,6 +1310,7 @@ class DaemonClient:
         else:
             port = 8888
 
+        token = secrets.token_urlsafe(16)
         portal = SetupPortalServer(
             port=port,
             get_snapshot=self._portal_snapshot,
@@ -1306,11 +1320,16 @@ class DaemonClient:
                 if self.config and k == "spotify_client_secret"
                 else ""
             ),
+            session_token=token,
+            on_stop=self._on_setup_portal_stopped,
         )
         try:
             url = portal.start()
             if page:
-                url = f"{url.rstrip('/')}/{page}"
+                parts = urllib.parse.urlsplit(url)
+                url = urllib.parse.urlunsplit(
+                    (parts.scheme, parts.netloc, f"/{page}", parts.query, "")
+                )
         except OSError as exc:
             logger.warning(
                 "Could not start phone setup portal on port %d: %s", port, exc

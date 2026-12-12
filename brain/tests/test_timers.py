@@ -134,6 +134,16 @@ class TestTimers(unittest.TestCase):
         finally:
             scheduler.stop()
 
+    def test_status_and_potato_do_not_cancel_pending_timer(self):
+        from daqiao_brain.hooks.builtin import AlarmHook
+
+        self.db.add_alarm(label="tea", trigger_at=time.time() + 120)
+        hook = AlarmHook(db=self.db)
+        hook.execute("check timer status", {})
+        self.assertEqual(len(self.db.get_pending_alarms()), 1)
+        hook.execute("set a potato timer for 5 minutes", {})
+        self.assertGreaterEqual(len(self.db.get_pending_alarms()), 1)
+
 
 if __name__ == "__main__":
     unittest.main()

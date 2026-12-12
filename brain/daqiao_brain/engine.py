@@ -123,23 +123,24 @@ class AssistantEngine:
                 metadata=hook_res.data,
             )
 
-        cached = self.db.get_cached_answer(query_str)
-        if cached:
-            self.db.log_message(session_id, "user", query_str)
-            self.db.log_message(session_id, "assistant", cached.answer)
-            return TurnResult(
-                query=query_str,
-                response=cached.answer,
-                source=f"cache:{cached.source}",
-                latency_ms=0.5,
-                confidence=cached.confidence,
-            )
+        excerpts = ctx.get("documents")
+        if not excerpts:
+            cached = self.db.get_cached_answer(query_str)
+            if cached:
+                self.db.log_message(session_id, "user", query_str)
+                self.db.log_message(session_id, "assistant", cached.answer)
+                return TurnResult(
+                    query=query_str,
+                    response=cached.answer,
+                    source=f"cache:{cached.source}",
+                    latency_ms=0.5,
+                    confidence=cached.confidence,
+                )
 
         history = self.db.get_recent_history(session_id, limit=6)
         messages = []
         if self.system_prompt.strip():
             messages.append({"role": "system", "content": self.system_prompt})
-        excerpts = ctx.get("documents")
         if excerpts:
             # Document answers get the whole window: the excerpts are the
             # grounding, and stale chat turns would crowd them out.
@@ -166,7 +167,8 @@ class AssistantEngine:
         self._last_llm_time = time.monotonic()
 
         llm_res: LLMResponse = self.router.route_request(messages)
-        self.db.cache_answer(query_str, llm_res.content, source=llm_res.provider)
+        if not excerpts:
+            self.db.cache_answer(query_str, llm_res.content, source=llm_res.provider)
         self.db.log_message(session_id, "user", query_str)
         self.db.log_message(session_id, "assistant", llm_res.content)
 

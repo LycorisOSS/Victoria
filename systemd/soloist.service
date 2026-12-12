@@ -18,8 +18,10 @@ ProtectHome=false
 RestrictSUIDSGID=true
 Environment=HOME=/home/daqiao
 Environment=PULSE_SERVER=unix:/run/daqiao-pulse/native
+Environment=SOLOIST_DEVICE_NAME=Daqiao Speaker
 EnvironmentFile=-/etc/default/soloist
-ExecStart=/usr/local/bin/soloist --device-name "Daqiao Speaker" --api-key "${SOLOIST_API_KEY}" --ws 127.0.0.1:9455 --initial-volume 75
+ExecCondition=/bin/grep -qE '^SOLOIST_API_KEY=.+' /etc/default/soloist
+ExecStart=/usr/local/bin/soloist --device-name "${SOLOIST_DEVICE_NAME}" --api-key "${SOLOIST_API_KEY}" --ws 127.0.0.1:9455 --initial-volume 75
 Restart=on-failure
 RestartSec=5
 StandardOutput=journal

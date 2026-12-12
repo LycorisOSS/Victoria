@@ -243,6 +243,13 @@ class TestSpotifyIntegration(unittest.TestCase):
         eng_unconf = build_engine(":memory:", cfg_unconf)
         self.assertIsInstance(eng_unconf.spotify_client, UnconfiguredSpotifyClient)
 
+    def test_parser_avoids_substring_false_positives(self):
+        from daqiao_brain.spotify import SpotifyIntentParser
+
+        parser = SpotifyIntentParser()
+        self.assertIsNone(parser.parse("who is the best basketball player"))
+        self.assertIsNone(parser.parse("ask the skipper about the boat"))
+
 
 if __name__ == "__main__":
     unittest.main()

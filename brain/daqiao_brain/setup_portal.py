@@ -5,6 +5,7 @@
 
 """Unified Material Design 3 phone setup portal hosted on LAN."""
 
+import hmac
 import html
 import json
 import logging
@@ -937,11 +938,15 @@ class SetupPortalServer:
         get_snapshot: Callable[[], Dict[str, Any]],
         on_save: Callable[[Dict[str, Any]], Tuple[bool, str]],
         get_secret: Optional[Callable[[str], str]] = None,
+        session_token: Optional[str] = None,
+        on_stop: Optional[Callable[[], None]] = None,
     ):
         self.port = port
         self._get_snapshot = get_snapshot
         self._on_save = on_save
         self._get_secret = get_secret
+        self.session_token = session_token
+        self._on_stop = on_stop
         self._server: Optional[ThreadingHTTPServer] = None
         self._timer: Optional[threading.Timer] = None
 
@@ -950,7 +955,31 @@ class SetupPortalServer:
         portal = self
 
         class Handler(BaseHTTPRequestHandler):
+            def _is_authorized(self) -> bool:
+                expected = portal.session_token
+                if not expected:
+                    return True
+                header_tok = self.headers.get("X-Daqiao-Token", "")
+                if header_tok and hmac.compare_digest(header_tok, expected):
+                    return True
+                qs = urllib.parse.parse_qs(urllib.parse.urlparse(self.path).query)
+                query_tok = (qs.get("token") or [""])[0]
+                return bool(query_tok and hmac.compare_digest(query_tok, expected))
+
             def _send_html(self, status: int, body_text: str) -> None:
+                if status == 200 and portal.session_token:
+                    tok_js = json.dumps(portal.session_token)
+                    shim = (
+                        "<script>(function(){var t="
+                        + tok_js
+                        + ";var f=window.fetch;window.fetch=function(u,o){o=o||{};"
+                        + "o.headers=Object.assign({},o.headers||{},{'X-Daqiao-Token':t});"
+                        + "return f(u,o);};})();</script>"
+                    )
+                    if "</body>" in body_text:
+                        body_text = body_text.replace("</body>", f"{shim}</body>", 1)
+                    else:
+                        body_text += shim
                 body = body_text.encode("utf-8")
                 self.send_response(status)
                 self.send_header("Content-Type", "text/html; charset=utf-8")
@@ -985,9 +1014,15 @@ class SetupPortalServer:
 
             def do_GET(self) -> None:
                 if self.path == "/" or self.path.startswith("/?"):
+                    if not self._is_authorized():
+                        self._send_html(403, "<h2>Unauthorized</h2>")
+                        return
                     self._send_html(200, render_portal_html(portal._get_snapshot()))
                     return
                 if self.path == "/spotify" or self.path.startswith("/spotify?"):
+                    if not self._is_authorized():
+                        self._send_html(403, "<h2>Unauthorized</h2>")
+                        return
                     self._send_html(
                         200, render_spotify_portal_html(portal._get_snapshot())
                     )
@@ -1038,6 +1073,9 @@ class SetupPortalServer:
                     )
                     return
                 if self.path == "/webhost" or self.path.startswith("/webhost?"):
+                    if not self._is_authorized():
+                        self._send_html(403, "<h2>Unauthorized</h2>")
+                        return
                     self._send_html(
                         200, render_webhost_portal_html(portal._get_snapshot())
                     )
@@ -1045,6 +1083,12 @@ class SetupPortalServer:
                 self.send_error(404)
 
             def do_POST(self) -> None:
+                if not self._is_authorized():
+                    self._send_json(
+                        403,
+                        {"ok": False, "message": "Invalid or missing session token"},
+                    )
+                    return
                 if self.path == "/api/save":
                     data = self._read_json()
                     if data is None:
@@ -1122,11 +1166,14 @@ class SetupPortalServer:
         self._timer.daemon = True
         self._timer.start()
         lan_ip = get_lan_ip()
-        return (
+        base = (
             f"http://{lan_ip}:{self.port}/"
             if lan_ip
             else f"http://127.0.0.1:{self.port}/"
         )
+        if self.session_token:
+            return f"{base}?token={urllib.parse.quote(self.session_token)}"
+        return base
 
     def stop(self) -> None:
         if self._timer:
@@ -1143,3 +1190,8 @@ class SetupPortalServer:
                 server.server_close()
             except Exception:
                 pass
+            if self._on_stop is not None:
+                try:
+                    self._on_stop()
+                except Exception:
+                    logger.debug("Portal on_stop callback failed", exc_info=True)

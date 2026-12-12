@@ -118,18 +118,34 @@ class SmartHomeManager:
             success = self.client.set_state(device_id, "on")
             if success:
                 response_text = t("smarthome.turned_on", lang=lang, name=device.name)
+            else:
+                response_text = t(
+                    "smarthome.action_failed", lang=lang, name=device.name
+                )
         elif action == "turn_off":
             success = self.client.set_state(device_id, "off")
             if success:
                 response_text = t("smarthome.turned_off", lang=lang, name=device.name)
+            else:
+                response_text = t(
+                    "smarthome.action_failed", lang=lang, name=device.name
+                )
         elif action == "lock":
             success = self.client.set_state(device_id, "locked")
             if success:
                 response_text = t("smarthome.locked", lang=lang, name=device.name)
+            else:
+                response_text = t(
+                    "smarthome.action_failed", lang=lang, name=device.name
+                )
         elif action == "unlock":
             success = self.client.set_state(device_id, "unlocked")
             if success:
                 response_text = t("smarthome.unlocked", lang=lang, name=device.name)
+            else:
+                response_text = t(
+                    "smarthome.action_failed", lang=lang, name=device.name
+                )
         elif action == "query":
             success = True
             if device.device_type == "sensor":
