@@ -844,6 +844,81 @@ class TestDaqiaoBrain(unittest.TestCase):
         self.assertEqual(args2.config, "/etc/daqiao/daqiao.toml")
         self.assertEqual(args2.command, "connect")
 
+    def test_hook_registry_reregister_preserves_order(self):
+        from daqiao_brain.hooks.base import BaseHook, HookRegistry, HookResult
+
+        class _DummyHook(BaseHook):
+            def __init__(self, hook_name: str) -> None:
+                self._name = hook_name
+
+            @property
+            def name(self) -> str:
+                return self._name
+
+            def can_handle(self, query: str) -> bool:
+                return False
+
+            def execute(self, query: str, context: dict) -> HookResult:
+                return HookResult(handled=False)
+
+        registry = HookRegistry()
+        registry.register(_DummyHook("spotify"))
+        registry.register(_DummyHook("documents"))
+        registry.register(_DummyHook("spotify"))
+        self.assertEqual(registry.registered_names, ["spotify", "documents"])
+
+    def test_db_folded_cache_and_batch_upsert_devices(self):
+        self.db.cache_answer("Bật đèn phòng khách", "Đã bật đèn.", source="smarthome")
+        hit = self.db.get_cached_answer("bat den phong khach")
+        self.assertIsNotNone(hit)
+        self.assertEqual(hit.answer, "Đã bật đèn.")
+
+        self.db.upsert_devices(
+            [
+                {
+                    "device_id": "light.living",
+                    "name": "Living Room Light",
+                    "device_type": "light",
+                    "state": "on",
+                    "room": "living_room",
+                    "attributes": {"brightness": 80},
+                },
+                {
+                    "device_id": "climate.ac",
+                    "name": "AC",
+                    "device_type": "climate",
+                    "state": "cool",
+                    "room": "bedroom",
+                    "attributes": {"temperature": 24},
+                },
+            ]
+        )
+        devices = {d["id"]: d for d in self.db.list_devices()}
+        self.assertEqual(devices["light.living"]["state"], "on")
+        self.assertEqual(devices["climate.ac"]["attributes"]["temperature"], 24)
+
+    def test_suppress_spotify_resume_clears_when_not_paused(self):
+        from daqiao_brain.client import DaemonClient
+
+        spotify = MagicMock()
+        spotify.get_playback_state.return_value = MagicMock(is_playing=True)
+        spotify.pause.return_value = True
+        spotify.resume.return_value = True
+
+        engine = AssistantEngine(db=self.db, spotify_client=spotify)
+        client = DaemonClient(engine=engine)
+        client._suppress_spotify_resume = True
+        client._spotify_paused_for_assistant = False
+
+        client._resume_spotify_after_assistant()
+        self.assertFalse(client._suppress_spotify_resume)
+        spotify.resume.assert_not_called()
+
+        client._pause_spotify_for_assistant()
+        self.assertTrue(client._spotify_paused_for_assistant)
+        client._resume_spotify_after_assistant()
+        spotify.resume.assert_called_once()
+
 
 if __name__ == "__main__":
     unittest.main()

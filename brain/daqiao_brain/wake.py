@@ -297,7 +297,8 @@ class WakeWordListener:
 
     def _run(self) -> None:
         np = self._np
-        buffer = np.array([], dtype=np.int16)
+        raw_buf = bytearray()
+        frame_bytes = _FRAME_SAMPLES * 2
 
         while self._running:
             try:
@@ -308,12 +309,12 @@ class WakeWordListener:
                 continue
 
             try:
-                samples = np.frombuffer(chunk, dtype=np.int16)
-                buffer = np.concatenate([buffer, samples]) if buffer.size else samples
-
-                while self._running and buffer.size >= _FRAME_SAMPLES:
-                    frame = buffer[:_FRAME_SAMPLES]
-                    buffer = buffer[_FRAME_SAMPLES:]
+                raw_buf.extend(chunk)
+                while self._running and len(raw_buf) >= frame_bytes:
+                    frame = np.frombuffer(
+                        memoryview(raw_buf)[:frame_bytes], dtype=np.int16
+                    ).copy()
+                    del raw_buf[:frame_bytes]
                     scores = self._model.predict(frame)
                     if not scores:
                         continue
@@ -325,7 +326,7 @@ class WakeWordListener:
                         and now - self._last_detect >= self._cooldown_seconds
                     ):
                         self._last_detect = now
-                        buffer = np.array([], dtype=np.int16)
+                        raw_buf.clear()
                         logger.info("Wake word detected (confidence: %.2f)", confidence)
                         if self._on_detect:
                             try:
@@ -344,4 +345,5 @@ class WakeWordListener:
             self._queue.put_nowait(b"")
         except queue.Full:
             pass
-        self._thread.join(timeout=1.0)
+        if self._thread is not threading.current_thread():
+            self._thread.join(timeout=1.0)

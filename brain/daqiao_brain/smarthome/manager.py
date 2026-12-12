@@ -34,15 +34,19 @@ class SmartHomeManager:
         if not self.db or not self.is_configured:
             return
         devices = self.client.list_devices()
-        for d in devices:
-            self.db.upsert_device(
-                device_id=d.id,
-                name=d.name,
-                device_type=str(d.device_type),
-                state=d.state,
-                room=d.room,
-                attributes=d.attributes,
-            )
+        self.db.upsert_devices(
+            [
+                {
+                    "device_id": d.id,
+                    "name": d.name,
+                    "device_type": str(d.device_type),
+                    "state": d.state,
+                    "room": d.room,
+                    "attributes": d.attributes,
+                }
+                for d in devices
+            ]
+        )
 
     def set_device_state(
         self, device_id: str, state: str, brightness: int | None = None
@@ -170,7 +174,7 @@ class SmartHomeManager:
                 )
                 response_text = t(st_key, lang=lang, name=device.name)
 
-        if success and self.db:
+        if success and self.db and action != "query":
             updated_dev = self.client.get_device(device_id)
             if updated_dev:
                 self.db.upsert_device(

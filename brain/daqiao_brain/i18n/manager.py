@@ -14,41 +14,50 @@ from ..db import normalize_query
 logger = logging.getLogger(__name__)
 
 
+_JP_CHAR_RE = re.compile(r"[\u3040-\u309f\u30a0-\u30ff\u4e00-\u9faf]")
+_VI_CHAR_RE = re.compile(
+    r"[àáạảãâầấậẩẫăằắặẳẵèéẹẻẽêềếệểễìíịỉĩòóọỏõôồốộổỗơờớợởỡùúụủũưừứựửữỳýỵỷỹđ]",
+    re.IGNORECASE,
+)
+_VI_KEYWORD_RE = re.compile(
+    r"\b(?:"
+    + "|".join(
+        re.escape(kw)
+        for kw in (
+            "bat",
+            "tat",
+            "mo",
+            "dong",
+            "den",
+            "dieu hoa",
+            "may lanh",
+            "phong",
+            "khoa",
+            "nhiet do",
+            "do am",
+            "gio",
+            "phat nhac",
+            "phat bai",
+            "chuyen bai",
+            "tam dung",
+            "ban la ai",
+        )
+    )
+    + r")\b"
+)
+
+
 def detect_language(query: str) -> str:
     """Detect if query is primarily Japanese, Vietnamese, or English."""
-    # Check for Japanese characters (Hiragana, Katakana, Kanji)
-    if re.search(r"[\u3040-\u309f\u30a0-\u30ff\u4e00-\u9faf]", query):
+    if _JP_CHAR_RE.search(query):
         return "ja"
 
-    # Check for Vietnamese diacritic characters
-    vi_chars = r"[àáạảãâầấậẩẫăằắặẳẵèéẹẻẽêềếệểễìíịỉĩòóọỏõôồốộổỗơờớợởỡùúụủũưừứựửữỳýỵỷỹđ]"
-    if re.search(vi_chars, query, re.IGNORECASE):
+    if _VI_CHAR_RE.search(query):
         return "vi"
 
-    # Check for common folded Vietnamese keywords
     folded = normalize_query(query, strip_diacritics=True)
-    vi_keywords = [
-        "bat",
-        "tat",
-        "mo",
-        "dong",
-        "den",
-        "dieu hoa",
-        "may lanh",
-        "phong",
-        "khoa",
-        "nhiet do",
-        "do am",
-        "gio",
-        "phat nhac",
-        "phat bai",
-        "chuyen bai",
-        "tam dung",
-        "ban la ai",
-    ]
-    for kw in vi_keywords:
-        if re.search(rf"\b{re.escape(kw)}\b", folded):
-            return "vi"
+    if folded and _VI_KEYWORD_RE.search(folded):
+        return "vi"
 
     return "en"
 

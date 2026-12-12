@@ -81,8 +81,15 @@ class HomeAssistantLiveClient:
 
     def stop(self) -> None:
         self._stop_event.set()
+        ws = getattr(self, "_ws", None)
+        if ws is not None:
+            try:
+                ws.close()
+            except Exception:
+                pass
         if self._thread is not None:
-            self._thread.join(timeout=1.0)
+            if self._thread is not threading.current_thread():
+                self._thread.join(timeout=1.0)
             self._thread = None
 
     def _run(self, stop_event: threading.Event) -> None:
@@ -100,6 +107,7 @@ class HomeAssistantLiveClient:
                 with connect(
                     self.url, open_timeout=5.0, close_timeout=2.0
                 ) as websocket:
+                    self._ws = websocket
                     handshake = json.loads(websocket.recv(timeout=5.0))
                     if handshake.get("type") != "auth_required":
                         raise RuntimeError(
@@ -128,7 +136,7 @@ class HomeAssistantLiveClient:
                     message_id += 1
                     logger.info("Home Assistant live state subscribed")
 
-                    if self.on_connected:
+                    if self.on_connected and not stop_event.is_set():
                         try:
                             self.on_connected()
                         except Exception:
@@ -146,7 +154,11 @@ class HomeAssistantLiveClient:
                             message = json.loads(raw)
                         except json.JSONDecodeError:
                             continue
-                        if isinstance(message, dict) and message.get("type") == "event":
+                        if (
+                            not stop_event.is_set()
+                            and isinstance(message, dict)
+                            and message.get("type") == "event"
+                        ):
                             self._handle_event(message.get("event") or {})
             except Exception as exc:
                 logger.warning("Home Assistant live connection failed: %s", exc)

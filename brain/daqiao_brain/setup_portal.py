@@ -949,108 +949,190 @@ class SetupPortalServer:
         self._on_stop = on_stop
         self._server: Optional[ThreadingHTTPServer] = None
         self._timer: Optional[threading.Timer] = None
+        self._lock = threading.Lock()
 
     def start(self, timeout_seconds: int = 900) -> str:
-        self.stop()
-        portal = self
+        with self._lock:
+            self._stop_locked()
+            portal = self
 
-        class Handler(BaseHTTPRequestHandler):
-            def _is_authorized(self) -> bool:
-                expected = portal.session_token
-                if not expected:
-                    return True
-                header_tok = self.headers.get("X-Daqiao-Token", "")
-                if header_tok and hmac.compare_digest(header_tok, expected):
-                    return True
-                qs = urllib.parse.parse_qs(urllib.parse.urlparse(self.path).query)
-                query_tok = (qs.get("token") or [""])[0]
-                return bool(query_tok and hmac.compare_digest(query_tok, expected))
+            class Handler(BaseHTTPRequestHandler):
+                timeout = 10
 
-            def _send_html(self, status: int, body_text: str) -> None:
-                if status == 200 and portal.session_token:
-                    tok_js = json.dumps(portal.session_token)
-                    shim = (
-                        "<script>(function(){var t="
-                        + tok_js
-                        + ";var f=window.fetch;window.fetch=function(u,o){o=o||{};"
-                        + "o.headers=Object.assign({},o.headers||{},{'X-Daqiao-Token':t});"
-                        + "return f(u,o);};})();</script>"
-                    )
-                    if "</body>" in body_text:
-                        body_text = body_text.replace("</body>", f"{shim}</body>", 1)
-                    else:
-                        body_text += shim
-                body = body_text.encode("utf-8")
-                self.send_response(status)
-                self.send_header("Content-Type", "text/html; charset=utf-8")
-                self.send_header("Content-Length", str(len(body)))
-                self.end_headers()
-                self.wfile.write(body)
+                def _is_authorized(self) -> bool:
+                    expected = portal.session_token
+                    if not expected:
+                        return True
+                    header_tok = self.headers.get("X-Daqiao-Token", "")
+                    if header_tok and hmac.compare_digest(header_tok, expected):
+                        return True
+                    qs = urllib.parse.parse_qs(urllib.parse.urlparse(self.path).query)
+                    query_tok = (qs.get("token") or [""])[0]
+                    return bool(query_tok and hmac.compare_digest(query_tok, expected))
 
-            def _send_json(self, status: int, payload: Dict[str, Any]) -> None:
-                body = json.dumps(payload).encode("utf-8")
-                self.send_response(status)
-                self.send_header("Content-Type", "application/json; charset=utf-8")
-                self.send_header("Content-Length", str(len(body)))
-                self.end_headers()
-                self.wfile.write(body)
+                def _send_html(self, status: int, body_text: str) -> None:
+                    if status == 200 and portal.session_token:
+                        tok_js = json.dumps(portal.session_token)
+                        shim = (
+                            "<script>(function(){var t="
+                            + tok_js
+                            + ";var f=window.fetch;window.fetch=function(u,o){o=o||{};"
+                            + "o.headers=Object.assign({},o.headers||{},{'X-Daqiao-Token':t});"
+                            + "return f(u,o);};})();</script>"
+                        )
+                        if "</body>" in body_text:
+                            body_text = body_text.replace(
+                                "</body>", f"{shim}</body>", 1
+                            )
+                        else:
+                            body_text += shim
+                    body = body_text.encode("utf-8")
+                    self.send_response(status)
+                    self.send_header("Content-Type", "text/html; charset=utf-8")
+                    self.send_header("Content-Length", str(len(body)))
+                    self.end_headers()
+                    self.wfile.write(body)
 
-            def _read_json(self) -> Optional[Dict[str, Any]]:
-                try:
-                    raw_len = int(self.headers.get("Content-Length", "0") or 0)
-                except (ValueError, TypeError):
-                    return None
-                if raw_len < 0:
-                    return None
-                length = min(raw_len, 32768)
-                raw = self.rfile.read(length).decode("utf-8", errors="replace")
-                if not raw:
-                    return {}
-                try:
-                    data = json.loads(raw)
-                    return data if isinstance(data, dict) else {}
-                except json.JSONDecodeError:
-                    return {}
+                def _send_json(self, status: int, payload: Dict[str, Any]) -> None:
+                    body = json.dumps(payload).encode("utf-8")
+                    self.send_response(status)
+                    self.send_header("Content-Type", "application/json; charset=utf-8")
+                    self.send_header("Content-Length", str(len(body)))
+                    self.end_headers()
+                    self.wfile.write(body)
 
-            def do_GET(self) -> None:
-                if self.path == "/" or self.path.startswith("/?"):
-                    if not self._is_authorized():
-                        self._send_html(403, "<h2>Unauthorized</h2>")
+                def _read_json(self) -> Optional[Dict[str, Any]]:
+                    try:
+                        raw_len = int(self.headers.get("Content-Length", "0") or 0)
+                    except (ValueError, TypeError):
+                        return None
+                    if raw_len < 0:
+                        return None
+                    length = min(raw_len, 32768)
+                    raw = self.rfile.read(length).decode("utf-8", errors="replace")
+                    if not raw:
+                        return {}
+                    try:
+                        data = json.loads(raw)
+                        return data if isinstance(data, dict) else {}
+                    except json.JSONDecodeError:
+                        return {}
+
+                def do_GET(self) -> None:
+                    if self.path == "/" or self.path.startswith("/?"):
+                        if not self._is_authorized():
+                            self._send_html(403, "<h2>Unauthorized</h2>")
+                            return
+                        self._send_html(200, render_portal_html(portal._get_snapshot()))
                         return
-                    self._send_html(200, render_portal_html(portal._get_snapshot()))
-                    return
-                if self.path == "/spotify" or self.path.startswith("/spotify?"):
-                    if not self._is_authorized():
-                        self._send_html(403, "<h2>Unauthorized</h2>")
+                    if self.path == "/spotify" or self.path.startswith("/spotify?"):
+                        if not self._is_authorized():
+                            self._send_html(403, "<h2>Unauthorized</h2>")
+                            return
+                        self._send_html(
+                            200, render_spotify_portal_html(portal._get_snapshot())
+                        )
                         return
-                    self._send_html(
-                        200, render_spotify_portal_html(portal._get_snapshot())
-                    )
-                    return
-                if self.path.startswith("/spotify/auth"):
-                    parsed = urllib.parse.urlparse(self.path)
-                    qs = urllib.parse.parse_qs(parsed.query)
-                    snap = portal._get_snapshot()
-                    cid = str(snap.get("spotify_client_id", "")).strip()
-                    default_cb = f"http://127.0.0.1:{portal.port}/spotify/callback"
-                    redirect_uri = (qs.get("redirect_uri") or [default_cb])[0]
-                    if not cid:
+                    if self.path.startswith("/spotify/auth"):
+                        parsed = urllib.parse.urlparse(self.path)
+                        qs = urllib.parse.parse_qs(parsed.query)
+                        snap = portal._get_snapshot()
+                        cid = str(snap.get("spotify_client_id", "")).strip()
+                        default_cb = f"http://127.0.0.1:{portal.port}/spotify/callback"
+                        redirect_uri = (qs.get("redirect_uri") or [default_cb])[0]
+                        if not cid:
+                            self.send_response(302)
+                            self.send_header("Location", "/spotify")
+                            self.end_headers()
+                            return
                         self.send_response(302)
-                        self.send_header("Location", "/spotify")
+                        self.send_header(
+                            "Location", build_spotify_auth_url(cid, redirect_uri)
+                        )
                         self.end_headers()
                         return
-                    self.send_response(302)
-                    self.send_header(
-                        "Location", build_spotify_auth_url(cid, redirect_uri)
-                    )
-                    self.end_headers()
-                    return
-                if self.path.startswith("/spotify/callback"):
-                    parsed = urllib.parse.urlparse(self.path)
-                    qs = urllib.parse.parse_qs(parsed.query)
-                    code = (qs.get("code") or [""])[0]
-                    redirect_uri = f"http://127.0.0.1:{portal.port}/spotify/callback"
-                    if code:
+                    if self.path.startswith("/spotify/callback"):
+                        parsed = urllib.parse.urlparse(self.path)
+                        qs = urllib.parse.parse_qs(parsed.query)
+                        code = (qs.get("code") or [""])[0]
+                        redirect_uri = (
+                            f"http://127.0.0.1:{portal.port}/spotify/callback"
+                        )
+                        if code:
+                            snap = portal._get_snapshot()
+                            cid = str(snap.get("spotify_client_id", "")).strip()
+                            secret = (
+                                portal._get_secret("spotify_client_secret")
+                                if portal._get_secret
+                                else ""
+                            )
+                            tokens = exchange_spotify_code(
+                                cid, secret, code, redirect_uri
+                            )
+                            if tokens and tokens.get("refresh_token"):
+                                portal._on_save(
+                                    {"spotify_refresh_token": tokens["refresh_token"]}
+                                )
+                                self.send_response(302)
+                                self.send_header("Location", "/spotify?connected=1")
+                                self.end_headers()
+                                return
+                        self._send_html(
+                            400,
+                            "<h2>Spotify OAuth failed</h2><p>Missing code or token exchange failed. <a href='/spotify'>Back</a></p>",
+                        )
+                        return
+                    if self.path == "/webhost" or self.path.startswith("/webhost?"):
+                        if not self._is_authorized():
+                            self._send_html(403, "<h2>Unauthorized</h2>")
+                            return
+                        self._send_html(
+                            200, render_webhost_portal_html(portal._get_snapshot())
+                        )
+                        return
+                    self.send_error(404)
+
+                def do_POST(self) -> None:
+                    if not self._is_authorized():
+                        self._send_json(
+                            403,
+                            {
+                                "ok": False,
+                                "message": "Invalid or missing session token",
+                            },
+                        )
+                        return
+                    if self.path == "/api/save":
+                        data = self._read_json()
+                        if data is None:
+                            self._send_json(
+                                400, {"ok": False, "message": "Invalid Content-Length"}
+                            )
+                            return
+                        ok, msg = portal._on_save(data)
+                        self._send_json(200 if ok else 400, {"ok": ok, "message": msg})
+                        return
+                    if self.path == "/api/spotify/exchange":
+                        data = self._read_json()
+                        if data is None:
+                            self._send_json(
+                                400, {"ok": False, "message": "Invalid Content-Length"}
+                            )
+                            return
+                        raw_cb = str(data.get("callback_url") or "").strip()
+                        redirect_uri = str(
+                            data.get("redirect_uri")
+                            or f"http://127.0.0.1:{portal.port}/spotify/callback"
+                        )
+                        code = raw_cb
+                        if "code=" in raw_cb:
+                            parsed = urllib.parse.urlparse(raw_cb)
+                            qs = urllib.parse.parse_qs(parsed.query)
+                            code = (qs.get("code") or [""])[0]
+                            if parsed.scheme and parsed.netloc and parsed.path:
+                                redirect_uri = (
+                                    f"{parsed.scheme}://{parsed.netloc}{parsed.path}"
+                                )
                         snap = portal._get_snapshot()
                         cid = str(snap.get("spotify_client_id", "")).strip()
                         secret = (
@@ -1058,124 +1140,66 @@ class SetupPortalServer:
                             if portal._get_secret
                             else ""
                         )
+                        if not cid or not code:
+                            self._send_json(
+                                400,
+                                {"ok": False, "message": "Missing Client ID or code."},
+                            )
+                            return
                         tokens = exchange_spotify_code(cid, secret, code, redirect_uri)
                         if tokens and tokens.get("refresh_token"):
                             portal._on_save(
                                 {"spotify_refresh_token": tokens["refresh_token"]}
                             )
-                            self.send_response(302)
-                            self.send_header("Location", "/spotify?connected=1")
-                            self.end_headers()
-                            return
-                    self._send_html(
-                        400,
-                        "<h2>Spotify OAuth failed</h2><p>Missing code or token exchange failed. <a href='/spotify'>Back</a></p>",
-                    )
-                    return
-                if self.path == "/webhost" or self.path.startswith("/webhost?"):
-                    if not self._is_authorized():
-                        self._send_html(403, "<h2>Unauthorized</h2>")
-                        return
-                    self._send_html(
-                        200, render_webhost_portal_html(portal._get_snapshot())
-                    )
-                    return
-                self.send_error(404)
-
-            def do_POST(self) -> None:
-                if not self._is_authorized():
-                    self._send_json(
-                        403,
-                        {"ok": False, "message": "Invalid or missing session token"},
-                    )
-                    return
-                if self.path == "/api/save":
-                    data = self._read_json()
-                    if data is None:
-                        self._send_json(
-                            400, {"ok": False, "message": "Invalid Content-Length"}
-                        )
-                        return
-                    ok, msg = portal._on_save(data)
-                    self._send_json(200 if ok else 400, {"ok": ok, "message": msg})
-                    return
-                if self.path == "/api/spotify/exchange":
-                    data = self._read_json()
-                    if data is None:
-                        self._send_json(
-                            400, {"ok": False, "message": "Invalid Content-Length"}
-                        )
-                        return
-                    raw_cb = str(data.get("callback_url") or "").strip()
-                    redirect_uri = str(
-                        data.get("redirect_uri")
-                        or f"http://127.0.0.1:{portal.port}/spotify/callback"
-                    )
-                    code = raw_cb
-                    if "code=" in raw_cb:
-                        parsed = urllib.parse.urlparse(raw_cb)
-                        qs = urllib.parse.parse_qs(parsed.query)
-                        code = (qs.get("code") or [""])[0]
-                        if parsed.scheme and parsed.netloc and parsed.path:
-                            redirect_uri = (
-                                f"{parsed.scheme}://{parsed.netloc}{parsed.path}"
+                            self._send_json(
+                                200,
+                                {"ok": True, "message": "Spotify Web API connected!"},
                             )
-                    snap = portal._get_snapshot()
-                    cid = str(snap.get("spotify_client_id", "")).strip()
-                    secret = (
-                        portal._get_secret("spotify_client_secret")
-                        if portal._get_secret
-                        else ""
-                    )
-                    if not cid or not code:
+                            return
                         self._send_json(
-                            400, {"ok": False, "message": "Missing Client ID or code."}
+                            400,
+                            {
+                                "ok": False,
+                                "message": "Token exchange failed. Check Client ID, Secret, and Redirect URI.",
+                            },
                         )
                         return
-                    tokens = exchange_spotify_code(cid, secret, code, redirect_uri)
-                    if tokens and tokens.get("refresh_token"):
-                        portal._on_save(
-                            {"spotify_refresh_token": tokens["refresh_token"]}
-                        )
-                        self._send_json(
-                            200, {"ok": True, "message": "Spotify Web API connected!"}
-                        )
-                        return
-                    self._send_json(
-                        400,
-                        {
-                            "ok": False,
-                            "message": "Token exchange failed. Check Client ID, Secret, and Redirect URI.",
-                        },
-                    )
+                    self.send_error(404)
+
+                def log_message(self, format: str, *args: Any) -> None:
                     return
-                self.send_error(404)
 
-            def log_message(self, format: str, *args: Any) -> None:
-                return
+            class _PortalHTTPServer(ThreadingHTTPServer):
+                allow_reuse_address = True
+                daemon_threads = True
 
-        class _PortalHTTPServer(ThreadingHTTPServer):
-            allow_reuse_address = True
-            daemon_threads = True
-
-        server = _PortalHTTPServer(("0.0.0.0", self.port), Handler)
-        self._server = server
-        self.port = int(server.server_address[1])
-        threading.Thread(target=server.serve_forever, daemon=True).start()
-        self._timer = threading.Timer(timeout_seconds, self.stop)
-        self._timer.daemon = True
-        self._timer.start()
-        lan_ip = get_lan_ip()
-        base = (
-            f"http://{lan_ip}:{self.port}/"
-            if lan_ip
-            else f"http://127.0.0.1:{self.port}/"
-        )
-        if self.session_token:
-            return f"{base}?token={urllib.parse.quote(self.session_token)}"
-        return base
+            server = _PortalHTTPServer(("0.0.0.0", self.port), Handler)
+            self._server = server
+            self.port = int(server.server_address[1])
+            threading.Thread(target=server.serve_forever, daemon=True).start()
+            self._timer = threading.Timer(timeout_seconds, self.stop)
+            self._timer.daemon = True
+            self._timer.start()
+            lan_ip = get_lan_ip()
+            base = (
+                f"http://{lan_ip}:{self.port}/"
+                if lan_ip
+                else f"http://127.0.0.1:{self.port}/"
+            )
+            if self.session_token:
+                return f"{base}?token={urllib.parse.quote(self.session_token)}"
+            return base
 
     def stop(self) -> None:
+        with self._lock:
+            on_stop = self._stop_locked()
+        if on_stop is not None:
+            try:
+                on_stop()
+            except Exception:
+                logger.debug("Portal on_stop callback failed", exc_info=True)
+
+    def _stop_locked(self) -> Optional[Callable[[], None]]:
         if self._timer:
             self._timer.cancel()
             self._timer = None
@@ -1190,8 +1214,5 @@ class SetupPortalServer:
                 server.server_close()
             except Exception:
                 pass
-            if self._on_stop is not None:
-                try:
-                    self._on_stop()
-                except Exception:
-                    logger.debug("Portal on_stop callback failed", exc_info=True)
+            return self._on_stop
+        return None

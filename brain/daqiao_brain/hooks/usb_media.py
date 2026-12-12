@@ -8,6 +8,7 @@
 import os
 import shutil
 import subprocess
+import time
 from pathlib import Path
 from typing import Any, List, Optional
 
@@ -24,11 +25,21 @@ _PLAY_WORDS = ("play", "phát", "mở nhạc", "nghe")
 class UsbMediaPlayer:
     """Manages local USB audio playback via ffplay, mpg123, or aplay."""
 
+    _TRACK_CACHE_TTL_S = 10.0
+
     def __init__(self, usb_root: Path = Path("/run/daqiao/usb")) -> None:
         self.usb_root = usb_root
         self._proc: Optional[subprocess.Popen] = None
         self._tracks: List[Path] = []
         self._index: int = -1
+        self._tracks_cache: List[Path] = []
+        self._tracks_cached_at: float = 0.0
+        self._tracks_cache_max: int = 0
+
+    def invalidate_cache(self) -> None:
+        self._tracks_cache = []
+        self._tracks_cached_at = 0.0
+        self._tracks_cache_max = 0
 
     @property
     def is_playing(self) -> bool:
@@ -36,15 +47,29 @@ class UsbMediaPlayer:
 
     def list_tracks(self, max_tracks: int = 100) -> List[Path]:
         if not self.usb_root.is_dir():
+            self.invalidate_cache()
             return []
+        now = time.monotonic()
+        if (
+            self._tracks_cached_at > 0.0
+            and (now - self._tracks_cached_at) < self._TRACK_CACHE_TTL_S
+            and max_tracks <= self._tracks_cache_max
+        ):
+            return list(self._tracks_cache[:max_tracks])
         tracks: List[Path] = []
         for root, _dirs, files in os.walk(self.usb_root):
             for name in sorted(files):
                 if len(tracks) >= max_tracks:
+                    self._tracks_cache = list(tracks)
+                    self._tracks_cached_at = now
+                    self._tracks_cache_max = max_tracks
                     return tracks
                 path = Path(root) / name
                 if path.suffix.lower() in AUDIO_EXTENSIONS:
                     tracks.append(path)
+        self._tracks_cache = list(tracks)
+        self._tracks_cached_at = now
+        self._tracks_cache_max = max_tracks
         return tracks
 
     def find_track(self, query: str) -> Optional[Path]:
@@ -92,6 +117,7 @@ class UsbMediaPlayer:
             except Exception:
                 try:
                     self._proc.kill()
+                    self._proc.wait(timeout=1)
                 except Exception:
                     pass
             self._proc = None

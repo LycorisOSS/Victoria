@@ -154,7 +154,8 @@ def download_binary(
                     src = tar.extractfile(member)
                     if src is None:
                         continue
-                    extracted_path.write_bytes(src.read())
+                    with open(extracted_path, "wb") as out_f:
+                        shutil.copyfileobj(src, out_f)
                     os.chmod(extracted_path, 0o755)
                     extracted = True
                     break

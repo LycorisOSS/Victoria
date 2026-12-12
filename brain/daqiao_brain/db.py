@@ -42,24 +42,31 @@ class AssistantDB:
     def __init__(self, db_path: str | Path = "daqiao.db"):
         self.db_path = str(db_path)
         self._lock = threading.RLock()
+        self._offline_cache: Optional[list[tuple[str, str, str]]] = None
+        self._has_docs_cache: Optional[bool] = None
         self._conn = sqlite3.connect(self.db_path, check_same_thread=False)
-        self._conn.row_factory = sqlite3.Row
-        if self.db_path != ":memory:":
-            self._conn.execute("PRAGMA journal_mode = WAL")
-            self._conn.execute("PRAGMA synchronous = NORMAL")
-            if os.path.exists(self.db_path):
-                try:
-                    os.chmod(self.db_path, 0o600)
-                except OSError:
-                    pass
+        self._configure_conn(self._conn)
+        if self.db_path != ":memory:" and os.path.exists(self.db_path):
+            try:
+                os.chmod(self.db_path, 0o600)
+            except OSError:
+                pass
         self._init_db()
+
+    def _configure_conn(self, conn: sqlite3.Connection) -> None:
+        conn.row_factory = sqlite3.Row
+        conn.execute("PRAGMA busy_timeout = 5000")
+        conn.execute("PRAGMA foreign_keys = ON")
+        if self.db_path != ":memory:":
+            conn.execute("PRAGMA journal_mode = WAL")
+            conn.execute("PRAGMA synchronous = NORMAL")
 
     @contextmanager
     def _connect(self) -> Iterator[sqlite3.Connection]:
         with self._lock:
             if self._conn is None:
                 self._conn = sqlite3.connect(self.db_path, check_same_thread=False)
-                self._conn.row_factory = sqlite3.Row
+                self._configure_conn(self._conn)
             with self._conn:
                 yield self._conn
 
@@ -88,6 +95,7 @@ class AssistantDB:
                 """
                 CREATE TABLE IF NOT EXISTS question_cache (
                     normalized_query TEXT PRIMARY KEY,
+                    folded_query TEXT NOT NULL DEFAULT '',
                     raw_query TEXT NOT NULL,
                     answer TEXT NOT NULL,
                     source TEXT NOT NULL,
@@ -107,6 +115,9 @@ class AssistantDB:
 
                 CREATE INDEX IF NOT EXISTS idx_conv_session
                 ON conversation_history(session_id, created_at);
+
+                CREATE INDEX IF NOT EXISTS idx_conv_session_id
+                ON conversation_history(session_id, id DESC);
 
                 CREATE TABLE IF NOT EXISTS settings (
                     key TEXT PRIMARY KEY,
@@ -194,6 +205,33 @@ class AssistantDB:
                 )
             except sqlite3.OperationalError:
                 pass
+            cols = {
+                r["name"]
+                for r in conn.execute("PRAGMA table_info(question_cache)").fetchall()
+            }
+            if "folded_query" not in cols:
+                conn.execute(
+                    "ALTER TABLE question_cache ADD COLUMN folded_query TEXT NOT NULL DEFAULT ''"
+                )
+            conn.execute(
+                "CREATE INDEX IF NOT EXISTS idx_cache_folded ON question_cache(folded_query)"
+            )
+            missing_folded = conn.execute(
+                "SELECT normalized_query FROM question_cache WHERE folded_query = ''"
+            ).fetchall()
+            if missing_folded:
+                conn.executemany(
+                    "UPDATE question_cache SET folded_query = ? WHERE normalized_query = ?",
+                    [
+                        (
+                            normalize_query(
+                                r["normalized_query"], strip_diacritics=True
+                            ),
+                            r["normalized_query"],
+                        )
+                        for r in missing_folded
+                    ],
+                )
 
         # Seed initial default offline responses
         seeds = [
@@ -255,6 +293,8 @@ class AssistantDB:
         if not normalized:
             return None
 
+        folded_query = normalize_query(query, strip_diacritics=True)
+
         with self._connect() as conn:
             row = conn.execute(
                 """
@@ -284,60 +324,17 @@ class AssistantDB:
             if not fuzzy:
                 return None
 
-            rows = conn.execute(
+            row = conn.execute(
                 """
                 SELECT normalized_query, answer, source, confidence, hit_count
                 FROM question_cache
-                """
-            ).fetchall()
-
-            if not rows:
-                return None
-
-            folded_query = normalize_query(query, strip_diacritics=True)
-
-            # Pass 1: Accent-folded exact match
-            for r in rows:
-                if (
-                    normalize_query(r["normalized_query"], strip_diacritics=True)
-                    == folded_query
-                ):
-                    matched_key = r["normalized_query"]
-                    conn.execute(
-                        """
-                        UPDATE question_cache
-                        SET hit_count = hit_count + 1, updated_at = ?
-                        WHERE normalized_query = ?
-                        """,
-                        (time.time(), matched_key),
-                    )
-                    return CachedAnswer(
-                        answer=r["answer"],
-                        source=r["source"],
-                        confidence=r["confidence"],
-                        hit_count=r["hit_count"] + 1,
-                    )
-
-            # Pass 2: Fuzzy similarity match via SequenceMatcher
-            best_row = None
-            highest_ratio = 0.0
-
-            for r in rows:
-                cached_norm = r["normalized_query"]
-                ratio_raw = SequenceMatcher(None, normalized, cached_norm).ratio()
-                ratio_folded = SequenceMatcher(
-                    None,
-                    folded_query,
-                    normalize_query(cached_norm, strip_diacritics=True),
-                ).ratio()
-                ratio = max(ratio_raw, ratio_folded)
-
-                if ratio >= similarity_threshold and ratio > highest_ratio:
-                    highest_ratio = ratio
-                    best_row = r
-
-            if best_row:
-                matched_key = best_row["normalized_query"]
+                WHERE folded_query = ?
+                LIMIT 1
+                """,
+                (folded_query,),
+            ).fetchone()
+            if row:
+                matched_key = row["normalized_query"]
                 conn.execute(
                     """
                     UPDATE question_cache
@@ -345,6 +342,77 @@ class AssistantDB:
                     WHERE normalized_query = ?
                     """,
                     (time.time(), matched_key),
+                )
+                return CachedAnswer(
+                    answer=row["answer"],
+                    source=row["source"],
+                    confidence=row["confidence"],
+                    hit_count=row["hit_count"] + 1,
+                )
+
+            candidates = conn.execute(
+                """
+                SELECT normalized_query, folded_query
+                FROM question_cache
+                ORDER BY hit_count DESC, updated_at DESC
+                LIMIT 200
+                """
+            ).fetchall()
+            candidate_pairs = [
+                (r["normalized_query"], r["folded_query"]) for r in candidates
+            ]
+
+        if not candidate_pairs:
+            return None
+
+        best_key: Optional[str] = None
+        highest_ratio = 0.0
+        len_norm = len(normalized)
+        len_fold = len(folded_query)
+
+        for cached_norm, cached_fold in candidate_pairs:
+            if not cached_fold:
+                cached_fold = normalize_query(cached_norm, strip_diacritics=True)
+            len_cn = len(cached_norm)
+            if len_norm and len_cn:
+                ratio_bound = min(len_norm, len_cn) / max(len_norm, len_cn)
+                if ratio_bound < similarity_threshold * 0.8:
+                    continue
+            sm_raw = SequenceMatcher(None, normalized, cached_norm)
+            if sm_raw.quick_ratio() >= similarity_threshold:
+                ratio_raw = sm_raw.ratio()
+            else:
+                ratio_raw = 0.0
+            ratio_folded = 0.0
+            if len_fold and len(cached_fold):
+                sm_fold = SequenceMatcher(None, folded_query, cached_fold)
+                if sm_fold.quick_ratio() >= similarity_threshold:
+                    ratio_folded = sm_fold.ratio()
+            ratio = max(ratio_raw, ratio_folded)
+            if ratio >= similarity_threshold and ratio > highest_ratio:
+                highest_ratio = ratio
+                best_key = cached_norm
+
+        if best_key is None:
+            return None
+
+        with self._connect() as conn:
+            best_row = conn.execute(
+                """
+                SELECT normalized_query, answer, source, confidence, hit_count
+                FROM question_cache
+                WHERE normalized_query = ?
+                """,
+                (best_key,),
+            ).fetchone()
+            if best_row:
+                conn.execute(
+                    """
+                    UPDATE question_cache
+                    SET hit_count = hit_count + 1, updated_at = ?
+                    WHERE normalized_query = ?
+                    """,
+                    (time.time(), best_key),
                 )
                 return CachedAnswer(
                     answer=best_row["answer"],
@@ -365,23 +433,35 @@ class AssistantDB:
         normalized = normalize_query(query)
         if not normalized:
             return
+        folded = normalize_query(query, strip_diacritics=True)
 
         now = time.time()
         with self._connect() as conn:
             conn.execute(
                 """
                 INSERT INTO question_cache (
-                    normalized_query, raw_query, answer, source,
+                    normalized_query, folded_query, raw_query, answer, source,
                     confidence, hit_count, created_at, updated_at
                 )
-                VALUES (?, ?, ?, ?, ?, 0, ?, ?)
+                VALUES (?, ?, ?, ?, ?, ?, 0, ?, ?)
                 ON CONFLICT(normalized_query) DO UPDATE SET
+                    folded_query = excluded.folded_query,
                     answer = excluded.answer,
                     source = excluded.source,
                     confidence = excluded.confidence,
                     updated_at = excluded.updated_at
                 """,
-                (normalized, query, answer, source, confidence, now, now),
+                (normalized, folded, query, answer, source, confidence, now, now),
+            )
+            conn.execute(
+                """
+                DELETE FROM question_cache
+                WHERE normalized_query NOT IN (
+                    SELECT normalized_query FROM question_cache
+                    ORDER BY hit_count DESC, updated_at DESC
+                    LIMIT 500
+                )
+                """
             )
 
     def log_message(self, session_id: str, role: str, content: str) -> None:
@@ -392,6 +472,32 @@ class AssistantDB:
                 VALUES (?, ?, ?, ?)
                 """,
                 (session_id, role, content, time.time()),
+            )
+
+    def log_turn(self, session_id: str, user_text: str, assistant_text: str) -> None:
+        now = time.time()
+        with self._connect() as conn:
+            conn.executemany(
+                """
+                INSERT INTO conversation_history (session_id, role, content, created_at)
+                VALUES (?, ?, ?, ?)
+                """,
+                [
+                    (session_id, "user", user_text, now),
+                    (session_id, "assistant", assistant_text, now),
+                ],
+            )
+            conn.execute(
+                """
+                DELETE FROM conversation_history
+                WHERE session_id = ? AND id NOT IN (
+                    SELECT id FROM conversation_history
+                    WHERE session_id = ?
+                    ORDER BY id DESC
+                    LIMIT 500
+                )
+                """,
+                (session_id, session_id),
             )
 
     def get_recent_history(self, session_id: str, limit: int = 10) -> list[dict]:
@@ -510,36 +616,36 @@ class AssistantDB:
                 """,
                 (normalized, answer, category, now),
             )
+            self._offline_cache = None
 
     def get_offline_knowledge(self, query: str) -> Optional[str]:
         normalized = normalize_query(query)
         if not normalized:
             return None
         folded = normalize_query(query, strip_diacritics=True)
-        with self._connect() as conn:
-            row = conn.execute(
-                "SELECT answer FROM offline_knowledge WHERE pattern = ?",
-                (normalized,),
-            ).fetchone()
-            if row:
-                return row["answer"]
+        with self._lock:
+            entries = self._offline_cache
+            if entries is None:
+                with self._connect() as conn:
+                    rows = conn.execute(
+                        "SELECT pattern, answer FROM offline_knowledge"
+                    ).fetchall()
+                entries = [
+                    (
+                        r["pattern"],
+                        normalize_query(r["pattern"], strip_diacritics=True),
+                        r["answer"],
+                    )
+                    for r in rows
+                ]
+                self._offline_cache = entries
 
-            rows = conn.execute(
-                "SELECT pattern, answer FROM offline_knowledge"
-            ).fetchall()
-
-            # First check exact accent-folded pattern match
-            for r in rows:
-                p = r["pattern"]
-                if normalize_query(p, strip_diacritics=True) == folded:
-                    return r["answer"]
-
-            # Substring matches (both normalized and folded)
-            for r in rows:
-                p = r["pattern"]
-                p_folded = normalize_query(p, strip_diacritics=True)
-                if p in normalized or (p_folded and p_folded in folded):
-                    return r["answer"]
+        for p, p_folded, answer in entries:
+            if p == normalized or (p_folded and p_folded == folded):
+                return answer
+        for p, p_folded, answer in entries:
+            if p in normalized or (p_folded and p_folded in folded):
+                return answer
         return None
 
     # --- Documents ---
@@ -548,6 +654,7 @@ class AssistantDB:
     ) -> int:
         """Store a document and its (chunk_index, content, page) tuples."""
         now = time.time()
+        self._has_docs_cache = True
         with self._connect() as conn:
             cursor = conn.execute(
                 """
@@ -637,10 +744,16 @@ class AssistantDB:
             )
 
     def has_documents(self) -> bool:
-        with self._connect() as conn:
-            return (
-                conn.execute("SELECT 1 FROM documents LIMIT 1").fetchone() is not None
-            )
+        with self._lock:
+            if self._has_docs_cache is not None:
+                return self._has_docs_cache
+            with self._connect() as conn:
+                has_docs = (
+                    conn.execute("SELECT 1 FROM documents LIMIT 1").fetchone()
+                    is not None
+                )
+            self._has_docs_cache = has_docs
+            return has_docs
 
     def search_documents(
         self,
@@ -770,6 +883,38 @@ class AssistantDB:
                 (device_id, name, device_type, state, room, attrs_str, now),
             )
 
+    def upsert_devices(self, devices: List[Dict[str, Any]]) -> None:
+        if not devices:
+            return
+        now = time.time()
+        rows = [
+            (
+                d["device_id"],
+                d["name"],
+                d["device_type"],
+                d["state"],
+                d.get("room", "general"),
+                json.dumps(d.get("attributes") or {}),
+                now,
+            )
+            for d in devices
+        ]
+        with self._connect() as conn:
+            conn.executemany(
+                """
+                INSERT INTO smarthome_devices (id, name, device_type, state, room, attributes_json, updated_at)
+                VALUES (?, ?, ?, ?, ?, ?, ?)
+                ON CONFLICT(id) DO UPDATE SET
+                    name = excluded.name,
+                    device_type = excluded.device_type,
+                    state = excluded.state,
+                    room = excluded.room,
+                    attributes_json = excluded.attributes_json,
+                    updated_at = excluded.updated_at
+                """,
+                rows,
+            )
+
     def get_device(self, device_id: str) -> Optional[dict]:
         with self._connect() as conn:
             row = conn.execute(
@@ -825,7 +970,18 @@ class AssistantDB:
                 """,
                 (device_id, action, source, now),
             )
-            return cur.lastrowid or 0
+            row_id = cur.lastrowid or 0
+            conn.execute(
+                """
+                DELETE FROM smarthome_events
+                WHERE id NOT IN (
+                    SELECT id FROM smarthome_events
+                    ORDER BY id DESC
+                    LIMIT 500
+                )
+                """
+            )
+            return row_id
 
     def get_recent_smarthome_events(self, limit: int = 20) -> List[dict]:
         with self._connect() as conn:
