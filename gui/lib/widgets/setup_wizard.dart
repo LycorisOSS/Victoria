@@ -155,9 +155,13 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
 
   bool _isTestingSpeaker = false;
   Timer? _speakerTestTimer;
-  double _micLevel = 0.0;
-  bool _audioIsVirtual = false;
-  bool _audioUnavailable = false;
+  final ValueNotifier<({double level, bool isVirtual, bool unavailable})>
+  _audioLevelNotifier = ValueNotifier((
+    level: 0.0,
+    isVirtual: false,
+    unavailable: false,
+  ));
+  bool _audioOutputsLoaded = false;
   String _selectedAudioOutput = 'auto';
   List<({String value, String label})> _audioOutputOptions = const [
     (value: 'auto', label: 'Auto'),
@@ -275,7 +279,6 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
     _nasEnabled = _savedSettings.nasEnabled;
     _nasReadOnly = _savedSettings.nasReadOnly;
     _selectedAudioOutput = _savedSettings.audioPlaybackDevice;
-    _loadAudioOutputs();
     _nasGuestOk = _savedSettings.nasGuestOk;
     _nasShareController.text = _savedSettings.nasShareName;
     _nasUserController.text = _savedSettings.nasUsername;
@@ -283,12 +286,13 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
 
     _audioLevelSub = widget.daemonService.audioLevels.listen((level) {
       if (!mounted) return;
+      final prev = _audioLevelNotifier.value;
       final target = _rmsToLevel(level.rms);
-      setState(() {
-        _micLevel = _micLevel * 0.55 + target * 0.45;
-        _audioIsVirtual = level.virtualSource;
-        _audioUnavailable = level.unavailable;
-      });
+      _audioLevelNotifier.value = (
+        level: prev.level * 0.55 + target * 0.45,
+        isVirtual: level.virtualSource,
+        unavailable: level.unavailable,
+      );
     });
     widget.daemonService.connection.addListener(_handleConnectionChanged);
 
@@ -398,6 +402,7 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
     widget.daemonService.connection.removeListener(_handleConnectionChanged);
     widget.daemonService.setAudioMonitor(false);
     _audioLevelSub?.cancel();
+    _audioLevelNotifier.dispose();
     _speakerTestTimer?.cancel();
     _oauthSuccessTimer?.cancel();
     _saveTimer?.cancel();
@@ -474,17 +479,24 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
     }
 
     Future<String> runCmd(String exe, List<String> args) async {
-      try {
-        final res = await Process.run(
-          exe,
-          args,
-        ).timeout(const Duration(seconds: 2));
-        if (res.exitCode == 0) {
-          return (res.stdout as String).trim();
-        }
-      } catch (_) {}
+      final res = await runProcessWithTimeout(
+        exe,
+        args,
+        timeout: const Duration(seconds: 3),
+      );
+      if (res != null && res.exitCode == 0) {
+        return res.stdout.toString().trim();
+      }
       return '';
     }
+
+    final cmdFutures = Future.wait<String>([
+      runCmd('uname', ['-sr']),
+      runCmd('df', ['-h', '/']),
+      runCmd('pgrep', ['-a', 'daqiao|soloist']),
+      runCmd('aplay', ['-l']),
+      runCmd('lsusb', []),
+    ]);
 
     var model = readFirstLine('/proc/device-tree/model');
     if (model.isEmpty) {
@@ -512,7 +524,8 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
     } catch (_) {}
     if (osPretty.isEmpty) osPretty = Platform.operatingSystemVersion;
 
-    final kernel = await runCmd('uname', ['-sr']);
+    final cmdResults = await cmdFutures;
+    final kernel = cmdResults[0];
 
     var cpuModel = '';
     try {
@@ -564,7 +577,7 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
     } catch (_) {}
 
     var storageSummary = 'Unavailable';
-    final dfOut = await runCmd('df', ['-h', '/']);
+    final dfOut = cmdResults[1];
     if (dfOut.isNotEmpty) {
       final lines = dfOut.split('\n');
       if (lines.length >= 2) {
@@ -575,14 +588,14 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
       }
     }
 
-    final procOut = await runCmd('pgrep', ['-a', 'daqiao|soloist']);
+    final procOut = cmdResults[2];
     final procs = <String>[];
     if (procOut.contains('daqiao-daemon')) procs.add('daqiao-daemon');
     if (procOut.contains('daqiao-brain')) procs.add('daqiao-brain');
     if (procOut.contains('soloist')) procs.add('soloist');
     final procSummary = procs.isEmpty ? 'None detected' : procs.join(', ');
 
-    final aplayOut = await runCmd('aplay', ['-l']);
+    final aplayOut = cmdResults[3];
     final audioList = <String>[];
     for (final line in aplayOut.split('\n')) {
       if (line.startsWith('card ')) {
@@ -590,7 +603,7 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
       }
     }
 
-    final lsusbOut = await runCmd('lsusb', []);
+    final lsusbOut = cmdResults[4];
     final usbList = <String>[];
     for (final line in lsusbOut.split('\n')) {
       final idIdx = line.indexOf('ID ');
@@ -960,7 +973,7 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
   Future<void> _openSoloistLink(String url) async {
     await Clipboard.setData(ClipboardData(text: url));
     try {
-      await Process.start('xdg-open', [url]);
+      await Process.start('xdg-open', [url], mode: ProcessStartMode.detached);
     } catch (_) {}
     if (!mounted) return;
     ScaffoldMessenger.of(context)
@@ -2473,6 +2486,12 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
   }
 
   Widget _buildAudioCalibrationStep() {
+    if (!_audioOutputsLoaded) {
+      _audioOutputsLoaded = true;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _loadAudioOutputs();
+      });
+    }
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
 
@@ -2540,44 +2559,56 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
                 ],
               ),
               const SizedBox(height: 12),
-              ClipRRect(
-                borderRadius: BorderRadius.circular(4),
-                child: LinearProgressIndicator(
-                  value: _micLevel,
-                  minHeight: 8,
-                  backgroundColor: scheme.surfaceContainerLowest,
-                  color: DaqiaoTheme.googleGreen,
-                ),
-              ),
-              const SizedBox(height: 8),
-              ValueListenableBuilder<bool>(
-                valueListenable: widget.daemonService.connection,
-                builder: (context, connected, _) {
-                  if (!connected) {
-                    return Text(
-                      'Daemon not connected; calibration is unavailable.',
-                      style: theme.textTheme.labelSmall?.copyWith(
-                        color: scheme.error,
+              ValueListenableBuilder<
+                ({double level, bool isVirtual, bool unavailable})
+              >(
+                valueListenable: _audioLevelNotifier,
+                builder: (context, audio, _) {
+                  return Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      ClipRRect(
+                        borderRadius: BorderRadius.circular(4),
+                        child: LinearProgressIndicator(
+                          value: audio.level,
+                          minHeight: 8,
+                          backgroundColor: scheme.surfaceContainerLowest,
+                          color: DaqiaoTheme.googleGreen,
+                        ),
                       ),
-                    );
-                  }
-                  if (_audioUnavailable) {
-                    return Text(
-                      'No microphone detected; audio input is unavailable.',
-                      style: theme.textTheme.labelSmall?.copyWith(
-                        color: scheme.error,
+                      const SizedBox(height: 8),
+                      ValueListenableBuilder<bool>(
+                        valueListenable: widget.daemonService.connection,
+                        builder: (context, connected, _) {
+                          if (!connected) {
+                            return Text(
+                              'Daemon not connected; calibration is unavailable.',
+                              style: theme.textTheme.labelSmall?.copyWith(
+                                color: scheme.error,
+                              ),
+                            );
+                          }
+                          if (audio.unavailable) {
+                            return Text(
+                              'No microphone detected; audio input is unavailable.',
+                              style: theme.textTheme.labelSmall?.copyWith(
+                                color: scheme.error,
+                              ),
+                            );
+                          }
+                          if (audio.isVirtual) {
+                            return Text(
+                              'No microphone detected; level is simulated.',
+                              style: theme.textTheme.labelSmall?.copyWith(
+                                color: scheme.error,
+                              ),
+                            );
+                          }
+                          return const SizedBox.shrink();
+                        },
                       ),
-                    );
-                  }
-                  if (_audioIsVirtual) {
-                    return Text(
-                      'No microphone detected; level is simulated.',
-                      style: theme.textTheme.labelSmall?.copyWith(
-                        color: scheme.error,
-                      ),
-                    );
-                  }
-                  return const SizedBox.shrink();
+                    ],
+                  );
                 },
               ),
             ],
@@ -2714,30 +2745,31 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
   }
 
   Future<void> _loadAudioOutputs() async {
+    _audioOutputsLoaded = true;
     final options = <({String value, String label})>[
       (value: 'auto', label: 'Auto'),
     ];
     if (!widget.daemonService.simulate &&
         !Platform.environment.containsKey('FLUTTER_TEST')) {
-      try {
-        final res = await Process.run('aplay', [
-          '-l',
-        ]).timeout(const Duration(seconds: 3));
-        if (res.exitCode == 0) {
-          final seen = <String>{};
-          final pattern = RegExp(r'^card\s+(\d+):\s+\S+\s+\[([^\]]+)\]');
-          for (final line in res.stdout.toString().split('\n')) {
-            final match = pattern.firstMatch(line.trim());
-            if (match == null) continue;
-            final card = match.group(1)!;
-            final name = match.group(2)!.trim();
-            final value = 'hw:$card,0';
-            if (seen.add(value)) {
-              options.add((value: value, label: '$name (card $card)'));
-            }
+      final res = await runProcessWithTimeout(
+        'aplay',
+        ['-l'],
+        timeout: const Duration(seconds: 4),
+      );
+      if (res != null && res.exitCode == 0) {
+        final seen = <String>{};
+        final pattern = RegExp(r'^card\s+(\d+):\s+\S+\s+\[([^\]]+)\]');
+        for (final line in res.stdout.toString().split('\n')) {
+          final match = pattern.firstMatch(line.trim());
+          if (match == null) continue;
+          final card = match.group(1)!;
+          final name = match.group(2)!.trim();
+          final value = 'hw:$card,0';
+          if (seen.add(value)) {
+            options.add((value: value, label: '$name (card $card)'));
           }
         }
-      } catch (_) {}
+      }
     }
     if (_selectedAudioOutput != 'auto' &&
         !options.any((o) => o.value == _selectedAudioOutput)) {
@@ -2755,13 +2787,11 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
       }
     });
     if (widget.daemonService.simulate) return;
-    try {
-      await Process.run('nmcli', [
-        'radio',
-        'wifi',
-        enabled ? 'on' : 'off',
-      ]).timeout(const Duration(seconds: 3));
-    } catch (_) {}
+    await runProcessWithTimeout(
+      'nmcli',
+      ['radio', 'wifi', enabled ? 'on' : 'off'],
+      timeout: const Duration(seconds: 4),
+    );
   }
 
   Future<void> _toggleBluetooth(bool enabled) async {
@@ -2773,23 +2803,22 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
       }
     });
     if (widget.daemonService.simulate) return;
-    try {
-      final res = await Process.run('rfkill', [
-        enabled ? 'unblock' : 'block',
-        'bluetooth',
-      ]).timeout(const Duration(seconds: 3));
-      if (res.exitCode != 0 && mounted) {
-        setState(() {
-          _bluetoothEnabled = !enabled;
-          _btError =
-              'Bluetooth radio control failed (rfkill exit ${res.exitCode}).';
-        });
-      }
-    } catch (_) {
+    final res = await runProcessWithTimeout(
+      'rfkill',
+      [enabled ? 'unblock' : 'block', 'bluetooth'],
+      timeout: const Duration(seconds: 4),
+    );
+    if (res == null) {
       if (!mounted) return;
       setState(() {
         _bluetoothEnabled = !enabled;
         _btError = 'Bluetooth tools (rfkill/bluetoothctl) are not available.';
+      });
+    } else if (res.exitCode != 0 && mounted) {
+      setState(() {
+        _bluetoothEnabled = !enabled;
+        _btError =
+            'Bluetooth radio control failed (rfkill exit ${res.exitCode}).';
       });
     }
   }
@@ -2862,38 +2891,51 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
     final found = <({String mac, String name, bool connected})>[];
     String? btErr;
     try {
-      try {
-        await Process.run('bluetoothctl', [
-          '--timeout',
-          '4',
-          'scan',
-          'on',
-        ]).timeout(const Duration(seconds: 5));
-      } catch (_) {}
-      final res = await Process.run('bluetoothctl', [
-        'devices',
-      ]).timeout(const Duration(seconds: 3));
-      if (res.exitCode != 0) {
+      await runProcessWithTimeout(
+        'bluetoothctl',
+        ['--timeout', '4', 'scan', 'on'],
+        timeout: const Duration(seconds: 6),
+      );
+      final results = await Future.wait<ProcessResult?>([
+        runProcessWithTimeout(
+          'bluetoothctl',
+          ['devices'],
+          timeout: const Duration(seconds: 4),
+        ),
+        runProcessWithTimeout(
+          'bluetoothctl',
+          ['devices', 'Connected'],
+          timeout: const Duration(seconds: 4),
+        ),
+      ]);
+      final res = results[0];
+      final connectedRes = results[1];
+      final connectedMacs = <String>{};
+      if (connectedRes != null && connectedRes.exitCode == 0) {
+        final macPattern = RegExp(r'^Device\s+([0-9A-Fa-f:]{17})\b');
+        for (final line in connectedRes.stdout.toString().split('\n')) {
+          final m = macPattern.firstMatch(line.trim());
+          if (m != null) {
+            connectedMacs.add(m.group(1)!.toUpperCase());
+          }
+        }
+      }
+      if (res == null) {
+        btErr = 'Bluetooth tools (bluetoothctl) are not available.';
+      } else if (res.exitCode != 0) {
         btErr = 'Bluetooth scan failed (bluetoothctl exit ${res.exitCode}).';
       } else {
-        for (final line in (res.stdout as String).split('\n')) {
-          final m = RegExp(r'^Device\s+([0-9A-Fa-f:]{17})\s+(.+)$')
-              .firstMatch(line.trim());
+        final devPattern = RegExp(r'^Device\s+([0-9A-Fa-f:]{17})\s+(.+)$');
+        for (final line in res.stdout.toString().split('\n')) {
+          final m = devPattern.firstMatch(line.trim());
           if (m != null) {
             final mac = m.group(1)!;
             final name = m.group(2)!.trim();
-            var isConnected = false;
-            try {
-              final info = await Process.run('bluetoothctl', [
-                'info',
-                mac,
-              ]).timeout(const Duration(seconds: 2));
-              if (info.exitCode == 0 &&
-                  (info.stdout as String).contains('Connected: yes')) {
-                isConnected = true;
-              }
-            } catch (_) {}
-            found.add((mac: mac, name: name, connected: isConnected));
+            found.add((
+              mac: mac,
+              name: name,
+              connected: connectedMacs.contains(mac.toUpperCase()),
+            ));
           }
         }
       }
@@ -2920,33 +2962,34 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
       });
       return;
     }
-    try {
-      if (!currentlyConnected) {
-        await Process.run('bluetoothctl', [
-          'pair',
-          mac,
-        ]).timeout(const Duration(seconds: 6));
-        await Process.run('bluetoothctl', [
-          'trust',
-          mac,
-        ]).timeout(const Duration(seconds: 3));
-      }
-      final res = await Process.run('bluetoothctl', [
-        currentlyConnected ? 'disconnect' : 'connect',
-        mac,
-      ]).timeout(const Duration(seconds: 5));
-      if (res.exitCode != 0 && mounted) {
-        setState(() {
-          _btError =
-              'Bluetooth ${currentlyConnected ? 'disconnect' : 'connect'} failed.';
-        });
-      }
-    } catch (_) {
+    if (!currentlyConnected) {
+      await runProcessWithTimeout(
+        'bluetoothctl',
+        ['pair', mac],
+        timeout: const Duration(seconds: 8),
+      );
+      await runProcessWithTimeout(
+        'bluetoothctl',
+        ['trust', mac],
+        timeout: const Duration(seconds: 4),
+      );
+    }
+    final res = await runProcessWithTimeout(
+      'bluetoothctl',
+      [currentlyConnected ? 'disconnect' : 'connect', mac],
+      timeout: const Duration(seconds: 6),
+    );
+    if (res == null) {
       if (mounted) {
         setState(
           () => _btError = 'Bluetooth tools (bluetoothctl) are not available.',
         );
       }
+    } else if (res.exitCode != 0 && mounted) {
+      setState(() {
+        _btError =
+            'Bluetooth ${currentlyConnected ? 'disconnect' : 'connect'} failed.';
+      });
     }
     await _scanBluetooth();
   }

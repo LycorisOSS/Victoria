@@ -17,6 +17,7 @@ class WeatherService {
   double? _resolvedLon;
   String? _resolvedCity;
   bool _ipLookedUp = false;
+  Future<void>? _ipResolveFuture;
   WeatherData? _cachedWeather;
 
   WeatherService({
@@ -47,16 +48,32 @@ class WeatherService {
 
   WeatherData? get cachedWeather => _cachedWeather;
 
-  Future<void> _resolveLocationFromIp() async {
-    if (!useIpLocation || _ipLookedUp) return;
+  Future<void> _resolveLocationFromIp() {
+    if (!useIpLocation || _ipLookedUp) return Future.value();
+    final inflight = _ipResolveFuture;
+    if (inflight != null) return inflight;
+    final future = _doResolveLocationFromIp().whenComplete(() {
+      _ipResolveFuture = null;
+    });
+    _ipResolveFuture = future;
+    return future;
+  }
+
+  Future<void> _doResolveLocationFromIp() async {
     _ipLookedUp = true;
     try {
       final req = await _httpClient
           .getUrl(Uri.parse('https://ipwho.is/'))
           .timeout(const Duration(seconds: 5));
       final resp = await req.close().timeout(const Duration(seconds: 5));
-      if (resp.statusCode != 200) return;
-      final body = await resp.transform(utf8.decoder).join();
+      if (resp.statusCode != 200) {
+        await resp.drain<void>();
+        return;
+      }
+      final body = await resp
+          .transform(utf8.decoder)
+          .join()
+          .timeout(const Duration(seconds: 5));
       final json = jsonDecode(body);
       if (json is Map<String, dynamic> && json['success'] == true) {
         final lat = (json['latitude'] as num?)?.toDouble();
@@ -91,16 +108,22 @@ class WeatherService {
         },
       );
 
-      final request = await _httpClient.getUrl(uri);
+      final request = await _httpClient
+          .getUrl(uri)
+          .timeout(const Duration(seconds: 10));
       final response = await request.close().timeout(
         const Duration(seconds: 10),
       );
 
       if (response.statusCode != 200) {
+        await response.drain<void>();
         return _cachedWeather;
       }
 
-      final body = await response.transform(utf8.decoder).join();
+      final body = await response
+          .transform(utf8.decoder)
+          .join()
+          .timeout(const Duration(seconds: 10));
       final json = jsonDecode(body) as Map<String, dynamic>;
       final current = json['current'] as Map<String, dynamic>?;
       if (current == null) {

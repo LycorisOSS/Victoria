@@ -126,6 +126,7 @@ class BackdropService {
       );
       final response = await request.close().timeout(_timeout);
       if (response.statusCode < 200 || response.statusCode >= 300) {
+        await response.drain<void>();
         debugPrint('[WARN] Backdrop HTTP ${response.statusCode}');
         return const [];
       }
@@ -169,7 +170,7 @@ class BackdropService {
       if (url.isEmpty) continue;
       final eqIdx = url.indexOf('=');
       if (eqIdx > 0) {
-        url = '${url.substring(0, eqIdx)}=w1920-h1080-p-k-no-nd-mv';
+        url = '${url.substring(0, eqIdx)}=w1280-h720-p-k-no-nd-mv';
       }
       if (seen.add(url)) {
         results.add(BackdropPhoto(url: url));

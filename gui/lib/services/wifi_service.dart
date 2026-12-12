@@ -7,6 +7,35 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
+Future<ProcessResult?> runProcessWithTimeout(
+  String executable,
+  List<String> args, {
+  Duration timeout = const Duration(seconds: 25),
+}) async {
+  Process? process;
+  try {
+    process = await Process.start(executable, args);
+    final stdoutFuture = utf8.decoder.bind(process.stdout).join();
+    final stderrFuture = utf8.decoder.bind(process.stderr).join();
+    final results = await Future.wait<dynamic>([
+      process.exitCode,
+      stdoutFuture,
+      stderrFuture,
+    ]).timeout(timeout);
+    return ProcessResult(
+      process.pid,
+      results[0] as int,
+      results[1] as String,
+      results[2] as String,
+    );
+  } on ProcessException {
+    return null;
+  } on TimeoutException {
+    process?.kill(ProcessSignal.sigkill);
+    return null;
+  }
+}
+
 class WifiNetwork {
   final String ssid;
   final int signal;
@@ -220,16 +249,11 @@ class WifiService {
   }
 
   static Future<ProcessResult?> _run(List<String> args) async {
-    try {
-      return await Process.run(
-        'nmcli',
-        args,
-      ).timeout(const Duration(seconds: 25));
-    } on ProcessException {
-      return null;
-    } on TimeoutException {
-      return null;
-    }
+    return runProcessWithTimeout(
+      'nmcli',
+      args,
+      timeout: const Duration(seconds: 25),
+    );
   }
 
   static List<String> _split(String line) {

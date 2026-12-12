@@ -110,7 +110,7 @@ class _BackdropAmbientViewState extends State<BackdropAmbientView> {
                   child: Image.network(
                     photo.url,
                     fit: BoxFit.cover,
-                    cacheWidth: 1920,
+                    cacheWidth: 1280,
                     filterQuality: FilterQuality.medium,
                     errorBuilder: (_, __, ___) =>
                         const ColoredBox(color: Colors.black),

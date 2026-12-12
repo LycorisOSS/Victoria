@@ -300,7 +300,7 @@ class DaqiaoTheme {
         radius: const Radius.circular(4),
         thickness: const WidgetStatePropertyAll(4),
       ),
-      splashFactory: InkSparkle.splashFactory,
+      splashFactory: InkRipple.splashFactory,
     );
   }
 }

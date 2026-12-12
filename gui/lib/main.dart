@@ -3,10 +3,14 @@
 // SPDX-License-Identifier: Apache-2.0
 //
 
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
+import 'package:flutter/services.dart';
+
+import 'models/assistant_state.dart';
 
 import 'services/app_strings.dart';
 import 'services/daemon_client.dart';
@@ -95,9 +99,186 @@ class DaqiaoApp extends StatelessWidget {
       title: 'Daqiao Assistant',
       debugShowCheckedModeBanner: false,
       theme: DaqiaoTheme.dark(),
+      builder: (context, child) => IdleScreenGuard(
+        displaySettings: displaySettings,
+        daemonService: daemonService,
+        child: child ?? const SizedBox.shrink(),
+      ),
       home: AssistantScreen(
         daemonService: daemonService,
         displaySettings: displaySettings,
+      ),
+    );
+  }
+}
+
+class _IdleScreenScope extends InheritedWidget {
+  final bool isDimmed;
+  final bool isBlanked;
+  final void Function({bool wake}) registerActivity;
+
+  const _IdleScreenScope({
+    required this.isDimmed,
+    required this.isBlanked,
+    required this.registerActivity,
+    required super.child,
+  });
+
+  bool get isDimmedOrBlanked => isDimmed || isBlanked;
+
+  @override
+  bool updateShouldNotify(_IdleScreenScope oldWidget) {
+    return isDimmed != oldWidget.isDimmed || isBlanked != oldWidget.isBlanked;
+  }
+}
+
+class IdleScreenGuard extends StatefulWidget {
+  final DisplaySettings displaySettings;
+  final DaemonService daemonService;
+  final Widget child;
+
+  const IdleScreenGuard({
+    super.key,
+    required this.displaySettings,
+    required this.daemonService,
+    required this.child,
+  });
+
+  static bool isDimmedOrBlankedOf(BuildContext context) {
+    return context
+            .dependOnInheritedWidgetOfExactType<_IdleScreenScope>()
+            ?.isDimmedOrBlanked ??
+        false;
+  }
+
+  static void registerActivityOf(BuildContext context, {bool wake = false}) {
+    context
+        .getInheritedWidgetOfExactType<_IdleScreenScope>()
+        ?.registerActivity(wake: wake);
+  }
+
+  @override
+  State<IdleScreenGuard> createState() => _IdleScreenGuardState();
+}
+
+class _IdleScreenGuardState extends State<IdleScreenGuard> {
+  bool _dimmed = false;
+  bool _blanked = false;
+  Timer? _dimTimer;
+  Timer? _blankTimer;
+  StreamSubscription<AssistantEvent>? _eventsSubscription;
+  StreamSubscription<UsbStorageState>? _usbSubscription;
+
+  @override
+  void initState() {
+    super.initState();
+    HardwareKeyboard.instance.addHandler(_handleGlobalKey);
+    _scheduleIdleTimers();
+    _eventsSubscription = widget.daemonService.events.listen((event) {
+      if (!mounted) return;
+      _registerActivity(
+        wake:
+            widget.displaySettings.wakeOnVoice &&
+            event.state != AssistantState.idle,
+      );
+    });
+    _usbSubscription = widget.daemonService.usbStorageEvents.listen((usb) {
+      if (!mounted) return;
+      if (usb.mounted) {
+        _registerActivity(wake: true);
+      }
+    });
+  }
+
+  @override
+  void dispose() {
+    HardwareKeyboard.instance.removeHandler(_handleGlobalKey);
+    _dimTimer?.cancel();
+    _blankTimer?.cancel();
+    _eventsSubscription?.cancel();
+    _usbSubscription?.cancel();
+    super.dispose();
+  }
+
+  bool _handleGlobalKey(KeyEvent event) {
+    if (event is KeyDownEvent) {
+      _registerActivity(wake: true);
+    }
+    return false;
+  }
+
+  void _registerActivity({bool wake = false}) {
+    if (wake && (_dimmed || _blanked)) {
+      setState(() {
+        _dimmed = false;
+        _blanked = false;
+      });
+    }
+    _scheduleIdleTimers();
+  }
+
+  void _scheduleIdleTimers() {
+    _dimTimer?.cancel();
+    _blankTimer?.cancel();
+
+    final display = widget.displaySettings;
+    if (display.dimAfterSeconds > 0) {
+      _dimTimer = Timer(Duration(seconds: display.dimAfterSeconds), () {
+        if (!mounted || _blanked) return;
+        setState(() => _dimmed = true);
+      });
+    }
+    if (display.blankAfterSeconds > 0) {
+      _blankTimer = Timer(Duration(seconds: display.blankAfterSeconds), () {
+        if (!mounted) return;
+        setState(() {
+          _blanked = true;
+          _dimmed = false;
+        });
+      });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return _IdleScreenScope(
+      isDimmed: _dimmed,
+      isBlanked: _blanked,
+      registerActivity: _registerActivity,
+      child: Listener(
+        behavior: HitTestBehavior.translucent,
+        onPointerDown: (_) => _registerActivity(wake: true),
+        child: Stack(
+          fit: StackFit.expand,
+          children: [
+            Visibility(
+              visible: !_blanked,
+              maintainState: true,
+              child: TickerMode(
+                enabled: !_blanked && !_dimmed,
+                child: widget.child,
+              ),
+            ),
+            if (_dimmed)
+              Positioned.fill(
+                child: GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  onTap: () => _registerActivity(wake: true),
+                  child: ColoredBox(
+                    color: Colors.black.withValues(alpha: 0.55),
+                  ),
+                ),
+              ),
+            if (_blanked)
+              Positioned.fill(
+                child: GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  onTap: () => _registerActivity(wake: true),
+                  child: const ColoredBox(color: Colors.black),
+                ),
+              ),
+          ],
+        ),
       ),
     );
   }

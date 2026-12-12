@@ -102,8 +102,10 @@ class _SpotifyCarThingActivityState extends State<SpotifyCarThingActivity> {
   Timer? _tokenRefreshTimer;
   Timer? _searchDebounce;
   final ValueNotifier<double> _progress = ValueNotifier<double>(0.0);
+  final ValueNotifier<int> _activeLyricIndex = ValueNotifier<int>(-1);
+  final ValueNotifier<int?> _volumeDraft = ValueNotifier<int?>(null);
   bool _isLiked = false;
-  int? _volumeDraft;
+  int _searchSeq = 0;
   DateTime? _lastSoloistPositionAt;
   final Set<String> _followedPlaylistIds = {};
   bool _showLyrics = false;
@@ -209,7 +211,7 @@ class _SpotifyCarThingActivityState extends State<SpotifyCarThingActivity> {
           accessToken: _media.accessToken,
           receivedAt: nextReceivedAt,
         );
-        _volumeDraft = null;
+        _volumeDraft.value = null;
         if ((_media.accessToken == null || _media.accessToken!.isEmpty) &&
             _hasActiveTrack &&
             _currentModal == _CarThingModal.none) {
@@ -226,7 +228,9 @@ class _SpotifyCarThingActivityState extends State<SpotifyCarThingActivity> {
           _refreshLikedState(nextTrackId, token);
           _loadPlayerQueue(token);
         }
-        _loadLyricsForCurrentTrack();
+        if (_showLyrics) {
+          _loadLyricsForCurrentTrack();
+        }
       }
     });
 
@@ -273,7 +277,7 @@ class _SpotifyCarThingActivityState extends State<SpotifyCarThingActivity> {
       final artChanged = media.albumArtUrl != _media.albumArtUrl;
       setState(() {
         _media = media;
-        _volumeDraft = null;
+        _volumeDraft.value = null;
       });
       _syncProgressTimer();
       if (artChanged) {
@@ -321,9 +325,17 @@ class _SpotifyCarThingActivityState extends State<SpotifyCarThingActivity> {
 
   void _updateProgress() {
     final duration = _media.durationMs;
-    _progress.value = duration > 0
+    final nextProgress = duration > 0
         ? (_media.progressAt(DateTime.now()) / duration).clamp(0.0, 1.0)
         : 0.0;
+    _progress.value = nextProgress;
+    final res = _lyricsResult;
+    if (_showLyrics && res != null && res.synced && duration > 0) {
+      final pos = Duration(milliseconds: (nextProgress * duration).round());
+      _activeLyricIndex.value = activeLyricIndex(res.lines, pos);
+    } else if (_activeLyricIndex.value != -1) {
+      _activeLyricIndex.value = -1;
+    }
   }
 
   Future<void> _refreshLikedState(String trackId, String token) async {
@@ -343,6 +355,8 @@ class _SpotifyCarThingActivityState extends State<SpotifyCarThingActivity> {
     _searchController.dispose();
     _lyricsScrollController.dispose();
     _progress.dispose();
+    _activeLyricIndex.dispose();
+    _volumeDraft.dispose();
     _lyricsService.dispose();
     _soloist.dispose();
     _api.dispose();
@@ -860,7 +874,7 @@ class _SpotifyCarThingActivityState extends State<SpotifyCarThingActivity> {
 
   Future<void> _applySpotifyVolume(String token, int rawPercent) async {
     final percent = rawPercent.clamp(0, 100);
-    setState(() => _volumeDraft = percent);
+    _volumeDraft.value = percent;
     _soloist.setVolume(percent);
   }
 
@@ -1678,10 +1692,15 @@ class _SpotifyCarThingActivityState extends State<SpotifyCarThingActivity> {
                       setState(() => _searchQuery = value);
                       _searchDebounce?.cancel();
                       final trimmed = value.trim();
-                      if (trimmed.length >= 2) {
+                      if (trimmed.isEmpty) {
+                        setState(() => _searchResults = []);
+                      } else if (trimmed.length >= 2) {
+                        final seq = ++_searchSeq;
                         _searchDebounce = Timer(
                           const Duration(milliseconds: 300),
-                          () => _performSearch(trimmed),
+                          () {
+                            if (seq == _searchSeq) _performSearch(trimmed);
+                          },
                         );
                       }
                     },
@@ -1990,10 +2009,15 @@ class _SpotifyCarThingActivityState extends State<SpotifyCarThingActivity> {
                     onChanged: (value) {
                       _searchDebounce?.cancel();
                       final trimmed = value.trim();
-                      if (trimmed.length >= 2) {
+                      if (trimmed.isEmpty) {
+                        setState(() => _searchResults = []);
+                      } else if (trimmed.length >= 2) {
+                        final seq = ++_searchSeq;
                         _searchDebounce = Timer(
                           const Duration(milliseconds: 300),
-                          () => _performSearch(trimmed),
+                          () {
+                            if (seq == _searchSeq) _performSearch(trimmed);
+                          },
                         );
                       }
                     },
@@ -2486,58 +2510,59 @@ class _SpotifyCarThingActivityState extends State<SpotifyCarThingActivity> {
 
     Widget buildVolumeBar() {
       final canVolume = _media.isConfigured || _soloist.canControl;
-      return Row(
-        children: [
-          IconButton(
-            icon: const Icon(Icons.volume_down_rounded),
-            color: Colors.white70,
-            iconSize: 24,
-            onPressed: !canVolume
-                ? null
-                : () => _applySpotifyVolume(
-                    token,
-                    (_volumeDraft ?? _media.volumePercent) - 10,
-                  ),
-          ),
-          Expanded(
-            child: SliderTheme(
-              data: theme.sliderTheme.copyWith(
-                trackHeight: 5,
-                activeTrackColor: Colors.white,
-                inactiveTrackColor: Colors.white.withValues(alpha: 0.24),
-                thumbColor: Colors.white,
-                thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 6),
-                overlayShape: const RoundSliderOverlayShape(overlayRadius: 13),
-              ),
-              child: Slider(
-                value: (_volumeDraft ?? _media.volumePercent)
-                    .toDouble()
-                    .clamp(0, 100)
-                    .toDouble(),
-                max: 100,
-                divisions: 100,
-                label: '${_volumeDraft ?? _media.volumePercent}%',
-                onChanged: !canVolume
+      return ValueListenableBuilder<int?>(
+        valueListenable: _volumeDraft,
+        builder: (context, draft, _) {
+          final currentVol = draft ?? _media.volumePercent;
+          return Row(
+            children: [
+              IconButton(
+                icon: const Icon(Icons.volume_down_rounded),
+                color: Colors.white70,
+                iconSize: 24,
+                onPressed: !canVolume
                     ? null
-                    : (value) => setState(() => _volumeDraft = value.round()),
-                onChangeEnd: !canVolume
-                    ? null
-                    : (value) => _applySpotifyVolume(token, value.round()),
+                    : () => _applySpotifyVolume(token, currentVol - 10),
               ),
-            ),
-          ),
-          IconButton(
-            icon: const Icon(Icons.volume_up_rounded),
-            color: Colors.white70,
-            iconSize: 24,
-            onPressed: !canVolume
-                ? null
-                : () => _applySpotifyVolume(
-                    token,
-                    (_volumeDraft ?? _media.volumePercent) + 10,
+              Expanded(
+                child: SliderTheme(
+                  data: theme.sliderTheme.copyWith(
+                    trackHeight: 5,
+                    activeTrackColor: Colors.white,
+                    inactiveTrackColor: Colors.white.withValues(alpha: 0.24),
+                    thumbColor: Colors.white,
+                    thumbShape: const RoundSliderThumbShape(
+                      enabledThumbRadius: 6,
+                    ),
+                    overlayShape: const RoundSliderOverlayShape(
+                      overlayRadius: 13,
+                    ),
                   ),
-          ),
-        ],
+                  child: Slider(
+                    value: currentVol.toDouble().clamp(0, 100).toDouble(),
+                    max: 100,
+                    divisions: 100,
+                    label: '$currentVol%',
+                    onChanged: !canVolume
+                        ? null
+                        : (value) => _volumeDraft.value = value.round(),
+                    onChangeEnd: !canVolume
+                        ? null
+                        : (value) => _applySpotifyVolume(token, value.round()),
+                  ),
+                ),
+              ),
+              IconButton(
+                icon: const Icon(Icons.volume_up_rounded),
+                color: Colors.white70,
+                iconSize: 24,
+                onPressed: !canVolume
+                    ? null
+                    : () => _applySpotifyVolume(token, currentVol + 10),
+              ),
+            ],
+          );
+        },
       );
     }
 
@@ -2803,8 +2828,8 @@ class _SpotifyCarThingActivityState extends State<SpotifyCarThingActivity> {
                     child: RepaintBoundary(
                       child: ImageFiltered(
                         imageFilter: ui.ImageFilter.blur(
-                          sigmaX: 42,
-                          sigmaY: 42,
+                          sigmaX: 16,
+                          sigmaY: 16,
                           tileMode: TileMode.mirror,
                         ),
                         child: Image.network(
@@ -3123,12 +3148,9 @@ class _SpotifyCarThingActivityState extends State<SpotifyCarThingActivity> {
         ),
       );
     }
-    return ValueListenableBuilder<double>(
-      valueListenable: _progress,
-      builder: (context, progress, _) {
-        final durationMs = _media.durationMs > 0 ? _media.durationMs : 1;
-        final pos = Duration(milliseconds: (progress * durationMs).round());
-        final activeIdx = res.synced ? activeLyricIndex(res.lines, pos) : -1;
+    return ValueListenableBuilder<int>(
+      valueListenable: _activeLyricIndex,
+      builder: (context, activeIdx, _) {
 
         if (activeIdx >= 0 &&
             activeIdx != _lastScrolledLyricIndex &&
@@ -3334,18 +3356,15 @@ class _SquigglySeekBarState extends State<_SquigglySeekBar>
                 },
           child: SizedBox(
             height: 28,
-            child: AnimatedBuilder(
-              animation: _phaseController,
-              builder: (context, _) {
-                return CustomPaint(
-                  size: Size(width, 28),
-                  painter: _SquigglySeekBarPainter(
-                    value: shown,
-                    phase: _phaseController.value * 2 * math.pi,
-                    amplitude: widget.isPlaying ? 3.2 : 0.0,
-                  ),
-                );
-              },
+            child: RepaintBoundary(
+              child: CustomPaint(
+                size: Size(width, 28),
+                painter: _SquigglySeekBarPainter(
+                  value: shown,
+                  phaseAnimation: _phaseController,
+                  amplitude: widget.isPlaying ? 3.2 : 0.0,
+                ),
+              ),
             ),
           ),
         );
@@ -3356,17 +3375,18 @@ class _SquigglySeekBarState extends State<_SquigglySeekBar>
 
 class _SquigglySeekBarPainter extends CustomPainter {
   final double value;
-  final double phase;
+  final Animation<double> phaseAnimation;
   final double amplitude;
 
   _SquigglySeekBarPainter({
     required this.value,
-    required this.phase,
+    required this.phaseAnimation,
     required this.amplitude,
-  });
+  }) : super(repaint: phaseAnimation);
 
   @override
   void paint(Canvas canvas, Size size) {
+    final phase = phaseAnimation.value * 2 * math.pi;
     const pad = 8.0;
     final startX = pad;
     final endX = size.width - pad;
@@ -3427,7 +3447,7 @@ class _SquigglySeekBarPainter extends CustomPainter {
   @override
   bool shouldRepaint(_SquigglySeekBarPainter oldDelegate) {
     return oldDelegate.value != value ||
-        oldDelegate.phase != phase ||
+        oldDelegate.phaseAnimation != phaseAnimation ||
         oldDelegate.amplitude != amplitude;
   }
 }

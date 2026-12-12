@@ -69,7 +69,6 @@ Future<Color?> fetchDominantAlbumColor(
         final byteData = await info.image.toByteData(
           format: ui.ImageByteFormat.rawRgba,
         );
-        info.dispose();
         if (byteData == null) {
           if (!completer.isCompleted) completer.complete(null);
           return;
@@ -81,6 +80,8 @@ Future<Color?> fetchDominantAlbumColor(
         if (!completer.isCompleted) completer.complete(color);
       } catch (_) {
         if (!completer.isCompleted) completer.complete(null);
+      } finally {
+        info.dispose();
       }
     },
     onError: (_, __) {
@@ -218,6 +219,7 @@ class _AlbumWallpaperViewState extends State<AlbumWallpaperView> {
               child: Image.network(
                 widget.imageUrl,
                 fit: BoxFit.cover,
+                cacheWidth: 320,
                 gaplessPlayback: true,
                 errorBuilder: (_, __, ___) => const SizedBox.shrink(),
               ),
