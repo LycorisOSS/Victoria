@@ -6,6 +6,8 @@
 import base64
 import json
 import logging
+import threading
+import time
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -104,6 +106,8 @@ class SpotifyWebClient(BaseSpotifyClient):
         self.device_name = device_name
         self.base_url = "https://api.spotify.com/v1"
         self._target_device_id: Optional[str] = None
+        self._token_lock = threading.Lock()
+        self._token_fail_until = 0.0
 
     @property
     def is_configured(self) -> bool:
@@ -112,8 +116,14 @@ class SpotifyWebClient(BaseSpotifyClient):
     def _ensure_access_token(self) -> bool:
         if self.access_token:
             return True
+        if not (self.refresh_token and self.client_id):
+            return False
 
-        if self.refresh_token and self.client_id:
+        with self._token_lock:
+            if self.access_token:
+                return True
+            if time.monotonic() < self._token_fail_until:
+                return False
             try:
                 fields = {
                     "grant_type": "refresh_token",
@@ -141,6 +151,7 @@ class SpotifyWebClient(BaseSpotifyClient):
                         self.access_token = payload.get("access_token", "")
                         return bool(self.access_token)
             except Exception as e:
+                self._token_fail_until = time.monotonic() + 30.0
                 logger.warning("Failed to refresh Spotify access token: %s", e)
 
         return False
@@ -348,6 +359,29 @@ class SoloistClient(BaseSpotifyClient):
         self.device_name = device_name
         self.timeout = timeout
         self.web_client = web_client
+        self._ws_lock = threading.Lock()
+        self._ws: Any = None
+        self._ws_ctx: Any = None
+
+    def close(self) -> None:
+        with self._ws_lock:
+            self._close_ws_locked()
+
+    def _close_ws_locked(self) -> None:
+        ctx = self._ws_ctx
+        ws = self._ws
+        self._ws_ctx = None
+        self._ws = None
+        if ctx is not None and hasattr(ctx, "__exit__"):
+            try:
+                ctx.__exit__(None, None, None)
+            except Exception:
+                pass
+        elif ws is not None and hasattr(ws, "close"):
+            try:
+                ws.close()
+            except Exception:
+                pass
 
     def _send_command(
         self, command: str, extra: Optional[Dict[str, Any]] = None
@@ -369,24 +403,37 @@ class SoloistClient(BaseSpotifyClient):
             if command == "get_auth_state"
             else "command_result"
         )
-        try:
-            with connect(self.ws_url, open_timeout=self.timeout) as ws:
-                ws.send(json.dumps(payload))
-                for _ in range(8):
-                    raw = ws.recv(timeout=self.timeout)
-                    data = json.loads(raw)
-                    msg_type = data.get("type")
-                    if msg_type == expected_type:
-                        return data
-                    if msg_type == "error":
-                        logger.warning(
-                            "[WARN] Soloist command %s failed: %s",
-                            command,
-                            data.get("message", "unknown error"),
+        encoded = json.dumps(payload)
+        with self._ws_lock:
+            for attempt in range(2):
+                try:
+                    if self._ws is None:
+                        raw_conn = connect(self.ws_url, open_timeout=self.timeout)
+                        self._ws_ctx = raw_conn
+                        self._ws = (
+                            raw_conn.__enter__()
+                            if hasattr(raw_conn, "__enter__")
+                            else raw_conn
                         )
-                        return None
-        except Exception as exc:
-            logger.warning("[WARN] Soloist WebSocket error: %s", exc)
+                    self._ws.send(encoded)
+                    for _ in range(8):
+                        raw = self._ws.recv(timeout=self.timeout)
+                        data = json.loads(raw)
+                        msg_type = data.get("type")
+                        if msg_type == expected_type:
+                            return data
+                        if msg_type == "error":
+                            logger.warning(
+                                "[WARN] Soloist command %s failed: %s",
+                                command,
+                                data.get("message", "unknown error"),
+                            )
+                            return None
+                    return None
+                except Exception as exc:
+                    self._close_ws_locked()
+                    if attempt == 1:
+                        logger.warning("[WARN] Soloist WebSocket error: %s", exc)
         return None
 
     def play(self, query: Optional[str] = None) -> bool:

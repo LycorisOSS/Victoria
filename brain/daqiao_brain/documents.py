@@ -63,8 +63,13 @@ def _extract_text(path: Path) -> List[Tuple[int, str]]:
     return [(0, path.read_text(encoding="utf-8", errors="replace"))]
 
 
+_MAX_DOCUMENT_BYTES = 20 * 1024 * 1024
+
+
 def extract(path: Path) -> List[Tuple[int, str]]:
     """Return a list of (page_number, text) tuples. Page is 0 if unknown."""
+    if path.stat().st_size > _MAX_DOCUMENT_BYTES:
+        raise ValueError(f"Document exceeds 20 MB limit: {path.name}")
     suffix = path.suffix.lower()
     if suffix == ".pdf":
         return _extract_pdf(path)

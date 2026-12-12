@@ -3,6 +3,7 @@
 # SPDX-License-Identifier: Apache-2.0
 #
 
+import io
 import logging
 import os
 import tempfile
@@ -70,11 +71,13 @@ class FasterWhisperSTTEngine(BaseSTTEngine):
         device: str = "cpu",
         compute_type: str = "int8",
         language: Optional[str] = "vi",
+        beam_size: int = 2,
     ):
         self.model_size_or_path = resolve_stt_model(model_size_or_path)
         self.device = device
         self.compute_type = compute_type
         self.language = language
+        self.beam_size = beam_size
         self._model = None
         self.last_error = ""
         self._init_model()
@@ -111,7 +114,7 @@ class FasterWhisperSTTEngine(BaseSTTEngine):
             segments, _ = self._model.transcribe(
                 wav_path,
                 language=lang,
-                beam_size=5,
+                beam_size=getattr(self, "beam_size", 2),
                 vad_filter=True,
                 condition_on_previous_text=False,
                 no_speech_threshold=0.6,
@@ -136,6 +139,18 @@ class FasterWhisperSTTEngine(BaseSTTEngine):
         # The daemon already sends a RIFF/WAVE container; wrapping it again
         # injects the header as audio and corrupts the transcription.
         already_wav = pcm_bytes[:4] == b"RIFF"
+        if type(self).transcribe_file is FasterWhisperSTTEngine.transcribe_file:
+            if already_wav:
+                buf = io.BytesIO(pcm_bytes)
+            else:
+                buf = io.BytesIO()
+                with wave.open(buf, "wb") as wf:
+                    wf.setnchannels(1)
+                    wf.setsampwidth(2)
+                    wf.setframerate(sample_rate)
+                    wf.writeframes(pcm_bytes)
+                buf.seek(0)
+            return self.transcribe_file(buf)  # type: ignore[arg-type]
         with tempfile.NamedTemporaryFile(suffix=".wav", delete=False) as tmp:
             path = tmp.name
         try:

@@ -18,8 +18,73 @@ class SpotifyIntent:
     raw_query: str = ""
 
 
-def _has_phrase(folded: str, phrase: str) -> bool:
-    return bool(re.search(rf"\b{re.escape(phrase)}\b", folded))
+def _compile_phrases(phrases: tuple[str, ...]) -> re.Pattern[str]:
+    return re.compile(r"\b(?:" + "|".join(re.escape(p) for p in phrases) + r")\b")
+
+
+_VOLUME_RE = _compile_phrases(("am luong", "volume"))
+_VOLUME_NUM_RE = re.compile(r"\b(\d+)\s*(%|percent)?\b")
+_NEXT_RE = _compile_phrases(
+    (
+        "bai tiep theo",
+        "chuyen bai",
+        "chuyen bai hat",
+        "next song",
+        "next track",
+        "skip song",
+        "skip this song",
+        "skip",
+    )
+)
+_PREV_RE = _compile_phrases(
+    (
+        "bai truoc",
+        "quay lai bai truoc",
+        "previous song",
+        "previous track",
+        "play previous",
+    )
+)
+_PAUSE_RE = _compile_phrases(
+    (
+        "tam dung nhac",
+        "tam dung",
+        "dung nhac",
+        "ngung phat",
+        "pause music",
+        "pause",
+        "stop music",
+    )
+)
+_RESUME_RE = _compile_phrases(
+    ("tiep tuc phat", "tiep tuc", "phat tiep", "resume music", "resume")
+)
+_QUERY_RE = _compile_phrases(
+    (
+        "dang phat bai gi",
+        "bai hat gi day",
+        "ten bai hat",
+        "what song is this",
+        "what song is playing",
+        "what is playing",
+        "currently playing",
+    )
+)
+_PLAY_PREFIX_RES = tuple(
+    (p, re.compile(rf"\b{re.escape(p)}\b"))
+    for p in (
+        "phat bai hat",
+        "phat bai",
+        "phat nhac",
+        "bat bai hat",
+        "bat bai",
+        "bat nhac",
+        "play song",
+        "play track",
+        "play music",
+        "play",
+    )
+)
 
 
 class SpotifyIntentParser:
@@ -30,99 +95,28 @@ class SpotifyIntentParser:
         if not folded:
             return None
 
-        # 1. Volume command
-        if any(_has_phrase(folded, w) for w in ["am luong", "volume"]):
-            num_match = re.search(r"\b(\d+)\s*(%|percent)?\b", folded)
+        if _VOLUME_RE.search(folded):
+            num_match = _VOLUME_NUM_RE.search(folded)
             vol = int(num_match.group(1)) if num_match else 70
             return SpotifyIntent(action="volume", target_value=vol, raw_query=text)
 
-        # 2. Skip / next track
-        if any(
-            _has_phrase(folded, w)
-            for w in [
-                "bai tiep theo",
-                "chuyen bai",
-                "chuyen bai hat",
-                "next song",
-                "next track",
-                "skip song",
-                "skip this song",
-                "skip",
-            ]
-        ):
+        if _NEXT_RE.search(folded):
             return SpotifyIntent(action="next", raw_query=text)
 
-        # 3. Previous track
-        if any(
-            _has_phrase(folded, w)
-            for w in [
-                "bai truoc",
-                "quay lai bai truoc",
-                "previous song",
-                "previous track",
-                "play previous",
-            ]
-        ):
+        if _PREV_RE.search(folded):
             return SpotifyIntent(action="previous", raw_query=text)
 
-        # 4. Pause / Stop music
-        if any(
-            _has_phrase(folded, w)
-            for w in [
-                "tam dung nhac",
-                "tam dung",
-                "dung nhac",
-                "ngung phat",
-                "pause music",
-                "pause",
-                "stop music",
-            ]
-        ):
+        if _PAUSE_RE.search(folded):
             return SpotifyIntent(action="pause", raw_query=text)
 
-        # 5. Resume
-        if any(
-            _has_phrase(folded, w)
-            for w in [
-                "tiep tuc phat",
-                "tiep tuc",
-                "phat tiep",
-                "resume music",
-                "resume",
-            ]
-        ):
+        if _RESUME_RE.search(folded):
             return SpotifyIntent(action="resume", raw_query=text)
 
-        # 6. Query currently playing
-        if any(
-            _has_phrase(folded, w)
-            for w in [
-                "dang phat bai gi",
-                "bai hat gi day",
-                "ten bai hat",
-                "what song is this",
-                "what song is playing",
-                "what is playing",
-                "currently playing",
-            ]
-        ):
+        if _QUERY_RE.search(folded):
             return SpotifyIntent(action="query", raw_query=text)
 
-        # 7. Play music (optionally with song/artist query)
-        play_prefixes = [
-            "phat bai hat",
-            "phat bai",
-            "phat nhac",
-            "bat bai hat",
-            "bat bai",
-            "bat nhac",
-            "play song",
-            "play track",
-            "play music",
-            "play",
-        ]
-        for p in play_prefixes:
-            m = re.search(rf"\b{re.escape(p)}\b", folded)
+        for p, pattern in _PLAY_PREFIX_RES:
+            m = pattern.search(folded)
             if m:
                 idx = m.start()
                 words_before = len(folded[:idx].split()) + len(p.split())

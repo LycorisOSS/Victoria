@@ -126,45 +126,65 @@ class AlarmScheduler:
         self,
         db: AssistantDB,
         on_due: Callable[[dict[str, Any]], None],
-        poll_interval: float = 0.25,
+        poll_interval: float = 30.0,
     ) -> None:
         self.db = db
         self.on_due = on_due
         self.poll_interval = poll_interval
         self._stop_event = threading.Event()
+        self._wake_event = threading.Event()
         self._thread: Optional[threading.Thread] = None
 
     def start(self) -> None:
         if self._thread is not None and self._thread.is_alive():
             return
         self._stop_event.clear()
+        self._wake_event.clear()
         self._thread = threading.Thread(
             target=self._run, name="daqiao-alarms", daemon=True
         )
         self._thread.start()
 
+    def notify(self) -> None:
+        self._wake_event.set()
+
     def stop(self) -> None:
         self._stop_event.set()
+        self._wake_event.set()
         if self._thread is not None:
-            self._thread.join(timeout=1.0)
+            if self._thread is not threading.current_thread():
+                self._thread.join(timeout=1.0)
             self._thread = None
 
     def _run(self) -> None:
         while not self._stop_event.is_set():
+            self._wake_event.clear()
+            now = time.time()
             try:
-                due = self.db.get_pending_alarms(due_before=time.time())
+                pending = self.db.get_pending_alarms()
             except Exception:
                 logger.warning("Failed to read pending alarms", exc_info=True)
-                due = []
+                pending = []
 
-            for alarm in due:
-                if not self.db.update_alarm_status(alarm["id"], "fired"):
-                    continue
-                try:
-                    self.on_due(alarm)
-                except Exception:
-                    logger.warning(
-                        "Failed to fire alarm %s", alarm.get("id"), exc_info=True
-                    )
+            next_trigger: Optional[float] = None
+            for alarm in pending:
+                if self._stop_event.is_set():
+                    break
+                if alarm["trigger_at"] <= now:
+                    if not self.db.update_alarm_status(alarm["id"], "fired"):
+                        continue
+                    try:
+                        self.on_due(alarm)
+                    except Exception:
+                        logger.warning(
+                            "Failed to fire alarm %s", alarm.get("id"), exc_info=True
+                        )
+                else:
+                    if next_trigger is None or alarm["trigger_at"] < next_trigger:
+                        next_trigger = alarm["trigger_at"]
 
-            self._stop_event.wait(self.poll_interval)
+            if next_trigger is not None:
+                wait_s = max(0.02, min(self.poll_interval, next_trigger - time.time()))
+            else:
+                wait_s = self.poll_interval
+            self._wake_event.wait(wait_s)

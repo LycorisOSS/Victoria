@@ -113,8 +113,7 @@ class AssistantEngine:
         ctx = dict(context) if context else {}
         hook_res = self.hooks.dispatch(query_str, ctx)
         if hook_res.handled and hook_res.response:
-            self.db.log_message(session_id, "user", query_str)
-            self.db.log_message(session_id, "assistant", hook_res.response)
+            self.db.log_turn(session_id, query_str, hook_res.response)
             return TurnResult(
                 query=query_str,
                 response=hook_res.response,
@@ -127,8 +126,7 @@ class AssistantEngine:
         if not excerpts:
             cached = self.db.get_cached_answer(query_str)
             if cached:
-                self.db.log_message(session_id, "user", query_str)
-                self.db.log_message(session_id, "assistant", cached.answer)
+                self.db.log_turn(session_id, query_str, cached.answer)
                 return TurnResult(
                     query=query_str,
                     response=cached.answer,
@@ -169,8 +167,7 @@ class AssistantEngine:
         llm_res: LLMResponse = self.router.route_request(messages)
         if not excerpts:
             self.db.cache_answer(query_str, llm_res.content, source=llm_res.provider)
-        self.db.log_message(session_id, "user", query_str)
-        self.db.log_message(session_id, "assistant", llm_res.content)
+        self.db.log_turn(session_id, query_str, llm_res.content)
 
         return TurnResult(
             query=query_str,

@@ -77,6 +77,13 @@ class DaemonClient:
         self._spotify_pause_lock = threading.Lock()
         self._spotify_paused_for_assistant = False
         self._suppress_spotify_resume = False
+        self._config_lock = threading.Lock()
+        self._oauth_stop = threading.Event()
+        self._media_status_lock = threading.Lock()
+        self._media_status_inflight = False
+        self._download_lock = threading.Lock()
+        self._active_downloads: set[str] = set()
+        self._usb_import_lock = threading.Lock()
         self._setup_portal: Optional[SetupPortalServer] = None
         self._wake_listener: Optional[WakeWordListener] = None
         self._phrase_matcher: Optional[WakePhraseMatcher] = None
@@ -90,6 +97,7 @@ class DaemonClient:
         self._enroll_step = 0
 
         self._running = False
+        self._stopped = False
         self._thread: Optional[threading.Thread] = None
         self._media_poll_stop = threading.Event()
         self._media_poll_thread: Optional[threading.Thread] = None
@@ -118,11 +126,12 @@ class DaemonClient:
         return None
 
     def _restart_ha_live(self) -> None:
-        if self._ha_live:
-            self._ha_live.stop()
-        self._ha_live = self._build_ha_live()
-        if self._ha_live and self._sock is not None:
-            self._ha_live.start()
+        with self._config_lock:
+            if self._ha_live:
+                self._ha_live.stop()
+            self._ha_live = self._build_ha_live()
+            if self._ha_live and self._sock is not None:
+                self._ha_live.start()
 
     def start(self, auto_reconnect: bool = True) -> None:
         self._running = True
@@ -133,6 +142,8 @@ class DaemonClient:
 
     def stop(self) -> None:
         self._running = False
+        self._stopped = True
+        self._oauth_stop.set()
         self._stop_media_poller()
         self._stop_setup_portal()
         self._stop_wake_word()
@@ -140,6 +151,21 @@ class DaemonClient:
             self._alarm_scheduler.stop()
         if self._ha_live:
             self._ha_live.stop()
+        spotify = getattr(self.engine, "spotify_client", None)
+        if spotify is not None and hasattr(spotify, "close"):
+            try:
+                spotify.close()
+            except Exception:
+                logger.debug("Failed to close Spotify client", exc_info=True)
+        hooks = getattr(getattr(self.engine, "hooks", None), "_hooks", None)
+        if hooks:
+            for hook in hooks:
+                player = getattr(hook, "player", None)
+                if player is not None and hasattr(player, "stop"):
+                    try:
+                        player.stop()
+                    except Exception:
+                        logger.debug("Failed to stop media player", exc_info=True)
         with self._tts_worker_lock:
             if (
                 self._tts_worker_thread is not None
@@ -266,22 +292,24 @@ class DaemonClient:
             logger.warning("Failed to sync Home Assistant devices", exc_info=True)
             return
 
-        for device in devices:
-            try:
-                db.upsert_device(
-                    device_id=device.id,
-                    name=device.name,
-                    device_type=str(device.device_type),
-                    state=device.state,
-                    room=device.room,
-                    attributes=device.attributes,
-                )
-            except Exception:
-                logger.warning(
-                    "Failed to persist Home Assistant device %s",
-                    device.id,
-                    exc_info=True,
-                )
+        rows = [
+            {
+                "device_id": device.id,
+                "name": device.name,
+                "device_type": str(device.device_type),
+                "state": device.state,
+                "room": device.room,
+                "attributes": device.attributes,
+            }
+            for device in devices
+        ]
+        try:
+            db.upsert_devices(rows)
+        except Exception:
+            logger.warning(
+                "Failed to persist Home Assistant devices",
+                exc_info=True,
+            )
         self._send_device_list()
 
     def _apply_device_command(self, payload: Dict[str, Any]) -> None:
@@ -344,6 +372,8 @@ class DaemonClient:
                 label=format_duration(seconds, lang),
                 trigger_at=time.time() + seconds,
             )
+            if self._alarm_scheduler:
+                self._alarm_scheduler.notify()
         elif action == "cancel":
             try:
                 alarm_id = int(payload.get("id") or 0)
@@ -352,6 +382,8 @@ class DaemonClient:
             if alarm_id <= 0:
                 return
             db.update_alarm_status(alarm_id, "cancelled")
+            if self._alarm_scheduler:
+                self._alarm_scheduler.notify()
         else:
             return
         self._send_timers()
@@ -379,11 +411,18 @@ class DaemonClient:
         client = getattr(self.engine, "spotify_client", None)
         if client is None:
             return
+        with self._media_status_lock:
+            if self._media_status_inflight:
+                return
+            self._media_status_inflight = True
         try:
             state = client.get_playback_state()
         except Exception:
             logger.warning("Failed to read Spotify playback state", exc_info=True)
             return
+        finally:
+            with self._media_status_lock:
+                self._media_status_inflight = False
         self._emit_media_state(state)
 
     def _emit_media_state(self, state: Any) -> None:
@@ -512,10 +551,11 @@ class DaemonClient:
             self._wake_listener = None
         self._phrase_matcher = None
         self._phrase_gate = False
-        self._wake_pending = False
-        self._wake_pending_at = 0.0
-        self._utterance_buffer = []
-        self._followup_until = 0.0
+        with self._wake_lock:
+            self._wake_pending = False
+            self._wake_pending_at = 0.0
+            self._utterance_buffer = []
+            self._followup_until = 0.0
         self._last_wake_gate_tts_at: Optional[float] = None
         self._enroll_prompts = []
         self._enroll_step = 0
@@ -694,7 +734,14 @@ class DaemonClient:
             "media_command",
             "timer_command",
             "device_command",
+            "get_devices",
+            "get_timers",
             "documents_import",
+            "documents_list",
+            "document_get",
+            "start_setup_portal",
+            "stop_setup_portal",
+            "wake_enroll_start",
             "kodi_command",
         }
     )
@@ -762,7 +809,8 @@ class DaemonClient:
         elif msg.msg_type == "playback_done":
             with self._wake_lock:
                 pending = self._wake_pending
-            if not pending and time.monotonic() > self._followup_until:
+                followup_expired = time.monotonic() > self._followup_until
+            if not pending and followup_expired:
                 threading.Thread(
                     target=self._resume_spotify_after_assistant, daemon=True
                 ).start()
@@ -778,15 +826,15 @@ class DaemonClient:
                     self._utterance_buffer = []
                     resume = True
                 pending = self._wake_pending
-            if (
-                not pending
-                and self._followup_until > 0.0
-                and time.monotonic() > self._followup_until
-            ):
-                # The follow-up window closed without a command; the pause
-                # taken for the wake prompt must not outlive it.
-                self._followup_until = 0.0
-                resume = True
+                if (
+                    not pending
+                    and self._followup_until > 0.0
+                    and time.monotonic() > self._followup_until
+                ):
+                    # The follow-up window closed without a command; the pause
+                    # taken for the wake prompt must not outlive it.
+                    self._followup_until = 0.0
+                    resume = True
             if resume:
                 threading.Thread(
                     target=self._resume_spotify_after_assistant, daemon=True
@@ -867,6 +915,12 @@ class DaemonClient:
             if doc_id > 0:
                 self._send_document_content(doc_id)
         elif msg.msg_type == "usb_storage_changed":
+            hooks = getattr(getattr(self.engine, "hooks", None), "_hooks", None)
+            if hooks:
+                for hook in hooks:
+                    player = getattr(hook, "player", None)
+                    if player is not None and hasattr(player, "invalidate_cache"):
+                        player.invalidate_cache()
             if (
                 msg.payload.get("mounted")
                 and int(msg.payload.get("doc_count", 0) or 0) > 0
@@ -914,46 +968,55 @@ class DaemonClient:
     def _handle_download_binary(self, binary_id: str) -> None:
         from .downloader import download_binary
 
-        self._send_message(
-            IPCMessage(
-                "download_binary_status",
-                {
-                    "id": binary_id,
-                    "state": "downloading",
-                    "progress": 0,
-                    "speed_bps": 0,
-                    "message": f"Downloading {binary_id}...",
-                },
-            )
-        )
+        with self._download_lock:
+            if binary_id in self._active_downloads:
+                return
+            self._active_downloads.add(binary_id)
 
-        def emit_progress(pct: int, speed_bps: int) -> None:
+        try:
             self._send_message(
                 IPCMessage(
                     "download_binary_status",
                     {
                         "id": binary_id,
                         "state": "downloading",
-                        "progress": pct,
-                        "speed_bps": speed_bps,
+                        "progress": 0,
+                        "speed_bps": 0,
                         "message": f"Downloading {binary_id}...",
                     },
                 )
             )
 
-        ok, message = download_binary(binary_id, on_progress=emit_progress)
-        self._send_message(
-            IPCMessage(
-                "download_binary_status",
-                {
-                    "id": binary_id,
-                    "state": "installed" if ok else "error",
-                    "progress": 100 if ok else 0,
-                    "speed_bps": 0,
-                    "message": message,
-                },
+            def emit_progress(pct: int, speed_bps: int) -> None:
+                self._send_message(
+                    IPCMessage(
+                        "download_binary_status",
+                        {
+                            "id": binary_id,
+                            "state": "downloading",
+                            "progress": pct,
+                            "speed_bps": speed_bps,
+                            "message": f"Downloading {binary_id}...",
+                        },
+                    )
+                )
+
+            ok, message = download_binary(binary_id, on_progress=emit_progress)
+            self._send_message(
+                IPCMessage(
+                    "download_binary_status",
+                    {
+                        "id": binary_id,
+                        "state": "installed" if ok else "error",
+                        "progress": 100 if ok else 0,
+                        "speed_bps": 0,
+                        "message": message,
+                    },
+                )
             )
-        )
+        finally:
+            with self._download_lock:
+                self._active_downloads.discard(binary_id)
 
     def _sync_webhost_service(self) -> None:
         """Apply [webhost] settings to nginx, sshd SFTP chroot, and systemd."""
@@ -1112,32 +1175,39 @@ class DaemonClient:
 
         from .documents import import_directory
 
-        usb_root = Path("/run/daqiao/usb")
-        if not usb_root.is_dir():
+        if not self._usb_import_lock.acquire(blocking=False):
+            return
+        try:
+            usb_root = Path("/run/daqiao/usb")
+            if not usb_root.is_dir():
+                self._send_message(
+                    IPCMessage(
+                        "config_response",
+                        {"success": False, "message": "No USB drive is mounted."},
+                    )
+                )
+                return
+            try:
+                imported = import_directory(self.engine.db, usb_root)
+            except Exception:
+                logger.warning("Document import from USB failed", exc_info=True)
+                imported = []
+            if imported:
+                message = f"Imported {len(imported)} document(s): " + ", ".join(
+                    imported
+                )
+            else:
+                message = "No supported documents were found on the USB drive."
+            logger.info("[INFO] %s", message)
             self._send_message(
                 IPCMessage(
                     "config_response",
-                    {"success": False, "message": "No USB drive is mounted."},
+                    {"success": bool(imported), "message": message},
                 )
             )
-            return
-        try:
-            imported = import_directory(self.engine.db, usb_root)
-        except Exception:
-            logger.warning("Document import from USB failed", exc_info=True)
-            imported = []
-        if imported:
-            message = f"Imported {len(imported)} document(s): " + ", ".join(imported)
-        else:
-            message = "No supported documents were found on the USB drive."
-        logger.info("[INFO] %s", message)
-        self._send_message(
-            IPCMessage(
-                "config_response",
-                {"success": bool(imported), "message": message},
-            )
-        )
-        self._send_documents_list()
+            self._send_documents_list()
+        finally:
+            self._usb_import_lock.release()
 
     def _send_documents_list(self) -> None:
         db = getattr(self.engine, "db", None)
@@ -1160,20 +1230,25 @@ class DaemonClient:
 
         from .documents import import_directory
 
-        usb_root = Path("/run/daqiao/usb")
-        if not usb_root.is_dir():
+        if not self._usb_import_lock.acquire(blocking=False):
             return
         try:
-            imported = import_directory(self.engine.db, usb_root)
-            if imported:
-                logger.info(
-                    "[INFO] Auto-imported %d USB document(s): %s",
-                    len(imported),
-                    ", ".join(imported),
-                )
-                self._send_documents_list()
-        except Exception:
-            logger.warning("USB document auto-import failed", exc_info=True)
+            usb_root = Path("/run/daqiao/usb")
+            if not usb_root.is_dir():
+                return
+            try:
+                imported = import_directory(self.engine.db, usb_root)
+                if imported:
+                    logger.info(
+                        "[INFO] Auto-imported %d USB document(s): %s",
+                        len(imported),
+                        ", ".join(imported),
+                    )
+                    self._send_documents_list()
+            except Exception:
+                logger.warning("USB document auto-import failed", exc_info=True)
+        finally:
+            self._usb_import_lock.release()
 
     def _portal_snapshot(self) -> Dict[str, Any]:
         cfg = self.config
@@ -1244,39 +1319,42 @@ class DaemonClient:
             raw_key = str(payload.get("spotify_soloist_api_key") or "")
             if "\n" in raw_key or "\r" in raw_key:
                 return False, "Invalid Soloist API key"
-        previous_provider = self.config.brain.default_provider
-        previous_wake_phrase = self.config.wake.phrase
-        previous_playback_device = self.config.audio.playback_device
-        previous_language = self.config.i18n.default_language
-        self.config.apply_update(payload)
-        if self.config.i18n.default_language != previous_language:
-            from .i18n import get_i18n
-            from .speech import create_tts_engine
+        with self._config_lock:
+            previous_provider = self.config.brain.default_provider
+            previous_wake_phrase = self.config.wake.phrase
+            previous_playback_device = self.config.audio.playback_device
+            previous_language = self.config.i18n.default_language
+            self.config.apply_update(payload)
+            if self.config.i18n.default_language != previous_language:
+                from .i18n import get_i18n
+                from .speech import create_tts_engine
 
-            lang_short = self.config.i18n.default_language.split("-")[0].lower()
-            get_i18n().set_default_language(lang_short)
-            if self.stt_engine is not None and hasattr(self.stt_engine, "language"):
-                self.stt_engine.language = lang_short
-            if self.tts_engine is not None:
-                if hasattr(self.tts_engine, "language"):
-                    self.tts_engine.language = lang_short
-                else:
-                    self.tts_engine = create_tts_engine(
-                        engine_name=self.config.speech.tts_engine,
-                        model_path=self.config.speech.tts_model_path,
-                        language=lang_short,
-                    )
-                    threading.Thread(
-                        target=self.tts_engine.prewarm, daemon=True
-                    ).start()
-        if self.config.wake.phrase != previous_wake_phrase:
-            self._start_wake_word()
-        if payload.get("user_name") is not None and self.engine.db:
-            self.engine.db.set_setting("user_name", str(payload["user_name"]).strip())
-        saved_path = self.config.save()
-        from .cli import reload_engine_providers
+                lang_short = self.config.i18n.default_language.split("-")[0].lower()
+                get_i18n().set_default_language(lang_short)
+                if self.stt_engine is not None and hasattr(self.stt_engine, "language"):
+                    self.stt_engine.language = lang_short
+                if self.tts_engine is not None:
+                    if hasattr(self.tts_engine, "language"):
+                        self.tts_engine.language = lang_short
+                    else:
+                        self.tts_engine = create_tts_engine(
+                            engine_name=self.config.speech.tts_engine,
+                            model_path=self.config.speech.tts_model_path,
+                            language=lang_short,
+                        )
+                        threading.Thread(
+                            target=self.tts_engine.prewarm, daemon=True
+                        ).start()
+            if self.config.wake.phrase != previous_wake_phrase:
+                self._start_wake_word()
+            if payload.get("user_name") is not None and self.engine.db:
+                self.engine.db.set_setting(
+                    "user_name", str(payload["user_name"]).strip()
+                )
+            saved_path = self.config.save()
+            from .cli import reload_engine_providers
 
-        reload_engine_providers(self.engine, self.config)
+            reload_engine_providers(self.engine, self.config)
         self._restart_ha_live()
         self._sync_local_llm(previous_provider)
         if "spotify_soloist_api_key" in payload:
@@ -1404,11 +1482,12 @@ class DaemonClient:
                     )
                     return
 
-                self.config.google.refresh_token = refresh_token
-                self.config.save()
-                from .cli import reload_engine_providers
+                with self._config_lock:
+                    self.config.google.refresh_token = refresh_token
+                    self.config.save()
+                    from .cli import reload_engine_providers
 
-                reload_engine_providers(self.engine, self.config)
+                    reload_engine_providers(self.engine, self.config)
                 self._send_message(IPCMessage("oauth_success", {"provider": "google"}))
 
             threading.Thread(
@@ -1420,6 +1499,7 @@ class DaemonClient:
                     "interval": res.get("interval", 5),
                     "timeout": expires_in,
                     "on_success": _on_success,
+                    "stop_event": self._oauth_stop,
                 },
                 daemon=True,
             ).start()
@@ -1470,7 +1550,8 @@ class DaemonClient:
             )
         )
         if suppress_resume:
-            self._suppress_spotify_resume = True
+            with self._spotify_pause_lock:
+                self._suppress_spotify_resume = True
         self._send_message(
             IPCMessage(
                 "assistant_response",
@@ -1482,13 +1563,31 @@ class DaemonClient:
                 },
             )
         )
-        self._send_media_status()
-        self._send_device_list()
-        self._send_timers()
         if self.tts_engine:
             self._enqueue_tts(result.response, priority=1)
         else:
             self._resume_spotify_after_assistant()
+
+        if isinstance(meta, dict) and meta.get("playback") is not None:
+            playback = meta["playback"]
+            if isinstance(playback, dict):
+                self._send_message(IPCMessage("media_status", playback))
+            else:
+                self._emit_media_state(playback)
+        elif result.source == "spotify":
+            self._ipc_executor.submit(self._send_media_status)
+
+        if (
+            isinstance(meta, dict) and ("device_id" in meta or "devices" in meta)
+        ) or result.source == "smarthome":
+            self._send_device_list()
+
+        if (
+            isinstance(meta, dict) and ("alarm_id" in meta or "timer_id" in meta)
+        ) or result.source in ("timer", "alarm"):
+            self._send_timers()
+            if self._alarm_scheduler:
+                self._alarm_scheduler.notify()
 
     def _on_alarm_due(self, alarm: Dict[str, Any]) -> None:
         lang = "en"
@@ -1517,29 +1616,28 @@ class DaemonClient:
         with self._spotify_pause_lock:
             if self._spotify_paused_for_assistant or self._suppress_spotify_resume:
                 return
-            try:
-                state = spotify.get_playback_state()
-                if getattr(state, "is_playing", False):
-                    if spotify.pause():
+        try:
+            state = spotify.get_playback_state()
+            if getattr(state, "is_playing", False) and spotify.pause():
+                with self._spotify_pause_lock:
+                    if not self._suppress_spotify_resume:
                         self._spotify_paused_for_assistant = True
-            except Exception:
-                logger.debug("Spotify pause before assistant failed", exc_info=True)
+        except Exception:
+            logger.debug("Spotify pause before assistant failed", exc_info=True)
 
     def _resume_spotify_after_assistant(self) -> None:
         spotify = getattr(self.engine, "spotify_client", None)
-        if spotify is None:
-            return
         with self._spotify_pause_lock:
-            if not self._spotify_paused_for_assistant:
-                return
+            was_paused = self._spotify_paused_for_assistant
             self._spotify_paused_for_assistant = False
-            if self._suppress_spotify_resume:
-                self._suppress_spotify_resume = False
-                return
-            try:
-                spotify.resume()
-            except Exception:
-                logger.debug("Spotify resume after assistant failed", exc_info=True)
+            suppress = self._suppress_spotify_resume
+            self._suppress_spotify_resume = False
+        if spotify is None or not was_paused or suppress:
+            return
+        try:
+            spotify.resume()
+        except Exception:
+            logger.debug("Spotify resume after assistant failed", exc_info=True)
 
     def _enqueue_tts(self, text: str, priority: int = 1) -> None:
         if not text or not self.tts_engine:
@@ -1586,6 +1684,8 @@ class DaemonClient:
                     },
                 )
             )
+            return
+        if self._stopped:
             return
         if not self.tts_engine.speak(text):
             logger.error(

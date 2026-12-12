@@ -6,6 +6,7 @@
 import json
 import logging
 import os
+import threading
 import time
 import urllib.error
 import urllib.parse
@@ -57,13 +58,18 @@ def poll_google_device_token(
     interval: int = 5,
     timeout: int = 300,
     on_success: Optional[Callable[[Dict[str, Any]], None]] = None,
+    stop_event: Optional[threading.Event] = None,
 ) -> Optional[Dict[str, Any]]:
     token_url = "https://oauth2.googleapis.com/token"
     start_time = time.time()
     poll_interval = max(3, interval)
 
     while time.time() - start_time < timeout:
-        time.sleep(poll_interval)
+        if stop_event is not None:
+            if stop_event.wait(poll_interval):
+                return None
+        else:
+            time.sleep(poll_interval)
         data = urllib.parse.urlencode(
             {
                 "client_id": client_id,

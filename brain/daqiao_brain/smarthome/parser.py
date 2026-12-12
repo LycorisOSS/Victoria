@@ -10,6 +10,39 @@ from typing import Optional
 from ..db import normalize_query
 
 
+def _compile_phrases(phrases: tuple[str, ...]) -> re.Pattern[str]:
+    joined = "|".join(re.escape(w) for w in phrases)
+    return re.compile(rf"\b(?:{joined})\b")
+
+
+_UNLOCK_RE = _compile_phrases(
+    ("mo khoa", "unlock door", "unlock the door", "unlock front door")
+)
+_LOCK_RE = _compile_phrases(
+    ("khoa cua", "khoa lai", "lock door", "lock the door", "lock front door")
+)
+_QUERY_RE = _compile_phrases(
+    (
+        "nhiet do",
+        "do am",
+        "temperature",
+        "humidity",
+        "trang thai",
+        "status of",
+        "how is",
+    )
+)
+_TURN_ON_RE = _compile_phrases(("bat", "mo", "turn on", "switch on"))
+_TURN_OFF_RE = _compile_phrases(("tat", "dong", "turn off", "switch off"))
+_LIGHT_RE = _compile_phrases(("den", "light", "bong den"))
+_CLIMATE_RE = _compile_phrases(
+    ("dieu hoa", "may lanh", "ac", "air conditioner", "climate")
+)
+_LOCK_DEV_RE = _compile_phrases(("cua", "door", "khoa", "lock"))
+_SENSOR_RE = _compile_phrases(("nhiet do", "temperature", "do am"))
+_NUM_RE = re.compile(r"\b(\d+)\s*(do|degrees?|%|percent)?\b")
+
+
 @dataclass
 class SmartHomeIntent:
     action: str  # "turn_on", "turn_off", "query", "lock", "unlock"
@@ -32,44 +65,16 @@ class SmartHomeIntentParser:
         # 1. Action detection (check unlock/lock/query before turn_on/turn_off
         #    so "mo khoa" matches unlock instead of "mo" and "status" does not
         #    match "tat").
-        def _has_phrase(phrases: list[str]) -> bool:
-            return any(re.search(rf"\b{re.escape(w)}\b", folded) for w in phrases)
-
         action = None
-        if _has_phrase(
-            [
-                "mo khoa",
-                "unlock door",
-                "unlock the door",
-                "unlock front door",
-            ]
-        ):
+        if _UNLOCK_RE.search(folded):
             action = "unlock"
-        elif _has_phrase(
-            [
-                "khoa cua",
-                "khoa lai",
-                "lock door",
-                "lock the door",
-                "lock front door",
-            ]
-        ):
+        elif _LOCK_RE.search(folded):
             action = "lock"
-        elif _has_phrase(
-            [
-                "nhiet do",
-                "do am",
-                "temperature",
-                "humidity",
-                "trang thai",
-                "status of",
-                "how is",
-            ]
-        ):
+        elif _QUERY_RE.search(folded):
             action = "query"
-        elif _has_phrase(["bat", "mo", "turn on", "switch on"]):
+        elif _TURN_ON_RE.search(folded):
             action = "turn_on"
-        elif _has_phrase(["tat", "dong", "turn off", "switch off"]):
+        elif _TURN_OFF_RE.search(folded):
             action = "turn_off"
 
         if not action:
@@ -89,10 +94,7 @@ class SmartHomeIntentParser:
         elif "cua" in folded or "door" in folded or "entrance" in folded:
             room = "entrance"
 
-        def has_term(term: str) -> bool:
-            return bool(re.search(rf"\b{re.escape(term)}\b", folded))
-
-        if any(has_term(w) for w in ["den", "light", "bong den"]):
+        if _LIGHT_RE.search(folded):
             device_type = "light"
             if room == "living_room":
                 device_id = "light.living_room"
@@ -102,16 +104,13 @@ class SmartHomeIntentParser:
                 device_id = "light.kitchen"
             else:
                 device_id = "light.living_room"  # default target
-        elif any(
-            has_term(w)
-            for w in ["dieu hoa", "may lanh", "ac", "air conditioner", "climate"]
-        ):
+        elif _CLIMATE_RE.search(folded):
             device_type = "climate"
             device_id = "climate.ac"
-        elif any(has_term(w) for w in ["cua", "door", "khoa", "lock"]):
+        elif _LOCK_DEV_RE.search(folded):
             device_type = "lock"
             device_id = "lock.front_door"
-        elif any(has_term(w) for w in ["nhiet do", "temperature", "do am"]):
+        elif _SENSOR_RE.search(folded):
             device_type = "sensor"
             device_id = "sensor.temperature"
 
@@ -120,7 +119,7 @@ class SmartHomeIntentParser:
 
         # 3. Target value extraction (e.g. brightness or temperature number)
         target_val = None
-        num_match = re.search(r"\b(\d+)\s*(do|degrees?|%|percent)?\b", folded)
+        num_match = _NUM_RE.search(folded)
         if num_match:
             target_val = num_match.group(1)
 

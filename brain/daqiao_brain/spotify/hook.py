@@ -43,10 +43,11 @@ class SpotifyHook(BaseHook):
         success = False
         reply = ""
 
+        current_state = None
         if action == "play":
             success = self.client.play(intent.query)
-            state = self.client.get_playback_state()
-            track = state.current_track
+            current_state = self.client.get_playback_state()
+            track = current_state.current_track
             if track:
                 reply = t(
                     "spotify.now_playing",
@@ -63,8 +64,8 @@ class SpotifyHook(BaseHook):
 
         elif action == "resume":
             success = self.client.resume()
-            state = self.client.get_playback_state()
-            track = state.current_track
+            current_state = self.client.get_playback_state()
+            track = current_state.current_track
             if track:
                 reply = t("spotify.resumed", lang=lang, title=track.title)
             else:
@@ -72,8 +73,8 @@ class SpotifyHook(BaseHook):
 
         elif action == "next":
             success = self.client.next_track()
-            state = self.client.get_playback_state()
-            track = state.current_track
+            current_state = self.client.get_playback_state()
+            track = current_state.current_track
             if track:
                 reply = t(
                     "spotify.skipped",
@@ -86,8 +87,8 @@ class SpotifyHook(BaseHook):
 
         elif action == "previous":
             success = self.client.previous_track()
-            state = self.client.get_playback_state()
-            track = state.current_track
+            current_state = self.client.get_playback_state()
+            track = current_state.current_track
             if track:
                 reply = t(
                     "spotify.skipped_previous",
@@ -104,9 +105,9 @@ class SpotifyHook(BaseHook):
                 )
 
         elif action == "query":
-            state = self.client.get_playback_state()
-            track = state.current_track
-            if track and state.is_playing:
+            current_state = self.client.get_playback_state()
+            track = current_state.current_track
+            if track and current_state.is_playing:
                 reply = t(
                     "spotify.query_playing",
                     lang=lang,
@@ -122,7 +123,8 @@ class SpotifyHook(BaseHook):
             success = self.client.set_volume(vol)
             reply = t("spotify.volume_set", lang=lang, volume=vol)
 
-        current_state = self.client.get_playback_state()
+        if current_state is None:
+            current_state = self.client.get_playback_state()
         return HookResult(
             handled=True,
             response=reply,

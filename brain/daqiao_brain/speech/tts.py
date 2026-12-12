@@ -3,6 +3,7 @@
 # SPDX-License-Identifier: Apache-2.0
 #
 
+import io
 import json
 import logging
 import os
@@ -135,6 +136,10 @@ class PiperTTSEngine(BaseTTSEngine):
         return self._missing_phonemizer()
 
     def _missing_phonemizer(self) -> str:
+        cache_key = (self.model_path, self.config_path)
+        cached = getattr(self, "_cached_phonemizer_key", None)
+        if cached == cache_key:
+            return getattr(self, "_cached_missing_phonemizer", "")
         if not self.model_path:
             return ""
         try:
@@ -143,13 +148,18 @@ class PiperTTSEngine(BaseTTSEngine):
             ) as fh:
                 phoneme_type = json.load(fh).get("phoneme_type")
         except Exception:
+            self._cached_phonemizer_key = cache_key
+            self._cached_missing_phonemizer = ""
             return ""
+        missing = ""
         if phoneme_type == "japanese":
             try:
                 import pyopenjtalk  # noqa: F401
             except Exception:
-                return "pyopenjtalk"
-        return ""
+                missing = "pyopenjtalk"
+        self._cached_phonemizer_key = cache_key
+        self._cached_missing_phonemizer = missing
+        return missing
 
     @staticmethod
     def _piper_api_available() -> bool:
@@ -213,6 +223,23 @@ class PiperTTSEngine(BaseTTSEngine):
                 return self._synthesize_with_cli(text, output_wav_path)
 
     def synthesize_to_bytes(self, text: str) -> Optional[bytes]:
+        if not self.is_available() or not self.model_path:
+            return None
+        if self._piper_api_available():
+            with self._lock:
+                try:
+                    voice = self._load_voice()
+                    buf = io.BytesIO()
+                    with wave.open(buf, "wb") as wav_file:
+                        voice.synthesize_wav(text, wav_file)
+                    data = buf.getvalue()
+                    if len(data) > 44:
+                        return data
+                except Exception:
+                    logger.warning(
+                        "Piper in-memory synthesis failed; falling back to CLI",
+                        exc_info=True,
+                    )
         with tempfile.NamedTemporaryFile(suffix=".wav", delete=True) as tmp:
             if self.synthesize_to_file(text, tmp.name):
                 with open(tmp.name, "rb") as f:
@@ -274,6 +301,23 @@ class ESpeakTTSEngine(BaseTTSEngine):
             return False
 
     def synthesize_to_bytes(self, text: str) -> Optional[bytes]:
+        if not self.is_available() or not self.model_path:
+            return None
+        if self._piper_api_available():
+            with self._lock:
+                try:
+                    voice = self._load_voice()
+                    buf = io.BytesIO()
+                    with wave.open(buf, "wb") as wav_file:
+                        voice.synthesize_wav(text, wav_file)
+                    data = buf.getvalue()
+                    if len(data) > 44:
+                        return data
+                except Exception:
+                    logger.warning(
+                        "Piper in-memory synthesis failed; falling back to CLI",
+                        exc_info=True,
+                    )
         with tempfile.NamedTemporaryFile(suffix=".wav", delete=True) as tmp:
             if self.synthesize_to_file(text, tmp.name):
                 with open(tmp.name, "rb") as f:
@@ -321,6 +365,23 @@ class Pyttsx3TTSEngine(BaseTTSEngine):
             return False
 
     def synthesize_to_bytes(self, text: str) -> Optional[bytes]:
+        if not self.is_available() or not self.model_path:
+            return None
+        if self._piper_api_available():
+            with self._lock:
+                try:
+                    voice = self._load_voice()
+                    buf = io.BytesIO()
+                    with wave.open(buf, "wb") as wav_file:
+                        voice.synthesize_wav(text, wav_file)
+                    data = buf.getvalue()
+                    if len(data) > 44:
+                        return data
+                except Exception:
+                    logger.warning(
+                        "Piper in-memory synthesis failed; falling back to CLI",
+                        exc_info=True,
+                    )
         with tempfile.NamedTemporaryFile(suffix=".wav", delete=True) as tmp:
             if self.synthesize_to_file(text, tmp.name):
                 with open(tmp.name, "rb") as f:
