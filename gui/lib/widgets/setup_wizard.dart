@@ -442,6 +442,7 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
       if (!mounted) return;
       final success = response['success'] as bool? ?? false;
       if (success) {
+        final wasSaving = _isSaving;
         _reloadSavedSettings();
         if (_isSaving) {
           _saveTimer?.cancel();
@@ -450,11 +451,9 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
             if (!widget.settingsMode) _currentStep = _totalSteps - 1;
           });
         }
-        if (widget.settingsMode) {
+        if (widget.settingsMode && wasSaving) {
           final msg = (response['message'] as String? ?? '').trim();
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text(msg.isNotEmpty ? msg : 'Settings saved.')),
-          );
+          _showNotice(msg.isNotEmpty ? msg : 'Settings saved.');
         }
         return;
       }
@@ -465,8 +464,7 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
         _isSaving = false;
         _oauthPromptData = null;
       });
-      ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text(message)));
+      _showNotice(message);
     });
     sw.stop();
     debugPrint(
@@ -850,16 +848,29 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
     }
   }
 
+  void _showNotice(
+    String message, {
+    Duration duration = const Duration(seconds: 3),
+  }) {
+    if (!mounted) return;
+    final messenger = ScaffoldMessenger.of(context);
+    messenger
+      ..clearSnackBars()
+      ..showSnackBar(
+        SnackBar(
+          content: Text(message),
+          duration: duration,
+          dismissDirection: DismissDirection.down,
+        ),
+      );
+  }
+
   void _handleConnectionChanged() {
     if (!mounted) return;
     if (!widget.daemonService.isConnected && _isSaving) {
       _saveTimer?.cancel();
       setState(() => _isSaving = false);
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Daemon disconnected before the configuration saved.'),
-        ),
-      );
+      _showNotice('Daemon disconnected before the configuration saved.');
     }
     if (_currentStep == 2 && widget.daemonService.isConnected) {
       widget.daemonService.setAudioMonitor(true);
@@ -880,9 +891,7 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
     }
 
     if (_currentStep == 0 && _nameController.text.trim().isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Enter your name to continue.')),
-      );
+      _showNotice('Enter your name to continue.');
       return;
     }
 
@@ -896,11 +905,7 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
 
   void _saveConfiguration() {
     if (!widget.daemonService.isConnected) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Daemon not connected; configuration was not saved.'),
-        ),
-      );
+      _showNotice('Daemon not connected; configuration was not saved.');
       return;
     }
 
@@ -920,12 +925,8 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
         (nasUser.isNotEmpty && nasUser != _savedSettings.nasUsername) ||
         nasPass.isNotEmpty;
     if (!_hasActiveCloudCredentials()) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            'No API key configured for $_selectedEngine; add a key before using cloud AI.',
-          ),
-        ),
+      _showNotice(
+        'No API key configured for $_selectedEngine; add a key before using cloud AI.',
       );
     }
     widget.daemonService.updateConfig(
@@ -982,13 +983,7 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
     _saveTimer = Timer(const Duration(seconds: 12), () {
       if (!mounted || !_isSaving) return;
       setState(() => _isSaving = false);
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text(
-            'No response from the brain; configuration was not saved.',
-          ),
-        ),
-      );
+      _showNotice('No response from the brain; configuration was not saved.');
     });
   }
 
@@ -1003,8 +998,7 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
   void _testSpeaker() {
     if (_isTestingSpeaker) return;
     if (!widget.daemonService.isConnected) {
-      ScaffoldMessenger.of(context)
-          .showSnackBar(const SnackBar(content: Text('Daemon not connected')));
+      _showNotice('Daemon not connected');
       return;
     }
     widget.daemonService.testSpeaker(_nameController.text.trim());
@@ -1120,17 +1114,12 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
 
   Future<void> _startGoogleOAuth() async {
     if (!widget.daemonService.isConnected) {
-      ScaffoldMessenger.of(context)
-          .showSnackBar(const SnackBar(content: Text('Daemon not connected')));
+      _showNotice('Daemon not connected');
       return;
     }
     final clientId = _googleClientIdController.text.trim();
     if (clientId.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Enter the Google OAuth Client ID first.'),
-        ),
-      );
+      _showNotice('Enter the Google OAuth Client ID first.');
       return;
     }
     final secret = _googleClientSecretController.text.trim();
@@ -1151,13 +1140,9 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
     if (resp['success'] == true) {
       widget.daemonService.startOAuth('google');
     } else if (resp['timed_out'] == true) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            resp['message'] as String? ??
-                'Timed out saving Google OAuth credentials.',
-          ),
-        ),
+      _showNotice(
+        resp['message'] as String? ??
+            'Timed out saving Google OAuth credentials.',
       );
     }
   }
@@ -1168,8 +1153,7 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
       await Process.start('xdg-open', [url], mode: ProcessStartMode.detached);
     } catch (_) {}
     if (!mounted) return;
-    ScaffoldMessenger.of(context)
-        .showSnackBar(SnackBar(content: Text('Copied link: $url')));
+    _showNotice('Copied link: $url');
   }
 
   @override
@@ -1343,12 +1327,8 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
                   label: const Text('Phone setup'),
                   onPressed: () {
                     if (!widget.daemonService.isConnected) {
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        const SnackBar(
-                          content: Text(
-                            'Connect to the daemon to open Phone Setup.',
-                          ),
-                        ),
+                      _showNotice(
+                        'Connect to the daemon to open Phone Setup.',
                       );
                       return;
                     }
@@ -1732,13 +1712,7 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
             IconButton(
               onPressed: () {
                 if (!widget.daemonService.isConnected) {
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(
-                      content: Text(
-                        'Connect to the daemon to open Phone Setup.',
-                      ),
-                    ),
-                  );
+                  _showNotice('Connect to the daemon to open Phone Setup.');
                   return;
                 }
                 widget.daemonService.startSetupPortal();

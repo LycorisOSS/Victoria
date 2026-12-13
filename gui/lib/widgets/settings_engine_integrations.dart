@@ -557,11 +557,7 @@ extension _SettingsEngineIntegrationsExtension on _SetupWizardWidgetState {
       return true;
     }
     if (mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Not connected to daemon; setting was not changed.'),
-        ),
-      );
+      _showNotice('Not connected to daemon; setting was not changed.');
     }
     return false;
   }
@@ -635,13 +631,7 @@ extension _SettingsEngineIntegrationsExtension on _SetupWizardWidgetState {
               ? null
               : () {
                   if (!widget.daemonService.isConnected) {
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(
-                        content: Text(
-                          'Connect to the daemon to download Soloist.',
-                        ),
-                      ),
-                    );
+                    _showNotice('Connect to the daemon to download Soloist.');
                     return;
                   }
                   _updateUi(() {
@@ -743,11 +733,7 @@ extension _SettingsEngineIntegrationsExtension on _SetupWizardWidgetState {
         child: InkWell(
           onTap: () {
             if (!widget.daemonService.isConnected) {
-              ScaffoldMessenger.of(context).showSnackBar(
-                const SnackBar(
-                  content: Text('Connect to the daemon to configure Spotify.'),
-                ),
-              );
+              _showNotice('Connect to the daemon to configure Spotify.');
               return;
             }
             widget.daemonService.startSetupPortal(page: 'spotify');
@@ -805,11 +791,7 @@ extension _SettingsEngineIntegrationsExtension on _SetupWizardWidgetState {
           child: InkWell(
             onTap: () {
               if (!widget.daemonService.isConnected) {
-                ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(
-                    content: Text('Connect to the daemon to reset Spotify.'),
-                  ),
-                );
+                _showNotice('Connect to the daemon to reset Spotify.');
                 return;
               }
               widget.daemonService.updateConfig(
@@ -819,9 +801,7 @@ extension _SettingsEngineIntegrationsExtension on _SetupWizardWidgetState {
                 spotifyRefreshToken: '',
               );
               _updateUi(() => _spotifyResetPending = true);
-              ScaffoldMessenger.of(context).showSnackBar(
-                const SnackBar(content: Text('Spotify configuration cleared.')),
-              );
+              _showNotice('Spotify configuration cleared.');
             },
             child: Padding(
               padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
