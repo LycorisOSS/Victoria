@@ -213,41 +213,38 @@ void main() {
     },
   );
 
-  testWidgets(
-    'SpotifyActivity renders Car Thing UI tabs and player controls',
-    (WidgetTester tester) async {
-      final daemonService = DaemonService(initialLanguage: 'en-US');
-      daemonService.currentMedia = const MediaState(
-        isConfigured: true,
-        isPlaying: true,
-        title: 'Starboy',
-        artist: 'The Weeknd',
-        album: 'Starboy',
-      );
+  testWidgets('SpotifyActivity renders Car Thing UI tabs and player controls', (
+    WidgetTester tester,
+  ) async {
+    final daemonService = DaemonService(initialLanguage: 'en-US');
+    daemonService.currentMedia = const MediaState(
+      isConfigured: true,
+      isPlaying: true,
+      title: 'Starboy',
+      artist: 'The Weeknd',
+      album: 'Starboy',
+    );
 
-      await tester.pumpWidget(
-        MaterialApp(
-          home: Scaffold(
-            body: SpotifyActivity(daemonService: daemonService),
-          ),
-        ),
-      );
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(body: SpotifyActivity(daemonService: daemonService)),
+      ),
+    );
 
-      expect(find.byTooltip('Home'), findsOneWidget);
-      expect(find.byTooltip('Search'), findsOneWidget);
-      expect(find.byTooltip('Your Library'), findsOneWidget);
-      expect(find.text('Spotify session unavailable'), findsOneWidget);
+    expect(find.byTooltip('Home'), findsOneWidget);
+    expect(find.byTooltip('Search'), findsOneWidget);
+    expect(find.byTooltip('Your Library'), findsOneWidget);
+    expect(find.text('Spotify session unavailable'), findsOneWidget);
 
-      await tester.tap(find.byTooltip('Now Playing'));
-      await tester.pump();
-      await tester.pump(const Duration(milliseconds: 250));
+    await tester.tap(find.byTooltip('Now Playing'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 250));
 
-      expect(find.text('Starboy'), findsWidgets);
-      expect(find.text('The Weeknd'), findsOneWidget);
+    expect(find.text('Starboy'), findsWidgets);
+    expect(find.text('The Weeknd'), findsOneWidget);
 
-      daemonService.dispose();
-    },
-  );
+    daemonService.dispose();
+  });
 
   testWidgets('Spotify shows a configure prompt when unconfigured', (
     WidgetTester tester,
@@ -257,10 +254,7 @@ void main() {
 
     await tester.pumpWidget(
       MaterialApp(
-        home: SpotifyActivity(
-          daemonService: daemonService,
-          onConfigure: () {},
-        ),
+        home: SpotifyActivity(daemonService: daemonService, onConfigure: () {}),
       ),
     );
 
@@ -619,9 +613,7 @@ void main() {
     expect(lines[1].text, 'Chorus line');
   });
 
-  testWidgets('SpotifyActivity fits 480x320 browse and player', (
-    tester,
-  ) async {
+  testWidgets('SpotifyActivity fits 480x320 browse and player', (tester) async {
     tester.view.physicalSize = const Size(480, 320);
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.resetPhysicalSize);
@@ -728,7 +720,10 @@ void main() {
     var dlDone = false;
     svc.usbStorageEvents.listen((_) {}, onDone: () => usbDone = true);
     svc.documentsEvents.listen((_) {}, onDone: () => docsDone = true);
-    svc.documentContentEvents.listen((_) {}, onDone: () => docContentDone = true);
+    svc.documentContentEvents.listen(
+      (_) {},
+      onDone: () => docContentDone = true,
+    );
     svc.downloadBinaryEvents.listen((_) {}, onDone: () => dlDone = true);
 
     svc.dispose();

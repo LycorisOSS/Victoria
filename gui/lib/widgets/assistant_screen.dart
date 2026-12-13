@@ -485,7 +485,9 @@ class _AssistantScreenState extends State<AssistantScreen> {
                       ),
                     ),
                     // Top bar only on Smart Home page (ambient page is edge-to-edge Nest Hub style).
-                    if (!_showSettings && !_showSetupWizard && _currentPage == 1)
+                    if (!_showSettings &&
+                        !_showSetupWizard &&
+                        _currentPage == 1)
                       _buildTopBar(scheme),
                     if (_showDebugPanel && _debugKeys)
                       Positioned(

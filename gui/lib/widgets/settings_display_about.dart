@@ -520,7 +520,6 @@ extension _SettingsDisplayAboutExtension on _SetupWizardWidgetState {
     _saveConfiguration();
   }
 
-
   Widget _buildBackdropStep() {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
@@ -714,11 +713,17 @@ extension _SettingsDisplayAboutExtension on _SetupWizardWidgetState {
             ),
           ),
           const SizedBox(height: 14),
-          for (var i = 0; i < _SetupWizardWidgetState._languageOptions.length; i++) ...[
+          for (
+            var i = 0;
+            i < _SetupWizardWidgetState._languageOptions.length;
+            i++
+          ) ...[
             _LanguageRow(
               title: _SetupWizardWidgetState._languageOptions[i].title,
               subtitle: _SetupWizardWidgetState._languageOptions[i].subtitle,
-              selected: _selectedLanguage.startsWith(_SetupWizardWidgetState._languageOptions[i].code),
+              selected: _selectedLanguage.startsWith(
+                _SetupWizardWidgetState._languageOptions[i].code,
+              ),
               borderRadius: _groupedCardRadius(
                 i,
                 _SetupWizardWidgetState._languageOptions.length,
@@ -729,7 +734,8 @@ extension _SettingsDisplayAboutExtension on _SetupWizardWidgetState {
                 widget.daemonService.setLanguage(loc);
               },
             ),
-            if (i < _SetupWizardWidgetState._languageOptions.length - 1) const SizedBox(height: 2),
+            if (i < _SetupWizardWidgetState._languageOptions.length - 1)
+              const SizedBox(height: 2),
           ],
           const SizedBox(height: 14),
           _buildInputField(
@@ -741,5 +747,4 @@ extension _SettingsDisplayAboutExtension on _SetupWizardWidgetState {
       ),
     );
   }
-
 }

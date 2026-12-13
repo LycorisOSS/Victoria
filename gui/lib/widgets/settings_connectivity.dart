@@ -302,7 +302,6 @@ extension _SettingsConnectivityExtension on _SetupWizardWidgetState {
     );
   }
 
-
   Widget _buildConnectivityStep() {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
@@ -677,5 +676,4 @@ extension _SettingsConnectivityExtension on _SetupWizardWidgetState {
       ],
     );
   }
-
 }

@@ -132,10 +132,7 @@ class SpotifyApiClient {
     return null;
   }
 
-  Future<Map<String, dynamic>?> getAlbum(
-    String albumId,
-    String token,
-  ) async {
+  Future<Map<String, dynamic>?> getAlbum(String albumId, String token) async {
     final res = await _request('GET', '/albums/$albumId', token);
     if (res is Map<String, dynamic>) {
       return res;
@@ -147,11 +144,7 @@ class SpotifyApiClient {
     String artistId,
     String token,
   ) async {
-    final res = await _request(
-      'GET',
-      '/artists/$artistId/top-tracks',
-      token,
-    );
+    final res = await _request('GET', '/artists/$artistId/top-tracks', token);
     if (res is Map<String, dynamic>) {
       return _mapList(res['tracks']);
     }
@@ -210,11 +203,7 @@ class SpotifyApiClient {
     return res != null;
   }
 
-  Future<bool> seekTo(
-    String token,
-    int positionMs, {
-    String? deviceId,
-  }) async {
+  Future<bool> seekTo(String token, int positionMs, {String? deviceId}) async {
     final dev = (deviceId != null && deviceId.isNotEmpty)
         ? '&device_id=${Uri.encodeQueryComponent(deviceId)}'
         : '';
@@ -301,7 +290,11 @@ class SpotifyApiClient {
 
   Future<bool> checkIsTrackLiked(String trackId, String token) async {
     final encoded = Uri.encodeQueryComponent(trackId);
-    final res = await _request('GET', '/me/tracks/contains?ids=$encoded', token);
+    final res = await _request(
+      'GET',
+      '/me/tracks/contains?ids=$encoded',
+      token,
+    );
     if (res is List && res.isNotEmpty) {
       return res[0] == true;
     }
@@ -322,7 +315,11 @@ class SpotifyApiClient {
 
   Future<bool> checkIsAlbumSaved(String albumId, String token) async {
     final encoded = Uri.encodeQueryComponent(albumId);
-    final res = await _request('GET', '/me/albums/contains?ids=$encoded', token);
+    final res = await _request(
+      'GET',
+      '/me/albums/contains?ids=$encoded',
+      token,
+    );
     if (res is List && res.isNotEmpty) {
       return res[0] == true;
     }
