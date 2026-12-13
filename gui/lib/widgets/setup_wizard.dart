@@ -1434,7 +1434,9 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
             const SizedBox(width: 8),
             Expanded(
               child: Text(
-                open == null ? _s('settings_title', 'Settings') : _sectionTitle(open),
+                open == null
+                    ? _s('settings_title', 'Settings')
+                    : _sectionTitle(open),
                 style: theme.textTheme.titleMedium?.copyWith(
                   fontWeight: FontWeight.w600,
                 ),
@@ -1592,7 +1594,6 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
     }
   }
 
-
   Widget _buildHeader(ThemeData theme, ColorScheme scheme) {
     return Column(
       children: [
@@ -1708,7 +1709,6 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
     }
   }
 
-
   Future<void> _loadAudioOutputs() async {
     _audioOutputsLoaded = true;
     final options = <({String value, String label})>[
@@ -1716,11 +1716,9 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
     ];
     if (!widget.daemonService.simulate &&
         !Platform.environment.containsKey('FLUTTER_TEST')) {
-      final res = await runProcessWithTimeout(
-        'aplay',
-        ['-l'],
-        timeout: const Duration(seconds: 4),
-      );
+      final res = await runProcessWithTimeout('aplay', [
+        '-l',
+      ], timeout: const Duration(seconds: 4));
       if (res != null && res.exitCode == 0) {
         final seen = <String>{};
         final pattern = RegExp(r'^card\s+(\d+):\s+\S+\s+\[([^\]]+)\]');
@@ -1752,11 +1750,11 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
       }
     });
     if (widget.daemonService.simulate) return;
-    await runProcessWithTimeout(
-      'nmcli',
-      ['radio', 'wifi', enabled ? 'on' : 'off'],
-      timeout: const Duration(seconds: 4),
-    );
+    await runProcessWithTimeout('nmcli', [
+      'radio',
+      'wifi',
+      enabled ? 'on' : 'off',
+    ], timeout: const Duration(seconds: 4));
   }
 
   Future<void> _toggleBluetooth(bool enabled) async {
@@ -1768,11 +1766,10 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
       }
     });
     if (widget.daemonService.simulate) return;
-    final res = await runProcessWithTimeout(
-      'rfkill',
-      [enabled ? 'unblock' : 'block', 'bluetooth'],
-      timeout: const Duration(seconds: 4),
-    );
+    final res = await runProcessWithTimeout('rfkill', [
+      enabled ? 'unblock' : 'block',
+      'bluetooth',
+    ], timeout: const Duration(seconds: 4));
     if (res == null) {
       if (!mounted) return;
       setState(() {
@@ -1856,22 +1853,20 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
     final found = <({String mac, String name, bool connected})>[];
     String? btErr;
     try {
-      await runProcessWithTimeout(
-        'bluetoothctl',
-        ['--timeout', '4', 'scan', 'on'],
-        timeout: const Duration(seconds: 6),
-      );
+      await runProcessWithTimeout('bluetoothctl', [
+        '--timeout',
+        '4',
+        'scan',
+        'on',
+      ], timeout: const Duration(seconds: 6));
       final results = await Future.wait<ProcessResult?>([
-        runProcessWithTimeout(
-          'bluetoothctl',
-          ['devices'],
-          timeout: const Duration(seconds: 4),
-        ),
-        runProcessWithTimeout(
-          'bluetoothctl',
-          ['devices', 'Connected'],
-          timeout: const Duration(seconds: 4),
-        ),
+        runProcessWithTimeout('bluetoothctl', [
+          'devices',
+        ], timeout: const Duration(seconds: 4)),
+        runProcessWithTimeout('bluetoothctl', [
+          'devices',
+          'Connected',
+        ], timeout: const Duration(seconds: 4)),
       ]);
       final res = results[0];
       final connectedRes = results[1];
@@ -1928,22 +1923,19 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
       return;
     }
     if (!currentlyConnected) {
-      await runProcessWithTimeout(
-        'bluetoothctl',
-        ['pair', mac],
-        timeout: const Duration(seconds: 8),
-      );
-      await runProcessWithTimeout(
-        'bluetoothctl',
-        ['trust', mac],
-        timeout: const Duration(seconds: 4),
-      );
+      await runProcessWithTimeout('bluetoothctl', [
+        'pair',
+        mac,
+      ], timeout: const Duration(seconds: 8));
+      await runProcessWithTimeout('bluetoothctl', [
+        'trust',
+        mac,
+      ], timeout: const Duration(seconds: 4));
     }
-    final res = await runProcessWithTimeout(
-      'bluetoothctl',
-      [currentlyConnected ? 'disconnect' : 'connect', mac],
-      timeout: const Duration(seconds: 6),
-    );
+    final res = await runProcessWithTimeout('bluetoothctl', [
+      currentlyConnected ? 'disconnect' : 'connect',
+      mac,
+    ], timeout: const Duration(seconds: 6));
     if (res == null) {
       if (mounted) {
         setState(
@@ -1958,7 +1950,6 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
     }
     await _scanBluetooth();
   }
-
 
   Widget _buildSurfaceCard(ColorScheme scheme, {required Widget child}) {
     return Card(

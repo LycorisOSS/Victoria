@@ -1369,5 +1369,4 @@ extension _SettingsEngineIntegrationsExtension on _SetupWizardWidgetState {
       ),
     );
   }
-
 }

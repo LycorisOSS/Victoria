@@ -341,7 +341,8 @@ async fn main() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
                             if !samples.is_empty() {
                                 let tx = event_tx_clone.clone();
                                 tokio::task::spawn_blocking(move || {
-                                    let wav_bytes = audio::encode_pcm_to_wav(&samples, sample_rate, 1);
+                                    let wav_bytes =
+                                        audio::encode_pcm_to_wav(&samples, sample_rate, 1);
                                     let b64 = BASE64_STANDARD.encode(&wav_bytes);
                                     IpcServer::broadcast_event(
                                         &tx,

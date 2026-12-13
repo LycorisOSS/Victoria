@@ -110,8 +110,11 @@ class DisplayScaleConfig {
   }
 
   @override
-  int get hashCode =>
-      Object.hash(displayDpi, displayScale.toStringAsFixed(2), fontScale.toStringAsFixed(2));
+  int get hashCode => Object.hash(
+    displayDpi,
+    displayScale.toStringAsFixed(2),
+    fontScale.toStringAsFixed(2),
+  );
 }
 
 String? _displayScaleFilePath() {
@@ -139,7 +142,8 @@ DisplayScaleConfig loadDisplayScaleConfig({DisplaySettings? fallback}) {
             final v = rawLine.substring(idx + 1).trim();
             if (k == 'display_dpi') {
               final parsed = int.tryParse(v);
-              if (parsed != null && (parsed == 0 || (parsed >= 120 && parsed <= 640))) {
+              if (parsed != null &&
+                  (parsed == 0 || (parsed >= 120 && parsed <= 640))) {
                 dpi = parsed;
               }
             } else if (k == 'display_scale') {
@@ -181,14 +185,17 @@ void saveDisplayScaleConfig(DisplayScaleConfig config) {
   } catch (_) {}
 }
 
-class DisplayScaleScope extends InheritedNotifier<ValueNotifier<DisplayScaleConfig>> {
+class DisplayScaleScope
+    extends InheritedNotifier<ValueNotifier<DisplayScaleConfig>> {
   const DisplayScaleScope({
     super.key,
     required ValueNotifier<DisplayScaleConfig> super.notifier,
     required super.child,
   });
 
-  static ValueNotifier<DisplayScaleConfig>? maybeNotifierOf(BuildContext context) {
+  static ValueNotifier<DisplayScaleConfig>? maybeNotifierOf(
+    BuildContext context,
+  ) {
     return context
         .dependOnInheritedWidgetOfExactType<DisplayScaleScope>()
         ?.notifier;
@@ -247,10 +254,7 @@ class DisplayScaleViewport extends StatelessWidget {
           maxWidth: logicalSize.width,
           minHeight: logicalSize.height,
           maxHeight: logicalSize.height,
-          child: MediaQuery(
-            data: scaledMedia,
-            child: child,
-          ),
+          child: MediaQuery(data: scaledMedia, child: child),
         ),
       ),
     );
