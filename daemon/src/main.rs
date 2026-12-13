@@ -227,6 +227,8 @@ async fn main() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
         let mut frame_samples: Vec<i16> = Vec::with_capacity(512);
         let mut frame_raw: Vec<u8> = Vec::with_capacity(1024);
         let mut level_counter: usize = 0;
+        const POST_TTS_HOLDOFF_FRAMES: usize = 14;
+        let mut post_tts_holdoff: usize = 0;
 
         loop {
             if input_unavailable {
@@ -280,6 +282,9 @@ async fn main() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
             };
 
             if is_playing.load(Ordering::Acquire) {
+                if !use_virtual {
+                    post_tts_holdoff = POST_TTS_HOLDOFF_FRAMES;
+                }
                 trigger.reset();
                 wake_gate.reset();
                 wake_detected.store(false, Ordering::SeqCst);
@@ -288,6 +293,16 @@ async fn main() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
                 if utterance_samples.capacity() > 32768 {
                     utterance_samples.shrink_to(16384);
                 }
+                continue;
+            }
+
+            if post_tts_holdoff > 0 {
+                post_tts_holdoff -= 1;
+                trigger.reset();
+                wake_gate.reset();
+                wake_detected.store(false, Ordering::SeqCst);
+                preroll_buffer.clear();
+                utterance_samples.clear();
                 continue;
             }
 
