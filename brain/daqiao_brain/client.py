@@ -4,6 +4,7 @@
 #
 
 import base64
+import copy
 import itertools
 import json
 import logging
@@ -18,7 +19,7 @@ import urllib.parse
 from concurrent.futures import ThreadPoolExecutor
 from typing import Any, Dict, Optional
 
-from .config import AppConfig
+from .config import AppConfig, normalize_provider_name, validate_llm_update
 from .engine import AssistantEngine
 from .i18n import t
 from .protocol import IPCMessage
@@ -79,7 +80,10 @@ class DaemonClient:
         self._spotify_paused_for_assistant = False
         self._suppress_spotify_resume = False
         self._config_lock = threading.Lock()
+        self._oauth_lock = threading.Lock()
         self._oauth_stop = threading.Event()
+        self._oauth_poll_stop: Optional[threading.Event] = None
+        self._oauth_generation = 0
         self._media_status_lock = threading.Lock()
         self._media_status_inflight = False
         self._download_lock = threading.Lock()
@@ -146,6 +150,9 @@ class DaemonClient:
         self._running = False
         self._stopped = True
         self._oauth_stop.set()
+        with self._oauth_lock:
+            if self._oauth_poll_stop is not None:
+                self._oauth_poll_stop.set()
         self._stop_media_poller()
         self._stop_setup_portal()
         self._stop_wake_word()
@@ -1220,14 +1227,24 @@ class DaemonClient:
         except Exception:
             logger.warning("Failed to apply audio output", exc_info=True)
 
-    def _sync_local_llm(self, previous_provider: str) -> None:
-        """Start or stop the bundled LLM server when the provider changes."""
+    def _sync_local_llm(
+        self, previous_provider: str, previous_ollama_url: Optional[str] = None
+    ) -> None:
+        """Start or stop the bundled LLM server when local-LLM usage changes."""
         if not self.config:
             return
-        provider = self.config.brain.default_provider
-        if provider == previous_provider:
+        from .cli import is_local_ollama_url
+
+        provider = normalize_provider_name(self.config.brain.default_provider)
+        current_url = self.config.providers.ollama.base_url
+        prev_url = current_url if previous_ollama_url is None else previous_ollama_url
+        prev_should_run = normalize_provider_name(
+            previous_provider
+        ) == "local" and is_local_ollama_url(prev_url)
+        should_run = provider == "local" and is_local_ollama_url(current_url)
+        if should_run == prev_should_run:
             return
-        action = "start" if provider == "local" else "stop"
+        action = "start" if should_run else "stop"
         try:
             # --no-block: loading the model takes long enough to stall the IPC loop.
             result = subprocess.run(
@@ -1361,15 +1378,21 @@ class DaemonClient:
             "user_name": cfg.user.name,
             "wake_phrase": cfg.wake.phrase,
             "language": cfg.speech.language,
-            "llm_provider": cfg.brain.default_provider,
+            "llm_provider": normalize_provider_name(cfg.brain.default_provider)
+            or "gemini",
+            "gemini_model": cfg.providers.gemini.model,
             "ollama_endpoint": cfg.providers.ollama.base_url,
             "ollama_model": cfg.providers.ollama.model,
+            "openai_base_url": cfg.providers.openai.base_url,
             "openai_model": cfg.providers.openai.model,
             "groq_model": cfg.providers.groq.model,
             "ha_url": cfg.smarthome.ha_url,
             "has_gemini_api_key": bool(cfg.providers.gemini.api_key),
+            "has_google_oauth": bool(cfg.google.client_id and cfg.google.refresh_token),
+            "google_client_id": cfg.google.client_id,
             "has_openai_api_key": bool(cfg.providers.openai.api_key),
             "has_groq_api_key": bool(cfg.providers.groq.api_key),
+            "has_ollama_api_key": bool(cfg.providers.ollama.api_key),
             "has_ha_token": bool(cfg.smarthome.ha_token),
             "has_spotify_soloist_api_key": bool(cfg.spotify.soloist_api_key),
             "has_spotify_oauth": bool(
@@ -1422,12 +1445,32 @@ class DaemonClient:
             raw_key = str(payload.get("spotify_soloist_api_key") or "")
             if "\n" in raw_key or "\r" in raw_key:
                 return False, "Invalid Soloist API key"
+        try:
+            validate_llm_update(payload)
+        except ValueError as exc:
+            return False, str(exc)
         with self._config_lock:
             previous_provider = self.config.brain.default_provider
+            previous_ollama_url = self.config.providers.ollama.base_url
+            previous_models = (
+                self.config.providers.gemini.model,
+                self.config.providers.openai.model,
+                self.config.providers.groq.model,
+                self.config.providers.ollama.model,
+            )
+            previous_system_prompt = self.config.brain.system_prompt
             previous_wake_phrase = self.config.wake.phrase
             previous_playback_device = self.config.audio.playback_device
             previous_language = self.config.i18n.default_language
+            config_snapshot = copy.deepcopy(self.config.__dict__)
             self.config.apply_update(payload)
+            try:
+                saved_path = self.config.save()
+            except OSError as exc:
+                self.config.__dict__.clear()
+                self.config.__dict__.update(config_snapshot)
+                logger.warning("Failed to save configuration: %s", exc)
+                return False, f"Failed to save configuration: {exc}"
             if self.config.i18n.default_language != previous_language:
                 from .i18n import get_i18n
                 from .speech import create_tts_engine
@@ -1454,12 +1497,29 @@ class DaemonClient:
                 self.engine.db.set_setting(
                     "user_name", str(payload["user_name"]).strip()
                 )
-            saved_path = self.config.save()
+            current_models = (
+                self.config.providers.gemini.model,
+                self.config.providers.openai.model,
+                self.config.providers.groq.model,
+                self.config.providers.ollama.model,
+            )
+            agent_changed = (
+                self.config.brain.default_provider != previous_provider
+                or current_models != previous_models
+                or self.config.i18n.default_language != previous_language
+                or self.config.brain.system_prompt != previous_system_prompt
+            )
+            if (
+                agent_changed
+                and self.engine.db is not None
+                and hasattr(self.engine.db, "clear_answer_cache")
+            ):
+                self.engine.db.clear_answer_cache()
             from .cli import reload_engine_providers
 
             reload_engine_providers(self.engine, self.config)
         self._restart_ha_live()
-        self._sync_local_llm(previous_provider)
+        self._sync_local_llm(previous_provider, previous_ollama_url)
         if "spotify_soloist_api_key" in payload:
             self._sync_soloist_service()
         if self.config.audio.playback_device != previous_playback_device:
@@ -1533,8 +1593,14 @@ class DaemonClient:
     def _start_google_oauth(self) -> None:
         from .auth import initiate_google_device_flow, poll_google_device_token
 
-        cid = self.config.google.client_id if self.config else ""
-        secret = self.config.google.client_secret if self.config else ""
+        cid = (
+            (self.config.google.client_id if self.config else "")
+            or os.environ.get("GOOGLE_CLIENT_ID", "")
+        ).strip()
+        secret = (
+            (self.config.google.client_secret if self.config else "")
+            or os.environ.get("GOOGLE_CLIENT_SECRET", "")
+        ).strip()
         if not cid:
             self._send_message(
                 IPCMessage(
@@ -1567,8 +1633,22 @@ class DaemonClient:
             )
 
             device_code = res.get("device_code", "")
+            with self._oauth_lock:
+                if self._oauth_poll_stop is not None:
+                    self._oauth_poll_stop.set()
+                self._oauth_generation += 1
+                generation = self._oauth_generation
+                poll_stop = threading.Event()
+                self._oauth_poll_stop = poll_stop
 
             def _on_success(token_data: Dict[str, Any]) -> None:
+                with self._oauth_lock:
+                    if (
+                        generation != self._oauth_generation
+                        or poll_stop.is_set()
+                        or self._oauth_stop.is_set()
+                    ):
+                        return
                 refresh_token = token_data.get("refresh_token", "")
                 if not refresh_token or not self.config:
                     self._send_message(
@@ -1586,11 +1666,40 @@ class DaemonClient:
                     return
 
                 with self._config_lock:
+                    previous_provider = self.config.brain.default_provider
+                    previous_ollama_url = self.config.providers.ollama.base_url
+                    config_snapshot = copy.deepcopy(self.config.__dict__)
                     self.config.google.refresh_token = refresh_token
-                    self.config.save()
+                    if not self.config.google.client_id:
+                        self.config.google.client_id = cid
+                    if not self.config.google.client_secret and secret:
+                        self.config.google.client_secret = secret
+                    self.config.brain.default_provider = "gemini"
+                    self.config.providers.gemini.api_key = ""
+                    try:
+                        self.config.save()
+                    except OSError as exc:
+                        self.config.__dict__.clear()
+                        self.config.__dict__.update(config_snapshot)
+                        logger.warning("Failed to save Google OAuth config: %s", exc)
+                        self._send_message(
+                            IPCMessage(
+                                "config_response",
+                                {
+                                    "success": False,
+                                    "message": f"Failed to save Google OAuth credentials: {exc}",
+                                },
+                            )
+                        )
+                        return
+                    if self.engine.db is not None and hasattr(
+                        self.engine.db, "clear_answer_cache"
+                    ):
+                        self.engine.db.clear_answer_cache()
                     from .cli import reload_engine_providers
 
                     reload_engine_providers(self.engine, self.config)
+                self._sync_local_llm(previous_provider, previous_ollama_url)
                 self._send_message(IPCMessage("oauth_success", {"provider": "google"}))
 
             threading.Thread(
@@ -1602,7 +1711,7 @@ class DaemonClient:
                     "interval": res.get("interval", 5),
                     "timeout": expires_in,
                     "on_success": _on_success,
-                    "stop_event": self._oauth_stop,
+                    "stop_event": poll_stop,
                 },
                 daemon=True,
             ).start()

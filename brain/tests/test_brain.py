@@ -667,17 +667,19 @@ class TestDaqiaoBrain(unittest.TestCase):
 
         cfg.brain.default_provider = "groq"
         router, _, _ = build_providers_for_engine(cfg)
-        self.assertEqual(len(router.providers), 4)
+        self.assertEqual(len(router.providers), 3)
         self.assertEqual(router.providers[0].name, "groq")
 
         cfg.providers.ollama.max_tokens = 96
         cfg.brain.default_provider = "local"
         router, _, _ = build_providers_for_engine(cfg)
+        self.assertEqual(len(router.providers), 1)
         self.assertEqual(router.providers[0].name, "ollama_local")
         self.assertEqual(router.providers[0].max_tokens, 96)
 
         cfg.brain.default_provider = "openai"
         router, _, _ = build_providers_for_engine(cfg)
+        self.assertEqual(len(router.providers), 3)
         self.assertEqual(router.providers[0].name, "openai")
 
     def test_display_config_round_trip(self):

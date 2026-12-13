@@ -5,8 +5,8 @@
 
 [Unit]
 Description=Daqiao Assistant Brain Engine (STT, TTS, LLM, Smart Home)
-After=daqiao-daemon.service
-Wants=daqiao-daemon.service
+After=network-online.target daqiao-daemon.service
+Wants=network-online.target daqiao-daemon.service
 StartLimitIntervalSec=60
 StartLimitBurst=5
 

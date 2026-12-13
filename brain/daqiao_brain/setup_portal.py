@@ -16,6 +16,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from typing import Any, Callable, Dict, Optional, Tuple
 
 from .auth import build_spotify_auth_url, exchange_spotify_code
+from .config import DEFAULT_GEMINI_MODEL, normalize_provider_name
 
 logger = logging.getLogger(__name__)
 
@@ -416,12 +417,20 @@ def render_portal_html(snapshot: Dict[str, Any]) -> str:
     language = {"vi": "vi-VN", "en": "en-US", "ja": "ja-JP"}.get(
         lang_prefix, raw_lang or "vi-VN"
     )
-    llm_provider = str(snapshot.get("llm_provider", "gemini"))
+    llm_provider = (
+        normalize_provider_name(snapshot.get("llm_provider", "gemini")) or "gemini"
+    )
+    gemini_model = html.escape(
+        str(snapshot.get("gemini_model") or DEFAULT_GEMINI_MODEL), quote=True
+    )
     ollama_endpoint = html.escape(
         str(snapshot.get("ollama_endpoint", "http://localhost:11434/v1")), quote=True
     )
     ollama_model = html.escape(
         str(snapshot.get("ollama_model", "qwen2.5:1.5b")), quote=True
+    )
+    openai_base_url = html.escape(
+        str(snapshot.get("openai_base_url") or "https://api.openai.com/v1"), quote=True
     )
     openai_model = html.escape(
         str(snapshot.get("openai_model", "gpt-4o-mini")), quote=True
@@ -433,8 +442,10 @@ def render_portal_html(snapshot: Dict[str, Any]) -> str:
         str(snapshot.get("ha_url", "http://localhost:8123")), quote=True
     )
     has_gemini = bool(snapshot.get("has_gemini_api_key"))
+    has_google_oauth = bool(snapshot.get("has_google_oauth"))
     has_openai = bool(snapshot.get("has_openai_api_key"))
     has_groq = bool(snapshot.get("has_groq_api_key"))
+    has_ollama_key = bool(snapshot.get("has_ollama_api_key"))
     has_ha_token = bool(snapshot.get("has_ha_token"))
     has_soloist_key = bool(snapshot.get("has_spotify_soloist_api_key"))
 
@@ -607,8 +618,16 @@ def render_portal_html(snapshot: Dict[str, Any]) -> str:
 
       <div id="pane-gemini" class="pane">
         <div class="field">
+          <label>Google OAuth {badge(has_google_oauth)}</label>
+        </div>
+        <div class="field">
           <label for="gemini_api_key">Gemini API Key {badge(has_gemini)}</label>
           <input id="gemini_api_key" type="password" placeholder="Leave blank to keep existing">
+          <label for="clear_gemini_api_key" style="justify-content:flex-start;gap:6px;margin-top:6px;"><input id="clear_gemini_api_key" type="checkbox" style="width:auto;">Clear saved Gemini API key</label>
+        </div>
+        <div class="field">
+          <label for="gemini_model">Model</label>
+          <input id="gemini_model" value="{gemini_model}">
         </div>
       </div>
 
@@ -621,12 +640,22 @@ def render_portal_html(snapshot: Dict[str, Any]) -> str:
           <label for="ollama_model">Model</label>
           <input id="ollama_model" value="{ollama_model}">
         </div>
+        <div class="field">
+          <label for="ollama_api_key">Endpoint API Key (optional) {badge(has_ollama_key)}</label>
+          <input id="ollama_api_key" type="password" placeholder="Leave blank to keep existing">
+          <label for="clear_ollama_api_key" style="justify-content:flex-start;gap:6px;margin-top:6px;"><input id="clear_ollama_api_key" type="checkbox" style="width:auto;">Clear saved endpoint API key</label>
+        </div>
       </div>
 
       <div id="pane-openai" class="pane">
         <div class="field">
           <label for="openai_api_key">OpenAI API Key {badge(has_openai)}</label>
           <input id="openai_api_key" type="password" placeholder="sk-... (leave blank to keep)">
+          <label for="clear_openai_api_key" style="justify-content:flex-start;gap:6px;margin-top:6px;"><input id="clear_openai_api_key" type="checkbox" style="width:auto;">Clear saved OpenAI API key</label>
+        </div>
+        <div class="field">
+          <label for="openai_base_url">Base URL</label>
+          <input id="openai_base_url" value="{openai_base_url}">
         </div>
         <div class="field">
           <label for="openai_model">Model</label>
@@ -638,6 +667,7 @@ def render_portal_html(snapshot: Dict[str, Any]) -> str:
         <div class="field">
           <label for="groq_api_key">Groq API Key {badge(has_groq)}</label>
           <input id="groq_api_key" type="password" placeholder="gsk_... (leave blank to keep)">
+          <label for="clear_groq_api_key" style="justify-content:flex-start;gap:6px;margin-top:6px;"><input id="clear_groq_api_key" type="checkbox" style="width:auto;">Clear saved Groq API key</label>
         </div>
         <div class="field">
           <label for="groq_model">Model</label>
@@ -742,8 +772,10 @@ function collectPayload() {{
     wake_phrase: document.getElementById('wake_phrase').value.trim(),
     language: document.getElementById('language').value,
     llm_provider: document.getElementById('llm_provider').value,
+    gemini_model: document.getElementById('gemini_model').value.trim(),
     ollama_endpoint: document.getElementById('ollama_endpoint').value.trim(),
     ollama_model: document.getElementById('ollama_model').value.trim(),
+    openai_base_url: document.getElementById('openai_base_url').value.trim(),
     openai_model: document.getElementById('openai_model').value.trim(),
     groq_model: document.getElementById('groq_model').value.trim(),
     ha_url: document.getElementById('ha_url').value.trim(),
@@ -752,9 +784,11 @@ function collectPayload() {{
     webhost_sftp_enabled: document.getElementById('webhost_sftp_enabled').checked,
     webhost_developer_ssh_enabled: document.getElementById('webhost_developer_ssh_enabled').checked
   }};
-  ['gemini_api_key','openai_api_key','groq_api_key','ha_token','spotify_soloist_api_key','webhost_ssh_public_key'].forEach(id => {{
+  ['gemini_api_key','openai_api_key','groq_api_key','ollama_api_key','ha_token','spotify_soloist_api_key','webhost_ssh_public_key'].forEach(id => {{
     const v = document.getElementById(id).value.trim();
+    const clearEl = document.getElementById('clear_' + id);
     if (v) out[id] = v;
+    else if (clearEl && clearEl.checked) out[id] = '';
   }});
   return out;
 }}

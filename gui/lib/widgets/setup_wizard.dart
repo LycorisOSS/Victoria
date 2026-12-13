@@ -244,7 +244,7 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
   bool _spotifyAlbumWallpaper = false;
   BackdropMode _backdropMode = BackdropMode.froggy;
   DisplayScaleConfig _displayScale = const DisplayScaleConfig();
-  late final AssistantSettings _savedSettings;
+  late AssistantSettings _savedSettings;
   late final String _wakePhrase;
 
   bool _isTestingSpeaker = false;
@@ -273,18 +273,29 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
 
   final _nameController = TextEditingController();
   final _geminiKeyController = TextEditingController();
+  final _geminiModelController = TextEditingController(
+    text: 'gemini-flash-latest',
+  );
   final _googleClientIdController = TextEditingController();
   final _googleClientSecretController = TextEditingController();
   final _ollamaHostController = TextEditingController(
     text: 'http://localhost:11434/v1',
   );
   final _ollamaModelController = TextEditingController(text: 'qwen2.5:1.5b');
+  final _ollamaApiKeyController = TextEditingController();
   final _openaiKeyController = TextEditingController();
+  final _openaiBaseUrlController = TextEditingController(
+    text: 'https://api.openai.com/v1',
+  );
   final _openaiModelController = TextEditingController(text: 'gpt-4o-mini');
   final _groqKeyController = TextEditingController();
   final _groqModelController = TextEditingController(
     text: 'llama-3.3-70b-versatile',
   );
+  bool _clearGeminiApiKey = false;
+  bool _clearOpenAiApiKey = false;
+  bool _clearGroqApiKey = false;
+  bool _clearOllamaApiKey = false;
   final _haUrlController = TextEditingController(text: 'http://localhost:8123');
   final _haTokenController = TextEditingController();
   final _wakePhraseController = TextEditingController();
@@ -340,44 +351,13 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
     AppStrings.preload().then((_) {
       if (mounted) setState(() {});
     });
-    _savedSettings = loadAssistantSettings();
     _backdropMode = loadBackdropMode();
     _displayScale = loadDisplayScaleConfig();
     _spotifyAlbumWallpaper = loadSpotifyAlbumWallpaper();
     _wakePhrase = loadDisplaySettings().wakePhrase;
     _wakePhraseController.text = _wakePhrase;
     _selectedLanguage = widget.daemonService.language;
-    if (_savedSettings.language.isNotEmpty) {
-      _selectedLanguage = _savedSettings.guiLanguage;
-    }
-    if (_savedSettings.llmProvider.isNotEmpty) {
-      _selectedEngine = _savedSettings.llmProvider;
-    }
-    if (_savedSettings.smartHomeProvider.isNotEmpty) {
-      _selectedSmartHome = _savedSettings.smartHomeProvider;
-    }
-
-    final runtimeName = widget.daemonService.userName ?? '';
-    _nameController.text = runtimeName.isNotEmpty
-        ? runtimeName
-        : _savedSettings.userName;
-    _googleClientIdController.text = _savedSettings.googleClientId;
-    _openaiModelController.text = _savedSettings.openaiModel;
-    _groqModelController.text = _savedSettings.groqModel;
-    _ollamaHostController.text = _savedSettings.ollamaEndpoint;
-    _ollamaModelController.text = _savedSettings.ollamaModel;
-    _haUrlController.text = _savedSettings.haUrl;
-    _webhostEnabled = _savedSettings.webhostEnabled;
-    _webhostSftpEnabled = _savedSettings.webhostSftpEnabled;
-    _webhostDeveloperSshEnabled = _savedSettings.webhostDeveloperSshEnabled;
-    _webhostPortController.text = '${_savedSettings.webhostPort}';
-    _nasEnabled = _savedSettings.nasEnabled;
-    _nasReadOnly = _savedSettings.nasReadOnly;
-    _selectedAudioOutput = _savedSettings.audioPlaybackDevice;
-    _nasGuestOk = _savedSettings.nasGuestOk;
-    _nasShareController.text = _savedSettings.nasShareName;
-    _nasUserController.text = _savedSettings.nasUsername;
-    _kodiEnabled = _savedSettings.kodiEnabled;
+    _applySavedSettings(loadAssistantSettings(), initial: true);
 
     _audioLevelSub = widget.daemonService.audioLevels.listen((level) {
       if (!mounted) return;
@@ -446,6 +426,7 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
           _oauthPromptData = null;
           _oauthSuccessMessage = 'Authorized $label successfully';
         });
+        _reloadSavedSettings();
         _oauthSuccessTimer?.cancel();
         _oauthSuccessTimer = Timer(const Duration(seconds: 2), () {
           if (mounted) {
@@ -461,6 +442,7 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
       if (!mounted) return;
       final success = response['success'] as bool? ?? false;
       if (success) {
+        _reloadSavedSettings();
         if (_isSaving) {
           _saveTimer?.cancel();
           setState(() {
@@ -521,11 +503,14 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
     _nasUserController.dispose();
     _nasPassController.dispose();
     _geminiKeyController.dispose();
+    _geminiModelController.dispose();
     _googleClientIdController.dispose();
     _googleClientSecretController.dispose();
     _ollamaHostController.dispose();
     _ollamaModelController.dispose();
+    _ollamaApiKeyController.dispose();
     _openaiKeyController.dispose();
+    _openaiBaseUrlController.dispose();
     _openaiModelController.dispose();
     _groqKeyController.dispose();
     _groqModelController.dispose();
@@ -534,6 +519,93 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
     _wifiPasswordController.dispose();
 
     super.dispose();
+  }
+
+  void _applySavedSettings(AssistantSettings settings, {bool initial = false}) {
+    _savedSettings = settings;
+    if (settings.language.isNotEmpty) {
+      _selectedLanguage = settings.guiLanguage;
+    }
+    if (settings.llmProvider.isNotEmpty) {
+      _selectedEngine = settings.llmProvider;
+    }
+    if (settings.smartHomeProvider.isNotEmpty) {
+      _selectedSmartHome = settings.smartHomeProvider;
+    }
+
+    if (initial) {
+      final runtimeName = widget.daemonService.userName ?? '';
+      _nameController.text = runtimeName.isNotEmpty
+          ? runtimeName
+          : settings.userName;
+    } else if (settings.userName.isNotEmpty) {
+      _nameController.text = settings.userName;
+    }
+
+    _geminiModelController.text = settings.geminiModel;
+    _googleClientIdController.text = settings.googleClientId;
+    _openaiBaseUrlController.text = settings.openaiBaseUrl;
+    _openaiModelController.text = settings.openaiModel;
+    _groqModelController.text = settings.groqModel;
+    _ollamaHostController.text = settings.ollamaEndpoint;
+    _ollamaModelController.text = settings.ollamaModel;
+    _haUrlController.text = settings.haUrl;
+    _webhostEnabled = settings.webhostEnabled;
+    _webhostSftpEnabled = settings.webhostSftpEnabled;
+    _webhostDeveloperSshEnabled = settings.webhostDeveloperSshEnabled;
+    _webhostPortController.text = '${settings.webhostPort}';
+    _nasEnabled = settings.nasEnabled;
+    _nasReadOnly = settings.nasReadOnly;
+    _selectedAudioOutput = settings.audioPlaybackDevice;
+    _nasGuestOk = settings.nasGuestOk;
+    _nasShareController.text = settings.nasShareName;
+    _nasUserController.text = settings.nasUsername;
+    _kodiEnabled = settings.kodiEnabled;
+
+    _geminiKeyController.clear();
+    _googleClientSecretController.clear();
+    _openaiKeyController.clear();
+    _groqKeyController.clear();
+    _ollamaApiKeyController.clear();
+    _haTokenController.clear();
+    _nasPassController.clear();
+    _clearGeminiApiKey = false;
+    _clearOpenAiApiKey = false;
+    _clearGroqApiKey = false;
+    _clearOllamaApiKey = false;
+    _spotifyResetPending = false;
+  }
+
+  void _reloadSavedSettings() {
+    clearDaemonConfigCache();
+    final next = loadAssistantSettings();
+    if (!mounted) return;
+    setState(() => _applySavedSettings(next));
+  }
+
+  String? _resolveSecret(TextEditingController controller, bool pendingClear) {
+    final value = controller.text.trim();
+    if (value.isNotEmpty) return value;
+    if (pendingClear) return '';
+    return null;
+  }
+
+  bool _hasActiveCloudCredentials() {
+    switch (_selectedEngine) {
+      case 'gemini':
+        final hasKey =
+            _geminiKeyController.text.trim().isNotEmpty ||
+            (_savedSettings.hasGeminiApiKey && !_clearGeminiApiKey);
+        return hasKey || _savedSettings.hasGoogleRefreshToken;
+      case 'openai':
+        return _openaiKeyController.text.trim().isNotEmpty ||
+            (_savedSettings.hasOpenAiApiKey && !_clearOpenAiApiKey);
+      case 'groq':
+        return _groqKeyController.text.trim().isNotEmpty ||
+            (_savedSettings.hasGroqApiKey && !_clearGroqApiKey);
+      default:
+        return true;
+    }
   }
 
   Future<void> _loadDeviceInfo() async {
@@ -847,6 +919,15 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
         (nasShare.isNotEmpty && nasShare != _savedSettings.nasShareName) ||
         (nasUser.isNotEmpty && nasUser != _savedSettings.nasUsername) ||
         nasPass.isNotEmpty;
+    if (!_hasActiveCloudCredentials()) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            'No API key configured for $_selectedEngine; add a key before using cloud AI.',
+          ),
+        ),
+      );
+    }
     widget.daemonService.updateConfig(
       userName: _nameController.text.trim().isNotEmpty
           ? _nameController.text.trim()
@@ -856,8 +937,9 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
       wakePhrase: _wakePhraseController.text.trim().isNotEmpty
           ? _wakePhraseController.text.trim()
           : null,
-      geminiApiKey: _geminiKeyController.text.trim().isNotEmpty
-          ? _geminiKeyController.text.trim()
+      geminiApiKey: _resolveSecret(_geminiKeyController, _clearGeminiApiKey),
+      geminiModel: _geminiModelController.text.trim().isNotEmpty
+          ? _geminiModelController.text.trim()
           : null,
       googleClientId: _googleClientIdController.text.trim().isNotEmpty
           ? _googleClientIdController.text.trim()
@@ -865,15 +947,14 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
       googleClientSecret: _googleClientSecretController.text.trim().isNotEmpty
           ? _googleClientSecretController.text.trim()
           : null,
-      openaiApiKey: _openaiKeyController.text.trim().isNotEmpty
-          ? _openaiKeyController.text.trim()
+      openaiApiKey: _resolveSecret(_openaiKeyController, _clearOpenAiApiKey),
+      openaiBaseUrl: _openaiBaseUrlController.text.trim().isNotEmpty
+          ? _openaiBaseUrlController.text.trim()
           : null,
       openaiModel: _openaiModelController.text.trim().isNotEmpty
           ? _openaiModelController.text.trim()
           : null,
-      groqApiKey: _groqKeyController.text.trim().isNotEmpty
-          ? _groqKeyController.text.trim()
-          : null,
+      groqApiKey: _resolveSecret(_groqKeyController, _clearGroqApiKey),
       groqModel: _groqModelController.text.trim().isNotEmpty
           ? _groqModelController.text.trim()
           : null,
@@ -883,6 +964,7 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
       ollamaModel: _ollamaModelController.text.trim().isNotEmpty
           ? _ollamaModelController.text.trim()
           : null,
+      ollamaApiKey: _resolveSecret(_ollamaApiKeyController, _clearOllamaApiKey),
       smarthomeProvider: _selectedSmartHome,
       haUrl: _haUrlController.text.trim().isNotEmpty
           ? _haUrlController.text.trim()
@@ -1054,7 +1136,11 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
     final secret = _googleClientSecretController.text.trim();
     final nextResponse = widget.daemonService.configResponses.first.timeout(
       const Duration(seconds: 5),
-      onTimeout: () => <String, dynamic>{'success': true},
+      onTimeout: () => <String, dynamic>{
+        'success': false,
+        'timed_out': true,
+        'message': 'Timed out saving Google OAuth credentials.',
+      },
     );
     widget.daemonService.updateConfig(
       googleClientId: clientId,
@@ -1064,6 +1150,15 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
     if (!mounted) return;
     if (resp['success'] == true) {
       widget.daemonService.startOAuth('google');
+    } else if (resp['timed_out'] == true) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            resp['message'] as String? ??
+                'Timed out saving Google OAuth credentials.',
+          ),
+        ),
+      );
     }
   }
 
@@ -2080,13 +2175,17 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
     bool obscureText = false,
     BorderRadius? borderRadius,
     String? helpKey,
+    VoidCallback? onClear,
+    bool pendingClear = false,
+    ValueChanged<String>? onChanged,
   }) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
+    final effectiveHint = pendingClear ? 'Will be cleared on save' : hint;
     if (widget.settingsMode) {
       final raw = controller.text.trim();
       final displayValue = raw.isEmpty
-          ? (hint ?? 'Not set')
+          ? (effectiveHint ?? 'Not set')
           : (obscureText ? '••••••••' : raw);
       final cleanLabel = label.replaceAll('*', '').trim();
       final radius = borderRadius ?? BorderRadius.circular(20);
@@ -2095,12 +2194,17 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
         borderRadius: radius,
         clipBehavior: Clip.antiAlias,
         child: InkWell(
-          onTap: () => _openEditPreferenceDialog(
-            controller: controller,
-            title: cleanLabel,
-            hint: hint,
-            obscureText: obscureText,
-          ),
+          onTap: () async {
+            final changed = await _openEditPreferenceDialog(
+              controller: controller,
+              title: cleanLabel,
+              hint: effectiveHint,
+              obscureText: obscureText,
+            );
+            if (changed) {
+              onChanged?.call(controller.text);
+            }
+          },
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
             child: Row(
@@ -2122,14 +2226,33 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: theme.textTheme.bodyMedium?.copyWith(
-                          color: raw.isEmpty
-                              ? scheme.onSurfaceVariant.withValues(alpha: 0.7)
-                              : scheme.onSurfaceVariant,
+                          color: pendingClear && raw.isEmpty
+                              ? scheme.error
+                              : (raw.isEmpty
+                                    ? scheme.onSurfaceVariant.withValues(
+                                        alpha: 0.7,
+                                      )
+                                    : scheme.onSurfaceVariant),
                         ),
                       ),
                     ],
                   ),
                 ),
+                if (onClear != null)
+                  TextButton(
+                    onPressed: onClear,
+                    style: TextButton.styleFrom(
+                      visualDensity: VisualDensity.compact,
+                      minimumSize: Size.zero,
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 8,
+                        vertical: 4,
+                      ),
+                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                      foregroundColor: scheme.error,
+                    ),
+                    child: Text(_s('clear', 'Clear')),
+                  ),
                 if (helpKey != null)
                   IconButton(
                     icon: const Icon(Icons.help_outline_rounded, size: 19),
@@ -2150,22 +2273,44 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
       );
     }
 
+    Widget? suffix;
+    if (onClear != null || helpKey != null) {
+      suffix = Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (onClear != null)
+            TextButton(
+              onPressed: onClear,
+              style: TextButton.styleFrom(
+                visualDensity: VisualDensity.compact,
+                minimumSize: Size.zero,
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                foregroundColor: scheme.error,
+              ),
+              child: Text(_s('clear', 'Clear')),
+            ),
+          if (helpKey != null)
+            IconButton(
+              icon: const Icon(Icons.help_outline_rounded, size: 20),
+              tooltip: 'How to get this key',
+              onPressed: () => _showApiKeyHelpDialog(helpKey),
+            ),
+        ],
+      );
+    }
+
     return TextField(
       controller: controller,
       obscureText: obscureText,
+      onChanged: onChanged,
       style: TextStyle(color: scheme.onSurface, fontSize: 14),
       decoration: InputDecoration(
         labelText: label,
-        hintText: hint,
+        hintText: effectiveHint,
         filled: true,
         fillColor: scheme.surfaceContainer,
-        suffixIcon: helpKey != null
-            ? IconButton(
-                icon: const Icon(Icons.help_outline_rounded, size: 20),
-                tooltip: 'How to get this key',
-                onPressed: () => _showApiKeyHelpDialog(helpKey),
-              )
-            : null,
+        suffixIcon: suffix,
         border: OutlineInputBorder(
           borderRadius: BorderRadius.circular(16),
           borderSide: BorderSide.none,

@@ -42,8 +42,57 @@ extension _SettingsEngineIntegrationsExtension on _SetupWizardWidgetState {
                   : _s('from_google_ai_studio', 'From Google AI Studio'),
               obscureText: true,
               helpKey: 'gemini',
+              pendingClear: _clearGeminiApiKey,
+              onClear: _savedSettings.hasGeminiApiKey && !_clearGeminiApiKey
+                  ? () => _updateUi(() {
+                      _geminiKeyController.clear();
+                      _clearGeminiApiKey = true;
+                    })
+                  : null,
+              onChanged: (value) {
+                if (value.trim().isNotEmpty && _clearGeminiApiKey) {
+                  _updateUi(() => _clearGeminiApiKey = false);
+                }
+              },
+            ),
+            const SizedBox(height: 8),
+            _buildInputField(
+              controller: _geminiModelController,
+              label: _s('gemini_model', 'Gemini model'),
+              hint: 'gemini-flash-latest',
             ),
             const SizedBox(height: 10),
+            Row(
+              children: [
+                Icon(
+                  _savedSettings.hasGoogleRefreshToken
+                      ? Icons.check_circle_outline_rounded
+                      : Icons.link_off_rounded,
+                  size: 16,
+                  color: _savedSettings.hasGoogleRefreshToken
+                      ? DaqiaoTheme.googleGreen
+                      : scheme.onSurfaceVariant,
+                ),
+                const SizedBox(width: 6),
+                Flexible(
+                  child: Text(
+                    _savedSettings.hasGoogleRefreshToken
+                        ? _s('google_oauth_linked', 'Google OAuth linked')
+                        : _s(
+                            'google_oauth_not_linked',
+                            'Google OAuth not linked',
+                          ),
+                    style: theme.textTheme.labelSmall?.copyWith(
+                      color: _savedSettings.hasGoogleRefreshToken
+                          ? DaqiaoTheme.googleGreen
+                          : scheme.onSurfaceVariant,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 6),
             Text(
               _s('or_google_oauth', 'Or sign in with a Google OAuth client:'),
               style: theme.textTheme.labelSmall?.copyWith(
@@ -89,6 +138,27 @@ extension _SettingsEngineIntegrationsExtension on _SetupWizardWidgetState {
               label: _s('ollama_model', 'Ollama model'),
               hint: 'qwen2.5:1.5b',
             ),
+            const SizedBox(height: 8),
+            _buildInputField(
+              controller: _ollamaApiKeyController,
+              label: _s('ollama_api_key', 'Ollama API Key (optional)'),
+              hint: _savedSettings.hasOllamaApiKey
+                  ? _s('configured_keep', 'Configured; leave blank to keep')
+                  : 'Optional for LAN servers',
+              obscureText: true,
+              pendingClear: _clearOllamaApiKey,
+              onClear: _savedSettings.hasOllamaApiKey && !_clearOllamaApiKey
+                  ? () => _updateUi(() {
+                      _ollamaApiKeyController.clear();
+                      _clearOllamaApiKey = true;
+                    })
+                  : null,
+              onChanged: (value) {
+                if (value.trim().isNotEmpty && _clearOllamaApiKey) {
+                  _updateUi(() => _clearOllamaApiKey = false);
+                }
+              },
+            ),
           ] else if (_selectedEngine == 'openai') ...[
             _buildInputField(
               controller: _openaiKeyController,
@@ -98,6 +168,24 @@ extension _SettingsEngineIntegrationsExtension on _SetupWizardWidgetState {
                   : 'sk-...',
               obscureText: true,
               helpKey: 'openai',
+              pendingClear: _clearOpenAiApiKey,
+              onClear: _savedSettings.hasOpenAiApiKey && !_clearOpenAiApiKey
+                  ? () => _updateUi(() {
+                      _openaiKeyController.clear();
+                      _clearOpenAiApiKey = true;
+                    })
+                  : null,
+              onChanged: (value) {
+                if (value.trim().isNotEmpty && _clearOpenAiApiKey) {
+                  _updateUi(() => _clearOpenAiApiKey = false);
+                }
+              },
+            ),
+            const SizedBox(height: 8),
+            _buildInputField(
+              controller: _openaiBaseUrlController,
+              label: _s('openai_base_url', 'OpenAI base URL'),
+              hint: 'https://api.openai.com/v1',
             ),
             const SizedBox(height: 8),
             _buildInputField(
@@ -114,6 +202,18 @@ extension _SettingsEngineIntegrationsExtension on _SetupWizardWidgetState {
                   : 'gsk_...',
               obscureText: true,
               helpKey: 'groq',
+              pendingClear: _clearGroqApiKey,
+              onClear: _savedSettings.hasGroqApiKey && !_clearGroqApiKey
+                  ? () => _updateUi(() {
+                      _groqKeyController.clear();
+                      _clearGroqApiKey = true;
+                    })
+                  : null,
+              onChanged: (value) {
+                if (value.trim().isNotEmpty && _clearGroqApiKey) {
+                  _updateUi(() => _clearGroqApiKey = false);
+                }
+              },
             ),
             const SizedBox(height: 8),
             _buildInputField(

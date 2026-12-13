@@ -36,15 +36,18 @@ class AssistantSettings {
   final String language;
   final String llmProvider;
   final String geminiApiKey;
+  final String geminiModel;
   final String googleClientId;
   final String googleClientSecret;
   final String googleRefreshToken;
   final String openaiApiKey;
+  final String openaiBaseUrl;
   final String openaiModel;
   final String groqApiKey;
   final String groqModel;
   final String ollamaEndpoint;
   final String ollamaModel;
+  final String ollamaApiKey;
   final String smartHomeProvider;
   final String haUrl;
   final String haToken;
@@ -72,15 +75,18 @@ class AssistantSettings {
     this.language = '',
     this.llmProvider = 'gemini',
     this.geminiApiKey = '',
+    this.geminiModel = 'gemini-flash-latest',
     this.googleClientId = '',
     this.googleClientSecret = '',
     this.googleRefreshToken = '',
     this.openaiApiKey = '',
+    this.openaiBaseUrl = 'https://api.openai.com/v1',
     this.openaiModel = 'gpt-4o-mini',
     this.groqApiKey = '',
     this.groqModel = 'llama-3.3-70b-versatile',
     this.ollamaEndpoint = 'http://localhost:11434/v1',
     this.ollamaModel = 'qwen2.5:1.5b',
+    this.ollamaApiKey = '',
     this.smartHomeProvider = 'homeassistant',
     this.haUrl = 'http://localhost:8123',
     this.haToken = '',
@@ -109,6 +115,7 @@ class AssistantSettings {
   bool get hasGoogleRefreshToken => googleRefreshToken.isNotEmpty;
   bool get hasOpenAiApiKey => openaiApiKey.isNotEmpty;
   bool get hasGroqApiKey => groqApiKey.isNotEmpty;
+  bool get hasOllamaApiKey => ollamaApiKey.isNotEmpty;
   bool get hasLocalOllamaEndpoint =>
       ollamaEndpoint.isNotEmpty &&
       ollamaEndpoint != 'http://localhost:11434/v1';
@@ -260,15 +267,18 @@ AssistantSettings parseAssistantConfigLines(List<String> lines) {
   var speechLanguage = '';
   var llmProvider = 'gemini';
   var geminiApiKey = '';
+  var geminiModel = 'gemini-flash-latest';
   var googleClientId = '';
   var googleClientSecret = '';
   var googleRefreshToken = '';
   var openaiApiKey = '';
+  var openaiBaseUrl = 'https://api.openai.com/v1';
   var openaiModel = 'gpt-4o-mini';
   var groqApiKey = '';
   var groqModel = 'llama-3.3-70b-versatile';
   var ollamaEndpoint = 'http://localhost:11434/v1';
   var ollamaModel = 'qwen2.5:1.5b';
+  var ollamaApiKey = '';
   var smartHomeProvider = 'homeassistant';
   var haUrl = 'http://localhost:8123';
   var haToken = '';
@@ -296,8 +306,7 @@ AssistantSettings parseAssistantConfigLines(List<String> lines) {
     final line = rawLine.trim();
     if (line.isEmpty || line.startsWith('#')) continue;
     if (line.startsWith('[')) {
-      final end = line.indexOf(']');
-      section = end > 0 ? line.substring(0, end + 1) : line;
+      section = _parseTomlSection(line);
       continue;
     }
 
@@ -309,8 +318,11 @@ AssistantSettings parseAssistantConfigLines(List<String> lines) {
         if (entry.key == 'name') userName = entry.value;
         break;
       case '[brain]':
-        if (entry.key == 'default_provider' && entry.value.isNotEmpty) {
-          llmProvider = entry.value.toLowerCase();
+        if (entry.key == 'default_provider') {
+          final normalized = _normalizeLlmProvider(entry.value);
+          if (normalized.isNotEmpty) {
+            llmProvider = normalized;
+          }
         }
         break;
       case '[i18n]':
@@ -320,7 +332,11 @@ AssistantSettings parseAssistantConfigLines(List<String> lines) {
         if (entry.key == 'language') speechLanguage = entry.value;
         break;
       case '[providers.gemini]':
-        if (entry.key == 'api_key') geminiApiKey = entry.value;
+        if (entry.key == 'api_key') {
+          geminiApiKey = entry.value;
+        } else if (entry.key == 'model' && entry.value.isNotEmpty) {
+          geminiModel = entry.value;
+        }
         break;
       case '[google]':
         if (entry.key == 'client_id') {
@@ -334,6 +350,8 @@ AssistantSettings parseAssistantConfigLines(List<String> lines) {
       case '[providers.openai]':
         if (entry.key == 'api_key') {
           openaiApiKey = entry.value;
+        } else if (entry.key == 'base_url' && entry.value.isNotEmpty) {
+          openaiBaseUrl = entry.value;
         } else if (entry.key == 'model' && entry.value.isNotEmpty) {
           openaiModel = entry.value;
         }
@@ -350,6 +368,8 @@ AssistantSettings parseAssistantConfigLines(List<String> lines) {
           ollamaEndpoint = entry.value;
         } else if (entry.key == 'model' && entry.value.isNotEmpty) {
           ollamaModel = entry.value;
+        } else if (entry.key == 'api_key') {
+          ollamaApiKey = entry.value;
         }
         break;
       case '[smarthome]':
@@ -420,15 +440,18 @@ AssistantSettings parseAssistantConfigLines(List<String> lines) {
     language: i18nLanguage.isNotEmpty ? i18nLanguage : speechLanguage,
     llmProvider: llmProvider,
     geminiApiKey: geminiApiKey,
+    geminiModel: geminiModel,
     googleClientId: googleClientId,
     googleClientSecret: googleClientSecret,
     googleRefreshToken: googleRefreshToken,
     openaiApiKey: openaiApiKey,
+    openaiBaseUrl: openaiBaseUrl,
     openaiModel: openaiModel,
     groqApiKey: groqApiKey,
     groqModel: groqModel,
     ollamaEndpoint: ollamaEndpoint,
     ollamaModel: ollamaModel,
+    ollamaApiKey: ollamaApiKey,
     smartHomeProvider: smartHomeProvider,
     haUrl: haUrl,
     haToken: haToken,
@@ -467,8 +490,7 @@ DisplaySettings parseDisplayConfigLines(List<String> lines) {
     final line = rawLine.trim();
     if (line.isEmpty || line.startsWith('#')) continue;
     if (line.startsWith('[')) {
-      final end = line.indexOf(']');
-      section = end > 0 ? line.substring(0, end + 1) : line;
+      section = _parseTomlSection(line);
       continue;
     }
 
@@ -540,8 +562,7 @@ WeatherSettings parseWeatherConfigLines(List<String> lines) {
     final line = rawLine.trim();
     if (line.isEmpty || line.startsWith('#')) continue;
     if (line.startsWith('[')) {
-      final end = line.indexOf(']');
-      final section = end > 0 ? line.substring(0, end + 1) : line;
+      final section = _parseTomlSection(line);
       inWeatherSection = section == '[weather]';
       continue;
     }
@@ -584,8 +605,7 @@ DaemonConnectionSettings parseDaemonConfigLines(List<String> lines) {
     final line = rawLine.trim();
     if (line.isEmpty || line.startsWith('#')) continue;
     if (line.startsWith('[')) {
-      final end = line.indexOf(']');
-      final section = end > 0 ? line.substring(0, end + 1) : line;
+      final section = _parseTomlSection(line);
       inDaemonSection = section == '[daemon]';
       continue;
     }
@@ -613,6 +633,23 @@ DaemonConnectionSettings parseDaemonConfigLines(List<String> lines) {
   }
 
   return DaemonConnectionSettings(host: host, port: port, authToken: authToken);
+}
+
+String _normalizeLlmProvider(String raw) {
+  final normalized = raw.trim().toLowerCase();
+  if (normalized == 'ollama') return 'local';
+  return normalized;
+}
+
+String _parseTomlSection(String line) {
+  final end = line.indexOf(']');
+  if (end <= 0) return line;
+  final inner = line
+      .substring(1, end)
+      .split('.')
+      .map((part) => part.trim())
+      .join('.');
+  return '[$inner]';
 }
 
 class _TomlEntry {
@@ -651,6 +688,34 @@ _TomlEntry? _parseTomlEntry(String line) {
             break;
           case 't':
             buffer.write('\t');
+            break;
+          case 'u':
+            if (i + 4 < rawValue.length) {
+              final code = int.tryParse(
+                rawValue.substring(i + 1, i + 5),
+                radix: 16,
+              );
+              if (code != null) {
+                buffer.writeCharCode(code);
+                i += 4;
+                break;
+              }
+            }
+            buffer.write('u');
+            break;
+          case 'U':
+            if (i + 8 < rawValue.length) {
+              final code = int.tryParse(
+                rawValue.substring(i + 1, i + 9),
+                radix: 16,
+              );
+              if (code != null && code <= 0x10FFFF) {
+                buffer.writeCharCode(code);
+                i += 8;
+                break;
+              }
+            }
+            buffer.write('U');
             break;
           default:
             buffer.write(ch);
