@@ -132,6 +132,60 @@ class SpotifyApiClient {
     return null;
   }
 
+  Future<Map<String, dynamic>?> getAlbum(
+    String albumId,
+    String token,
+  ) async {
+    final res = await _request('GET', '/albums/$albumId', token);
+    if (res is Map<String, dynamic>) {
+      return res;
+    }
+    return null;
+  }
+
+  Future<List<Map<String, dynamic>>> getArtistTopTracks(
+    String artistId,
+    String token,
+  ) async {
+    final res = await _request(
+      'GET',
+      '/artists/$artistId/top-tracks',
+      token,
+    );
+    if (res is Map<String, dynamic>) {
+      return _mapList(res['tracks']);
+    }
+    return [];
+  }
+
+  Future<bool> startPlayback(
+    String token, {
+    String? contextUri,
+    String? offsetUri,
+    List<String>? uris,
+    String? deviceId,
+  }) async {
+    final body = <String, dynamic>{};
+    if (contextUri != null && contextUri.isNotEmpty) {
+      body['context_uri'] = contextUri;
+      if (offsetUri != null && offsetUri.isNotEmpty) {
+        body['offset'] = {'uri': offsetUri};
+      }
+    } else if (uris != null && uris.isNotEmpty) {
+      body['uris'] = uris;
+    }
+    final query = (deviceId != null && deviceId.isNotEmpty)
+        ? '?device_id=${Uri.encodeQueryComponent(deviceId)}'
+        : '';
+    final res = await _request(
+      'PUT',
+      '/me/player/play$query',
+      token,
+      body: body.isEmpty ? null : body,
+    );
+    return res != null;
+  }
+
   Future<Map<String, dynamic>?> search(String query, String token) async {
     final encoded = Uri.encodeComponent(query);
     final res = await _request(
