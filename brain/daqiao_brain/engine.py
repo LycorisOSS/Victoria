@@ -135,7 +135,7 @@ class AssistantEngine:
                     confidence=cached.confidence,
                 )
 
-        history = self.db.get_recent_history(session_id, limit=6)
+        history = self.db.get_recent_history(session_id, limit=4, max_age_seconds=180)
         messages = []
         if self.system_prompt.strip():
             messages.append({"role": "system", "content": self.system_prompt})

@@ -776,6 +776,8 @@ class DaemonService {
             break;
           }
           _speechTimeoutTimer?.cancel();
+          lastQuery = null;
+          lastResponse = null;
           _updateState(AssistantState.listening);
           _speechTimeoutTimer = Timer(const Duration(seconds: 15), () {
             if (currentState == AssistantState.listening) {
@@ -789,7 +791,7 @@ class DaemonService {
           _speechTimeoutTimer?.cancel();
           lastQuery = json['text'] as String?;
           _updateState(AssistantState.thinking, query: lastQuery);
-          _speechTimeoutTimer = Timer(const Duration(seconds: 20), () {
+          _speechTimeoutTimer = Timer(const Duration(seconds: 35), () {
             if (currentState == AssistantState.thinking) {
               _updateState(AssistantState.idle);
             }
@@ -813,6 +815,8 @@ class DaemonService {
             break;
           }
           if (json['source'] == 'wake_prompt') {
+            lastQuery = null;
+            lastResponse = null;
             _updateState(AssistantState.listening);
             _speechTimeoutTimer?.cancel();
             _speechTimeoutTimer = Timer(const Duration(seconds: 15), () {
@@ -842,6 +846,12 @@ class DaemonService {
           break;
 
         case 'playback_done':
+          if (currentState == AssistantState.speaking) {
+            _speechTimeoutTimer?.cancel();
+            _updateState(AssistantState.idle);
+          }
+          break;
+
         case 'utterance_rejected':
           _speechTimeoutTimer?.cancel();
           _updateState(AssistantState.idle);

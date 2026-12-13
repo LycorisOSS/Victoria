@@ -57,7 +57,17 @@ _PAUSE_RE = _compile_phrases(
     )
 )
 _RESUME_RE = _compile_phrases(
-    ("tiep tuc phat", "tiep tuc", "phat tiep", "resume music", "resume")
+    (
+        "tiep tuc phat",
+        "tiep tuc",
+        "phat tiep",
+        "resume music",
+        "resume",
+        "open spotify",
+        "start spotify",
+        "mo spotify",
+        "bat spotify",
+    )
 )
 _QUERY_RE = _compile_phrases(
     (
@@ -121,6 +131,14 @@ class SpotifyIntentParser:
                 idx = m.start()
                 words_before = len(folded[:idx].split()) + len(p.split())
                 raw_sub = " ".join(text.split()[words_before:]).strip()
+                raw_sub = re.sub(
+                    r"\s+(?:on|trên|tren|bằng|bang)\s+spotify\b[\W]*$",
+                    "",
+                    raw_sub,
+                    flags=re.IGNORECASE,
+                ).strip(" .?!,")
+                if raw_sub.lower() in ("spotify", "nhạc", "nhac", "music"):
+                    raw_sub = ""
                 sub = raw_sub if raw_sub else None
                 return SpotifyIntent(action="play", query=sub, raw_query=text)
 

@@ -504,18 +504,36 @@ class AssistantDB:
                 (session_id, session_id),
             )
 
-    def get_recent_history(self, session_id: str, limit: int = 10) -> list[dict]:
+    def get_recent_history(
+        self,
+        session_id: str,
+        limit: int = 10,
+        max_age_seconds: Optional[int] = None,
+    ) -> list[dict]:
         with self._connect() as conn:
-            rows = conn.execute(
-                """
-                SELECT role, content, created_at
-                FROM conversation_history
-                WHERE session_id = ?
-                ORDER BY id DESC
-                LIMIT ?
-                """,
-                (session_id, limit),
-            ).fetchall()
+            if max_age_seconds is not None and max_age_seconds > 0:
+                rows = conn.execute(
+                    """
+                    SELECT role, content, created_at
+                    FROM conversation_history
+                    WHERE session_id = ?
+                      AND created_at >= datetime('now', ?)
+                    ORDER BY id DESC
+                    LIMIT ?
+                    """,
+                    (session_id, f"-{int(max_age_seconds)} seconds", limit),
+                ).fetchall()
+            else:
+                rows = conn.execute(
+                    """
+                    SELECT role, content, created_at
+                    FROM conversation_history
+                    WHERE session_id = ?
+                    ORDER BY id DESC
+                    LIMIT ?
+                    """,
+                    (session_id, limit),
+                ).fetchall()
             return [dict(r) for r in reversed(rows)]
 
     # --- Settings ---

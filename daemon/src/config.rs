@@ -121,7 +121,7 @@ fn default_threshold() -> f32 {
 }
 
 fn default_silence_frames() -> usize {
-    25
+    45
 }
 
 fn default_pulse_interval() -> usize {
