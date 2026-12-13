@@ -27,7 +27,7 @@ import 'document_viewer.dart';
 import 'froggy_ambient_view.dart';
 import 'setup_wizard.dart';
 import 'smarthome_grid.dart';
-import 'spotify_car_thing.dart';
+import 'spotify.dart';
 import 'wifi_picker.dart';
 
 part 'assistant_components.dart';
@@ -271,7 +271,7 @@ class _AssistantScreenState extends State<AssistantScreen> {
               _MetroAppLaunchWrapper(
                 backgroundColor: Colors.black,
                 logo: CustomPaint(painter: _SpotifyLogoPainter()),
-                child: SpotifyCarThingActivity(
+                child: SpotifyActivity(
                   daemonService: widget.daemonService,
                   startInPlayer: startInPlayer || widget.daemonService.simulate,
                   onConfigure: () {

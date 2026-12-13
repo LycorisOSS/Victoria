@@ -3,7 +3,7 @@
 // SPDX-License-Identifier: Apache-2.0
 //
 
-part of 'spotify_car_thing.dart';
+part of 'spotify.dart';
 
 class SpotifyHomeWidget extends StatefulWidget {
   final DaemonService daemonService;

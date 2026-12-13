@@ -10,7 +10,7 @@ import 'package:flutter/material.dart';
 import '../models/assistant_state.dart';
 import '../services/app_strings.dart';
 import '../services/daemon_client.dart';
-import 'spotify_car_thing.dart';
+import 'spotify.dart';
 
 class SmartHomeGridWidget extends StatefulWidget {
   final DaemonService daemonService;
