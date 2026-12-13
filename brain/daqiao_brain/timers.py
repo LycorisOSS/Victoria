@@ -63,6 +63,45 @@ _REPLACEMENTS = (
 )
 
 
+_WORD_NUMBERS = {
+    "one": "1",
+    "two": "2",
+    "three": "3",
+    "four": "4",
+    "five": "5",
+    "six": "6",
+    "seven": "7",
+    "eight": "8",
+    "nine": "9",
+    "ten": "10",
+    "eleven": "11",
+    "twelve": "12",
+    "fifteen": "15",
+    "twenty": "20",
+    "thirty": "30",
+    "forty": "40",
+    "forty-five": "45",
+    "fifty": "50",
+    "sixty": "60",
+    "hai": "2",
+    "ba": "3",
+    "bon": "4",
+    "nam": "5",
+    "sau": "6",
+    "bay": "7",
+    "tam": "8",
+    "chin": "9",
+    "muoi": "10",
+}
+
+_WORD_NUM_RE = re.compile(
+    r"\b("
+    + "|".join(re.escape(w) for w in sorted(_WORD_NUMBERS, key=len, reverse=True))
+    + r")\b(?=\s*(?:hours?|hrs?|h|minutes?|mins?|m|seconds?|secs?|s|gio|tieng|phut|giay)\b)",
+    re.IGNORECASE,
+)
+
+
 def _fold(query: str) -> str:
     return " ".join(strip_accents(query.lower()).split())
 
@@ -71,6 +110,7 @@ def parse_duration(query: str) -> Optional[int]:
     folded = _fold(query)
     for source, target in _REPLACEMENTS:
         folded = folded.replace(source, target)
+    folded = _WORD_NUM_RE.sub(lambda m: _WORD_NUMBERS[m.group(1).lower()], folded)
 
     total_seconds = 0.0
     for value, unit in _DURATION_RE.findall(folded):

@@ -144,6 +144,19 @@ class TestTimers(unittest.TestCase):
         hook.execute("set a potato timer for 5 minutes", {})
         self.assertGreaterEqual(len(self.db.get_pending_alarms()), 1)
 
+    def test_reminder_phrase_sets_labeled_alarm(self):
+        from daqiao_brain.hooks.builtin import AlarmHook
+
+        hook = AlarmHook(db=self.db)
+        query = "remind me to buy clothes in two hours"
+        self.assertTrue(hook.can_handle(query))
+        res = hook.execute(query, {})
+        self.assertTrue(res.handled)
+        pending = self.db.get_pending_alarms()
+        self.assertEqual(len(pending), 1)
+        self.assertEqual(pending[0]["label"], "buy clothes")
+        self.assertEqual(res.data["duration_s"], 7200)
+
 
 if __name__ == "__main__":
     unittest.main()
