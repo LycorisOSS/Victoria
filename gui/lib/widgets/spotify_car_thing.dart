@@ -99,6 +99,7 @@ class _SpotifyCarThingActivityState extends State<SpotifyCarThingActivity> {
   StreamSubscription<MediaState>? _mediaSubscription;
   StreamSubscription<SoloistState>? _soloistSubscription;
   Timer? _progressTimer;
+  Timer? _queueRetryTimer;
   Timer? _tokenRefreshTimer;
   Timer? _searchDebounce;
   final ValueNotifier<double> _progress = ValueNotifier<double>(0.0);
@@ -348,6 +349,7 @@ class _SpotifyCarThingActivityState extends State<SpotifyCarThingActivity> {
   @override
   void dispose() {
     _progressTimer?.cancel();
+    _queueRetryTimer?.cancel();
     _tokenRefreshTimer?.cancel();
     _searchDebounce?.cancel();
     _mediaSubscription?.cancel();
@@ -613,19 +615,29 @@ class _SpotifyCarThingActivityState extends State<SpotifyCarThingActivity> {
     }
   }
 
-  Future<void> _loadPlayerQueue(String token) async {
+  Future<void> _loadPlayerQueue(String token, {bool isRetry = false}) async {
     if (token.isEmpty) return;
-    final key = '${_media.trackId ?? ''}|$token';
-    if (key == _queueTrackKey && _queueTracks.isNotEmpty) return;
+    final trackId = _media.trackId ?? '';
+    final key = '$trackId|$token';
+    if (!isRetry && key == _queueTrackKey && _queueTracks.isNotEmpty) return;
     _queueTrackKey = key;
+    if (!isRetry) {
+      _queueRetryTimer?.cancel();
+      if (mounted && _queueTracks.isNotEmpty) {
+        setState(() => _queueTracks = []);
+      }
+    }
     try {
       final raw = await _api.getQueue(token);
+      if (!mounted || _queueTrackKey != key) return;
       final parsed = <_CarThingTrack>[];
+      final seenIds = <String>{};
       for (final item in raw) {
         final name = item['name'] as String?;
         final uri = item['uri'] as String?;
         final id = item['id'] as String?;
         if (name == null || uri == null || id == null) continue;
+        if (id == trackId || !seenIds.add(id)) continue;
         final artists =
             (item['artists'] as List?)
                 ?.map((a) => (a as Map<String, dynamic>)['name'] as String?)
@@ -649,8 +661,17 @@ class _SpotifyCarThingActivityState extends State<SpotifyCarThingActivity> {
           ),
         );
       }
-      if (mounted) {
-        setState(() => _queueTracks = parsed);
+      if (!mounted || _queueTrackKey != key) return;
+      setState(() => _queueTracks = parsed);
+      // After a Spotify Connect transfer (e.g. PC -> Daqiao), /me/player/queue
+      // can briefly return empty while playback state propagates; retry once.
+      if (parsed.isEmpty && !isRetry && _media.isPlaying) {
+        _queueRetryTimer?.cancel();
+        _queueRetryTimer = Timer(const Duration(milliseconds: 1600), () {
+          if (mounted && _queueTrackKey == key && _queueTracks.isEmpty) {
+            _loadPlayerQueue(token, isRetry: true);
+          }
+        });
       }
     } catch (_) {}
   }
@@ -693,6 +714,63 @@ class _SpotifyCarThingActivityState extends State<SpotifyCarThingActivity> {
             durationMs: t['duration_ms'] as int? ?? 180000,
           );
         }).toList();
+      } else if (playlist.uri != null &&
+          playlist.uri!.startsWith('spotify:album:')) {
+        final res = await _api.getAlbum(playlist.id, token);
+        final albumImages = res?['images'] as List?;
+        final albumArt = (albumImages != null && albumImages.isNotEmpty)
+            ? albumImages[0]['url'] as String?
+            : playlist.imageUrl;
+        final albumName = (res?['name'] as String?) ?? playlist.name;
+        final items = ((res?['tracks'] as Map?)?['items'] as List?) ?? [];
+        for (final rawEntry in items) {
+          if (rawEntry is! Map<String, dynamic>) continue;
+          final uri = rawEntry['uri'] as String? ?? '';
+          if (uri.isEmpty) continue;
+          tracks.add(
+            _CarThingTrack(
+              id: rawEntry['id'] as String? ?? '',
+              uri: uri,
+              name: rawEntry['name'] as String? ?? 'Unknown',
+              artist:
+                  (rawEntry['artists'] as List?)
+                      ?.map((a) => a['name'])
+                      .join(', ') ??
+                  playlist.owner,
+              album: albumName,
+              albumArtUrl: (albumArt != null && albumArt.isNotEmpty)
+                  ? albumArt
+                  : null,
+              durationMs: rawEntry['duration_ms'] as int? ?? 180000,
+            ),
+          );
+        }
+      } else if (playlist.uri != null &&
+          playlist.uri!.startsWith('spotify:artist:')) {
+        final raw = await _api.getArtistTopTracks(playlist.id, token);
+        for (final t in raw) {
+          final uri = t['uri'] as String? ?? '';
+          if (uri.isEmpty) continue;
+          final images = (t['album'] as Map?)?['images'] as List?;
+          final artUrl = (images != null && images.isNotEmpty)
+              ? images[0]['url'] as String?
+              : playlist.imageUrl;
+          tracks.add(
+            _CarThingTrack(
+              id: t['id'] as String? ?? '',
+              uri: uri,
+              name: t['name'] as String? ?? 'Unknown',
+              artist:
+                  (t['artists'] as List?)?.map((a) => a['name']).join(', ') ??
+                  playlist.owner,
+              album: (t['album'] as Map?)?['name'] as String? ?? '',
+              albumArtUrl: (artUrl != null && artUrl.isNotEmpty)
+                  ? artUrl
+                  : null,
+              durationMs: t['duration_ms'] as int? ?? 180000,
+            ),
+          );
+        }
       } else {
         final res = await _api.getPlaylist(playlist.id, token);
         final rawContainer =
@@ -841,8 +919,35 @@ class _SpotifyCarThingActivityState extends State<SpotifyCarThingActivity> {
     return uri.substring('spotify:track:'.length);
   }
 
-  Future<void> _playTrack(_CarThingTrack track) async {
-    final started = _soloist.play(uri: track.uri);
+  Future<void> _playTrack(
+    _CarThingTrack track, {
+    String? contextUri,
+  }) async {
+    final token = _media.accessToken ?? '';
+    var started = false;
+    // Prefer Web API context+offset playback when playing a specific track
+    // from an album/playlist so the rest of the album/playlist stays in queue.
+    if (token.isNotEmpty &&
+        contextUri != null &&
+        (contextUri.startsWith('spotify:album:') ||
+            contextUri.startsWith('spotify:playlist:'))) {
+      started = await _api.startPlayback(
+        token,
+        contextUri: contextUri,
+        offsetUri: track.uri,
+        deviceId: _media.deviceId,
+      );
+    }
+    if (!started) {
+      started = _soloist.play(uri: track.uri);
+    }
+    if (!started && token.isNotEmpty) {
+      started = await _api.startPlayback(
+        token,
+        uris: [track.uri],
+        deviceId: _media.deviceId,
+      );
+    }
     if (!started) {
       widget.daemonService.sendMediaCommand('play');
     }
@@ -870,6 +975,10 @@ class _SpotifyCarThingActivityState extends State<SpotifyCarThingActivity> {
     });
     _syncProgressTimer();
     _updatePlayerAccentColor(track.albumArtUrl);
+    if (token.isNotEmpty) {
+      _queueTrackKey = '';
+      _loadPlayerQueue(token);
+    }
   }
 
   Future<void> _applySpotifyVolume(String token, int rawPercent) async {
@@ -880,7 +989,15 @@ class _SpotifyCarThingActivityState extends State<SpotifyCarThingActivity> {
 
   Future<void> _playPlaylist(_CarThingPlaylist playlist) async {
     if (playlist.uri != null && playlist.uri!.isNotEmpty) {
-      final started = _soloist.play(uri: playlist.uri);
+      final token = _media.accessToken ?? '';
+      var started = _soloist.play(uri: playlist.uri);
+      if (!started && token.isNotEmpty) {
+        started = await _api.startPlayback(
+          token,
+          contextUri: playlist.uri,
+          deviceId: _media.deviceId,
+        );
+      }
       if (!started) {
         widget.daemonService.sendMediaCommand('play');
       }
@@ -888,8 +1005,12 @@ class _SpotifyCarThingActivityState extends State<SpotifyCarThingActivity> {
       setState(() {
         _currentModal = _CarThingModal.player;
       });
+      if (token.isNotEmpty) {
+        _queueTrackKey = '';
+        _loadPlayerQueue(token);
+      }
     } else if (playlist.tracks.isNotEmpty) {
-      await _playTrack(playlist.tracks.first);
+      await _playTrack(playlist.tracks.first, contextUri: playlist.uri);
     }
   }
 
@@ -2226,36 +2347,53 @@ class _SpotifyCarThingActivityState extends State<SpotifyCarThingActivity> {
         itemCount: playlist.tracks.length,
         itemBuilder: (context, index) {
           final track = playlist.tracks[index];
-          return InkWell(
-            onTap: () => _playTrack(track),
-            borderRadius: BorderRadius.circular(8),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 8),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    track.name,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      color: Colors.white,
-                      fontSize: 17,
-                      fontWeight: FontWeight.w600,
+          return Material(
+            color: Colors.transparent,
+            child: InkWell(
+              onTap: () => _playTrack(track, contextUri: playlist.uri),
+              borderRadius: BorderRadius.circular(8),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(
+                  vertical: 12,
+                  horizontal: 8,
+                ),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            track.name,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              color: Colors.white,
+                              fontSize: 17,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                          const SizedBox(height: 3),
+                          Text(
+                            track.artist,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              color: Colors.white.withValues(alpha: 0.62),
+                              fontSize: 13,
+                              fontWeight: FontWeight.w500,
+                            ),
+                          ),
+                        ],
+                      ),
                     ),
-                  ),
-                  const SizedBox(height: 3),
-                  Text(
-                    track.artist,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      color: Colors.white.withValues(alpha: 0.62),
-                      fontSize: 13,
-                      fontWeight: FontWeight.w500,
+                    Icon(
+                      Icons.play_arrow_rounded,
+                      color: Colors.white.withValues(alpha: 0.55),
+                      size: 22,
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
             ),
           );
@@ -3040,9 +3178,14 @@ class _SpotifyCarThingActivityState extends State<SpotifyCarThingActivity> {
                   itemCount: nextTracks.length,
                   itemBuilder: (context, idx) {
                     final track = nextTracks[idx];
-                    return InkWell(
-                      borderRadius: BorderRadius.circular(10),
-                      onTap: () => _playTrack(track),
+                    return Material(
+                      color: Colors.transparent,
+                      child: InkWell(
+                        borderRadius: BorderRadius.circular(10),
+                        onTap: () => _playTrack(
+                          track,
+                          contextUri: _selectedPlaylist?.uri,
+                        ),
                       child: Padding(
                         padding: const EdgeInsets.symmetric(
                           vertical: 10,
@@ -3110,6 +3253,7 @@ class _SpotifyCarThingActivityState extends State<SpotifyCarThingActivity> {
                           ],
                         ),
                       ),
+                    ),
                     );
                   },
                 ),
