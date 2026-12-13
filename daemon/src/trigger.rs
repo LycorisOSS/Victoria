@@ -119,7 +119,12 @@ impl SoundTrigger {
             self.config.energy_threshold
         };
 
-        let effective_stop_threshold = effective_start_threshold * self.config.hysteresis_ratio;
+        let effective_stop_threshold = if self.config.adaptive_noise {
+            let adaptive_stop = (self.noise_floor * 1.8).max(effective_start_threshold * 0.35);
+            adaptive_stop.min(effective_start_threshold * self.config.hysteresis_ratio)
+        } else {
+            effective_start_threshold * self.config.hysteresis_ratio
+        };
 
         match self.state {
             TriggerState::Idle => {
@@ -469,5 +474,41 @@ mod tests {
 
         trigger.reset();
         assert_eq!(trigger.state(), TriggerState::Idle);
+    }
+
+    #[test]
+    fn test_adaptive_stop_floor_holds_soft_speech() {
+        let config = SoundTriggerConfig {
+            energy_threshold: 750.0,
+            hysteresis_ratio: 0.7,
+            silence_timeout_frames: 2,
+            min_speech_frames: 2,
+            adaptive_noise: true,
+            ..Default::default()
+        };
+        let mut trigger = SoundTrigger::with_config(config);
+        let room_noise = vec![100i16; 512];
+        for _ in 0..20 {
+            trigger.process_frame(&room_noise);
+        }
+
+        let speech_onset = vec![1000i16; 512];
+        assert!(!trigger.process_frame(&speech_onset).started);
+        assert!(trigger.process_frame(&speech_onset).started);
+
+        // Soft trailing speech (RMS 320, below 750 * 0.7 = 525 but well above
+        // the 100 RMS room floor) must keep the utterance active.
+        let soft_speech = vec![320i16; 512];
+        for _ in 0..5 {
+            let res = trigger.process_frame(&soft_speech);
+            assert_eq!(res.state, TriggerState::Active);
+            assert!(!res.ended);
+        }
+
+        // True room silence (RMS 100) still ends the utterance cleanly.
+        assert!(!trigger.process_frame(&room_noise).ended);
+        let ended = trigger.process_frame(&room_noise);
+        assert!(ended.ended);
+        assert_eq!(ended.state, TriggerState::Idle);
     }
 }
