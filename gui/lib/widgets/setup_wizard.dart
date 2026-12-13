@@ -16,6 +16,7 @@ import '../services/app_strings.dart';
 import '../services/backdrop_service.dart';
 import '../services/daemon_client.dart';
 import '../services/daemon_config.dart';
+import '../services/display_scale.dart';
 import '../services/wifi_service.dart';
 import 'wifi_picker.dart';
 import '../theme.dart';
@@ -124,6 +125,11 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
       subtitle: 'NAS, Spotify, Smart Home & hosting',
       icon: Icons.extension_outlined,
     ),
+    (
+      title: 'Display size',
+      subtitle: 'Display DPI and font size',
+      icon: Icons.format_size_rounded,
+    ),
   ];
 
   static const List<
@@ -150,6 +156,7 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
   String _selectedSmartHome = 'homeassistant';
   bool _spotifyAlbumWallpaper = false;
   BackdropMode _backdropMode = BackdropMode.froggy;
+  DisplayScaleConfig _displayScale = const DisplayScaleConfig();
   late final AssistantSettings _savedSettings;
   late final String _wakePhrase;
 
@@ -248,6 +255,7 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
     });
     _savedSettings = loadAssistantSettings();
     _backdropMode = loadBackdropMode();
+    _displayScale = loadDisplayScaleConfig();
     _spotifyAlbumWallpaper = loadSpotifyAlbumWallpaper();
     _wakePhrase = loadDisplaySettings().wakePhrase;
     _wakePhraseController.text = _wakePhrase;
@@ -650,6 +658,7 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
       'sec_backdrop_title',
       'sec_about_title',
       'integration_title',
+      'sec_display_size_title',
     ];
     return _s(keys[index], _settingsSections[index].title);
   }
@@ -664,6 +673,7 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
       'sec_backdrop_sub',
       'sec_about_sub',
       'integration_sub',
+      'sec_display_size_sub',
     ];
     return _s(keys[index], _settingsSections[index].subtitle);
   }
@@ -1496,9 +1506,364 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
         return _buildAboutDeviceStep();
       case 7:
         return _buildIntegrationSection();
+      case 8:
+        return _buildDisplaySizeStep();
       default:
         return _buildBackdropStep();
     }
+  }
+
+  void _applyDisplayScale(DisplayScaleConfig next) {
+    setState(() => _displayScale = next);
+    saveDisplayScaleConfig(next);
+    DisplayScaleScope.maybeNotifierOf(context)?.value = next;
+    widget.daemonService.sendConfigUpdate({
+      'display_dpi': next.displayDpi,
+      'display_scale': double.parse(next.displayScale.toStringAsFixed(2)),
+      'font_scale': double.parse(next.fontScale.toStringAsFixed(2)),
+    });
+  }
+
+  Widget _buildDisplaySizeStep() {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final media = MediaQuery.of(context);
+    final physicalSize = Size(
+      media.size.width * media.devicePixelRatio,
+      media.size.height * media.devicePixelRatio,
+    );
+    final autoDpi = DisplayScaleConfig.recommendedDpiForPhysicalSize(
+      physicalSize,
+    );
+    final effectiveDpi = _displayScale.effectiveDpiFor(physicalSize);
+    final displayIdx = DisplayScaleConfig.nearestStepIndex(
+      DisplayScaleConfig.displayScaleSteps,
+      _displayScale.displayScale,
+    );
+    final fontIdx = DisplayScaleConfig.nearestStepIndex(
+      DisplayScaleConfig.fontScaleSteps,
+      _displayScale.fontScale,
+    );
+
+    return ListView(
+      physics: const BouncingScrollPhysics(
+        parent: AlwaysScrollableScrollPhysics(),
+      ),
+      padding: const EdgeInsets.only(bottom: 24),
+      children: [
+        Text(
+          'Adjust display DPI and text size to fit your screen.',
+          style: theme.textTheme.bodySmall?.copyWith(
+            color: scheme.onSurfaceVariant,
+          ),
+        ),
+        const SizedBox(height: 14),
+        // Live preview card (Android Display size and text style)
+        Container(
+          padding: const EdgeInsets.all(16),
+          decoration: BoxDecoration(
+            color: scheme.surfaceContainer,
+            borderRadius: BorderRadius.circular(20),
+            border: Border.all(
+              color: scheme.outlineVariant.withValues(alpha: 0.35),
+            ),
+          ),
+          child: MediaQuery(
+            data: media.copyWith(
+              textScaler: TextScaler.linear(_displayScale.fontScale),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Text(
+                      'Preview',
+                      style: theme.textTheme.labelMedium?.copyWith(
+                        color: scheme.primary,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    const Spacer(),
+                    Text(
+                      '${physicalSize.width.round()}×${physicalSize.height.round()} • $effectiveDpi dpi',
+                      style: theme.textTheme.labelSmall?.copyWith(
+                        color: scheme.onSurfaceVariant,
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 12),
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 14,
+                    vertical: 10,
+                  ),
+                  decoration: BoxDecoration(
+                    color: scheme.primaryContainer,
+                    borderRadius: BorderRadius.circular(16),
+                  ),
+                  child: Text(
+                    'Hey Daqiao, what is the weather today?',
+                    style: theme.textTheme.bodyMedium?.copyWith(
+                      color: scheme.onPrimaryContainer,
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 8),
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 14,
+                    vertical: 10,
+                  ),
+                  decoration: BoxDecoration(
+                    color: scheme.surfaceContainerHigh,
+                    borderRadius: BorderRadius.circular(16),
+                  ),
+                  child: Text(
+                    'It is 24°C and partly cloudy outside.',
+                    style: theme.textTheme.bodyMedium?.copyWith(
+                      color: scheme.onSurface,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+        const SizedBox(height: 16),
+        // Display size slider
+        Container(
+          padding: const EdgeInsets.all(16),
+          decoration: BoxDecoration(
+            color: scheme.surfaceContainer,
+            borderRadius: const BorderRadius.only(
+              topLeft: Radius.circular(20),
+              topRight: Radius.circular(20),
+              bottomLeft: Radius.circular(6),
+              bottomRight: Radius.circular(6),
+            ),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Text(
+                    'Display size',
+                    style: theme.textTheme.titleSmall?.copyWith(
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                  const Spacer(),
+                  Text(
+                    '${DisplayScaleConfig.scaleLabel(_displayScale.displayScale)} ($effectiveDpi dpi)',
+                    style: theme.textTheme.labelMedium?.copyWith(
+                      color: scheme.primary,
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 8),
+              Row(
+                children: [
+                  IconButton(
+                    icon: const Icon(Icons.remove_rounded),
+                    tooltip: 'Smaller display size',
+                    onPressed: displayIdx > 0
+                        ? () => _applyDisplayScale(
+                            _displayScale.copyWith(
+                              displayScale: DisplayScaleConfig
+                                  .displayScaleSteps[displayIdx - 1],
+                            ),
+                          )
+                        : null,
+                  ),
+                  Expanded(
+                    child: Slider(
+                      value: displayIdx.toDouble(),
+                      min: 0,
+                      max: (DisplayScaleConfig.displayScaleSteps.length - 1)
+                          .toDouble(),
+                      divisions:
+                          DisplayScaleConfig.displayScaleSteps.length - 1,
+                      label: DisplayScaleConfig.scaleLabel(
+                        _displayScale.displayScale,
+                      ),
+                      onChanged: (v) {
+                        final nextScale =
+                            DisplayScaleConfig.displayScaleSteps[v.round()];
+                        _applyDisplayScale(
+                          _displayScale.copyWith(displayScale: nextScale),
+                        );
+                      },
+                    ),
+                  ),
+                  IconButton(
+                    icon: const Icon(Icons.add_rounded),
+                    tooltip: 'Larger display size',
+                    onPressed:
+                        displayIdx <
+                            DisplayScaleConfig.displayScaleSteps.length - 1
+                        ? () => _applyDisplayScale(
+                            _displayScale.copyWith(
+                              displayScale: DisplayScaleConfig
+                                  .displayScaleSteps[displayIdx + 1],
+                            ),
+                          )
+                        : null,
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 3),
+        // Font size slider
+        Container(
+          padding: const EdgeInsets.all(16),
+          decoration: BoxDecoration(
+            color: scheme.surfaceContainer,
+            borderRadius: BorderRadius.circular(6),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Text(
+                    'Font size',
+                    style: theme.textTheme.titleSmall?.copyWith(
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                  const Spacer(),
+                  Text(
+                    '${DisplayScaleConfig.scaleLabel(_displayScale.fontScale)} (${(_displayScale.fontScale * 100).round()}%)',
+                    style: theme.textTheme.labelMedium?.copyWith(
+                      color: scheme.primary,
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 8),
+              Row(
+                children: [
+                  IconButton(
+                    icon: const Icon(Icons.text_decrease_rounded),
+                    tooltip: 'Smaller font size',
+                    onPressed: fontIdx > 0
+                        ? () => _applyDisplayScale(
+                            _displayScale.copyWith(
+                              fontScale: DisplayScaleConfig
+                                  .fontScaleSteps[fontIdx - 1],
+                            ),
+                          )
+                        : null,
+                  ),
+                  Expanded(
+                    child: Slider(
+                      value: fontIdx.toDouble(),
+                      min: 0,
+                      max: (DisplayScaleConfig.fontScaleSteps.length - 1)
+                          .toDouble(),
+                      divisions: DisplayScaleConfig.fontScaleSteps.length - 1,
+                      label: DisplayScaleConfig.scaleLabel(
+                        _displayScale.fontScale,
+                      ),
+                      onChanged: (v) {
+                        final nextScale =
+                            DisplayScaleConfig.fontScaleSteps[v.round()];
+                        _applyDisplayScale(
+                          _displayScale.copyWith(fontScale: nextScale),
+                        );
+                      },
+                    ),
+                  ),
+                  IconButton(
+                    icon: const Icon(Icons.text_increase_rounded),
+                    tooltip: 'Larger font size',
+                    onPressed:
+                        fontIdx < DisplayScaleConfig.fontScaleSteps.length - 1
+                        ? () => _applyDisplayScale(
+                            _displayScale.copyWith(
+                              fontScale: DisplayScaleConfig
+                                  .fontScaleSteps[fontIdx + 1],
+                            ),
+                          )
+                        : null,
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 3),
+        // Base DPI override presets
+        Container(
+          padding: const EdgeInsets.all(16),
+          decoration: BoxDecoration(
+            color: scheme.surfaceContainer,
+            borderRadius: const BorderRadius.only(
+              topLeft: Radius.circular(6),
+              topRight: Radius.circular(6),
+              bottomLeft: Radius.circular(20),
+              bottomRight: Radius.circular(20),
+            ),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Text(
+                    'Base DPI level',
+                    style: theme.textTheme.titleSmall?.copyWith(
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                  const Spacer(),
+                  Text(
+                    _displayScale.displayDpi == 0
+                        ? 'Auto ($autoDpi dpi)'
+                        : '${_displayScale.displayDpi} dpi',
+                    style: theme.textTheme.labelMedium?.copyWith(
+                      color: scheme.onSurfaceVariant,
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 10),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  for (final dpi in DisplayScaleConfig.dpiPresets)
+                    ChoiceChip(
+                      label: Text(dpi == 0 ? 'Auto ($autoDpi)' : '$dpi dpi'),
+                      selected: _displayScale.displayDpi == dpi,
+                      onSelected: (_) => _applyDisplayScale(
+                        _displayScale.copyWith(displayDpi: dpi),
+                      ),
+                    ),
+                ],
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 14),
+        Align(
+          alignment: Alignment.centerLeft,
+          child: OutlinedButton.icon(
+            onPressed: _displayScale.isDefault
+                ? null
+                : () => _applyDisplayScale(const DisplayScaleConfig()),
+            icon: const Icon(Icons.restart_alt_rounded, size: 18),
+            label: const Text('Reset settings'),
+          ),
+        ),
+      ],
+    );
   }
 
   Widget _buildAboutDeviceStep() {

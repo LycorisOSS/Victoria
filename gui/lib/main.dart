@@ -15,6 +15,7 @@ import 'models/assistant_state.dart';
 import 'services/app_strings.dart';
 import 'services/daemon_client.dart';
 import 'services/daemon_config.dart';
+import 'services/display_scale.dart';
 import 'theme.dart';
 import 'widgets/assistant_screen.dart';
 
@@ -83,7 +84,7 @@ Future<void> main(List<String> args) async {
   );
 }
 
-class DaqiaoApp extends StatelessWidget {
+class DaqiaoApp extends StatefulWidget {
   final DaemonService daemonService;
   final DisplaySettings displaySettings;
 
@@ -94,19 +95,49 @@ class DaqiaoApp extends StatelessWidget {
   });
 
   @override
+  State<DaqiaoApp> createState() => _DaqiaoAppState();
+}
+
+class _DaqiaoAppState extends State<DaqiaoApp> {
+  late final ValueNotifier<DisplayScaleConfig> _displayScaleNotifier;
+
+  @override
+  void initState() {
+    super.initState();
+    _displayScaleNotifier = ValueNotifier<DisplayScaleConfig>(
+      loadDisplayScaleConfig(fallback: widget.displaySettings),
+    );
+  }
+
+  @override
+  void dispose() {
+    _displayScaleNotifier.dispose();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
-    return MaterialApp(
-      title: 'Daqiao Assistant',
-      debugShowCheckedModeBanner: false,
-      theme: DaqiaoTheme.dark(),
-      builder: (context, child) => IdleScreenGuard(
-        displaySettings: displaySettings,
-        daemonService: daemonService,
-        child: child ?? const SizedBox.shrink(),
-      ),
-      home: AssistantScreen(
-        daemonService: daemonService,
-        displaySettings: displaySettings,
+    return DisplayScaleScope(
+      notifier: _displayScaleNotifier,
+      child: MaterialApp(
+        title: 'Daqiao Assistant',
+        debugShowCheckedModeBanner: false,
+        theme: DaqiaoTheme.dark(),
+        builder: (context, child) => IdleScreenGuard(
+          displaySettings: widget.displaySettings,
+          daemonService: widget.daemonService,
+          child: ValueListenableBuilder<DisplayScaleConfig>(
+            valueListenable: _displayScaleNotifier,
+            builder: (context, scaleConfig, _) => DisplayScaleViewport(
+              config: scaleConfig,
+              child: child ?? const SizedBox.shrink(),
+            ),
+          ),
+        ),
+        home: AssistantScreen(
+          daemonService: widget.daemonService,
+          displaySettings: widget.displaySettings,
+        ),
       ),
     );
   }

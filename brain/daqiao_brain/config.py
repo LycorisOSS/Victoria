@@ -167,6 +167,9 @@ class DisplayConfig:
     dim_after_seconds: int = 60
     blank_after_seconds: int = 180
     wake_on_voice: bool = True
+    display_dpi: int = 0
+    display_scale: float = 1.0
+    font_scale: float = 1.0
 
 
 @dataclass
@@ -454,6 +457,15 @@ class AppConfig:
                     display_data.get("blank_after_seconds"), 180
                 ),
                 wake_on_voice=wake_on_voice,
+                display_dpi=_safe_nonnegative_int(display_data.get("display_dpi"), 0),
+                display_scale=max(
+                    0.75,
+                    min(1.6, _safe_float(display_data.get("display_scale"), 1.0)),
+                ),
+                font_scale=max(
+                    0.75,
+                    min(1.6, _safe_float(display_data.get("font_scale"), 1.0)),
+                ),
             ),
             wake=WakeConfig(
                 enabled=wake_enabled,
@@ -536,6 +548,18 @@ class AppConfig:
         ):
             self.audio.playback_device = (
                 str(update["audio_playback_device"]).strip() or "auto"
+            )
+        if "display_dpi" in update and update["display_dpi"] is not None:
+            dpi = _safe_nonnegative_int(update["display_dpi"], 0)
+            if dpi == 0 or 120 <= dpi <= 640:
+                self.display.display_dpi = dpi
+        if "display_scale" in update and update["display_scale"] is not None:
+            self.display.display_scale = max(
+                0.75, min(1.6, _safe_float(update["display_scale"], 1.0))
+            )
+        if "font_scale" in update and update["font_scale"] is not None:
+            self.display.font_scale = max(
+                0.75, min(1.6, _safe_float(update["font_scale"], 1.0))
             )
         if "user_name" in update and update["user_name"] is not None:
             self.user.name = str(update["user_name"]).strip()
@@ -719,6 +743,9 @@ class AppConfig:
             f"dim_after_seconds = {self.display.dim_after_seconds}",
             f"blank_after_seconds = {self.display.blank_after_seconds}",
             f"wake_on_voice = {str(self.display.wake_on_voice).lower()}",
+            f"display_dpi = {self.display.display_dpi}",
+            f"display_scale = {self.display.display_scale:.2f}",
+            f"font_scale = {self.display.font_scale:.2f}",
             "",
             "[wake]",
             f"enabled = {str(self.wake.enabled).lower()}",

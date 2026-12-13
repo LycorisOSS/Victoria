@@ -90,6 +90,9 @@ orientation = 0
 dim_after_seconds = 60             # Dim the UI after this much inactivity
 blank_after_seconds = 180          # Draw a black screen after this much inactivity
 wake_on_voice = true               # Wake on assistant activity as well as touch/keys
+display_dpi = 0                    # 0 = auto per resolution (420 at 1080p, 320 at 720p, 160 at 480p)
+display_scale = 1.00               # Display size multiplier (0.85 .. 1.45)
+font_scale = 1.00                  # Font size multiplier (0.85 .. 1.45)
 
 [wake]
 # Wake word gating: "auto"/"openwakeword" uses a matching .onnx model in

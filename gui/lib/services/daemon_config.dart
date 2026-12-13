@@ -137,12 +137,18 @@ class DisplaySettings {
   final int blankAfterSeconds;
   final bool wakeOnVoice;
   final String wakePhrase;
+  final int displayDpi;
+  final double displayScale;
+  final double fontScale;
 
   const DisplaySettings({
     this.dimAfterSeconds = 60,
     this.blankAfterSeconds = 180,
     this.wakeOnVoice = true,
     this.wakePhrase = 'hey daqiao',
+    this.displayDpi = 0,
+    this.displayScale = 1.0,
+    this.fontScale = 1.0,
   });
 }
 
@@ -452,6 +458,9 @@ DisplaySettings parseDisplayConfigLines(List<String> lines) {
   var blankAfterSeconds = 180;
   var wakeOnVoice = true;
   var wakePhrase = 'hey daqiao';
+  var displayDpi = 0;
+  var displayScale = 1.0;
+  var fontScale = 1.0;
   var section = '';
 
   for (final rawLine in lines) {
@@ -489,6 +498,24 @@ DisplaySettings parseDisplayConfigLines(List<String> lines) {
           wakeOnVoice = value == 'true';
         }
         break;
+      case 'display_dpi':
+        final value = int.tryParse(entry.value);
+        if (value != null && (value == 0 || (value >= 120 && value <= 640))) {
+          displayDpi = value;
+        }
+        break;
+      case 'display_scale':
+        final value = double.tryParse(entry.value);
+        if (value != null && value >= 0.75 && value <= 1.60) {
+          displayScale = value;
+        }
+        break;
+      case 'font_scale':
+        final value = double.tryParse(entry.value);
+        if (value != null && value >= 0.75 && value <= 1.60) {
+          fontScale = value;
+        }
+        break;
     }
   }
 
@@ -497,6 +524,9 @@ DisplaySettings parseDisplayConfigLines(List<String> lines) {
     blankAfterSeconds: blankAfterSeconds,
     wakeOnVoice: wakeOnVoice,
     wakePhrase: wakePhrase,
+    displayDpi: displayDpi,
+    displayScale: displayScale,
+    fontScale: fontScale,
   );
 }
 
