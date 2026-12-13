@@ -173,6 +173,10 @@ class DaemonService {
   Stream<Map<String, dynamic>> get downloadBinaryEvents =>
       _downloadBinaryController.stream;
 
+  final _otaController = StreamController<OtaUpdateState>.broadcast();
+  Stream<OtaUpdateState> get otaEvents => _otaController.stream;
+  OtaUpdateState currentOta = const OtaUpdateState();
+
   bool get isConnected => _isConnected;
 
   String? lastQuery;
@@ -409,6 +413,95 @@ class DaemonService {
     _send({'type': 'download_binary', 'id': id});
   }
 
+  void requestOtaStatus() {
+    if (simulate) {
+      if (currentOta.currentVersion.isEmpty) {
+        _emitOta(
+          const OtaUpdateState(
+            phase: OtaUpdatePhase.idle,
+            currentVersion: 'v0.1.0-sim',
+          ),
+        );
+      }
+      return;
+    }
+    _send({'type': 'ota_command', 'action': 'status'});
+  }
+
+  void checkForOtaUpdate() {
+    if (simulate) {
+      _emitOta(
+        OtaUpdateState(
+          phase: OtaUpdatePhase.checking,
+          currentVersion: currentOta.currentVersion.isEmpty
+              ? 'v0.1.0-sim'
+              : currentOta.currentVersion,
+          message: 'Checking for updates...',
+        ),
+      );
+      Timer(const Duration(milliseconds: 250), () {
+        if (!_disposed) {
+          _emitOta(
+            OtaUpdateState(
+              phase: OtaUpdatePhase.available,
+              currentVersion: currentOta.currentVersion.isEmpty
+                  ? 'v0.1.0-sim'
+                  : currentOta.currentVersion,
+              latestVersion: 'v0.2.0',
+              releaseNotes:
+                  'Improved voice trigger stability, faster responses, and Display size settings.',
+              assetSizeBytes: 18 * 1024 * 1024,
+              message: 'Daqiao v0.2.0 is ready to install.',
+            ),
+          );
+        }
+      });
+      return;
+    }
+    _send({'type': 'ota_command', 'action': 'check'});
+  }
+
+  void installOtaUpdate({String? tag}) {
+    final targetTag = (tag != null && tag.trim().isNotEmpty)
+        ? tag.trim()
+        : (currentOta.latestVersion.isNotEmpty
+              ? currentOta.latestVersion
+              : 'latest');
+    if (simulate) {
+      _emitOta(
+        OtaUpdateState(
+          phase: OtaUpdatePhase.installing,
+          currentVersion: currentOta.currentVersion,
+          latestVersion: targetTag,
+          releaseNotes: currentOta.releaseNotes,
+          assetSizeBytes: currentOta.assetSizeBytes,
+          message: 'Installing Daqiao $targetTag (simulated)...',
+        ),
+      );
+      Timer(const Duration(milliseconds: 400), () {
+        if (!_disposed) {
+          _emitOta(
+            OtaUpdateState(
+              phase: OtaUpdatePhase.upToDate,
+              currentVersion: targetTag,
+              latestVersion: targetTag,
+              message: 'Your device is up to date.',
+            ),
+          );
+        }
+      });
+      return;
+    }
+    _send({'type': 'ota_command', 'action': 'install', 'tag': targetTag});
+  }
+
+  void _emitOta(OtaUpdateState next) {
+    currentOta = next;
+    if (!_disposed) {
+      _otaController.add(next);
+    }
+  }
+
   void startOAuth(String provider) {
     _send({'type': 'start_oauth', 'provider': provider});
   }
@@ -519,6 +612,7 @@ class DaemonService {
     _documentsController.close();
     _documentContentController.close();
     _downloadBinaryController.close();
+    _otaController.close();
   }
 
   void _connect() async {
@@ -783,6 +877,10 @@ class DaemonService {
 
         case 'download_binary_status':
           _downloadBinaryController.add(json);
+          break;
+
+        case 'ota_status':
+          _emitOta(OtaUpdateState.fromJson(json));
           break;
       }
     } catch (_) {

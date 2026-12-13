@@ -152,3 +152,64 @@ class SmartHomeDeviceState {
     );
   }
 }
+
+enum OtaUpdatePhase {
+  idle,
+  checking,
+  upToDate,
+  available,
+  installing,
+  installed,
+  error,
+}
+
+class OtaUpdateState {
+  final OtaUpdatePhase phase;
+  final String currentVersion;
+  final String latestVersion;
+  final String releaseNotes;
+  final int assetSizeBytes;
+  final String message;
+
+  const OtaUpdateState({
+    this.phase = OtaUpdatePhase.idle,
+    this.currentVersion = '',
+    this.latestVersion = '',
+    this.releaseNotes = '',
+    this.assetSizeBytes = 0,
+    this.message = '',
+  });
+
+  bool get isBusy =>
+      phase == OtaUpdatePhase.checking || phase == OtaUpdatePhase.installing;
+
+  static OtaUpdatePhase parsePhase(String raw) {
+    switch (raw.trim().toLowerCase()) {
+      case 'checking':
+        return OtaUpdatePhase.checking;
+      case 'up_to_date':
+        return OtaUpdatePhase.upToDate;
+      case 'available':
+        return OtaUpdatePhase.available;
+      case 'installing':
+        return OtaUpdatePhase.installing;
+      case 'installed':
+        return OtaUpdatePhase.installed;
+      case 'error':
+        return OtaUpdatePhase.error;
+      default:
+        return OtaUpdatePhase.idle;
+    }
+  }
+
+  factory OtaUpdateState.fromJson(Map<String, dynamic> json) {
+    return OtaUpdateState(
+      phase: parsePhase(json['state'] as String? ?? 'idle'),
+      currentVersion: json['current_version'] as String? ?? '',
+      latestVersion: json['latest_version'] as String? ?? '',
+      releaseNotes: json['release_notes'] as String? ?? '',
+      assetSizeBytes: (json['asset_size_bytes'] as num?)?.toInt() ?? 0,
+      message: json['message'] as String? ?? '',
+    );
+  }
+}

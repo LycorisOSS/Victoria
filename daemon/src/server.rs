@@ -849,6 +849,34 @@ impl IpcServer {
                             BrainCommand::KodiCommand { action } => {
                                 Self::broadcast_event(tx_events, client_id, &DaemonEvent::KodiCommand { action });
                             }
+                            BrainCommand::OtaCommand { action, tag } => {
+                                Self::broadcast_event(
+                                    tx_events,
+                                    client_id,
+                                    &DaemonEvent::OtaCommand { action, tag },
+                                );
+                            }
+                            BrainCommand::OtaStatus {
+                                state,
+                                current_version,
+                                latest_version,
+                                release_notes,
+                                asset_size_bytes,
+                                message,
+                            } => {
+                                Self::broadcast_event(
+                                    tx_events,
+                                    client_id,
+                                    &DaemonEvent::OtaStatus {
+                                        state,
+                                        current_version,
+                                        latest_version,
+                                        release_notes,
+                                        asset_size_bytes,
+                                        message,
+                                    },
+                                );
+                            }
                             BrainCommand::TextQuery { text } => {
                                 Self::broadcast_event(tx_events, 0, &DaemonEvent::TextQuery { text });
                             }
