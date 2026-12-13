@@ -834,6 +834,8 @@ void main() {
       200,
       scrollable: find.byType(Scrollable).last,
     );
+    await tester.ensureVisible(find.text('360 dpi'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('360 dpi'));
     await tester.pump(const Duration(milliseconds: 50));
     expect(notifier.value.displayDpi, 360);
