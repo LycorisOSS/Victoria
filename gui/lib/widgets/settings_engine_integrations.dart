@@ -136,7 +136,7 @@ extension _SettingsEngineIntegrationsExtension on _SetupWizardWidgetState {
             _buildInputField(
               controller: _ollamaModelController,
               label: _s('ollama_model', 'Ollama model'),
-              hint: 'qwen2.5:1.5b',
+              hint: 'qwen2.5:0.5b',
             ),
             const SizedBox(height: 8),
             _buildInputField(

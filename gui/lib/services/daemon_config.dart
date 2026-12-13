@@ -85,7 +85,7 @@ class AssistantSettings {
     this.groqApiKey = '',
     this.groqModel = 'llama-3.3-70b-versatile',
     this.ollamaEndpoint = 'http://localhost:11434/v1',
-    this.ollamaModel = 'qwen2.5:1.5b',
+    this.ollamaModel = 'qwen2.5:0.5b',
     this.ollamaApiKey = '',
     this.smartHomeProvider = 'homeassistant',
     this.haUrl = 'http://localhost:8123',
@@ -277,7 +277,7 @@ AssistantSettings parseAssistantConfigLines(List<String> lines) {
   var groqApiKey = '';
   var groqModel = 'llama-3.3-70b-versatile';
   var ollamaEndpoint = 'http://localhost:11434/v1';
-  var ollamaModel = 'qwen2.5:1.5b';
+  var ollamaModel = 'qwen2.5:0.5b';
   var ollamaApiKey = '';
   var smartHomeProvider = 'homeassistant';
   var haUrl = 'http://localhost:8123';

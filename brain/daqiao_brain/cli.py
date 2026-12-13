@@ -164,7 +164,7 @@ def build_providers_for_engine(
     ollama_model = (
         config.providers.ollama.model
         if config and config.providers.ollama.model
-        else "qwen2.5:1.5b"
+        else "qwen2.5:0.5b"
     )
     ollama_max_tokens = config.providers.ollama.max_tokens if config else 128
     ollama_api_key = (

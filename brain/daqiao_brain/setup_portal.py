@@ -427,7 +427,7 @@ def render_portal_html(snapshot: Dict[str, Any]) -> str:
         str(snapshot.get("ollama_endpoint", "http://localhost:11434/v1")), quote=True
     )
     ollama_model = html.escape(
-        str(snapshot.get("ollama_model", "qwen2.5:1.5b")), quote=True
+        str(snapshot.get("ollama_model", "qwen2.5:0.5b")), quote=True
     )
     openai_base_url = html.escape(
         str(snapshot.get("openai_base_url") or "https://api.openai.com/v1"), quote=True
