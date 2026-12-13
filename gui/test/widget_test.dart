@@ -20,7 +20,7 @@ import 'package:daqiao_gui/widgets/assistant_screen.dart';
 import 'package:daqiao_gui/widgets/document_viewer.dart';
 import 'package:daqiao_gui/widgets/setup_wizard.dart';
 import 'package:daqiao_gui/widgets/smarthome_grid.dart';
-import 'package:daqiao_gui/widgets/spotify_car_thing.dart';
+import 'package:daqiao_gui/widgets/spotify.dart';
 
 void main() {
   testWidgets('SetupWizardWidget navigates through steps', (
@@ -214,7 +214,7 @@ void main() {
   );
 
   testWidgets(
-    'SpotifyCarThingActivity renders Car Thing UI tabs and player controls',
+    'SpotifyActivity renders Car Thing UI tabs and player controls',
     (WidgetTester tester) async {
       final daemonService = DaemonService(initialLanguage: 'en-US');
       daemonService.currentMedia = const MediaState(
@@ -228,7 +228,7 @@ void main() {
       await tester.pumpWidget(
         MaterialApp(
           home: Scaffold(
-            body: SpotifyCarThingActivity(daemonService: daemonService),
+            body: SpotifyActivity(daemonService: daemonService),
           ),
         ),
       );
@@ -257,7 +257,7 @@ void main() {
 
     await tester.pumpWidget(
       MaterialApp(
-        home: SpotifyCarThingActivity(
+        home: SpotifyActivity(
           daemonService: daemonService,
           onConfigure: () {},
         ),
@@ -619,7 +619,7 @@ void main() {
     expect(lines[1].text, 'Chorus line');
   });
 
-  testWidgets('SpotifyCarThingActivity fits 480x320 browse and player', (
+  testWidgets('SpotifyActivity fits 480x320 browse and player', (
     tester,
   ) async {
     tester.view.physicalSize = const Size(480, 320);
@@ -631,7 +631,7 @@ void main() {
     for (final startInPlayer in [false, true]) {
       await tester.pumpWidget(
         MaterialApp(
-          home: SpotifyCarThingActivity(
+          home: SpotifyActivity(
             daemonService: svc,
             startInPlayer: startInPlayer,
             onConfigure: () {},
