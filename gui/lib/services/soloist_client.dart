@@ -204,8 +204,12 @@ class SoloistClient {
           final item = data['item'];
           if (item is Map<String, dynamic>) {
             final parsed = _parseItem(item);
-            final isNewTrack =
-                parsed.uri != null && parsed.uri != _state.trackUri;
+            final hadPreviousTrack =
+                _state.trackUri != null && _state.trackUri!.isNotEmpty;
+            final isTransition =
+                hadPreviousTrack &&
+                parsed.uri != null &&
+                parsed.uri != _state.trackUri;
             _updateState(
               _state.copyWith(
                 trackUri: parsed.uri,
@@ -214,10 +218,13 @@ class SoloistClient {
                 artistName: parsed.artist,
                 albumName: parsed.album,
                 albumArtUrl: parsed.artUrl,
-                positionMs: isNewTrack ? 0 : null,
-                positionUpdatedAt: isNewTrack ? DateTime.now() : null,
+                positionMs: isTransition ? 0 : null,
+                positionUpdatedAt: isTransition ? DateTime.now() : null,
               ),
             );
+            if (!isTransition) {
+              _send({'type': 'command', 'command': 'get_state'});
+            }
           }
           break;
         case 'playback_state':

@@ -135,6 +135,22 @@ class _SquigglySeekBarState extends State<_SquigglySeekBar>
 }
 
 class _SquigglySeekBarPainter extends CustomPainter {
+  static final Paint _inactivePaint = Paint()
+    ..color = Colors.white.withValues(alpha: 0.28)
+    ..strokeWidth = 3.5
+    ..strokeCap = StrokeCap.round
+    ..style = PaintingStyle.stroke;
+
+  static final Paint _activePaint = Paint()
+    ..color = Colors.white
+    ..strokeWidth = 3.5
+    ..strokeCap = StrokeCap.round
+    ..style = PaintingStyle.stroke;
+
+  static final Paint _thumbPaint = Paint()
+    ..color = Colors.white
+    ..style = PaintingStyle.fill;
+
   final double value;
   final Animation<double> phaseAnimation;
   final double amplitude;
@@ -155,31 +171,19 @@ class _SquigglySeekBarPainter extends CustomPainter {
     final thumbX = startX + trackWidth * value;
     final centerY = size.height / 2;
 
-    final inactivePaint = Paint()
-      ..color = Colors.white.withValues(alpha: 0.28)
-      ..strokeWidth = 3.5
-      ..strokeCap = StrokeCap.round
-      ..style = PaintingStyle.stroke;
-
     if (thumbX < endX - 6) {
       canvas.drawLine(
         Offset(thumbX + 6, centerY),
         Offset(endX, centerY),
-        inactivePaint,
+        _inactivePaint,
       );
     }
-
-    final activePaint = Paint()
-      ..color = Colors.white
-      ..strokeWidth = 3.5
-      ..strokeCap = StrokeCap.round
-      ..style = PaintingStyle.stroke;
 
     if (thumbX > startX + 2) {
       final path = Path();
       final activeEnd = (thumbX - 5).clamp(startX, endX);
       const wavelength = 24.0;
-      for (double x = startX; x <= activeEnd; x += 2.0) {
+      for (double x = startX; x <= activeEnd; x += 4.0) {
         final y =
             centerY +
             amplitude *
@@ -190,18 +194,15 @@ class _SquigglySeekBarPainter extends CustomPainter {
           path.lineTo(x, y);
         }
       }
-      canvas.drawPath(path, activePaint);
+      canvas.drawPath(path, _activePaint);
     }
 
-    final thumbPaint = Paint()
-      ..color = Colors.white
-      ..style = PaintingStyle.fill;
     canvas.drawRRect(
       RRect.fromRectAndRadius(
         Rect.fromCenter(center: Offset(thumbX, centerY), width: 5, height: 18),
         const Radius.circular(3),
       ),
-      thumbPaint,
+      _thumbPaint,
     );
   }
 
@@ -247,6 +248,71 @@ class _SpotifyPressableState extends State<_SpotifyPressable> {
                   },
             onTap: widget.onTap,
             child: widget.child,
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _LyricLineItem extends StatelessWidget {
+  final String text;
+  final bool isActive;
+  final double targetOpacity;
+  final double targetDy;
+  final VoidCallback? onTap;
+
+  const _LyricLineItem({
+    required this.text,
+    required this.isActive,
+    required this.targetOpacity,
+    required this.targetDy,
+    this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final inactiveAlpha = targetOpacity.clamp(0.24, 0.95);
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        borderRadius: BorderRadius.circular(10),
+        onTap: onTap,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 72),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 10),
+            child: Align(
+              alignment: Alignment.centerLeft,
+              child: TweenAnimationBuilder<double>(
+                tween: Tween<double>(end: isActive ? 1.0 : 0.0),
+                duration: const Duration(milliseconds: 360),
+                curve: Curves.easeOutBack,
+                builder: (context, t, _) {
+                  final scale = 0.93 + 0.12 * t;
+                  final dy = targetDy * (1.0 - t);
+                  final alpha = (inactiveAlpha + (1.0 - inactiveAlpha) * t)
+                      .clamp(0.24, 1.0);
+                  return Transform(
+                    alignment: Alignment.centerLeft,
+                    transform: Matrix4.translationValues(0.0, dy, 0.0)
+                      ..scaleByDouble(scale, scale, 1.0, 1.0),
+                    child: Text(
+                      text,
+                      style: TextStyle(
+                        fontFamily: 'GoogleSansFlex',
+                        fontSize: 30,
+                        height: 1.28,
+                        color: Colors.white.withValues(alpha: alpha),
+                        fontWeight: isActive
+                            ? FontWeight.w800
+                            : FontWeight.w600,
+                      ),
+                    ),
+                  );
+                },
+              ),
+            ),
           ),
         ),
       ),

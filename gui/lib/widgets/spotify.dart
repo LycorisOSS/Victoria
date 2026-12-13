@@ -6,7 +6,6 @@
 import 'dart:async';
 import 'dart:io' show Platform;
 import 'dart:math' as math;
-import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
 
@@ -111,6 +110,8 @@ class _SpotifyActivityState extends State<SpotifyActivity> {
   bool _isLiked = false;
   int _searchSeq = 0;
   DateTime? _lastSoloistPositionAt;
+  DateTime? _optimisticPlayUntil;
+  String? _pendingTrackId;
   final Set<String> _followedPlaylistIds = {};
   bool _showLyrics = false;
   bool _playerCardExpanded = true;
@@ -170,7 +171,51 @@ class _SpotifyActivityState extends State<SpotifyActivity> {
     }
     _soloistSubscription = _soloist.stateEvents.listen((s) {
       if (!mounted) return;
+      // Ignore Soloist track metadata when another Spotify Connect device
+      // (e.g. PC or phone) is active, otherwise Soloist's stale cached track
+      // overwrites the currently playing remote track.
+      if (!s.isActive) {
+        if (s.canControl && !_media.isConfigured) {
+          setState(() {
+            _media = MediaState(
+              isConfigured: true,
+              isPlaying: _media.isPlaying,
+              title: _media.title,
+              artist: _media.artist,
+              album: _media.album,
+              albumArtUrl: _media.albumArtUrl,
+              trackId: _media.trackId,
+              progressMs: _media.progressAt(DateTime.now()),
+              durationMs: _media.durationMs,
+              volumePercent: _media.volumePercent,
+              deviceId: _media.deviceId,
+              deviceName: _media.deviceName,
+              accessToken: _media.accessToken,
+              receivedAt: DateTime.now(),
+            );
+          });
+        }
+        return;
+      }
       final trackId = _trackIdFromUri(s.trackUri);
+      final now = DateTime.now();
+      final inOptimisticWindow =
+          _optimisticPlayUntil != null && now.isBefore(_optimisticPlayUntil!);
+      if (inOptimisticWindow &&
+          _pendingTrackId != null &&
+          _pendingTrackId!.isNotEmpty &&
+          trackId != null &&
+          trackId.isNotEmpty &&
+          trackId != _pendingTrackId) {
+        return;
+      }
+      if (_pendingTrackId != null && trackId == _pendingTrackId) {
+        _pendingTrackId = null;
+        _optimisticPlayUntil = null;
+      } else if (!inOptimisticWindow) {
+        _pendingTrackId = null;
+        _optimisticPlayUntil = null;
+      }
       final nextTrackId = trackId ?? _media.trackId;
       final trackChanged =
           nextTrackId != null &&
@@ -181,17 +226,28 @@ class _SpotifyActivityState extends State<SpotifyActivity> {
           : _media.albumArtUrl;
       final artChanged = nextArt != _media.albumArtUrl;
       final hasTrack = s.trackName != null && s.trackName!.isNotEmpty;
-      final now = DateTime.now();
       final posFresh =
           s.positionUpdatedAt != null &&
           s.positionUpdatedAt != _lastSoloistPositionAt;
       if (posFresh) {
         _lastSoloistPositionAt = s.positionUpdatedAt;
       }
-      final nextProgressMs = posFresh
-          ? (s.positionMs ?? _media.progressMs)
-          : (trackChanged ? 0 : _media.progressAt(now));
-      final nextReceivedAt = posFresh ? s.positionUpdatedAt! : now;
+      final currentProgress = _media.progressAt(now);
+      final incomingPos = s.positionMs;
+      final bogusZeroReset =
+          !trackChanged &&
+          posFresh &&
+          incomingPos != null &&
+          incomingPos == 0 &&
+          s.isPlaying &&
+          _media.isPlaying &&
+          currentProgress > 3000;
+      final nextProgressMs = (posFresh && !bogusZeroReset)
+          ? (incomingPos ?? currentProgress)
+          : (trackChanged ? 0 : currentProgress);
+      final nextReceivedAt = (posFresh && !bogusZeroReset)
+          ? s.positionUpdatedAt!
+          : now;
       setState(() {
         _media = MediaState(
           isConfigured: _media.isConfigured || s.canControl,
@@ -240,16 +296,21 @@ class _SpotifyActivityState extends State<SpotifyActivity> {
 
     _mediaSubscription = widget.daemonService.mediaEvents.listen((media) {
       if (!mounted) return;
-      final soloistHasTrack =
-          _soloist.isConnected &&
-          (_soloist.currentState.isPlaying ||
-              (_soloist.currentState.trackName?.isNotEmpty ?? false));
-      if (media.title == 'No Media Playing' && soloistHasTrack) {
-        final tokenChanged =
-            media.accessToken != null &&
-            media.accessToken!.isNotEmpty &&
-            media.accessToken != _media.accessToken;
-        if (tokenChanged) {
+      final now = DateTime.now();
+      final tokenChanged =
+          media.accessToken != null &&
+          media.accessToken!.isNotEmpty &&
+          media.accessToken != _media.accessToken;
+      final soloistAuthoritative =
+          _soloist.isConnected && _soloist.currentState.isActive;
+      final inOptimisticWindow =
+          _optimisticPlayUntil != null && now.isBefore(_optimisticPlayUntil!);
+
+      void absorbTokenAndDeviceOnly() {
+        final deviceChanged =
+            media.deviceId.isNotEmpty && media.deviceId != _media.deviceId;
+        final configuredChanged = media.isConfigured && !_media.isConfigured;
+        if (tokenChanged || deviceChanged || configuredChanged) {
           setState(() {
             _media = MediaState(
               isConfigured: _media.isConfigured || media.isConfigured,
@@ -259,41 +320,106 @@ class _SpotifyActivityState extends State<SpotifyActivity> {
               album: _media.album,
               albumArtUrl: _media.albumArtUrl,
               trackId: _media.trackId,
-              progressMs: _media.progressMs,
+              progressMs: _media.progressAt(now),
               durationMs: _media.durationMs,
               volumePercent: _media.volumePercent,
               deviceId: media.deviceId.isNotEmpty
                   ? media.deviceId
                   : _media.deviceId,
               deviceName: _media.deviceName,
-              accessToken: media.accessToken,
-              receivedAt: _media.receivedAt,
+              accessToken:
+                  (media.accessToken != null && media.accessToken!.isNotEmpty)
+                  ? media.accessToken
+                  : _media.accessToken,
+              receivedAt: now,
             );
           });
-          _loadSpotifyPlaylists(media.accessToken!);
-          _loadPlayerQueue(media.accessToken!);
+          if (tokenChanged) {
+            _loadSpotifyPlaylists(media.accessToken!);
+            _loadPlayerQueue(media.accessToken!);
+          }
         }
+      }
+
+      // When Soloist is active on this device, the local WebSocket stream is
+      // authoritative for track/progress; only absorb OAuth token/device ID.
+      if (soloistAuthoritative && _hasActiveTrack) {
+        absorbTokenAndDeviceOnly();
         return;
       }
-      final tokenChanged =
-          media.accessToken != null && media.accessToken != _media.accessToken;
+
+      // Protect freshly started playback from stale in-flight daemon polls
+      // reporting 'No Media Playing' or the previous track.
+      if (inOptimisticWindow) {
+        if (media.title == 'No Media Playing') {
+          absorbTokenAndDeviceOnly();
+          return;
+        }
+        if (_pendingTrackId != null &&
+            _pendingTrackId!.isNotEmpty &&
+            media.trackId != _pendingTrackId) {
+          absorbTokenAndDeviceOnly();
+          return;
+        }
+        _pendingTrackId = null;
+        _optimisticPlayUntil = null;
+      } else {
+        _pendingTrackId = null;
+        _optimisticPlayUntil = null;
+      }
+
+      final soloistHasTrack =
+          _soloist.isConnected &&
+          _soloist.currentState.isActive &&
+          (_soloist.currentState.isPlaying ||
+              (_soloist.currentState.trackName?.isNotEmpty ?? false));
+      if (media.title == 'No Media Playing' && soloistHasTrack) {
+        absorbTokenAndDeviceOnly();
+        return;
+      }
+
       final trackChanged = media.trackId != _media.trackId;
       final artChanged = media.albumArtUrl != _media.albumArtUrl;
+      final currentProgress = _media.progressAt(now);
+      final bogusZeroReset =
+          !trackChanged &&
+          media.isPlaying &&
+          _media.isPlaying &&
+          media.progressMs == 0 &&
+          currentProgress > 3000;
+      final effectiveMedia = bogusZeroReset
+          ? MediaState(
+              isConfigured: media.isConfigured,
+              isPlaying: media.isPlaying,
+              title: media.title,
+              artist: media.artist,
+              album: media.album,
+              albumArtUrl: media.albumArtUrl,
+              trackId: media.trackId,
+              progressMs: currentProgress,
+              durationMs: media.durationMs,
+              volumePercent: media.volumePercent,
+              deviceId: media.deviceId,
+              deviceName: media.deviceName,
+              accessToken: media.accessToken,
+              receivedAt: now,
+            )
+          : media;
       setState(() {
-        _media = media;
+        _media = effectiveMedia;
         _volumeDraft.value = null;
       });
       _syncProgressTimer();
       if (artChanged) {
-        _updatePlayerAccentColor(media.albumArtUrl);
+        _updatePlayerAccentColor(effectiveMedia.albumArtUrl);
       }
-      if (tokenChanged && media.accessToken!.isNotEmpty) {
-        _loadSpotifyPlaylists(media.accessToken!);
-        _loadPlayerQueue(media.accessToken!);
+      if (tokenChanged && effectiveMedia.accessToken!.isNotEmpty) {
+        _loadSpotifyPlaylists(effectiveMedia.accessToken!);
+        _loadPlayerQueue(effectiveMedia.accessToken!);
       }
       if (trackChanged) {
-        final trackId = media.trackId;
-        final token = media.accessToken;
+        final trackId = effectiveMedia.trackId;
+        final token = effectiveMedia.accessToken;
         if (token != null && token.isNotEmpty) {
           _loadPlayerQueue(token);
         }
@@ -507,7 +633,7 @@ class _SpotifyActivityState extends State<SpotifyActivity> {
           artist: artist,
           album: (t['album'] as Map?)?['name'] as String? ?? '',
           albumArtUrl: (imgUrl != null && imgUrl.isNotEmpty) ? imgUrl : null,
-          durationMs: t['duration_ms'] as int? ?? 180000,
+          durationMs: (t['duration_ms'] as num?)?.toInt() ?? 180000,
         );
         recent.add(
           _SpotifyCollection(
@@ -716,7 +842,7 @@ class _SpotifyActivityState extends State<SpotifyActivity> {
             albumArtUrl: (images != null && images.isNotEmpty)
                 ? images[0]['url'] as String?
                 : null,
-            durationMs: t['duration_ms'] as int? ?? 180000,
+            durationMs: (t['duration_ms'] as num?)?.toInt() ?? 180000,
           );
         }).toList();
       } else if (playlist.uri != null &&
@@ -746,7 +872,7 @@ class _SpotifyActivityState extends State<SpotifyActivity> {
               albumArtUrl: (albumArt != null && albumArt.isNotEmpty)
                   ? albumArt
                   : null,
-              durationMs: rawEntry['duration_ms'] as int? ?? 180000,
+              durationMs: (rawEntry['duration_ms'] as num?)?.toInt() ?? 180000,
             ),
           );
         }
@@ -772,7 +898,7 @@ class _SpotifyActivityState extends State<SpotifyActivity> {
               albumArtUrl: (artUrl != null && artUrl.isNotEmpty)
                   ? artUrl
                   : null,
-              durationMs: t['duration_ms'] as int? ?? 180000,
+              durationMs: (t['duration_ms'] as num?)?.toInt() ?? 180000,
             ),
           );
         }
@@ -807,7 +933,7 @@ class _SpotifyActivityState extends State<SpotifyActivity> {
                 albumArtUrl: (artUrl != null && artUrl.isNotEmpty)
                     ? artUrl
                     : null,
-                durationMs: t['duration_ms'] as int? ?? 180000,
+                durationMs: (t['duration_ms'] as num?)?.toInt() ?? 180000,
               ),
             );
           }
@@ -896,7 +1022,7 @@ class _SpotifyActivityState extends State<SpotifyActivity> {
                 albumArtUrl: (artUrl != null && artUrl.isNotEmpty)
                     ? artUrl
                     : null,
-                durationMs: t['duration_ms'] as int? ?? 180000,
+                durationMs: (t['duration_ms'] as num?)?.toInt() ?? 180000,
               ),
             );
           }
@@ -971,6 +1097,37 @@ class _SpotifyActivityState extends State<SpotifyActivity> {
 
   Future<void> _playTrack(_SpotifyTrack track, {String? contextUri}) async {
     final token = _media.accessToken ?? '';
+    _optimisticPlayUntil = DateTime.now().add(const Duration(seconds: 6));
+    _pendingTrackId = track.id.isNotEmpty ? track.id : null;
+
+    widget.daemonService.currentMedia = MediaState(
+      isConfigured: true,
+      isPlaying: true,
+      title: track.name,
+      artist: track.artist,
+      album: track.album,
+      albumArtUrl: track.albumArtUrl,
+      trackId: track.id,
+      progressMs: 0,
+      durationMs: track.durationMs,
+      volumePercent: _media.volumePercent,
+      deviceId: _media.deviceId,
+      deviceName: _soloist.isActive
+          ? _soloist.deviceName
+          : (_media.deviceName ?? _soloist.deviceName),
+      accessToken: _media.accessToken,
+      receivedAt: DateTime.now(),
+    );
+    setState(() {
+      _media = widget.daemonService.currentMedia;
+      _currentModal = _SpotifyModal.player;
+    });
+    _syncProgressTimer();
+    _updatePlayerAccentColor(track.albumArtUrl);
+    if (_showLyrics) {
+      _loadLyricsForCurrentTrack();
+    }
+
     var started = false;
     // Prefer Web API context+offset playback when playing a specific track
     // from an album/playlist so the rest of the album/playlist stays in queue.
@@ -999,29 +1156,6 @@ class _SpotifyActivityState extends State<SpotifyActivity> {
       widget.daemonService.sendMediaCommand('play');
     }
     if (!mounted) return;
-
-    widget.daemonService.currentMedia = MediaState(
-      isConfigured: true,
-      isPlaying: true,
-      title: track.name,
-      artist: track.artist,
-      album: track.album,
-      albumArtUrl: track.albumArtUrl,
-      trackId: track.id,
-      progressMs: 0,
-      durationMs: track.durationMs,
-      volumePercent: _media.volumePercent,
-      deviceId: _media.deviceId,
-      deviceName: _soloist.deviceName,
-      accessToken: _media.accessToken,
-      receivedAt: DateTime.now(),
-    );
-    setState(() {
-      _media = widget.daemonService.currentMedia;
-      _currentModal = _SpotifyModal.player;
-    });
-    _syncProgressTimer();
-    _updatePlayerAccentColor(track.albumArtUrl);
     if (token.isNotEmpty) {
       _queueTrackKey = '';
       _loadPlayerQueue(token);
@@ -1037,6 +1171,55 @@ class _SpotifyActivityState extends State<SpotifyActivity> {
   Future<void> _playPlaylist(_SpotifyCollection playlist) async {
     if (playlist.uri != null && playlist.uri!.isNotEmpty) {
       final token = _media.accessToken ?? '';
+      _optimisticPlayUntil = DateTime.now().add(const Duration(seconds: 6));
+      final firstTrack = playlist.tracks.isNotEmpty
+          ? playlist.tracks.first
+          : null;
+      _pendingTrackId = (firstTrack != null && firstTrack.id.isNotEmpty)
+          ? firstTrack.id
+          : null;
+      if (firstTrack != null) {
+        widget.daemonService.currentMedia = MediaState(
+          isConfigured: true,
+          isPlaying: true,
+          title: firstTrack.name,
+          artist: firstTrack.artist,
+          album: firstTrack.album,
+          albumArtUrl: firstTrack.albumArtUrl ?? playlist.imageUrl,
+          trackId: firstTrack.id,
+          progressMs: 0,
+          durationMs: firstTrack.durationMs,
+          volumePercent: _media.volumePercent,
+          deviceId: _media.deviceId,
+          deviceName: _media.deviceName ?? _soloist.deviceName,
+          accessToken: _media.accessToken,
+          receivedAt: DateTime.now(),
+        );
+      } else if (!_hasActiveTrack) {
+        widget.daemonService.currentMedia = MediaState(
+          isConfigured: true,
+          isPlaying: true,
+          title: playlist.name,
+          artist: playlist.owner,
+          album: '',
+          albumArtUrl: playlist.imageUrl,
+          trackId: null,
+          progressMs: 0,
+          durationMs: 180000,
+          volumePercent: _media.volumePercent,
+          deviceId: _media.deviceId,
+          deviceName: _media.deviceName ?? _soloist.deviceName,
+          accessToken: _media.accessToken,
+          receivedAt: DateTime.now(),
+        );
+      }
+      setState(() {
+        _media = widget.daemonService.currentMedia;
+        _currentModal = _SpotifyModal.player;
+      });
+      _syncProgressTimer();
+      _updatePlayerAccentColor(_media.albumArtUrl);
+
       var started = _soloist.play(uri: playlist.uri);
       if (!started && token.isNotEmpty) {
         started = await _api.startPlayback(
@@ -1049,9 +1232,6 @@ class _SpotifyActivityState extends State<SpotifyActivity> {
         widget.daemonService.sendMediaCommand('play');
       }
       if (!mounted) return;
-      setState(() {
-        _currentModal = _SpotifyModal.player;
-      });
       if (token.isNotEmpty) {
         _queueTrackKey = '';
         _loadPlayerQueue(token);
@@ -1204,7 +1384,8 @@ class _SpotifyActivityState extends State<SpotifyActivity> {
       case _SpotifyModal.player:
         return _hasActiveTrack ? _buildPlayerScreen() : _buildLayout();
       case _SpotifyModal.playlist:
-        return _buildPlaylistScreen(_selectedPlaylist!);
+        final playlist = _selectedPlaylist;
+        return playlist != null ? _buildPlaylistScreen(playlist) : _buildLayout();
       case _SpotifyModal.none:
         return _buildLayout();
     }

@@ -362,6 +362,9 @@ class SoloistClient(BaseSpotifyClient):
         self._ws_lock = threading.Lock()
         self._ws: Any = None
         self._ws_ctx: Any = None
+        self._last_track_id: str = ""
+        self._last_progress_ms: int = 0
+        self._last_progress_at: float = 0.0
 
     def close(self) -> None:
         with self._ws_lock:
@@ -487,6 +490,8 @@ class SoloistClient(BaseSpotifyClient):
         state = self._send_command("get_state")
         access_token = self._web_token()
         if not isinstance(state, dict) or state.get("type") != "playback_state":
+            if self.web_client and self.web_client.is_configured:
+                return self.web_client.get_playback_state()
             return PlaybackState(
                 is_configured=True,
                 is_playing=False,
@@ -494,6 +499,15 @@ class SoloistClient(BaseSpotifyClient):
                 device_name=self.device_name,
                 access_token=access_token,
             )
+
+        if (
+            state.get("is_active") is False
+            and self.web_client
+            and self.web_client.is_configured
+        ):
+            web_state = self.web_client.get_playback_state()
+            if web_state.current_track is not None:
+                return web_state
 
         item = self._as_dict(state.get("item"))
         dec = self._as_dict(item.get("decorations"))
@@ -553,11 +567,34 @@ class SoloistClient(BaseSpotifyClient):
                 duration_ms=self._safe_int(playback.get("duration_ms"), 0),
                 uri=uri,
             )
+        is_playing = state.get("status") == "playing"
+        raw_pos = pos.get("position_ms")
+        now_mono = time.monotonic()
+        if raw_pos is not None:
+            progress_ms = self._safe_int(raw_pos, 0)
+            self._last_track_id = track_id
+            self._last_progress_ms = progress_ms
+            self._last_progress_at = now_mono
+        elif (
+            track_id and track_id == self._last_track_id and self._last_progress_at > 0
+        ):
+            elapsed_ms = (
+                int((now_mono - self._last_progress_at) * 1000) if is_playing else 0
+            )
+            progress_ms = self._last_progress_ms + max(0, elapsed_ms)
+            if track is not None and track.duration_ms > 0:
+                progress_ms = min(progress_ms, track.duration_ms)
+        else:
+            progress_ms = 0
+            self._last_track_id = track_id
+            self._last_progress_ms = 0
+            self._last_progress_at = now_mono
+
         return PlaybackState(
             is_configured=True,
-            is_playing=state.get("status") == "playing",
+            is_playing=is_playing,
             current_track=track,
-            progress_ms=self._safe_int(pos.get("position_ms"), 0),
+            progress_ms=progress_ms,
             device_name=self.device_name,
             volume_percent=self._safe_int(state.get("volume"), 0),
             access_token=access_token,
