@@ -235,6 +235,75 @@ class WifiService {
     return _error(activated, ssid, password);
   }
 
+  static Future<String?> activeSsid() async {
+    if (!isSupported) return null;
+    final res = await _run(['-t', '-f', 'ACTIVE,SSID', 'device', 'wifi']);
+    if (res == null || res.exitCode != 0) return null;
+    for (final line in const LineSplitter().convert(res.stdout.toString())) {
+      final fields = _split(line);
+      if (fields.length >= 2 && fields[0].trim() == 'yes') {
+        final ssid = fields[1].trim();
+        if (ssid.isNotEmpty) return ssid;
+      }
+    }
+    return null;
+  }
+
+  static Future<String?> forget(String ssid) async {
+    if (!isSupported) return 'Wi-Fi tools are not available on this device.';
+    final target = ssid.trim();
+    if (target.isEmpty) return 'No Wi-Fi network specified.';
+
+    final list = await _run([
+      '-t',
+      '-f',
+      'UUID,TYPE,NAME',
+      'connection',
+      'show',
+    ]);
+    if (list == null || list.exitCode != 0) {
+      return _error(list, target, '');
+    }
+
+    final matchingUuids = <String>[];
+    for (final line in const LineSplitter().convert(list.stdout.toString())) {
+      final fields = _split(line);
+      if (fields.length < 3) continue;
+      final uuid = fields[0].trim();
+      final type = fields[1].trim();
+      final name = fields[2].trim();
+      if (uuid.isEmpty || !type.contains('wireless')) continue;
+      if (name == target) {
+        matchingUuids.add(uuid);
+        continue;
+      }
+      final prop = await _run([
+        '-g',
+        '802-11-wireless.ssid',
+        'connection',
+        'show',
+        'uuid',
+        uuid,
+      ]);
+      if (prop != null &&
+          prop.exitCode == 0 &&
+          prop.stdout.toString().trim() == target) {
+        matchingUuids.add(uuid);
+      }
+    }
+
+    if (matchingUuids.isEmpty) {
+      return 'No saved profile found for $target.';
+    }
+
+    for (final uuid in matchingUuids) {
+      final del = await _run(['connection', 'delete', 'uuid', uuid]);
+      final err = _error(del, target, '');
+      if (err != null) return err;
+    }
+    return null;
+  }
+
   static String? _error(ProcessResult? result, String ssid, String password) {
     if (result == null) return 'NetworkManager is not available.';
     if (result.exitCode == 0) return null;
