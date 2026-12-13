@@ -159,7 +159,7 @@ class AudioConfig:
     sample_rate: int = 16000
     channels: int = 1
     energy_threshold: float = 450.0
-    silence_frames: int = 15
+    silence_frames: int = 45
     device_hints: List[str] = field(default_factory=lambda: list(DEFAULT_DEVICE_HINTS))
     pulse_interval: int = 200
     preroll_frames: int = 3
@@ -209,7 +209,7 @@ class ProvidersConfig:
     ollama: ProviderConfig = field(
         default_factory=lambda: ProviderConfig(
             base_url="http://localhost:11434/v1",
-            model="qwen2.5:1.5b",
+            model="qwen2.5:0.5b",
             max_tokens=128,
         )
     )
@@ -451,7 +451,7 @@ class AppConfig:
                 sample_rate=audio_data.get("sample_rate", 16000),
                 channels=audio_data.get("channels", 1),
                 energy_threshold=float(audio_data.get("energy_threshold", 450.0)),
-                silence_frames=audio_data.get("silence_frames", 15),
+                silence_frames=audio_data.get("silence_frames", 45),
                 device_hints=audio_data.get("device_hints", list(DEFAULT_DEVICE_HINTS)),
                 pulse_interval=_safe_nonnegative_int(
                     audio_data.get("pulse_interval"), 200
@@ -508,7 +508,7 @@ class AppConfig:
                 ollama=ProviderConfig(
                     api_key=ollama_data.get("api_key", ""),
                     base_url=ollama_data.get("base_url", "http://localhost:11434/v1"),
-                    model=ollama_data.get("model", "qwen2.5:1.5b"),
+                    model=ollama_data.get("model", "qwen2.5:0.5b"),
                     max_tokens=_safe_nonnegative_int(
                         ollama_data.get("max_tokens"), 128
                     ),

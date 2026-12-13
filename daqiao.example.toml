@@ -23,7 +23,7 @@ playback_device = "auto"       # "auto" (probes device_hints), "default", or exp
 sample_rate = 16000
 channels = 1
 energy_threshold = 750.0
-silence_frames = 25
+silence_frames = 45
 preroll_frames = 3             # Ring buffer to preserve initial consonants/plosives
 # Priority device hints for auto-discovery (matches /proc/asound/cards)
 device_hints = ["usb-audio", "usb", "respeaker", "seeed", "jabra", "emeet", "luna"]
@@ -61,9 +61,9 @@ base_url = "https://api.groq.com/openai/v1"
 model = "llama-3.3-70b-versatile"
 
 [providers.ollama]
-# Local OpenAI-compatible server; qwen2.5:1.5b fits a 4 GB Pi 4B
+# Local OpenAI-compatible server; qwen2.5:0.5b runs fast on a 4 GB Pi 4B
 base_url = "http://localhost:11434/v1"
-model = "qwen2.5:1.5b"
+model = "qwen2.5:0.5b"
 max_tokens = 128               # Cap local replies to keep latency bounded
 
 [google]

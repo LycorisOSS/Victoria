@@ -241,8 +241,8 @@ class OllamaProvider(OpenAICompatibleProvider):
     def __init__(
         self,
         base_url: str = "http://localhost:11434/v1",
-        model: str = "qwen2.5:1.5b",
-        timeout_seconds: float = 30.0,
+        model: str = "qwen2.5:0.5b",
+        timeout_seconds: float = 60.0,
         max_tokens: Optional[int] = 128,
         api_key: str = "ollama",
     ):

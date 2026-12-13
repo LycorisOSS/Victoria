@@ -4,7 +4,7 @@
 # SPDX-License-Identifier: Apache-2.0
 #
 # Builds the offline LLM bundle for the Raspberry Pi appliance image: an
-# aarch64 llama.cpp server and the Qwen2.5 1.5B Q4_K_M model. The model
+# aarch64 llama.cpp server and the Qwen2.5 0.5B Q4_K_M model. The model
 # checksum is read from the Hugging Face API and cached beside the download.
 #
 # Usage: scripts/llm_bundle.sh <cache-dir> [--server <path>] [--model-url <url>]
@@ -21,8 +21,8 @@ set -euo pipefail
 CACHE_DIR="${1:?usage: llm_bundle.sh <cache-dir> [--server <path>] [--model-url <url>] [--refresh]}"
 shift || true
 
-MODEL_REPO="Qwen/Qwen2.5-1.5B-Instruct-GGUF"
-MODEL_NAME="qwen2.5-1.5b-instruct-q4_k_m.gguf"
+MODEL_REPO="Qwen/Qwen2.5-0.5B-Instruct-GGUF"
+MODEL_NAME="qwen2.5-0.5b-instruct-q4_k_m.gguf"
 DEFAULT_MODEL_URL="https://huggingface.co/${MODEL_REPO}/resolve/main/${MODEL_NAME}"
 MODEL_URL="$DEFAULT_MODEL_URL"
 MODEL_SHA=""
