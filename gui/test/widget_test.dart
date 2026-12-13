@@ -850,6 +850,54 @@ void main() {
     notifier.dispose();
     svc.dispose();
   });
+
+  testWidgets('System update section checks and installs simulated OTA', (
+    WidgetTester tester,
+  ) async {
+    final svc = _TestDaemonService();
+    tester.view.physicalSize = const Size(1024, 600);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: SetupWizardWidget(
+            daemonService: svc,
+            settingsMode: true,
+            onFinish: () {},
+          ),
+        ),
+      ),
+    );
+    await tester.pump(const Duration(milliseconds: 100));
+
+    await tester.scrollUntilVisible(
+      find.text('System update'),
+      300,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.drag(find.byType(Scrollable).first, const Offset(0, -150));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('System update'));
+    await tester.pump(const Duration(milliseconds: 100));
+
+    expect(find.text('Check for update'), findsOneWidget);
+    await tester.tap(find.text('Check for update'));
+    await tester.pump(const Duration(milliseconds: 350));
+
+    expect(find.text('Update available'), findsOneWidget);
+    expect(find.text('Download and install'), findsOneWidget);
+
+    await tester.tap(find.text('Download and install'));
+    await tester.pump(const Duration(milliseconds: 50));
+    expect(find.text('Installing update'), findsOneWidget);
+
+    await tester.pump(const Duration(milliseconds: 450));
+    expect(find.text('Your device is up to date'), findsOneWidget);
+
+    svc.dispose();
+  });
 }
 
 class _TestDaemonService extends DaemonService {

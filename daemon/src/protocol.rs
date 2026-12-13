@@ -341,6 +341,26 @@ pub enum DaemonEvent {
     },
     #[serde(rename = "kodi_command")]
     KodiCommand { action: String },
+    #[serde(rename = "ota_command")]
+    OtaCommand {
+        action: String,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        tag: Option<String>,
+    },
+    #[serde(rename = "ota_status")]
+    OtaStatus {
+        state: String,
+        #[serde(default)]
+        current_version: String,
+        #[serde(default)]
+        latest_version: String,
+        #[serde(default)]
+        release_notes: String,
+        #[serde(default)]
+        asset_size_bytes: u64,
+        #[serde(default)]
+        message: String,
+    },
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
@@ -559,6 +579,26 @@ pub enum BrainCommand {
     },
     #[serde(rename = "kodi_command")]
     KodiCommand { action: String },
+    #[serde(rename = "ota_command")]
+    OtaCommand {
+        action: String,
+        #[serde(default)]
+        tag: Option<String>,
+    },
+    #[serde(rename = "ota_status")]
+    OtaStatus {
+        state: String,
+        #[serde(default)]
+        current_version: String,
+        #[serde(default)]
+        latest_version: String,
+        #[serde(default)]
+        release_notes: String,
+        #[serde(default)]
+        asset_size_bytes: u64,
+        #[serde(default)]
+        message: String,
+    },
 }
 
 impl DaemonEvent {

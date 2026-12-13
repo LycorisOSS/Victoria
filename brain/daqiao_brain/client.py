@@ -85,6 +85,7 @@ class DaemonClient:
         self._download_lock = threading.Lock()
         self._active_downloads: set[str] = set()
         self._usb_import_lock = threading.Lock()
+        self._ota_lock = threading.Lock()
         self._setup_portal: Optional[SetupPortalServer] = None
         self._wake_listener: Optional[WakeWordListener] = None
         self._phrase_matcher: Optional[WakePhraseMatcher] = None
@@ -746,6 +747,7 @@ class DaemonClient:
             "stop_setup_portal",
             "wake_enroll_start",
             "kodi_command",
+            "ota_command",
         }
     )
 
@@ -975,6 +977,96 @@ class DaemonClient:
                         {"success": ok, "message": message},
                     )
                 )
+        elif msg.msg_type == "ota_command":
+            action = str(msg.payload.get("action", "") or "").strip().lower()
+            tag = msg.payload.get("tag")
+            self._handle_ota_command(
+                action, str(tag).strip() if tag is not None else None
+            )
+
+    def _handle_ota_command(self, action: str, tag: Optional[str] = None) -> None:
+        from .ota import check_for_update, read_installed_version, trigger_ota_install
+
+        if action == "status":
+            current = read_installed_version()
+            self._send_message(
+                IPCMessage(
+                    "ota_status",
+                    {
+                        "state": "idle",
+                        "current_version": current,
+                        "latest_version": "",
+                        "release_notes": "",
+                        "asset_size_bytes": 0,
+                        "message": "",
+                    },
+                )
+            )
+            return
+
+        if not self._ota_lock.acquire(blocking=False):
+            return
+        try:
+            current = read_installed_version()
+            if action == "check":
+                self._send_message(
+                    IPCMessage(
+                        "ota_status",
+                        {
+                            "state": "checking",
+                            "current_version": current,
+                            "latest_version": "",
+                            "release_notes": "",
+                            "asset_size_bytes": 0,
+                            "message": "Checking for updates...",
+                        },
+                    )
+                )
+                result = check_for_update()
+                self._send_message(
+                    IPCMessage(
+                        "ota_status",
+                        {
+                            "state": result.state,
+                            "current_version": result.current_version,
+                            "latest_version": result.latest_version,
+                            "release_notes": result.release_notes,
+                            "asset_size_bytes": result.asset_size_bytes,
+                            "message": result.message,
+                        },
+                    )
+                )
+            elif action == "install":
+                target = tag or "latest"
+                self._send_message(
+                    IPCMessage(
+                        "ota_status",
+                        {
+                            "state": "installing",
+                            "current_version": current,
+                            "latest_version": target,
+                            "release_notes": "",
+                            "asset_size_bytes": 0,
+                            "message": f"Starting update to {target}...",
+                        },
+                    )
+                )
+                ok, message = trigger_ota_install(tag=target)
+                self._send_message(
+                    IPCMessage(
+                        "ota_status",
+                        {
+                            "state": "installing" if ok else "error",
+                            "current_version": current,
+                            "latest_version": target,
+                            "release_notes": "",
+                            "asset_size_bytes": 0,
+                            "message": message,
+                        },
+                    )
+                )
+        finally:
+            self._ota_lock.release()
 
     def _handle_download_binary(self, binary_id: str) -> None:
         from .downloader import download_binary

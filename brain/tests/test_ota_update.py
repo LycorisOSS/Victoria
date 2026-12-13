@@ -143,6 +143,41 @@ class TestOtaUpdate(unittest.TestCase):
             "[Unit]\nDescription=Daemon v1\n",
         )
 
+    def test_ota_python_helpers_parse_and_compare_versions(self):
+        from daqiao_brain.ota import (
+            is_newer_version,
+            parse_github_release,
+            read_installed_version,
+            trigger_ota_install,
+        )
+
+        self.assertTrue(is_newer_version("v1.0.0", "v1.1.0"))
+        self.assertFalse(is_newer_version("v1.2.0", "v1.2.0"))
+        self.assertFalse(is_newer_version("v1.2.0", "v1.1.9"))
+        self.assertTrue(is_newer_version("dev", "v0.1.0"))
+
+        manifest = self.work / "manifest.json"
+        manifest.write_text('{"version": "v1.4.2"}', encoding="utf-8")
+        self.assertEqual(read_installed_version(manifest), "v1.4.2")
+
+        info = parse_github_release(
+            {
+                "tag_name": "v1.5.0",
+                "body": "Fixes and speedups",
+                "assets": [
+                    {"name": "daqiao-ota-arm64.tar.xz", "size": 12345678},
+                    {"name": "daqiao-ota-arm64.tar.xz.sha256", "size": 90},
+                ],
+            }
+        )
+        self.assertEqual(info.tag, "v1.5.0")
+        self.assertTrue(info.has_ota_bundle)
+        self.assertEqual(info.asset_size_bytes, 12345678)
+
+        ok, msg = trigger_ota_install(tag="bad tag; rm -rf /")
+        self.assertFalse(ok)
+        self.assertIn("Invalid", msg)
+
 
 if __name__ == "__main__":
     unittest.main()

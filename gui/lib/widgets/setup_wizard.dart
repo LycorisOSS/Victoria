@@ -22,6 +22,7 @@ import 'wifi_picker.dart';
 import '../theme.dart';
 import 'document_viewer.dart';
 import 'link_share.dart';
+import 'system_update_view.dart';
 
 part 'setup_oauth_overlays.dart';
 
@@ -129,6 +130,11 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
       title: 'Display size',
       subtitle: 'Display DPI and font size',
       icon: Icons.format_size_rounded,
+    ),
+    (
+      title: 'System update',
+      subtitle: 'Check and install Daqiao updates',
+      icon: Icons.system_update_rounded,
     ),
   ];
 
@@ -659,6 +665,7 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
       'sec_about_title',
       'integration_title',
       'sec_display_size_title',
+      'sec_system_update_title',
     ];
     return _s(keys[index], _settingsSections[index].title);
   }
@@ -674,6 +681,7 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
       'sec_about_sub',
       'integration_sub',
       'sec_display_size_sub',
+      'sec_system_update_sub',
     ];
     return _s(keys[index], _settingsSections[index].subtitle);
   }
@@ -1508,6 +1516,8 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
         return _buildIntegrationSection();
       case 8:
         return _buildDisplaySizeStep();
+      case 9:
+        return SystemUpdateView(daemonService: widget.daemonService);
       default:
         return _buildBackdropStep();
     }
