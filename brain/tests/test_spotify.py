@@ -243,6 +243,71 @@ class TestSpotifyIntegration(unittest.TestCase):
         eng_unconf = build_engine(":memory:", cfg_unconf)
         self.assertIsInstance(eng_unconf.spotify_client, UnconfiguredSpotifyClient)
 
+    def test_soloist_falls_back_to_web_client_when_inactive(self):
+        from daqiao_brain.spotify.models import PlaybackState, Track
+
+        web = MagicMock()
+        web.is_configured = True
+        web.access_token = "tok_web"
+        web.get_playback_state.return_value = PlaybackState(
+            is_configured=True,
+            is_playing=True,
+            current_track=Track(id="pc1", title="PC Song", artist="PC Artist"),
+            progress_ms=45000,
+            device_name="My PC",
+            device_id="dev_pc",
+            access_token="tok_web",
+        )
+        client = SoloistClient(ws_url="ws://127.0.0.1:9455", web_client=web)
+        inactive_payload = {
+            "type": "playback_state",
+            "is_active": False,
+            "status": "paused",
+            "item": {
+                "uri": "spotify:track:stale1",
+                "decorations": {"identity": {"name": "Stale Pi Song"}},
+            },
+        }
+        with patch.object(client, "_send_command", return_value=inactive_payload):
+            state = client.get_playback_state()
+        self.assertEqual(state.current_track.title, "PC Song")
+        self.assertEqual(state.device_name, "My PC")
+        self.assertEqual(state.progress_ms, 45000)
+
+    def test_soloist_preserves_progress_when_position_omitted(self):
+        first_payload = {
+            "type": "playback_state",
+            "is_active": True,
+            "status": "playing",
+            "position": {"position_ms": 62000},
+            "item": {
+                "uri": "spotify:track:abc",
+                "decorations": {
+                    "identity": {"name": "Active Song"},
+                    "playback": {"duration_ms": 200000},
+                },
+            },
+        }
+        second_payload = {
+            "type": "playback_state",
+            "is_active": True,
+            "status": "playing",
+            "item": {
+                "uri": "spotify:track:abc",
+                "decorations": {
+                    "identity": {"name": "Active Song"},
+                    "playback": {"duration_ms": 200000},
+                },
+            },
+        }
+        with patch.object(
+            self.client, "_send_command", side_effect=[first_payload, second_payload]
+        ):
+            s1 = self.client.get_playback_state()
+            s2 = self.client.get_playback_state()
+        self.assertEqual(s1.progress_ms, 62000)
+        self.assertGreaterEqual(s2.progress_ms, 62000)
+
     def test_parser_avoids_substring_false_positives(self):
         from daqiao_brain.spotify import SpotifyIntentParser
 
