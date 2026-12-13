@@ -56,7 +56,7 @@ jobs:
       - name: Open autofix pull request
         uses: peter-evans/create-pull-request@v7
         with:
-          token: ${{ secrets.GITHUB_TOKEN }}
+          token: ${{ secrets.PERSONAL_PAT || secrets.GITHUB_TOKEN }}
           commit-message: "style: Apply automated lint and format fixes"
           branch: bot/lint-autofix
           delete-branch: true

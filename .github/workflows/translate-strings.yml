@@ -46,7 +46,7 @@ jobs:
       - name: Create localization pull request
         uses: peter-evans/create-pull-request@v7
         with:
-          token: ${{ secrets.GITHUB_TOKEN }}
+          token: ${{ secrets.PERSONAL_PAT || secrets.GITHUB_TOKEN }}
           commit-message: "i18n: Update translations"
           branch: bot/translate-strings
           delete-branch: true
