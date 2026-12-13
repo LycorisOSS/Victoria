@@ -361,6 +361,13 @@ extension _SpotifyPlayerExtension on _SpotifyActivityState {
       if (duration > 0) {
         _progress.value = (clamped / duration).clamp(0.0, 1.0);
       }
+      final lyrics = _lyricsResult;
+      if (lyrics != null && lyrics.synced) {
+        _activeLyricIndex.value = activeLyricIndex(
+          lyrics.lines,
+          Duration(milliseconds: clamped),
+        );
+      }
       _updateUi(() {
         _media = MediaState(
           isConfigured: _media.isConfigured,
@@ -823,7 +830,11 @@ extension _SpotifyPlayerExtension on _SpotifyActivityState {
             final wide = constraints.maxWidth >= 600;
             if (!wide) {
               final panel = _showLyrics
-                  ? _buildLyricsPanel(theme, token)
+                  ? _buildLyricsPanel(
+                      theme,
+                      token,
+                      onSeek: canSeek ? seekToPosition : null,
+                    )
                   : _buildQueuePanel();
               if (constraints.maxHeight < 420) {
                 return SingleChildScrollView(
@@ -936,7 +947,11 @@ extension _SpotifyPlayerExtension on _SpotifyActivityState {
                   child: _showLyrics
                       ? Padding(
                           padding: const EdgeInsets.only(left: 16, right: 36),
-                          child: _buildLyricsPanel(theme, token),
+                          child: _buildLyricsPanel(
+                            theme,
+                            token,
+                            onSeek: canSeek ? seekToPosition : null,
+                          ),
                         )
                       : Padding(
                           padding: const EdgeInsets.fromLTRB(16, 36, 36, 88),
@@ -1169,7 +1184,11 @@ extension _SpotifyPlayerExtension on _SpotifyActivityState {
     );
   }
 
-  Widget _buildLyricsPanel(ThemeData theme, String token) {
+  Widget _buildLyricsPanel(
+    ThemeData theme,
+    String token, {
+    Future<void> Function(int posMs)? onSeek,
+  }) {
     if (_isLoadingLyrics) {
       return Center(
         child: Text(
@@ -1260,9 +1279,9 @@ extension _SpotifyPlayerExtension on _SpotifyActivityState {
                 color: Colors.transparent,
                 child: InkWell(
                   borderRadius: BorderRadius.circular(10),
-                  onTap: (ts != null && _soloist.canControl)
+                  onTap: (ts != null && onSeek != null)
                       ? () {
-                          _soloist.seek(ts.inMilliseconds);
+                          onSeek(ts.inMilliseconds);
                         }
                       : null,
                   child: ConstrainedBox(
