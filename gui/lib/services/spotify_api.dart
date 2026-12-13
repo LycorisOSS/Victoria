@@ -140,6 +140,14 @@ class SpotifyApiClient {
     return null;
   }
 
+  Future<Map<String, dynamic>?> getTrack(String trackId, String token) async {
+    final res = await _request('GET', '/tracks/$trackId', token);
+    if (res is Map<String, dynamic>) {
+      return res;
+    }
+    return null;
+  }
+
   Future<List<Map<String, dynamic>>> getArtistTopTracks(
     String artistId,
     String token,

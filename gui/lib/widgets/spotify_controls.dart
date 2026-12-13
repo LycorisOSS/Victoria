@@ -8,12 +8,14 @@ part of 'spotify.dart';
 class _SquigglySeekBar extends StatefulWidget {
   final double value;
   final bool isPlaying;
+  final double height;
   final ValueChanged<double>? onChanged;
   final ValueChanged<double>? onChangeEnd;
 
   const _SquigglySeekBar({
     required this.value,
     required this.isPlaying,
+    this.height = 40,
     this.onChanged,
     this.onChangeEnd,
   });
@@ -22,40 +24,8 @@ class _SquigglySeekBar extends StatefulWidget {
   State<_SquigglySeekBar> createState() => _SquigglySeekBarState();
 }
 
-class _SquigglySeekBarState extends State<_SquigglySeekBar>
-    with SingleTickerProviderStateMixin {
-  late final AnimationController _phaseController;
+class _SquigglySeekBarState extends State<_SquigglySeekBar> {
   double? _dragValue;
-
-  @override
-  void initState() {
-    super.initState();
-    _phaseController = AnimationController(
-      vsync: this,
-      duration: const Duration(milliseconds: 1400),
-    );
-    if (widget.isPlaying) {
-      _phaseController.repeat();
-    }
-  }
-
-  @override
-  void didUpdateWidget(_SquigglySeekBar oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    if (widget.isPlaying != oldWidget.isPlaying) {
-      if (widget.isPlaying) {
-        _phaseController.repeat();
-      } else {
-        _phaseController.stop();
-      }
-    }
-  }
-
-  @override
-  void dispose() {
-    _phaseController.dispose();
-    super.dispose();
-  }
 
   double _fractionForLocalDx(double dx, double width) {
     const pad = 8.0;
@@ -115,14 +85,13 @@ class _SquigglySeekBarState extends State<_SquigglySeekBar>
                     widget.onChangeEnd?.call(v);
                   },
             child: SizedBox(
-              height: 48,
+              height: widget.height,
               child: RepaintBoundary(
                 child: CustomPaint(
-                  size: Size(width, 48),
-                  painter: _SquigglySeekBarPainter(
+                  size: Size(width, widget.height),
+                  painter: _PillSeekBarPainter(
                     value: shown,
-                    phaseAnimation: _phaseController,
-                    amplitude: widget.isPlaying ? 3.2 : 0.0,
+                    isDragging: _dragValue != null,
                   ),
                 ),
               ),
@@ -134,16 +103,16 @@ class _SquigglySeekBarState extends State<_SquigglySeekBar>
   }
 }
 
-class _SquigglySeekBarPainter extends CustomPainter {
+class _PillSeekBarPainter extends CustomPainter {
   static final Paint _inactivePaint = Paint()
-    ..color = Colors.white.withValues(alpha: 0.28)
-    ..strokeWidth = 3.5
+    ..color = Colors.white.withValues(alpha: 0.26)
+    ..strokeWidth = 4.0
     ..strokeCap = StrokeCap.round
     ..style = PaintingStyle.stroke;
 
   static final Paint _activePaint = Paint()
     ..color = Colors.white
-    ..strokeWidth = 3.5
+    ..strokeWidth = 4.0
     ..strokeCap = StrokeCap.round
     ..style = PaintingStyle.stroke;
 
@@ -152,18 +121,15 @@ class _SquigglySeekBarPainter extends CustomPainter {
     ..style = PaintingStyle.fill;
 
   final double value;
-  final Animation<double> phaseAnimation;
-  final double amplitude;
+  final bool isDragging;
 
-  _SquigglySeekBarPainter({
+  const _PillSeekBarPainter({
     required this.value,
-    required this.phaseAnimation,
-    required this.amplitude,
-  }) : super(repaint: phaseAnimation);
+    required this.isDragging,
+  });
 
   @override
   void paint(Canvas canvas, Size size) {
-    final phase = phaseAnimation.value * 2 * math.pi;
     const pad = 8.0;
     final startX = pad;
     final endX = size.width - pad;
@@ -171,46 +137,36 @@ class _SquigglySeekBarPainter extends CustomPainter {
     final thumbX = startX + trackWidth * value;
     final centerY = size.height / 2;
 
-    if (thumbX < endX - 6) {
-      canvas.drawLine(
-        Offset(thumbX + 6, centerY),
-        Offset(endX, centerY),
-        _inactivePaint,
-      );
-    }
+    canvas.drawLine(
+      Offset(startX, centerY),
+      Offset(endX, centerY),
+      _inactivePaint,
+    );
 
-    if (thumbX > startX + 2) {
-      final path = Path();
-      final activeEnd = (thumbX - 5).clamp(startX, endX);
-      const wavelength = 24.0;
-      for (double x = startX; x <= activeEnd; x += 4.0) {
-        final y =
-            centerY +
-            amplitude *
-                math.sin(((x - startX) / wavelength) * 2 * math.pi - phase);
-        if (x == startX) {
-          path.moveTo(x, y);
-        } else {
-          path.lineTo(x, y);
-        }
-      }
-      canvas.drawPath(path, _activePaint);
+    if (thumbX > startX + 1) {
+      canvas.drawLine(
+        Offset(startX, centerY),
+        Offset(thumbX, centerY),
+        _activePaint,
+      );
     }
 
     canvas.drawRRect(
       RRect.fromRectAndRadius(
-        Rect.fromCenter(center: Offset(thumbX, centerY), width: 5, height: 18),
-        const Radius.circular(3),
+        Rect.fromCenter(
+          center: Offset(thumbX, centerY),
+          width: isDragging ? 7 : 5,
+          height: isDragging ? 20 : 16,
+        ),
+        const Radius.circular(3.5),
       ),
       _thumbPaint,
     );
   }
 
   @override
-  bool shouldRepaint(_SquigglySeekBarPainter oldDelegate) {
-    return oldDelegate.value != value ||
-        oldDelegate.phaseAnimation != phaseAnimation ||
-        oldDelegate.amplitude != amplitude;
+  bool shouldRepaint(_PillSeekBarPainter oldDelegate) {
+    return oldDelegate.value != value || oldDelegate.isDragging != isDragging;
   }
 }
 
@@ -260,6 +216,8 @@ class _LyricLineItem extends StatelessWidget {
   final bool isActive;
   final double targetOpacity;
   final double targetDy;
+  final double fontSize;
+  final double minHeight;
   final VoidCallback? onTap;
 
   const _LyricLineItem({
@@ -267,48 +225,49 @@ class _LyricLineItem extends StatelessWidget {
     required this.isActive,
     required this.targetOpacity,
     required this.targetDy,
+    this.fontSize = 24,
+    this.minHeight = 56,
     this.onTap,
   });
 
   @override
   Widget build(BuildContext context) {
-    final inactiveAlpha = targetOpacity.clamp(0.24, 0.95);
+    final textColor = Colors.white.withValues(
+      alpha: isActive ? 1.0 : targetOpacity.clamp(0.28, 0.72),
+    );
     return Material(
       color: Colors.transparent,
       child: InkWell(
         borderRadius: BorderRadius.circular(10),
         onTap: onTap,
         child: ConstrainedBox(
-          constraints: const BoxConstraints(minHeight: 72),
+          constraints: BoxConstraints(minHeight: minHeight),
           child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 10),
+            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 8),
             child: Align(
               alignment: Alignment.centerLeft,
               child: TweenAnimationBuilder<double>(
                 tween: Tween<double>(end: isActive ? 1.0 : 0.0),
-                duration: const Duration(milliseconds: 360),
+                duration: const Duration(milliseconds: 340),
                 curve: Curves.easeOutBack,
-                builder: (context, t, _) {
-                  final scale = 0.93 + 0.12 * t;
+                child: Text(
+                  text,
+                  style: TextStyle(
+                    fontFamily: 'GoogleSansFlex',
+                    fontSize: fontSize,
+                    height: 1.24,
+                    color: textColor,
+                    fontWeight: isActive ? FontWeight.w800 : FontWeight.w600,
+                  ),
+                ),
+                builder: (context, t, child) {
+                  final scale = 0.94 + 0.08 * t;
                   final dy = targetDy * (1.0 - t);
-                  final alpha = (inactiveAlpha + (1.0 - inactiveAlpha) * t)
-                      .clamp(0.24, 1.0);
                   return Transform(
                     alignment: Alignment.centerLeft,
                     transform: Matrix4.translationValues(0.0, dy, 0.0)
                       ..scaleByDouble(scale, scale, 1.0, 1.0),
-                    child: Text(
-                      text,
-                      style: TextStyle(
-                        fontFamily: 'GoogleSansFlex',
-                        fontSize: 30,
-                        height: 1.28,
-                        color: Colors.white.withValues(alpha: alpha),
-                        fontWeight: isActive
-                            ? FontWeight.w800
-                            : FontWeight.w600,
-                      ),
-                    ),
+                    child: child,
                   );
                 },
               ),
