@@ -174,7 +174,9 @@ fn main() {
             let offset = ((y0 + y) * info.stride + x0 * bytes_per_pixel) as u64;
             let row_start = y * row_bytes;
             if fb.seek(SeekFrom::Start(offset)).is_err()
-                || fb.write_all(&box_buf[row_start..row_start + row_bytes]).is_err()
+                || fb
+                    .write_all(&box_buf[row_start..row_start + row_bytes])
+                    .is_err()
             {
                 return;
             }

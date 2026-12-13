@@ -385,8 +385,7 @@ class _SpotifyCarThingActivityState extends State<SpotifyCarThingActivity> {
       durationMs: _media.durationMs,
     );
     if (!mounted ||
-        '${_media.artist}|${_media.title}' != key &&
-            _lyricsTrackKey != key) {
+        '${_media.artist}|${_media.title}' != key && _lyricsTrackKey != key) {
       return;
     }
     if (mounted && _lyricsTrackKey == key) {
@@ -3151,7 +3150,6 @@ class _SpotifyCarThingActivityState extends State<SpotifyCarThingActivity> {
     return ValueListenableBuilder<int>(
       valueListenable: _activeLyricIndex,
       builder: (context, activeIdx, _) {
-
         if (activeIdx >= 0 &&
             activeIdx != _lastScrolledLyricIndex &&
             _lyricsScrollController.hasClients) {

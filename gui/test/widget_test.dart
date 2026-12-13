@@ -728,7 +728,10 @@ void main() {
     var dlDone = false;
     svc.usbStorageEvents.listen((_) {}, onDone: () => usbDone = true);
     svc.documentsEvents.listen((_) {}, onDone: () => docsDone = true);
-    svc.documentContentEvents.listen((_) {}, onDone: () => docContentDone = true);
+    svc.documentContentEvents.listen(
+      (_) {},
+      onDone: () => docContentDone = true,
+    );
     svc.downloadBinaryEvents.listen((_) {}, onDone: () => dlDone = true);
 
     svc.dispose();
