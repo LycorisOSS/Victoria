@@ -27,65 +27,59 @@ void main() {
     expect(spacedUpper.llmProvider, 'local');
   });
 
-  test(
-    'Assistant config parses geminiModel, openaiBaseUrl, ollamaApiKey, spaced headers, and unicode escapes',
-    () {
-      final defaults = parseAssistantConfigLines(const []);
-      expect(defaults.geminiModel, 'gemini-flash-latest');
-      expect(defaults.openaiBaseUrl, 'https://api.openai.com/v1');
-      expect(defaults.hasOllamaApiKey, isFalse);
+  test('Assistant config parses geminiModel, openaiBaseUrl, ollamaApiKey, spaced headers, and unicode escapes', () {
+    final defaults = parseAssistantConfigLines(const []);
+    expect(defaults.geminiModel, 'gemini-flash-latest');
+    expect(defaults.openaiBaseUrl, 'https://api.openai.com/v1');
+    expect(defaults.hasOllamaApiKey, isFalse);
 
-      final parsed = parseAssistantConfigLines([
-        '[ user ]',
-        r'name = "Caf\u00e9 \u4e2d"',
-        '[ providers.gemini ]',
-        'api_key = "gem-key"',
-        'model = "gemini-2.5-flash"',
-        '[ providers . openai ]',
-        'api_key = "sk-custom"',
-        'base_url = "https://proxy.example.com/v1"',
-        'model = "gpt-4.1-mini"',
-        '[ providers.ollama ]',
-        'base_url = "http://192.168.1.50:11434/v1"',
-        'model = "qwen2.5:3b"',
-        'api_key = "lan-secret"',
-      ]);
+    final parsed = parseAssistantConfigLines([
+      '[ user ]',
+      r'name = "Caf\u00e9 \u4e2d"',
+      '[ providers.gemini ]',
+      'api_key = "gem-key"',
+      'model = "gemini-2.5-flash"',
+      '[ providers . openai ]',
+      'api_key = "sk-custom"',
+      'base_url = "https://proxy.example.com/v1"',
+      'model = "gpt-4.1-mini"',
+      '[ providers.ollama ]',
+      'base_url = "http://192.168.1.50:11434/v1"',
+      'model = "qwen2.5:3b"',
+      'api_key = "lan-secret"',
+    ]);
 
-      expect(parsed.userName, 'Café 中');
-      expect(parsed.hasGeminiApiKey, isTrue);
-      expect(parsed.geminiModel, 'gemini-2.5-flash');
-      expect(parsed.openaiBaseUrl, 'https://proxy.example.com/v1');
-      expect(parsed.openaiModel, 'gpt-4.1-mini');
-      expect(parsed.ollamaEndpoint, 'http://192.168.1.50:11434/v1');
-      expect(parsed.ollamaModel, 'qwen2.5:3b');
-      expect(parsed.hasOllamaApiKey, isTrue);
-    },
-  );
+    expect(parsed.userName, 'Café 中');
+    expect(parsed.hasGeminiApiKey, isTrue);
+    expect(parsed.geminiModel, 'gemini-2.5-flash');
+    expect(parsed.openaiBaseUrl, 'https://proxy.example.com/v1');
+    expect(parsed.openaiModel, 'gpt-4.1-mini');
+    expect(parsed.ollamaEndpoint, 'http://192.168.1.50:11434/v1');
+    expect(parsed.ollamaModel, 'qwen2.5:3b');
+    expect(parsed.hasOllamaApiKey, isTrue);
+  });
 
-  test(
-    'buildConfigUpdatePayload serializes new keys and distinguishes empty string from null',
-    () {
-      final payload = DaemonService.buildConfigUpdatePayload(
-        llmProvider: 'local',
-        geminiApiKey: '',
-        geminiModel: 'gemini-flash-latest',
-        openaiApiKey: null,
-        openaiBaseUrl: 'https://api.openai.com/v1',
-        groqApiKey: '',
-        ollamaApiKey: 'lan-token',
-      );
+  test('buildConfigUpdatePayload serializes new keys and distinguishes empty string from null', () {
+    final payload = DaemonService.buildConfigUpdatePayload(
+      llmProvider: 'local',
+      geminiApiKey: '',
+      geminiModel: 'gemini-flash-latest',
+      openaiApiKey: null,
+      openaiBaseUrl: 'https://api.openai.com/v1',
+      groqApiKey: '',
+      ollamaApiKey: 'lan-token',
+    );
 
-      expect(payload['type'], 'config_update');
-      expect(payload['llm_provider'], 'local');
-      expect(payload.containsKey('gemini_api_key'), isTrue);
-      expect(payload['gemini_api_key'], '');
-      expect(payload['gemini_model'], 'gemini-flash-latest');
-      expect(payload.containsKey('openai_api_key'), isFalse);
-      expect(payload['openai_base_url'], 'https://api.openai.com/v1');
-      expect(payload['groq_api_key'], '');
-      expect(payload['ollama_api_key'], 'lan-token');
-    },
-  );
+    expect(payload['type'], 'config_update');
+    expect(payload['llm_provider'], 'local');
+    expect(payload.containsKey('gemini_api_key'), isTrue);
+    expect(payload['gemini_api_key'], '');
+    expect(payload['gemini_model'], 'gemini-flash-latest');
+    expect(payload.containsKey('openai_api_key'), isFalse);
+    expect(payload['openai_base_url'], 'https://api.openai.com/v1');
+    expect(payload['groq_api_key'], '');
+    expect(payload['ollama_api_key'], 'lan-token');
+  });
 
   testWidgets(
     'AI Engine settings renders Gemini model, OpenAI base URL, Google OAuth status, and Clear action without overflow at 800x480 and 480x320',
@@ -273,9 +267,8 @@ client_id = "client-123"
       await tester.pumpAndSettle();
 
       // Clear earlier save SnackBars so the OAuth timeout SnackBar displays immediately.
-      ScaffoldMessenger.of(
-        tester.element(find.byType(SetupWizardWidget)),
-      ).clearSnackBars();
+      ScaffoldMessenger.of(tester.element(find.byType(SetupWizardWidget)))
+          .clearSnackBars();
       await tester.pumpAndSettle();
 
       // Switch back to Gemini and verify OAuth timeout does not call startOAuth.
