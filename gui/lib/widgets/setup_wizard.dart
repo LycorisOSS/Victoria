@@ -266,8 +266,10 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
   final _wifiPasswordController = TextEditingController();
   List<WifiNetwork> _wifiNetworks = [];
   WifiNetwork? _selectedWifi;
+  String? _connectedWifiSsid;
   bool _isScanningWifi = false;
   bool _isConnectingWifi = false;
+  bool _isForgettingWifi = false;
   bool _wifiError = false;
   String? _wifiStatus;
 
@@ -281,7 +283,7 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
   final _ollamaHostController = TextEditingController(
     text: 'http://localhost:11434/v1',
   );
-  final _ollamaModelController = TextEditingController(text: 'qwen2.5:1.5b');
+  final _ollamaModelController = TextEditingController(text: 'qwen2.5:0.5b');
   final _ollamaApiKeyController = TextEditingController();
   final _openaiKeyController = TextEditingController();
   final _openaiBaseUrlController = TextEditingController(
@@ -466,6 +468,12 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
       });
       _showNotice(message);
     });
+    if (widget.settingsMode &&
+        !widget.daemonService.simulate &&
+        !Platform.environment.containsKey('FLUTTER_TEST') &&
+        WifiService.isSupported) {
+      _refreshActiveWifi();
+    }
     sw.stop();
     debugPrint(
       '[PERF] SetupWizard initState (${widget.settingsMode ? "settings" : "wizard"}) took ${sw.elapsedMilliseconds}ms',
@@ -1012,12 +1020,53 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
     });
   }
 
+  Future<void> _refreshActiveWifi() async {
+    final ssid = await WifiService.activeSsid();
+    if (!mounted) return;
+    setState(() {
+      _connectedWifiSsid = ssid;
+      if (ssid != null && _wifiStatus == null) {
+        _wifiStatus = 'Connected to $ssid';
+      }
+    });
+  }
+
+  Future<void> _forgetWifi(String ssid) async {
+    if (_isForgettingWifi) return;
+    setState(() {
+      _isForgettingWifi = true;
+      _wifiError = false;
+      _wifiStatus = 'Forgetting $ssid...';
+    });
+    String? error;
+    if (!widget.daemonService.simulate) {
+      error = await WifiService.forget(ssid);
+    }
+    if (!mounted) return;
+    setState(() {
+      _isForgettingWifi = false;
+      _wifiError = error != null;
+      if (error == null) {
+        if (_connectedWifiSsid == ssid) _connectedWifiSsid = null;
+        if (_selectedWifi?.ssid == ssid) _selectedWifi = null;
+        _wifiStatus = 'Forgot $ssid';
+      } else {
+        _wifiStatus = error;
+      }
+    });
+    _showNotice(error ?? 'Forgot $ssid.');
+    if (error == null) {
+      await _scanWifi();
+    }
+  }
+
   Future<void> _scanWifi() async {
     if (!WifiService.isSupported || _isScanningWifi) return;
     if (widget.daemonService.simulate) {
       setState(() {
         _isScanningWifi = false;
         _wifiError = false;
+        _connectedWifiSsid = 'Daqiao-Home';
         _wifiNetworks = const [
           WifiNetwork(
             ssid: 'Daqiao-Home',
@@ -1027,7 +1076,7 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
           ),
           WifiNetwork(ssid: 'Guest-WiFi', signal: 62, security: 'WPA2'),
         ];
-        _wifiStatus = null;
+        _wifiStatus = 'Connected to Daqiao-Home';
       });
       return;
     }
@@ -1049,15 +1098,28 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
     }
     final hasAdapter = await WifiService.hasWifiAdapter();
     final networks = hasAdapter ? await WifiService.scan() : <WifiNetwork>[];
+    String? activeSsid;
+    for (final n in networks) {
+      if (n.inUse) {
+        activeSsid = n.ssid;
+        break;
+      }
+    }
+    activeSsid ??= await WifiService.activeSsid();
     if (!mounted) return;
     setState(() {
       _isScanningWifi = false;
       _wifiNetworks = networks;
+      _connectedWifiSsid = activeSsid;
       if (!hasAdapter) {
         _wifiError = true;
         _wifiStatus = 'No Wi-Fi adapter found.';
       } else if (networks.isEmpty) {
         _wifiStatus = status.isOnline ? status.summary : 'No networks found';
+      } else if (activeSsid != null) {
+        _wifiStatus = 'Connected to $activeSsid';
+      } else {
+        _wifiStatus = status.isOnline ? status.summary : 'Not connected';
       }
     });
   }
@@ -2070,7 +2132,7 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
       title: 'Set up local Ollama',
       steps: [
         '1. Install Ollama or run llama.cpp on your host/Pi.',
-        '2. Pull a model (e.g. ollama pull qwen2.5:1.5b).',
+        '2. Pull a model (e.g. ollama pull qwen2.5:0.5b).',
         '3. Keep http://localhost:11434/v1 or enter your LAN server URL.',
       ],
       url: 'https://ollama.com/download',

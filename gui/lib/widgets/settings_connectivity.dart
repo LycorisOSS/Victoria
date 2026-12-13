@@ -67,7 +67,12 @@ extension _SettingsConnectivityExtension on _SetupWizardWidgetState {
                 itemCount: _wifiNetworks.length,
                 itemBuilder: (context, index) {
                   final network = _wifiNetworks[index];
+                  final connected =
+                      network.inUse ||
+                      (_connectedWifiSsid != null &&
+                          _connectedWifiSsid == network.ssid);
                   final selected = _selectedWifi?.ssid == network.ssid;
+                  final highlighted = connected || selected;
                   final radius = BorderRadius.only(
                     topLeft: Radius.circular(index == 0 ? 20 : 6),
                     topRight: Radius.circular(index == 0 ? 20 : 6),
@@ -83,7 +88,7 @@ extension _SettingsConnectivityExtension on _SetupWizardWidgetState {
                       bottom: index == _wifiNetworks.length - 1 ? 0 : 2,
                     ),
                     child: Material(
-                      color: selected
+                      color: highlighted
                           ? scheme.secondaryContainer
                           : scheme.surfaceContainer,
                       borderRadius: radius,
@@ -91,7 +96,7 @@ extension _SettingsConnectivityExtension on _SetupWizardWidgetState {
                       child: InkWell(
                         onTap: () async {
                           _selectWifi(network);
-                          if (widget.settingsMode) {
+                          if (widget.settingsMode && !connected) {
                             var confirmed = true;
                             if (!network.isOpen) {
                               confirmed = await _openEditPreferenceDialog(
@@ -119,7 +124,7 @@ extension _SettingsConnectivityExtension on _SetupWizardWidgetState {
                               Icon(
                                 wifiSignalIcon(network.signal),
                                 size: 20,
-                                color: selected
+                                color: highlighted
                                     ? scheme.onSecondaryContainer
                                     : scheme.onSurfaceVariant,
                               ),
@@ -134,17 +139,21 @@ extension _SettingsConnectivityExtension on _SetupWizardWidgetState {
                                       overflow: TextOverflow.ellipsis,
                                       style: theme.textTheme.titleSmall
                                           ?.copyWith(
-                                            color: selected
+                                            color: highlighted
                                                 ? scheme.onSecondaryContainer
                                                 : scheme.onSurface,
                                             fontWeight: FontWeight.w600,
                                           ),
                                     ),
                                     Text(
-                                      network.isOpen ? 'Open' : 'Secured',
+                                      connected
+                                          ? 'Connected • ${network.isOpen ? 'Open' : 'Secured'}'
+                                          : (network.isOpen
+                                                ? 'Open'
+                                                : 'Secured'),
                                       style: theme.textTheme.bodySmall
                                           ?.copyWith(
-                                            color: selected
+                                            color: highlighted
                                                 ? scheme.onSecondaryContainer
                                                       .withValues(alpha: 0.78)
                                                 : scheme.onSurfaceVariant,
@@ -153,7 +162,20 @@ extension _SettingsConnectivityExtension on _SetupWizardWidgetState {
                                   ],
                                 ),
                               ),
-                              if (selected)
+                              if (connected) ...[
+                                TextButton(
+                                  onPressed: _isForgettingWifi
+                                      ? null
+                                      : () => _forgetWifi(network.ssid),
+                                  child: const Text('Forget'),
+                                ),
+                                const SizedBox(width: 4),
+                                Icon(
+                                  Icons.check_circle,
+                                  size: 20,
+                                  color: scheme.onSecondaryContainer,
+                                ),
+                              ] else if (selected)
                                 Icon(
                                   Icons.check_circle,
                                   size: 20,
@@ -620,8 +642,13 @@ extension _SettingsConnectivityExtension on _SetupWizardWidgetState {
           subtitle: _airplaneMode
               ? _s('disabled_by_airplane', 'Disabled by Airplane mode')
               : (_wifiEnabled
-                    ? (_selectedWifi?.ssid ??
-                          _s('on_tap_configure', 'On • Tap to configure'))
+                    ? (_connectedWifiSsid != null
+                          ? 'Connected • $_connectedWifiSsid'
+                          : (_selectedWifi?.ssid ??
+                                _s(
+                                  'on_tap_configure',
+                                  'On • Tap to configure',
+                                )))
                     : _s('state_off', 'Off')),
           value: _wifiEnabled && !_airplaneMode,
           onChanged: _airplaneMode ? null : _toggleWifi,
