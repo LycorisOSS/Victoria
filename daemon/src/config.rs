@@ -174,15 +174,9 @@ impl DaemonConfig {
             match fs::read_to_string(path) {
                 Ok(content) => match toml::from_str(&content) {
                     Ok(cfg) => return cfg,
-                    Err(e) => eprintln!(
-                        "[WARN] Failed to parse config '{}': {e}",
-                        path.display()
-                    ),
+                    Err(e) => eprintln!("[WARN] Failed to parse config '{}': {e}", path.display()),
                 },
-                Err(e) => eprintln!(
-                    "[WARN] Failed to read config '{}': {e}",
-                    path.display()
-                ),
+                Err(e) => eprintln!("[WARN] Failed to read config '{}': {e}", path.display()),
             }
         }
 

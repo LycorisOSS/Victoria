@@ -83,8 +83,7 @@ class SpotifyActivity extends StatefulWidget {
   });
 
   @override
-  State<SpotifyActivity> createState() =>
-      _SpotifyActivityState();
+  State<SpotifyActivity> createState() => _SpotifyActivityState();
 }
 
 class _SpotifyActivityState extends State<SpotifyActivity> {
@@ -391,8 +390,7 @@ class _SpotifyActivityState extends State<SpotifyActivity> {
       durationMs: _media.durationMs,
     );
     if (!mounted ||
-        '${_media.artist}|${_media.title}' != key &&
-            _lyricsTrackKey != key) {
+        '${_media.artist}|${_media.title}' != key && _lyricsTrackKey != key) {
       return;
     }
     if (mounted && _lyricsTrackKey == key) {
@@ -971,10 +969,7 @@ class _SpotifyActivityState extends State<SpotifyActivity> {
     return uri.substring('spotify:track:'.length);
   }
 
-  Future<void> _playTrack(
-    _SpotifyTrack track, {
-    String? contextUri,
-  }) async {
+  Future<void> _playTrack(_SpotifyTrack track, {String? contextUri}) async {
     final token = _media.accessToken ?? '';
     var started = false;
     // Prefer Web API context+offset playback when playing a specific track
@@ -1099,7 +1094,6 @@ class _SpotifyActivityState extends State<SpotifyActivity> {
     );
   }
 
-
   void _updateUi(VoidCallback fn) {
     if (mounted) setState(fn);
   }
@@ -1215,5 +1209,4 @@ class _SpotifyActivityState extends State<SpotifyActivity> {
         return _buildLayout();
     }
   }
-
 }

@@ -191,7 +191,6 @@ extension _SettingsAudioVoiceExtension on _SetupWizardWidgetState {
     );
   }
 
-
   Widget _buildAudioCalibrationStep() {
     if (!_audioOutputsLoaded) {
       _audioOutputsLoaded = true;
@@ -450,5 +449,4 @@ extension _SettingsAudioVoiceExtension on _SetupWizardWidgetState {
       ],
     );
   }
-
 }

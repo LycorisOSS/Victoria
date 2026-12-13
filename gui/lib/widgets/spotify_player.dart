@@ -356,7 +356,10 @@ extension _SpotifyPlayerExtension on _SpotifyActivityState {
     final canSeek = _soloist.canControl || token.isNotEmpty;
 
     Future<void> seekToPosition(int posMs) async {
-      final clamped = posMs.clamp(0, _media.durationMs > 0 ? _media.durationMs : 86400000);
+      final clamped = posMs.clamp(
+        0,
+        _media.durationMs > 0 ? _media.durationMs : 86400000,
+      );
       final duration = _media.durationMs;
       if (duration > 0) {
         _progress.value = (clamped / duration).clamp(0.0, 1.0);
@@ -1108,74 +1111,74 @@ extension _SpotifyPlayerExtension on _SpotifyActivityState {
                           track,
                           contextUri: _selectedPlaylist?.uri,
                         ),
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(
-                          vertical: 10,
-                          horizontal: 8,
-                        ),
-                        child: Row(
-                          children: [
-                            SizedBox(
-                              width: 28,
-                              child: Text(
-                                '${idx + 1}',
-                                style: TextStyle(
-                                  color: Colors.white.withValues(alpha: 0.5),
-                                  fontSize: 14,
-                                  fontWeight: FontWeight.w600,
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(
+                            vertical: 10,
+                            horizontal: 8,
+                          ),
+                          child: Row(
+                            children: [
+                              SizedBox(
+                                width: 28,
+                                child: Text(
+                                  '${idx + 1}',
+                                  style: TextStyle(
+                                    color: Colors.white.withValues(alpha: 0.5),
+                                    fontSize: 14,
+                                    fontWeight: FontWeight.w600,
+                                  ),
                                 ),
                               ),
-                            ),
-                            ClipRRect(
-                              borderRadius: BorderRadius.circular(8),
-                              child: SizedBox(
-                                width: 52,
-                                height: 52,
-                                child: track.albumArtUrl != null
-                                    ? Image.network(
-                                        track.albumArtUrl!,
-                                        fit: BoxFit.cover,
-                                        cacheWidth: 160,
-                                        errorBuilder: (_, __, ___) =>
-                                            _buildFallbackArt(),
-                                      )
-                                    : _buildFallbackArt(),
+                              ClipRRect(
+                                borderRadius: BorderRadius.circular(8),
+                                child: SizedBox(
+                                  width: 52,
+                                  height: 52,
+                                  child: track.albumArtUrl != null
+                                      ? Image.network(
+                                          track.albumArtUrl!,
+                                          fit: BoxFit.cover,
+                                          cacheWidth: 160,
+                                          errorBuilder: (_, __, ___) =>
+                                              _buildFallbackArt(),
+                                        )
+                                      : _buildFallbackArt(),
+                                ),
                               ),
-                            ),
-                            const SizedBox(width: 14),
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(
-                                    track.name,
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: const TextStyle(
-                                      color: Colors.white,
-                                      fontSize: 17,
-                                      fontWeight: FontWeight.w600,
-                                    ),
-                                  ),
-                                  const SizedBox(height: 2),
-                                  Text(
-                                    track.artist,
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: TextStyle(
-                                      color: Colors.white.withValues(
-                                        alpha: 0.68,
+                              const SizedBox(width: 14),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      track.name,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: const TextStyle(
+                                        color: Colors.white,
+                                        fontSize: 17,
+                                        fontWeight: FontWeight.w600,
                                       ),
-                                      fontSize: 14,
                                     ),
-                                  ),
-                                ],
+                                    const SizedBox(height: 2),
+                                    Text(
+                                      track.artist,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: TextStyle(
+                                        color: Colors.white.withValues(
+                                          alpha: 0.68,
+                                        ),
+                                        fontSize: 14,
+                                      ),
+                                    ),
+                                  ],
+                                ),
                               ),
-                            ),
-                          ],
+                            ],
+                          ),
                         ),
                       ),
-                    ),
                     );
                   },
                 ),
@@ -1221,7 +1224,6 @@ extension _SpotifyPlayerExtension on _SpotifyActivityState {
     return ValueListenableBuilder<int>(
       valueListenable: _activeLyricIndex,
       builder: (context, activeIdx, _) {
-
         if (activeIdx >= 0 &&
             activeIdx != _lastScrolledLyricIndex &&
             _lyricsScrollController.hasClients) {

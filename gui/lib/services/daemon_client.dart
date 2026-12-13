@@ -448,8 +448,7 @@ class DaemonService {
                   ? 'v0.1.0-sim'
                   : currentOta.currentVersion,
               latestVersion: 'v0.2.0',
-              releaseNotes:
-                  'Improved voice trigger stability, faster responses, and Display size settings.',
+              releaseNotes: 'Improved voice trigger stability, faster responses, and Display size settings.',
               assetSizeBytes: 18 * 1024 * 1024,
               message: 'Daqiao v0.2.0 is ready to install.',
             ),
@@ -967,11 +966,7 @@ class DaemonService {
   }
 
   void testSpeaker(String name) {
-    _send({
-      'type': 'speak_test',
-      'name': name,
-      'language': _language,
-    });
+    _send({'type': 'speak_test', 'name': name, 'language': _language});
   }
 
   void stopAudio() {
@@ -992,11 +987,7 @@ class DaemonService {
       return;
     }
     if (seconds > 0) {
-      _send({
-        'type': 'timer_command',
-        'action': 'set',
-        'seconds': seconds,
-      });
+      _send({'type': 'timer_command', 'action': 'set', 'seconds': seconds});
     }
   }
 
@@ -1006,11 +997,7 @@ class DaemonService {
       _timerController.add(List.from(timers));
       return;
     }
-    _send({
-      'type': 'timer_command',
-      'action': 'cancel',
-      'id': id,
-    });
+    _send({'type': 'timer_command', 'action': 'cancel', 'id': id});
   }
 
   void togglePlayback() {
