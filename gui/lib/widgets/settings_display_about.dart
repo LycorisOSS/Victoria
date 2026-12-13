@@ -512,9 +512,7 @@ extension _SettingsDisplayAboutExtension on _SetupWizardWidgetState {
 
   void _saveSettings() {
     if (_nameController.text.trim().isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Enter your name to continue.')),
-      );
+      _showNotice('Enter your name to continue.');
       return;
     }
     _saveConfiguration();
