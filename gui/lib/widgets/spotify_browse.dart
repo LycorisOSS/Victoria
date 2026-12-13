@@ -164,6 +164,10 @@ extension _SpotifyBrowseExtension on _SpotifyActivityState {
                 _updateUi(() {
                   _currentModal = _SpotifyModal.player;
                 });
+                final token = _media.accessToken ?? '';
+                if (token.isNotEmpty && _queueTracks.isEmpty) {
+                  _loadPlayerQueue(token);
+                }
               },
             ),
           ),

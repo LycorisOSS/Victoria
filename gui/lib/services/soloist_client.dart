@@ -22,6 +22,7 @@ class SoloistState {
   final String? artistName;
   final String? albumName;
   final String? albumArtUrl;
+  final String? contextUri;
 
   const SoloistState({
     this.isConnected = false,
@@ -38,6 +39,7 @@ class SoloistState {
     this.artistName,
     this.albumName,
     this.albumArtUrl,
+    this.contextUri,
   });
 
   bool get isPlaying => status == 'playing';
@@ -58,6 +60,7 @@ class SoloistState {
     String? artistName,
     String? albumName,
     String? albumArtUrl,
+    String? contextUri,
   }) {
     return SoloistState(
       isConnected: isConnected ?? this.isConnected,
@@ -74,6 +77,7 @@ class SoloistState {
       artistName: artistName ?? this.artistName,
       albumName: albumName ?? this.albumName,
       albumArtUrl: albumArtUrl ?? this.albumArtUrl,
+      contextUri: contextUri ?? this.contextUri,
     );
   }
 }
@@ -230,6 +234,10 @@ class SoloistClient {
         case 'playback_state':
           final item = data['item'];
           final parsed = item is Map<String, dynamic> ? _parseItem(item) : null;
+          final ctx = data['context'];
+          final ctxUri = ctx is Map<String, dynamic>
+              ? ctx['uri'] as String?
+              : null;
           final pos = data['position'];
           final hasPos =
               pos is Map<String, dynamic> && pos['position_ms'] is num;
@@ -252,6 +260,7 @@ class SoloistClient {
               artistName: parsed?.artist ?? _state.artistName,
               albumName: parsed?.album ?? _state.albumName,
               albumArtUrl: parsed?.artUrl ?? _state.albumArtUrl,
+              contextUri: ctxUri ?? _state.contextUri,
             ),
           );
           break;

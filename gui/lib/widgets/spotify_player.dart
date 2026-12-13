@@ -327,12 +327,11 @@ extension _SpotifyPlayerExtension on _SpotifyActivityState {
 
   Widget _buildPlayerScreen() {
     final theme = Theme.of(context);
-    final topColor = Color.lerp(_playerAccentColor, Colors.black, 0.58)!;
-    final bottomColor = Color.lerp(_playerAccentColor, Colors.black, 0.38)!;
+    final bgColor = _playerAccentColor;
     final cardColor = Color.lerp(
-      _playerAccentColor,
+      bgColor,
       Colors.black,
-      0.16,
+      0.24,
     )!.withValues(alpha: 0.92);
     final token = _media.accessToken ?? '';
     final trackId = _media.trackId ?? '';
@@ -455,7 +454,7 @@ extension _SpotifyPlayerExtension on _SpotifyActivityState {
       }
     }
 
-    Widget buildSeekBar() {
+    Widget buildSeekBar({bool compact = false}) {
       return RepaintBoundary(
         child: ValueListenableBuilder<double>(
           valueListenable: _progress,
@@ -472,6 +471,7 @@ extension _SpotifyPlayerExtension on _SpotifyActivityState {
                 _SquigglySeekBar(
                   value: progress.clamp(0.0, 1.0),
                   isPlaying: _media.isPlaying,
+                  height: compact ? 30 : 40,
                   onChanged: !canSeek
                       ? null
                       : (v) {
@@ -493,7 +493,7 @@ extension _SpotifyPlayerExtension on _SpotifyActivityState {
                         _formatDuration(currentMs),
                         style: TextStyle(
                           color: Colors.white.withValues(alpha: 0.82),
-                          fontSize: 13,
+                          fontSize: compact ? 11 : 13,
                           fontWeight: FontWeight.w500,
                         ),
                       ),
@@ -501,7 +501,7 @@ extension _SpotifyPlayerExtension on _SpotifyActivityState {
                         '-${_formatDuration(remainingMs)}',
                         style: TextStyle(
                           color: Colors.white.withValues(alpha: 0.82),
-                          fontSize: 13,
+                          fontSize: compact ? 11 : 13,
                           fontWeight: FontWeight.w500,
                         ),
                       ),
@@ -515,12 +515,14 @@ extension _SpotifyPlayerExtension on _SpotifyActivityState {
       );
     }
 
-    Widget buildTransportRow() {
+    Widget buildTransportRow({bool compact = false}) {
       final tonalStyle = IconButton.styleFrom(
-        minimumSize: const Size(52, 52),
+        minimumSize: compact ? const Size(42, 42) : const Size(52, 52),
         backgroundColor: Colors.white.withValues(alpha: 0.16),
         foregroundColor: Colors.white,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(compact ? 14 : 16),
+        ),
       );
       return Row(
         mainAxisAlignment: MainAxisAlignment.center,
@@ -528,24 +530,26 @@ extension _SpotifyPlayerExtension on _SpotifyActivityState {
           IconButton.filledTonal(
             style: tonalStyle,
             icon: const Icon(Icons.skip_previous_rounded),
-            iconSize: 28,
+            iconSize: compact ? 22 : 28,
             tooltip: 'Previous',
             onPressed: handlePrev,
           ),
           const SizedBox(width: 8),
           IconButton.filled(
             style: IconButton.styleFrom(
-              minimumSize: const Size(84, 56),
+              minimumSize: compact ? const Size(68, 44) : const Size(84, 56),
               backgroundColor: Colors.white,
               foregroundColor: Colors.black,
               shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(_media.isPlaying ? 18 : 28),
+                borderRadius: BorderRadius.circular(
+                  _media.isPlaying ? (compact ? 14 : 18) : (compact ? 22 : 28),
+                ),
               ),
             ),
             icon: Icon(
               _media.isPlaying ? Icons.pause_rounded : Icons.play_arrow_rounded,
             ),
-            iconSize: 34,
+            iconSize: compact ? 28 : 34,
             tooltip: _media.isPlaying ? 'Pause' : 'Play',
             onPressed: handlePlayPause,
           ),
@@ -553,7 +557,7 @@ extension _SpotifyPlayerExtension on _SpotifyActivityState {
           IconButton.filledTonal(
             style: tonalStyle,
             icon: const Icon(Icons.skip_next_rounded),
-            iconSize: 28,
+            iconSize: compact ? 22 : 28,
             tooltip: 'Next',
             onPressed: handleNext,
           ),
@@ -621,19 +625,21 @@ extension _SpotifyPlayerExtension on _SpotifyActivityState {
       );
     }
 
-    Widget buildFloatingPlaybackCard({double? width}) {
+    Widget buildFloatingPlaybackCard({double? width, bool compact = false}) {
       return Material(
         color: cardColor,
         elevation: 8,
-        borderRadius: BorderRadius.circular(24),
+        borderRadius: BorderRadius.circular(compact ? 20 : 24),
         clipBehavior: Clip.antiAlias,
         child: Container(
           width: width,
           decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(24),
+            borderRadius: BorderRadius.circular(compact ? 20 : 24),
             border: Border.all(color: Colors.white.withValues(alpha: 0.14)),
           ),
-          padding: const EdgeInsets.fromLTRB(18, 14, 14, 14),
+          padding: compact
+              ? const EdgeInsets.fromLTRB(14, 10, 10, 10)
+              : const EdgeInsets.fromLTRB(18, 14, 14, 14),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -654,9 +660,9 @@ extension _SpotifyPlayerExtension on _SpotifyActivityState {
                             _media.title,
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(
+                            style: TextStyle(
                               color: Colors.white,
-                              fontSize: 18,
+                              fontSize: compact ? 16 : 18,
                               fontWeight: FontWeight.w700,
                             ),
                           ),
@@ -667,7 +673,7 @@ extension _SpotifyPlayerExtension on _SpotifyActivityState {
                             overflow: TextOverflow.ellipsis,
                             style: TextStyle(
                               color: Colors.white.withValues(alpha: 0.8),
-                              fontSize: 14,
+                              fontSize: compact ? 12 : 14,
                               fontWeight: FontWeight.w500,
                             ),
                           ),
@@ -708,18 +714,18 @@ extension _SpotifyPlayerExtension on _SpotifyActivityState {
                 ),
               ),
               AnimatedSize(
-                duration: const Duration(milliseconds: 340),
-                curve: Curves.easeOutBack,
+                duration: const Duration(milliseconds: 260),
+                curve: Curves.easeOutCubic,
                 alignment: Alignment.center,
                 child: _playerCardExpanded
                     ? Column(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          const SizedBox(height: 6),
-                          buildSeekBar(),
-                          const SizedBox(height: 6),
-                          buildTransportRow(),
-                          const SizedBox(height: 4),
+                          SizedBox(height: compact ? 4 : 6),
+                          buildSeekBar(compact: compact),
+                          SizedBox(height: compact ? 4 : 6),
+                          buildTransportRow(compact: compact),
+                          SizedBox(height: compact ? 2 : 4),
                           buildVolumeBar(),
                         ],
                       )
@@ -820,24 +826,27 @@ extension _SpotifyPlayerExtension on _SpotifyActivityState {
     }
 
     return RepaintBoundary(
-      child: Container(
-        decoration: BoxDecoration(
-          gradient: LinearGradient(
-            begin: Alignment.topCenter,
-            end: Alignment.bottomCenter,
-            colors: [topColor, bottomColor],
-          ),
-        ),
+      child: ColoredBox(
+        color: bgColor,
         child: LayoutBuilder(
           builder: (context, constraints) {
             final wide = constraints.maxWidth >= 600;
+            final compactH = constraints.maxHeight < 520;
+            final lyricFontSize = (constraints.maxWidth * 0.025).clamp(
+              18.0,
+              28.0,
+            );
+            final lyricMinHeight = compactH ? 46.0 : 62.0;
+            final lyricVertPadding = compactH ? 52.0 : 96.0;
             if (!wide) {
               final panel = _showLyrics
                   ? _buildLyricsPanel(
                       theme,
                       token,
-                      topFadeColor: topColor,
-                      bottomFadeColor: bottomColor,
+                      fadeColor: bgColor,
+                      fontSize: lyricFontSize,
+                      minRowHeight: lyricMinHeight,
+                      verticalPadding: lyricVertPadding,
                       onSeek: canSeek ? seekToPosition : null,
                     )
                   : _buildQueuePanel();
@@ -854,7 +863,7 @@ extension _SpotifyPlayerExtension on _SpotifyActivityState {
                       const SizedBox(height: 12),
                       SizedBox(height: 140, child: panel),
                       const SizedBox(height: 12),
-                      buildFloatingPlaybackCard(),
+                      buildFloatingPlaybackCard(compact: true),
                     ],
                   ),
                 );
@@ -871,113 +880,147 @@ extension _SpotifyPlayerExtension on _SpotifyActivityState {
                     const SizedBox(height: 12),
                     Expanded(child: panel),
                     const SizedBox(height: 12),
-                    buildFloatingPlaybackCard(),
+                    buildFloatingPlaybackCard(compact: compactH),
                   ],
                 ),
               );
             }
 
             final halfWidth = constraints.maxWidth * 0.5;
-            final artWidth = (constraints.maxWidth * 0.56).clamp(340.0, 760.0);
-            final cardWidth = (halfWidth - 96).clamp(280.0, 440.0);
-            final cardLeft = ((halfWidth - cardWidth) / 2).clamp(24.0, 140.0);
+            final edgePad = compactH ? 14.0 : 24.0;
+            final cardWidth = (halfWidth - 64).clamp(280.0, 440.0);
 
-            return Stack(
+            return Row(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Positioned.fill(
-                  child: RepaintBoundary(
-                    child: Stack(
-                      fit: StackFit.expand,
-                      children: [
-                        if (_media.albumArtUrl != null)
-                          Image.network(
-                            _media.albumArtUrl!,
-                            fit: BoxFit.cover,
-                            cacheWidth: 32,
-                            filterQuality: FilterQuality.medium,
-                            errorBuilder: (_, __, ___) =>
-                                const SizedBox.shrink(),
+                SizedBox(
+                  width: halfWidth,
+                  child: Stack(
+                    children: [
+                      Positioned.fill(
+                        child: Padding(
+                          padding: EdgeInsets.fromLTRB(
+                            24,
+                            compactH ? 14 : 24,
+                            16,
+                            edgePad,
                           ),
-                        DecoratedBox(
-                          decoration: BoxDecoration(
-                            gradient: LinearGradient(
-                              begin: Alignment.topLeft,
-                              end: Alignment.bottomRight,
-                              colors: [
-                                topColor.withValues(alpha: 0.78),
-                                bottomColor.withValues(alpha: 0.72),
-                              ],
-                            ),
-                          ),
-                        ),
-                        Align(
-                          alignment: Alignment.centerLeft,
-                          child: SizedBox(
-                            width: artWidth,
-                            height: double.infinity,
-                            child: Stack(
-                              fit: StackFit.expand,
-                              children: [
-                                _media.albumArtUrl != null
-                                    ? Image.network(
-                                        _media.albumArtUrl!,
-                                        fit: BoxFit.cover,
-                                        cacheWidth: 480,
-                                        filterQuality: FilterQuality.medium,
-                                        errorBuilder: (_, __, ___) =>
-                                            _buildFallbackArt(),
-                                      )
-                                    : _buildFallbackArt(),
-                                DecoratedBox(
-                                  decoration: BoxDecoration(
-                                    gradient: LinearGradient(
-                                      begin: Alignment.centerLeft,
-                                      end: Alignment.centerRight,
-                                      stops: const [0.0, 0.45, 1.0],
-                                      colors: [
-                                        Colors.transparent,
-                                        topColor.withValues(alpha: 0.25),
-                                        bottomColor.withValues(alpha: 0.96),
-                                      ],
-                                    ),
-                                  ),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.center,
+                            children: [
+                              Expanded(
+                                child: LayoutBuilder(
+                                  builder: (context, artBox) {
+                                    final maxDim =
+                                        artBox.maxWidth < artBox.maxHeight
+                                        ? artBox.maxWidth
+                                        : artBox.maxHeight;
+                                    final clamped = (maxDim * 0.96).clamp(
+                                      0.0,
+                                      420.0,
+                                    );
+                                    if (clamped < 48) {
+                                      return const SizedBox.shrink();
+                                    }
+                                    final radius = (clamped * 0.10).clamp(
+                                      14.0,
+                                      28.0,
+                                    );
+                                    return Center(
+                                      child: RepaintBoundary(
+                                        child: DecoratedBox(
+                                          decoration: BoxDecoration(
+                                            borderRadius: BorderRadius.circular(
+                                              radius,
+                                            ),
+                                            boxShadow: [
+                                              BoxShadow(
+                                                color: Colors.black.withValues(
+                                                  alpha: 0.36,
+                                                ),
+                                                blurRadius: 22,
+                                                offset: const Offset(0, 10),
+                                              ),
+                                            ],
+                                          ),
+                                          child: ClipRRect(
+                                            borderRadius: BorderRadius.circular(
+                                              radius,
+                                            ),
+                                            child: SizedBox(
+                                              width: clamped,
+                                              height: clamped,
+                                              child: _media.albumArtUrl != null
+                                                  ? Image.network(
+                                                      _media.albumArtUrl!,
+                                                      fit: BoxFit.cover,
+                                                      cacheWidth: 512,
+                                                      filterQuality:
+                                                          FilterQuality.medium,
+                                                      errorBuilder:
+                                                          (_, __, ___) =>
+                                                              _buildFallbackArt(),
+                                                    )
+                                                  : _buildFallbackArt(),
+                                            ),
+                                          ),
+                                        ),
+                                      ),
+                                    );
+                                  },
                                 ),
-                              ],
-                            ),
+                              ),
+                              SizedBox(height: compactH ? 10 : 18),
+                              buildFloatingPlaybackCard(width: cardWidth),
+                            ],
                           ),
                         ),
-                      ],
-                    ),
+                      ),
+                      Positioned(
+                        left: edgePad,
+                        top: edgePad,
+                        child: buildTopPill(),
+                      ),
+                    ],
                   ),
                 ),
-                Positioned.fill(
-                  left: halfWidth,
-                  child: _showLyrics
-                      ? Padding(
-                          padding: const EdgeInsets.only(left: 16, right: 36),
-                          child: _buildLyricsPanel(
-                            theme,
-                            token,
-                            topFadeColor: topColor,
-                            bottomFadeColor: bottomColor,
-                            onSeek: canSeek ? seekToPosition : null,
-                          ),
-                        )
-                      : Padding(
-                          padding: const EdgeInsets.fromLTRB(16, 36, 36, 88),
-                          child: _buildQueuePanel(),
-                        ),
-                ),
-                Positioned(left: 28, top: 24, child: buildTopPill()),
-                Positioned(
-                  left: cardLeft,
-                  bottom: 24,
-                  child: buildFloatingPlaybackCard(width: cardWidth),
-                ),
-                Positioned(
-                  right: 28,
-                  bottom: 24,
-                  child: buildRightModeToggle(),
+                Expanded(
+                  child: Stack(
+                    children: [
+                      Positioned.fill(
+                        child: _showLyrics
+                            ? Padding(
+                                padding: EdgeInsets.only(
+                                  left: compactH ? 8 : 16,
+                                  right: compactH ? 20 : 36,
+                                ),
+                                child: _buildLyricsPanel(
+                                  theme,
+                                  token,
+                                  fadeColor: bgColor,
+                                  fontSize: lyricFontSize,
+                                  minRowHeight: lyricMinHeight,
+                                  verticalPadding: lyricVertPadding,
+                                  onSeek: canSeek ? seekToPosition : null,
+                                ),
+                              )
+                            : Padding(
+                                padding: EdgeInsets.fromLTRB(
+                                  compactH ? 8 : 16,
+                                  compactH ? 20 : 36,
+                                  compactH ? 20 : 36,
+                                  compactH ? 68 : 88,
+                                ),
+                                child: _buildQueuePanel(),
+                              ),
+                      ),
+                      Positioned(
+                        right: edgePad,
+                        bottom: edgePad,
+                        child: buildRightModeToggle(),
+                      ),
+                    ],
+                  ),
                 ),
               ],
             );
@@ -1197,8 +1240,10 @@ extension _SpotifyPlayerExtension on _SpotifyActivityState {
   Widget _buildLyricsPanel(
     ThemeData theme,
     String token, {
-    required Color topFadeColor,
-    required Color bottomFadeColor,
+    required Color fadeColor,
+    required double fontSize,
+    required double minRowHeight,
+    required double verticalPadding,
     Future<void> Function(int posMs)? onSeek,
   }) {
     if (_isLoadingLyrics) {
@@ -1208,7 +1253,7 @@ extension _SpotifyPlayerExtension on _SpotifyActivityState {
           style: TextStyle(
             fontFamily: 'GoogleSansFlex',
             color: Colors.white70,
-            fontSize: 24,
+            fontSize: fontSize,
           ),
         ),
       );
@@ -1221,10 +1266,10 @@ extension _SpotifyPlayerExtension on _SpotifyActivityState {
           child: Text(
             'No lyrics found for ${_media.title}',
             textAlign: TextAlign.center,
-            style: const TextStyle(
+            style: TextStyle(
               fontFamily: 'GoogleSansFlex',
               color: Colors.white70,
-              fontSize: 24,
+              fontSize: fontSize,
             ),
           ),
         ),
@@ -1240,15 +1285,16 @@ extension _SpotifyPlayerExtension on _SpotifyActivityState {
           WidgetsBinding.instance.addPostFrameCallback((_) {
             if (!mounted || !_lyricsScrollController.hasClients) return;
             final posState = _lyricsScrollController.position;
+            final rowStep = minRowHeight + 6.0;
             final target =
-                (activeIdx * 72.0 - posState.viewportDimension * 0.36).clamp(
+                (activeIdx * rowStep - posState.viewportDimension * 0.34).clamp(
                   0.0,
                   posState.maxScrollExtent,
                 );
             _lyricsScrollController.animateTo(
               target,
-              duration: const Duration(milliseconds: 520),
-              curve: const Cubic(0.22, 1.14, 0.36, 1.0),
+              duration: const Duration(milliseconds: 420),
+              curve: Curves.easeOutCubic,
             );
           });
         }
@@ -1261,22 +1307,24 @@ extension _SpotifyPlayerExtension on _SpotifyActivityState {
                 physics: const BouncingScrollPhysics(
                   parent: AlwaysScrollableScrollPhysics(),
                 ),
-                padding: const EdgeInsets.symmetric(vertical: 120),
+                padding: EdgeInsets.symmetric(vertical: verticalPadding),
                 itemCount: res.lines.length,
                 itemBuilder: (context, idx) {
                   final line = res.lines[idx];
                   final isActive = idx == activeIdx;
                   final distance = activeIdx >= 0 ? (idx - activeIdx).abs() : 1;
-                  final inactiveOpacity = distance == 1 ? 0.48 : 0.28;
+                  final inactiveOpacity = distance == 1 ? 0.52 : 0.30;
                   final targetDy = activeIdx >= 0 && idx < activeIdx
-                      ? -4.0
-                      : 5.0;
+                      ? -3.0
+                      : 4.0;
                   final ts = line.timestamp;
                   return _LyricLineItem(
                     text: line.text,
                     isActive: isActive,
                     targetOpacity: inactiveOpacity,
                     targetDy: targetDy,
+                    fontSize: fontSize,
+                    minHeight: minRowHeight,
                     onTap: (ts != null && onSeek != null)
                         ? () {
                             onSeek(ts.inMilliseconds);
@@ -1290,17 +1338,14 @@ extension _SpotifyPlayerExtension on _SpotifyActivityState {
               left: 0,
               right: 0,
               top: 0,
-              height: 52,
+              height: 44,
               child: IgnorePointer(
                 child: DecoratedBox(
                   decoration: BoxDecoration(
                     gradient: LinearGradient(
                       begin: Alignment.topCenter,
                       end: Alignment.bottomCenter,
-                      colors: [
-                        topFadeColor.withValues(alpha: 0.92),
-                        topFadeColor.withValues(alpha: 0.0),
-                      ],
+                      colors: [fadeColor, fadeColor.withValues(alpha: 0.0)],
                     ),
                   ),
                 ),
@@ -1310,17 +1355,14 @@ extension _SpotifyPlayerExtension on _SpotifyActivityState {
               left: 0,
               right: 0,
               bottom: 0,
-              height: 60,
+              height: 52,
               child: IgnorePointer(
                 child: DecoratedBox(
                   decoration: BoxDecoration(
                     gradient: LinearGradient(
                       begin: Alignment.topCenter,
                       end: Alignment.bottomCenter,
-                      colors: [
-                        bottomFadeColor.withValues(alpha: 0.0),
-                        bottomFadeColor.withValues(alpha: 0.92),
-                      ],
+                      colors: [fadeColor.withValues(alpha: 0.0), fadeColor],
                     ),
                   ),
                 ),

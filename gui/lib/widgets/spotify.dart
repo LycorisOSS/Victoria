@@ -5,7 +5,6 @@
 
 import 'dart:async';
 import 'dart:io' show Platform;
-import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
@@ -127,6 +126,9 @@ class _SpotifyActivityState extends State<SpotifyActivity> {
   List<_SpotifyCollection> _searchResults = [];
   List<_SpotifyTrack> _queueTracks = [];
   String _queueTrackKey = '';
+  static _SpotifyCollection? _cachedSelectedPlaylist;
+  static List<_SpotifyTrack> _cachedQueueTracks = const [];
+  static String _cachedQueueTrackId = '';
   _SpotifyCollection? _focusedHomeItem;
   String? _heroArtUrl;
   Color _playlistAccentColor = const Color(0xFF162238);
@@ -154,6 +156,13 @@ class _SpotifyActivityState extends State<SpotifyActivity> {
 
     if (widget.startInPlayer) {
       _currentModal = _SpotifyModal.player;
+    }
+
+    _selectedPlaylist = _cachedSelectedPlaylist;
+    if (_cachedQueueTracks.isNotEmpty &&
+        (_cachedQueueTrackId.isEmpty ||
+            _cachedQueueTrackId == (_media.trackId ?? ''))) {
+      _queueTracks = List<_SpotifyTrack>.of(_cachedQueueTracks);
     }
 
     final initialToken = _media.accessToken;
@@ -339,6 +348,11 @@ class _SpotifyActivityState extends State<SpotifyActivity> {
             _loadPlayerQueue(media.accessToken!);
           }
         }
+      }
+
+      final token = media.accessToken ?? '';
+      if (token.isNotEmpty && _queueTracks.isEmpty) {
+        _loadPlayerQueue(token);
       }
 
       // When Soloist is active on this device, the local WebSocket stream is
@@ -697,6 +711,10 @@ class _SpotifyActivityState extends State<SpotifyActivity> {
     return fetchDominantAlbumColor(url, fallback: const Color(0xFF162238));
   }
 
+  Future<Color?> _extractRearEdgeColor(String url) {
+    return fetchRearEdgeAlbumColor(url, fallback: const Color(0xFF162238));
+  }
+
   Future<void> _updatePlaylistAccentColor(_SpotifyCollection playlist) async {
     if (playlist.isLikedSongs) {
       if (mounted) {
@@ -737,7 +755,7 @@ class _SpotifyActivityState extends State<SpotifyActivity> {
     }
     if (_playerColorKey == url) return;
     _playerColorKey = url;
-    final color = await _extractDominantColor(url);
+    final color = await _extractRearEdgeColor(url);
     if (color != null && mounted && _playerColorKey == url) {
       setState(() => _playerAccentColor = color);
     }
@@ -751,9 +769,6 @@ class _SpotifyActivityState extends State<SpotifyActivity> {
     _queueTrackKey = key;
     if (!isRetry) {
       _queueRetryTimer?.cancel();
-      if (mounted && _queueTracks.isNotEmpty) {
-        setState(() => _queueTracks = []);
-      }
     }
     try {
       final raw = await _api.getQueue(token);
@@ -790,7 +805,20 @@ class _SpotifyActivityState extends State<SpotifyActivity> {
         );
       }
       if (!mounted || _queueTrackKey != key) return;
-      setState(() => _queueTracks = parsed);
+      if (parsed.isEmpty && trackId.isNotEmpty) {
+        final fallback = await _loadFallbackQueue(token, trackId);
+        if (!mounted || _queueTrackKey != key) return;
+        parsed.addAll(fallback);
+      }
+      if (parsed.isNotEmpty) {
+        _cachedQueueTracks = parsed;
+        _cachedQueueTrackId = trackId;
+      }
+      setState(() {
+        if (parsed.isNotEmpty || _queueTracks.isEmpty) {
+          _queueTracks = parsed;
+        }
+      });
       // After a Spotify Connect transfer (e.g. PC -> Daqiao), /me/player/queue
       // can briefly return empty while playback state propagates; retry once.
       if (parsed.isEmpty && !isRetry && _media.isPlaying) {
@@ -804,6 +832,129 @@ class _SpotifyActivityState extends State<SpotifyActivity> {
     } catch (_) {}
   }
 
+  Future<List<_SpotifyTrack>> _loadFallbackQueue(
+    String token,
+    String currentTrackId,
+  ) async {
+    try {
+      String? albumId;
+      final ctxUri = _soloist.currentState.contextUri ?? '';
+      if (ctxUri.startsWith('spotify:album:')) {
+        albumId = ctxUri.substring('spotify:album:'.length);
+      } else if (ctxUri.startsWith('spotify:playlist:')) {
+        final pid = ctxUri.substring('spotify:playlist:'.length);
+        final res = await _api.getPlaylist(pid, token);
+        final rawContainer =
+            (res?['items'] as Map?) ?? (res?['tracks'] as Map?);
+        final items = rawContainer?['items'] as List? ?? const [];
+        final tracks = <_SpotifyTrack>[];
+        for (final rawEntry in items) {
+          if (rawEntry is! Map<String, dynamic>) continue;
+          final t =
+              (rawEntry['item'] as Map<String, dynamic>?) ??
+              (rawEntry['track'] as Map<String, dynamic>?);
+          if (t == null) continue;
+          final id = t['id'] as String? ?? '';
+          final uri = t['uri'] as String? ?? '';
+          if (id.isEmpty || uri.isEmpty) continue;
+          final images = (t['album'] as Map?)?['images'] as List?;
+          final imgUrl = (images != null && images.isNotEmpty)
+              ? ((images[0] as Map?)?['url'] as String?)
+              : null;
+          tracks.add(
+            _SpotifyTrack(
+              id: id,
+              uri: uri,
+              name: t['name'] as String? ?? 'Unknown',
+              artist:
+                  (t['artists'] as List?)
+                      ?.map((a) => (a as Map?)?['name'] as String?)
+                      .whereType<String>()
+                      .join(', ') ??
+                  '',
+              album: (t['album'] as Map?)?['name'] as String? ?? '',
+              albumArtUrl: (imgUrl != null && imgUrl.isNotEmpty)
+                  ? imgUrl
+                  : null,
+              durationMs: (t['duration_ms'] as num?)?.toInt() ?? 180000,
+            ),
+          );
+        }
+        final idx = tracks.indexWhere((t) => t.id == currentTrackId);
+        final next = idx >= 0
+            ? tracks.skip(idx + 1).toList()
+            : tracks.where((t) => t.id != currentTrackId).toList();
+        if (next.isNotEmpty) return next;
+      }
+
+      if (albumId == null || albumId.isEmpty) {
+        final trackObj = await _api.getTrack(currentTrackId, token);
+        albumId = (trackObj?['album'] as Map?)?['id'] as String?;
+      }
+      if (albumId == null || albumId.isEmpty) return const [];
+      final albumRes = await _api.getAlbum(albumId, token);
+      if (albumRes == null) return const [];
+      final albumName = albumRes['name'] as String? ?? '';
+      final albumImages = albumRes['images'] as List?;
+      final albumArt = (albumImages != null && albumImages.isNotEmpty)
+          ? ((albumImages[0] as Map?)?['url'] as String?)
+          : null;
+      final items = ((albumRes['tracks'] as Map?)?['items'] as List?) ?? [];
+      final tracks = <_SpotifyTrack>[];
+      for (final rawEntry in items) {
+        if (rawEntry is! Map<String, dynamic>) continue;
+        final id = rawEntry['id'] as String? ?? '';
+        final uri = rawEntry['uri'] as String? ?? '';
+        if (id.isEmpty || uri.isEmpty) continue;
+        tracks.add(
+          _SpotifyTrack(
+            id: id,
+            uri: uri,
+            name: rawEntry['name'] as String? ?? 'Unknown',
+            artist:
+                (rawEntry['artists'] as List?)
+                    ?.map((a) => (a as Map?)?['name'] as String?)
+                    .whereType<String>()
+                    .join(', ') ??
+                '',
+            album: albumName,
+            albumArtUrl: (albumArt != null && albumArt.isNotEmpty)
+                ? albumArt
+                : null,
+            durationMs: (rawEntry['duration_ms'] as num?)?.toInt() ?? 180000,
+          ),
+        );
+      }
+      final idx = tracks.indexWhere((t) => t.id == currentTrackId);
+      final after = idx >= 0 ? tracks.skip(idx + 1).toList() : <_SpotifyTrack>[];
+      if (after.isNotEmpty) return after;
+      return tracks.where((t) => t.id != currentTrackId).toList();
+    } catch (_) {
+      return const [];
+    }
+  }
+
+  Future<String?> _resolvePlaybackDeviceId(String token) async {
+    if (_media.deviceId.isNotEmpty) return _media.deviceId;
+    if (token.isEmpty) return null;
+    try {
+      final devices = await _api.getDevices(token);
+      final targetName = _soloist.deviceName.toLowerCase();
+      for (final d in devices) {
+        final name = (d['name'] as String? ?? '').toLowerCase();
+        final id = d['id'] as String? ?? '';
+        if (id.isNotEmpty && targetName.isNotEmpty && name == targetName) {
+          return id;
+        }
+      }
+      for (final d in devices) {
+        final id = d['id'] as String? ?? '';
+        if (id.isNotEmpty && d['is_active'] == true) return id;
+      }
+    } catch (_) {}
+    return null;
+  }
+
   Future<void> _loadPlaylistTracks(_SpotifyCollection playlist) async {
     if (_isLoadingTracks && _selectedPlaylist?.id == playlist.id) return;
     _updatePlaylistAccentColor(playlist);
@@ -812,6 +963,7 @@ class _SpotifyActivityState extends State<SpotifyActivity> {
       _refreshCollectionSavedState(playlist, token);
     }
     if (token.isEmpty || playlist.tracks.isNotEmpty) {
+      _cachedSelectedPlaylist = playlist;
       setState(() {
         _selectedPlaylist = playlist;
         _currentModal = _SpotifyModal.playlist;
@@ -819,6 +971,7 @@ class _SpotifyActivityState extends State<SpotifyActivity> {
       return;
     }
 
+    _cachedSelectedPlaylist = playlist;
     setState(() {
       _selectedPlaylist = playlist;
       _isLoadingTracks = true;
@@ -956,6 +1109,7 @@ class _SpotifyActivityState extends State<SpotifyActivity> {
         List<_SpotifyCollection> cacheIn(List<_SpotifyCollection> list) => [
           for (final p in list) p.id == loaded.id ? loaded : p,
         ];
+        _cachedSelectedPlaylist = loaded;
         setState(() {
           _selectedPlaylist = loaded;
           _activePlaylists = cacheIn(_activePlaylists);
@@ -1135,11 +1289,12 @@ class _SpotifyActivityState extends State<SpotifyActivity> {
         contextUri != null &&
         (contextUri.startsWith('spotify:album:') ||
             contextUri.startsWith('spotify:playlist:'))) {
+      final targetDeviceId = await _resolvePlaybackDeviceId(token);
       started = await _api.startPlayback(
         token,
         contextUri: contextUri,
         offsetUri: track.uri,
-        deviceId: _media.deviceId,
+        deviceId: targetDeviceId,
       );
     }
     if (!started) {

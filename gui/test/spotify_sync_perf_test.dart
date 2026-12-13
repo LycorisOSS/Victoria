@@ -103,4 +103,40 @@ void main() {
       expect(find.byType(AnimatedOpacity), findsNothing);
     },
   );
+
+  testWidgets(
+    'Now Playing fits 1080p at 360dpi (853x480) and 420dpi (731x411) without overflow',
+    (WidgetTester tester) async {
+      final service = DaemonService(simulate: true);
+      addTearDown(service.dispose);
+      service.currentMedia = MediaState(
+        isConfigured: true,
+        isPlaying: true,
+        title: 'A Very Long Track Name For DPI Testing',
+        artist: 'Artist One, Artist Two',
+        album: 'Album Name',
+        trackId: 'trk_dpi',
+        progressMs: 42000,
+        durationMs: 210000,
+        deviceName: 'Daqiao',
+        receivedAt: DateTime.now(),
+      );
+
+      for (final size in const [Size(853, 480), Size(731, 411)]) {
+        await tester.binding.setSurfaceSize(size);
+        await tester.pumpWidget(
+          MaterialApp(
+            home: SpotifyActivity(daemonService: service, startInPlayer: true),
+          ),
+        );
+        await tester.pump(const Duration(milliseconds: 100));
+        expect(tester.takeException(), isNull);
+        expect(
+          find.text('A Very Long Track Name For DPI Testing'),
+          findsWidgets,
+        );
+      }
+      await tester.binding.setSurfaceSize(null);
+    },
+  );
 }
