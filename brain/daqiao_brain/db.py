@@ -464,6 +464,10 @@ class AssistantDB:
                 """
             )
 
+    def clear_answer_cache(self) -> None:
+        with self._connect() as conn:
+            conn.execute("DELETE FROM question_cache")
+
     def log_message(self, session_id: str, role: str, content: str) -> None:
         with self._connect() as conn:
             conn.execute(

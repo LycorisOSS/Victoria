@@ -281,12 +281,14 @@ class DaemonService {
     _send({'type': 'config_update', ...fields});
   }
 
-  void updateConfig({
+  @visibleForTesting
+  static Map<String, dynamic> buildConfigUpdatePayload({
     String? userName,
     String? wakePhrase,
     String? language,
     String? llmProvider,
     String? geminiApiKey,
+    String? geminiModel,
     String? googleClientId,
     String? googleClientSecret,
     String? openaiApiKey,
@@ -296,6 +298,94 @@ class DaemonService {
     String? groqModel,
     String? ollamaEndpoint,
     String? ollamaModel,
+    String? ollamaApiKey,
+    String? smarthomeProvider,
+    String? haUrl,
+    String? haToken,
+    String? spotifySoloistApiKey,
+    String? spotifyClientId,
+    String? spotifyClientSecret,
+    String? spotifyRefreshToken,
+    bool? webhostEnabled,
+    int? webhostPort,
+    bool? webhostSftpEnabled,
+    bool? webhostDeveloperSshEnabled,
+    String? webhostSshPublicKey,
+    bool? nasEnabled,
+    String? nasShareName,
+    bool? nasReadOnly,
+    bool? nasGuestOk,
+    String? nasUsername,
+    String? nasPassword,
+    bool? kodiEnabled,
+    String? audioPlaybackDevice,
+  }) {
+    return <String, dynamic>{
+      'type': 'config_update',
+      if (userName != null) 'user_name': userName,
+      if (wakePhrase != null) 'wake_phrase': wakePhrase,
+      if (language != null) 'language': language,
+      if (llmProvider != null) 'llm_provider': llmProvider,
+      if (geminiApiKey != null) 'gemini_api_key': geminiApiKey,
+      if (geminiModel != null) 'gemini_model': geminiModel,
+      if (googleClientId != null) 'google_client_id': googleClientId,
+      if (googleClientSecret != null)
+        'google_client_secret': googleClientSecret,
+      if (openaiApiKey != null) 'openai_api_key': openaiApiKey,
+      if (openaiBaseUrl != null) 'openai_base_url': openaiBaseUrl,
+      if (openaiModel != null) 'openai_model': openaiModel,
+      if (groqApiKey != null) 'groq_api_key': groqApiKey,
+      if (groqModel != null) 'groq_model': groqModel,
+      if (ollamaEndpoint != null) 'ollama_endpoint': ollamaEndpoint,
+      if (ollamaModel != null) 'ollama_model': ollamaModel,
+      if (ollamaApiKey != null) 'ollama_api_key': ollamaApiKey,
+      if (smarthomeProvider != null) 'smarthome_provider': smarthomeProvider,
+      if (haUrl != null) 'ha_url': haUrl,
+      if (haToken != null) 'ha_token': haToken,
+      if (spotifySoloistApiKey != null)
+        'spotify_soloist_api_key': spotifySoloistApiKey,
+      if (spotifyClientId != null) 'spotify_client_id': spotifyClientId,
+      if (spotifyClientSecret != null)
+        'spotify_client_secret': spotifyClientSecret,
+      if (spotifyRefreshToken != null)
+        'spotify_refresh_token': spotifyRefreshToken,
+      if (webhostEnabled != null) 'webhost_enabled': webhostEnabled,
+      if (webhostPort != null) 'webhost_port': webhostPort,
+      if (webhostSftpEnabled != null)
+        'webhost_sftp_enabled': webhostSftpEnabled,
+      if (webhostDeveloperSshEnabled != null)
+        'webhost_developer_ssh_enabled': webhostDeveloperSshEnabled,
+      if (webhostSshPublicKey != null)
+        'webhost_ssh_public_key': webhostSshPublicKey,
+      if (nasEnabled != null) 'nas_enabled': nasEnabled,
+      if (nasShareName != null) 'nas_share_name': nasShareName,
+      if (nasReadOnly != null) 'nas_read_only': nasReadOnly,
+      if (audioPlaybackDevice != null)
+        'audio_playback_device': audioPlaybackDevice,
+      if (nasGuestOk != null) 'nas_guest_ok': nasGuestOk,
+      if (nasUsername != null) 'nas_username': nasUsername,
+      if (nasPassword != null) 'nas_password': nasPassword,
+      if (kodiEnabled != null) 'kodi_enabled': kodiEnabled,
+    };
+  }
+
+  void updateConfig({
+    String? userName,
+    String? wakePhrase,
+    String? language,
+    String? llmProvider,
+    String? geminiApiKey,
+    String? geminiModel,
+    String? googleClientId,
+    String? googleClientSecret,
+    String? openaiApiKey,
+    String? openaiBaseUrl,
+    String? openaiModel,
+    String? groqApiKey,
+    String? groqModel,
+    String? ollamaEndpoint,
+    String? ollamaModel,
+    String? ollamaApiKey,
     String? smarthomeProvider,
     String? haUrl,
     String? haToken,
@@ -332,52 +422,46 @@ class DaemonService {
       return;
     }
     if (_socket != null && _isConnected) {
-      final payload = <String, dynamic>{
-        'type': 'config_update',
-        if (userName != null) 'user_name': userName,
-        if (wakePhrase != null) 'wake_phrase': wakePhrase,
-        if (language != null) 'language': language,
-        if (llmProvider != null) 'llm_provider': llmProvider,
-        if (geminiApiKey != null) 'gemini_api_key': geminiApiKey,
-        if (googleClientId != null) 'google_client_id': googleClientId,
-        if (googleClientSecret != null)
-          'google_client_secret': googleClientSecret,
-        if (openaiApiKey != null) 'openai_api_key': openaiApiKey,
-        if (openaiBaseUrl != null) 'openai_base_url': openaiBaseUrl,
-        if (openaiModel != null) 'openai_model': openaiModel,
-        if (groqApiKey != null) 'groq_api_key': groqApiKey,
-        if (groqModel != null) 'groq_model': groqModel,
-        if (ollamaEndpoint != null) 'ollama_endpoint': ollamaEndpoint,
-        if (ollamaModel != null) 'ollama_model': ollamaModel,
-        if (smarthomeProvider != null) 'smarthome_provider': smarthomeProvider,
-        if (haUrl != null) 'ha_url': haUrl,
-        if (haToken != null) 'ha_token': haToken,
-        if (spotifySoloistApiKey != null)
-          'spotify_soloist_api_key': spotifySoloistApiKey,
-        if (spotifyClientId != null) 'spotify_client_id': spotifyClientId,
-        if (spotifyClientSecret != null)
-          'spotify_client_secret': spotifyClientSecret,
-        if (spotifyRefreshToken != null)
-          'spotify_refresh_token': spotifyRefreshToken,
-        if (webhostEnabled != null) 'webhost_enabled': webhostEnabled,
-        if (webhostPort != null) 'webhost_port': webhostPort,
-        if (webhostSftpEnabled != null)
-          'webhost_sftp_enabled': webhostSftpEnabled,
-        if (webhostDeveloperSshEnabled != null)
-          'webhost_developer_ssh_enabled': webhostDeveloperSshEnabled,
-        if (webhostSshPublicKey != null)
-          'webhost_ssh_public_key': webhostSshPublicKey,
-        if (nasEnabled != null) 'nas_enabled': nasEnabled,
-        if (nasShareName != null) 'nas_share_name': nasShareName,
-        if (nasReadOnly != null) 'nas_read_only': nasReadOnly,
-        if (audioPlaybackDevice != null)
-          'audio_playback_device': audioPlaybackDevice,
-        if (nasGuestOk != null) 'nas_guest_ok': nasGuestOk,
-        if (nasUsername != null) 'nas_username': nasUsername,
-        if (nasPassword != null) 'nas_password': nasPassword,
-        if (kodiEnabled != null) 'kodi_enabled': kodiEnabled,
-      };
-      _send(payload);
+      _send(
+        buildConfigUpdatePayload(
+          userName: userName,
+          wakePhrase: wakePhrase,
+          language: language,
+          llmProvider: llmProvider,
+          geminiApiKey: geminiApiKey,
+          geminiModel: geminiModel,
+          googleClientId: googleClientId,
+          googleClientSecret: googleClientSecret,
+          openaiApiKey: openaiApiKey,
+          openaiBaseUrl: openaiBaseUrl,
+          openaiModel: openaiModel,
+          groqApiKey: groqApiKey,
+          groqModel: groqModel,
+          ollamaEndpoint: ollamaEndpoint,
+          ollamaModel: ollamaModel,
+          ollamaApiKey: ollamaApiKey,
+          smarthomeProvider: smarthomeProvider,
+          haUrl: haUrl,
+          haToken: haToken,
+          spotifySoloistApiKey: spotifySoloistApiKey,
+          spotifyClientId: spotifyClientId,
+          spotifyClientSecret: spotifyClientSecret,
+          spotifyRefreshToken: spotifyRefreshToken,
+          webhostEnabled: webhostEnabled,
+          webhostPort: webhostPort,
+          webhostSftpEnabled: webhostSftpEnabled,
+          webhostDeveloperSshEnabled: webhostDeveloperSshEnabled,
+          webhostSshPublicKey: webhostSshPublicKey,
+          nasEnabled: nasEnabled,
+          nasShareName: nasShareName,
+          nasReadOnly: nasReadOnly,
+          nasGuestOk: nasGuestOk,
+          nasUsername: nasUsername,
+          nasPassword: nasPassword,
+          kodiEnabled: kodiEnabled,
+          audioPlaybackDevice: audioPlaybackDevice,
+        ),
+      );
     }
   }
 

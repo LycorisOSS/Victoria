@@ -44,6 +44,7 @@ extension _SetupWizardOAuth on _SetupWizardWidgetState {
         onPressed: () {
           widget.daemonService.stopSetupPortal();
           _refresh(() => _setupPortalUrl = null);
+          _reloadSavedSettings();
         },
         child: const Text('Close'),
       ),
@@ -65,6 +66,7 @@ extension _SetupWizardOAuth on _SetupWizardWidgetState {
                   onPressed: () {
                     widget.daemonService.stopSetupPortal();
                     _refresh(() => _setupPortalUrl = null);
+                    _reloadSavedSettings();
                   },
                   icon: const Icon(
                     Icons.close_rounded,

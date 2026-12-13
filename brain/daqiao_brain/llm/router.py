@@ -7,6 +7,7 @@ import json
 import os
 import time
 import urllib.error
+import urllib.parse
 import urllib.request
 from abc import ABC, abstractmethod
 from dataclasses import dataclass
@@ -84,7 +85,17 @@ class OpenAICompatibleProvider(BaseLLMProvider):
             data = json.loads(resp.read().decode("utf-8"))
         latency_ms = (time.perf_counter() - start) * 1000
 
-        content = data["choices"][0]["message"]["content"]
+        choices = data.get("choices")
+        if not isinstance(choices, list) or not choices:
+            raise RuntimeError(f"{self.name} returned no choices")
+        first_choice = choices[0] if isinstance(choices[0], dict) else {}
+        message = first_choice.get("message")
+        content = message.get("content") if isinstance(message, dict) else None
+        if not isinstance(content, str):
+            finish_reason = first_choice.get("finish_reason")
+            raise RuntimeError(
+                f"{self.name} returned empty message content (finish_reason={finish_reason})"
+            )
         return LLMResponse(
             content=content,
             provider=self.name,
@@ -99,7 +110,7 @@ class GeminiProvider(BaseLLMProvider):
         self,
         api_key: Optional[str] = None,
         access_token: Optional[str] = None,
-        model: str = "gemini-1.5-flash",
+        model: str = "gemini-flash-latest",
         timeout_seconds: float = 10.0,
         max_tokens: Optional[int] = None,
     ):
@@ -141,18 +152,34 @@ class GeminiProvider(BaseLLMProvider):
         )
         headers = {"Content-Type": "application/json"}
 
+        system_texts: List[str] = []
         contents = []
         for msg in messages:
-            role = "user" if msg["role"] in ("user", "system") else "model"
+            if msg["role"] == "system":
+                text = msg.get("content", "")
+                if text:
+                    system_texts.append(text)
+                continue
+            role = "user" if msg["role"] == "user" else "model"
             contents.append({"role": role, "parts": [{"text": msg["content"]}]})
 
         generation_config: Dict[str, Any] = {"temperature": temperature}
         if self.max_tokens:
             generation_config["maxOutputTokens"] = self.max_tokens
-        payload = {
+        payload: Dict[str, Any] = {
             "contents": contents,
             "generationConfig": generation_config,
         }
+        if system_texts:
+            payload["systemInstruction"] = {
+                "parts": [{"text": "\n\n".join(system_texts)}]
+            }
+
+        if not self.api_key and not self.access_token and self._token_refresh:
+            refreshed = self._token_refresh()
+            if not refreshed:
+                raise RuntimeError("Failed to refresh Google OAuth access token")
+            self.access_token = refreshed
 
         start = time.perf_counter()
         if self.access_token:
@@ -175,13 +202,39 @@ class GeminiProvider(BaseLLMProvider):
 
         latency_ms = (time.perf_counter() - start) * 1000
 
-        content = data["candidates"][0]["content"]["parts"][0]["text"]
+        candidates = data.get("candidates")
+        if not isinstance(candidates, list) or not candidates:
+            feedback = data.get("promptFeedback")
+            raise RuntimeError(
+                f"Gemini returned no candidates (promptFeedback={feedback})"
+            )
+        candidate = candidates[0] if isinstance(candidates[0], dict) else {}
+        content_obj = candidate.get("content")
+        parts = content_obj.get("parts") if isinstance(content_obj, dict) else None
+        texts = [
+            p.get("text")
+            for p in (parts if isinstance(parts, list) else [])
+            if isinstance(p, dict) and isinstance(p.get("text"), str)
+        ]
+        if not texts:
+            finish_reason = candidate.get("finishReason")
+            raise RuntimeError(
+                f"Gemini returned empty content (finishReason={finish_reason})"
+            )
         return LLMResponse(
-            content=content,
+            content="".join(texts),
             provider=self.name,
             model=self.model,
             latency_ms=latency_ms,
         )
+
+
+def _normalize_ollama_base_url(base_url: str) -> str:
+    normalized = base_url.strip().rstrip("/")
+    parsed = urllib.parse.urlparse(normalized)
+    if not parsed.path:
+        normalized = f"{normalized}/v1"
+    return normalized
 
 
 class OllamaProvider(OpenAICompatibleProvider):
@@ -191,11 +244,12 @@ class OllamaProvider(OpenAICompatibleProvider):
         model: str = "qwen2.5:1.5b",
         timeout_seconds: float = 30.0,
         max_tokens: Optional[int] = 128,
+        api_key: str = "ollama",
     ):
         super().__init__(
             name="ollama_local",
-            api_key="ollama",
-            base_url=base_url,
+            api_key=api_key or "ollama",
+            base_url=_normalize_ollama_base_url(base_url),
             model=model,
             timeout_seconds=timeout_seconds,
             max_tokens=max_tokens,

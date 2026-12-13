@@ -10,11 +10,12 @@ import os
 import sys
 import threading
 import time
+import urllib.parse
 from typing import Optional, Tuple
 
 from .auth import refresh_google_access_token
 from .client import DaemonClient
-from .config import AppConfig
+from .config import DEFAULT_GEMINI_MODEL, AppConfig, normalize_provider_name
 from .db import AssistantDB
 from .engine import DEFAULT_SYSTEM_PROMPT, AssistantEngine
 from .i18n import get_i18n
@@ -45,6 +46,16 @@ def optimize_runtime_gc() -> None:
         gc.freeze()
 
 
+def is_local_ollama_url(url: str) -> bool:
+    raw = (url or "").strip()
+    if not raw:
+        return True
+    if "://" not in raw:
+        raw = f"http://{raw}"
+    host = (urllib.parse.urlparse(raw).hostname or "").strip().lower()
+    return host in {"localhost", "127.0.0.1", "::1"}
+
+
 def build_providers_for_engine(
     config: Optional[AppConfig] = None,
     db: Optional[AssistantDB] = None,
@@ -59,8 +70,11 @@ def build_providers_for_engine(
     google_client_id = config.google.client_id if config else ""
     google_client_secret = config.google.client_secret if config else ""
     google_refresh_token = config.google.refresh_token if config else ""
+    has_google_oauth = bool(
+        not gemini_key and google_client_id and google_refresh_token
+    )
     gemini_access_token = ""
-    if not gemini_key and google_client_id and google_refresh_token:
+    if has_google_oauth:
         gemini_access_token = (
             refresh_google_access_token(
                 google_client_id,
@@ -69,14 +83,14 @@ def build_providers_for_engine(
             )
             or ""
         )
-    if gemini_key or gemini_access_token:
+    if gemini_key or has_google_oauth:
         model = (
             config.providers.gemini.model
             if config and config.providers.gemini.model
-            else "gemini-1.5-flash"
+            else DEFAULT_GEMINI_MODEL
         )
         gemini_max_tokens = config.providers.gemini.max_tokens if config else 0
-        if gemini_access_token:
+        if has_google_oauth:
             gemini_provider = GeminiProvider(
                 access_token=gemini_access_token,
                 model=model,
@@ -141,7 +155,7 @@ def build_providers_for_engine(
             max_tokens=config.providers.groq.max_tokens if config else 0,
         )
 
-    # Ollama Local
+    # Ollama Local / LAN
     ollama_url = (
         config.providers.ollama.base_url
         if config and config.providers.ollama.base_url
@@ -153,24 +167,35 @@ def build_providers_for_engine(
         else "qwen2.5:1.5b"
     )
     ollama_max_tokens = config.providers.ollama.max_tokens if config else 128
+    ollama_api_key = (
+        config.providers.ollama.api_key
+        if config and config.providers.ollama.api_key
+        else "ollama"
+    )
     providers["local"] = OllamaProvider(
         base_url=ollama_url,
         model=ollama_model,
         max_tokens=ollama_max_tokens,
+        api_key=ollama_api_key,
     )
 
-    preferred = "gemini"
-    if config and config.brain.default_provider:
-        preferred = config.brain.default_provider.strip().lower()
-    if preferred == "ollama":
-        preferred = "local"
-    order = [preferred] + [
-        name for name in ("gemini", "openai", "groq", "local") if name != preferred
-    ]
-    for name in order:
-        provider = providers.get(name)
-        if provider is not None:
-            router.add_provider(provider)
+    preferred = (
+        normalize_provider_name(config.brain.default_provider)
+        if config and config.brain.default_provider
+        else "gemini"
+    ) or "gemini"
+    if preferred == "local":
+        router.add_provider(providers["local"])
+    else:
+        order = [preferred] + [
+            name for name in ("gemini", "openai", "groq") if name != preferred
+        ]
+        for name in order:
+            provider = providers.get(name)
+            if provider is not None:
+                router.add_provider(provider)
+        if not is_local_ollama_url(ollama_url):
+            router.add_provider(providers["local"])
 
     print(
         "[INFO] LLM provider order: "
@@ -241,6 +266,9 @@ def build_providers_for_engine(
 
 def reload_engine_providers(engine: AssistantEngine, config: AppConfig) -> None:
     router, sh_manager, sp_client = build_providers_for_engine(config, engine.db)
+    engine.system_prompt = (
+        config.brain.system_prompt if config else ""
+    ) or DEFAULT_SYSTEM_PROMPT
     engine.update_providers(
         router=router,
         smarthome_manager=sh_manager,

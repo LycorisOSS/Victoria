@@ -5,6 +5,7 @@
 
 import json
 import os
+import urllib.parse
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Dict, List, Optional
@@ -16,6 +17,71 @@ except ImportError:
         import tomli as tomllib  # type: ignore
     except ImportError:
         tomllib = None  # type: ignore
+
+VALID_LLM_PROVIDERS = frozenset({"gemini", "openai", "groq", "local"})
+DEFAULT_GEMINI_MODEL = "gemini-flash-latest"
+
+_LLM_STRING_FIELDS = (
+    "llm_provider",
+    "gemini_api_key",
+    "gemini_model",
+    "openai_api_key",
+    "openai_base_url",
+    "openai_model",
+    "groq_api_key",
+    "groq_model",
+    "ollama_endpoint",
+    "ollama_model",
+    "ollama_api_key",
+    "google_client_id",
+    "google_client_secret",
+)
+
+_LLM_URL_FIELDS = ("openai_base_url", "ollama_endpoint")
+
+
+def normalize_provider_name(value: Any) -> str:
+    if not isinstance(value, str):
+        return ""
+    norm = value.strip().lower()
+    if norm == "ollama":
+        norm = "local"
+    return norm if norm in VALID_LLM_PROVIDERS else ""
+
+
+def _is_valid_http_url(value: str) -> bool:
+    if "\r" in value or "\n" in value:
+        return False
+    parsed = urllib.parse.urlparse(value)
+    return parsed.scheme in ("http", "https") and bool(parsed.netloc)
+
+
+def validate_llm_update(update: Dict[str, Any]) -> None:
+    for field_name in _LLM_STRING_FIELDS:
+        if field_name not in update or update[field_name] is None:
+            continue
+        val = update[field_name]
+        if not isinstance(val, str):
+            raise ValueError(f"{field_name} must be a string")
+        if "\r" in val or "\n" in val:
+            raise ValueError(f"{field_name} must not contain newline characters")
+
+    if "llm_provider" in update and update["llm_provider"] is not None:
+        raw_provider = update["llm_provider"].strip()
+        if raw_provider and not normalize_provider_name(raw_provider):
+            raise ValueError(f"Unsupported LLM provider: {raw_provider}")
+
+    for url_field in _LLM_URL_FIELDS:
+        if url_field not in update or update[url_field] is None:
+            continue
+        raw_url = update[url_field].strip()
+        if raw_url and not _is_valid_http_url(raw_url):
+            raise ValueError(f"{url_field} must be a valid http:// or https:// URL")
+
+    if "system_prompt" in update and update["system_prompt"] is not None:
+        if not isinstance(update["system_prompt"], str):
+            raise ValueError("system_prompt must be a string")
+
 
 DEFAULT_DEVICE_HINTS = [
     "usb-audio",
@@ -127,7 +193,7 @@ class ProviderConfig:
 @dataclass
 class ProvidersConfig:
     gemini: ProviderConfig = field(
-        default_factory=lambda: ProviderConfig(model="gemini-1.5-flash")
+        default_factory=lambda: ProviderConfig(model=DEFAULT_GEMINI_MODEL)
     )
     openai: ProviderConfig = field(
         default_factory=lambda: ProviderConfig(
@@ -408,13 +474,21 @@ class AppConfig:
             ),
             brain=BrainConfig(
                 db_path=brain_data.get("db_path", "daqiao.db"),
-                default_provider=brain_data.get("default_provider", "gemini"),
+                default_provider=(
+                    normalize_provider_name(
+                        brain_data.get("default_provider", "gemini")
+                    )
+                    or "gemini"
+                ),
                 system_prompt=str(brain_data.get("system_prompt", "")).strip(),
             ),
             providers=ProvidersConfig(
                 gemini=ProviderConfig(
-                    api_key=gemini_data.get("api_key", ""),
-                    model=gemini_data.get("model", "gemini-1.5-flash"),
+                    api_key=str(gemini_data.get("api_key", "")).strip(),
+                    model=str(
+                        gemini_data.get("model", DEFAULT_GEMINI_MODEL)
+                        or DEFAULT_GEMINI_MODEL
+                    ).strip(),
                     max_tokens=_safe_nonnegative_int(gemini_data.get("max_tokens"), 0),
                 ),
                 openai=ProviderConfig(
@@ -542,6 +616,7 @@ class AppConfig:
         )
 
     def apply_update(self, update: Dict[str, Any]) -> None:
+        validate_llm_update(update)
         if (
             "audio_playback_device" in update
             and update["audio_playback_device"] is not None
@@ -573,30 +648,50 @@ class AppConfig:
             self.i18n.default_language = update["language"].strip()
             self.speech.language = update["language"].strip()
         if "llm_provider" in update and update["llm_provider"]:
-            self.brain.default_provider = update["llm_provider"]
+            normalized_provider = normalize_provider_name(update["llm_provider"])
+            if normalized_provider:
+                self.brain.default_provider = normalized_provider
+        if "system_prompt" in update and update["system_prompt"] is not None:
+            self.brain.system_prompt = update["system_prompt"].strip()
         if "gemini_api_key" in update and update["gemini_api_key"] is not None:
-            self.providers.gemini.api_key = update["gemini_api_key"]
+            self.providers.gemini.api_key = update["gemini_api_key"].strip()
+        if "gemini_model" in update and update["gemini_model"]:
+            gemini_model = update["gemini_model"].strip()
+            if gemini_model:
+                self.providers.gemini.model = gemini_model
         if "openai_api_key" in update and update["openai_api_key"] is not None:
-            self.providers.openai.api_key = update["openai_api_key"]
+            self.providers.openai.api_key = update["openai_api_key"].strip()
         if "openai_base_url" in update and update["openai_base_url"]:
-            self.providers.openai.base_url = update["openai_base_url"]
+            openai_base_url = update["openai_base_url"].strip()
+            if openai_base_url:
+                self.providers.openai.base_url = openai_base_url
         if "openai_model" in update and update["openai_model"]:
-            self.providers.openai.model = update["openai_model"]
+            openai_model = update["openai_model"].strip()
+            if openai_model:
+                self.providers.openai.model = openai_model
         if "groq_api_key" in update and update["groq_api_key"] is not None:
-            self.providers.groq.api_key = update["groq_api_key"]
+            self.providers.groq.api_key = update["groq_api_key"].strip()
         if "groq_model" in update and update["groq_model"]:
-            self.providers.groq.model = update["groq_model"]
+            groq_model = update["groq_model"].strip()
+            if groq_model:
+                self.providers.groq.model = groq_model
         if "google_client_id" in update and update["google_client_id"] is not None:
-            self.google.client_id = update["google_client_id"]
+            self.google.client_id = update["google_client_id"].strip()
         if (
             "google_client_secret" in update
             and update["google_client_secret"] is not None
         ):
-            self.google.client_secret = update["google_client_secret"]
+            self.google.client_secret = update["google_client_secret"].strip()
         if "ollama_endpoint" in update and update["ollama_endpoint"]:
-            self.providers.ollama.base_url = update["ollama_endpoint"]
+            ollama_endpoint = update["ollama_endpoint"].strip()
+            if ollama_endpoint:
+                self.providers.ollama.base_url = ollama_endpoint
         if "ollama_model" in update and update["ollama_model"]:
-            self.providers.ollama.model = update["ollama_model"]
+            ollama_model = update["ollama_model"].strip()
+            if ollama_model:
+                self.providers.ollama.model = ollama_model
+        if "ollama_api_key" in update and update["ollama_api_key"] is not None:
+            self.providers.ollama.api_key = update["ollama_api_key"].strip()
         if "smarthome_provider" in update and update["smarthome_provider"]:
             self.smarthome.provider = update["smarthome_provider"]
         if "ha_url" in update and update["ha_url"]:

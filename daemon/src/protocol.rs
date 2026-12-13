@@ -62,6 +62,8 @@ pub struct ConfigUpdatePayload {
     #[serde(default)]
     pub gemini_api_key: Option<String>,
     #[serde(default)]
+    pub gemini_model: Option<String>,
+    #[serde(default)]
     pub google_client_id: Option<String>,
     #[serde(default)]
     pub google_client_secret: Option<String>,
@@ -79,6 +81,8 @@ pub struct ConfigUpdatePayload {
     pub ollama_endpoint: Option<String>,
     #[serde(default)]
     pub ollama_model: Option<String>,
+    #[serde(default)]
+    pub ollama_api_key: Option<String>,
     #[serde(default)]
     pub smarthome_provider: Option<String>,
     #[serde(default)]
@@ -947,14 +951,17 @@ mod tests {
 
     #[test]
     fn test_config_update_serde() {
-        let line = "{\"type\":\"config_update\",\"llm_provider\":\"groq\",\"gemini_api_key\":\"testkey\",\"groq_api_key\":\"gsk_test\",\"groq_model\":\"llama-test\"}\n";
+        let line = "{\"type\":\"config_update\",\"llm_provider\":\"groq\",\"gemini_api_key\":\"testkey\",\"gemini_model\":\"gemini-flash-latest\",\"groq_api_key\":\"gsk_test\",\"groq_model\":\"llama-test\",\"ollama_api_key\":\"\"}\n";
         let cmd = BrainCommand::from_line(line).unwrap();
         match cmd {
             BrainCommand::ConfigUpdate(payload) => {
                 assert_eq!(payload.llm_provider.as_deref(), Some("groq"));
                 assert_eq!(payload.gemini_api_key.as_deref(), Some("testkey"));
+                assert_eq!(payload.gemini_model.as_deref(), Some("gemini-flash-latest"));
                 assert_eq!(payload.groq_api_key.as_deref(), Some("gsk_test"));
                 assert_eq!(payload.groq_model.as_deref(), Some("llama-test"));
+                assert_eq!(payload.ollama_api_key.as_deref(), Some(""));
+                assert_eq!(payload.openai_api_key, None);
             }
             _ => panic!("Unexpected command variant"),
         }
