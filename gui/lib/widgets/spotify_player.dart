@@ -1217,8 +1217,8 @@ extension _SpotifyPlayerExtension on _SpotifyActivityState {
                 );
             _lyricsScrollController.animateTo(
               target,
-              duration: const Duration(milliseconds: 280),
-              curve: Curves.easeOutCubic,
+              duration: const Duration(milliseconds: 520),
+              curve: const Cubic(0.22, 1.14, 0.36, 1.0),
             );
           });
         }
@@ -1248,37 +1248,60 @@ extension _SpotifyPlayerExtension on _SpotifyActivityState {
             itemBuilder: (context, idx) {
               final line = res.lines[idx];
               final isActive = idx == activeIdx;
+              final distance = activeIdx >= 0 ? (idx - activeIdx).abs() : 1;
+              final targetOpacity = isActive
+                  ? 1.0
+                  : (distance == 1 ? 0.48 : 0.28);
+              final targetOffset = isActive
+                  ? Offset.zero
+                  : Offset(0, activeIdx >= 0 && idx < activeIdx ? -0.05 : 0.06);
               final ts = line.timestamp;
-              return InkWell(
-                borderRadius: BorderRadius.circular(10),
-                onTap: (ts != null && _soloist.canControl)
-                    ? () {
-                        _soloist.seek(ts.inMilliseconds);
-                      }
-                    : null,
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(minHeight: 72),
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 4,
-                      vertical: 10,
-                    ),
-                    child: Align(
-                      alignment: Alignment.centerLeft,
-                      child: AnimatedDefaultTextStyle(
-                        duration: const Duration(milliseconds: 180),
-                        style: TextStyle(
-                          fontFamily: 'GoogleSansFlex',
-                          fontSize: isActive ? 34 : 26,
-                          height: 1.28,
-                          color: isActive
-                              ? Colors.white
-                              : Colors.white.withValues(alpha: 0.36),
-                          fontWeight: isActive
-                              ? FontWeight.w800
-                              : FontWeight.w600,
+              return Material(
+                color: Colors.transparent,
+                child: InkWell(
+                  borderRadius: BorderRadius.circular(10),
+                  onTap: (ts != null && _soloist.canControl)
+                      ? () {
+                          _soloist.seek(ts.inMilliseconds);
+                        }
+                      : null,
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(minHeight: 72),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 6,
+                        vertical: 10,
+                      ),
+                      child: Align(
+                        alignment: Alignment.centerLeft,
+                        child: AnimatedSlide(
+                          offset: targetOffset,
+                          duration: const Duration(milliseconds: 420),
+                          curve: Curves.easeOutBack,
+                          child: AnimatedScale(
+                            scale: isActive ? 1.06 : 0.92,
+                            alignment: Alignment.centerLeft,
+                            duration: const Duration(milliseconds: 380),
+                            curve: Curves.easeOutBack,
+                            child: AnimatedOpacity(
+                              opacity: targetOpacity,
+                              duration: const Duration(milliseconds: 280),
+                              curve: Curves.easeOut,
+                              child: Text(
+                                line.text,
+                                style: TextStyle(
+                                  fontFamily: 'GoogleSansFlex',
+                                  fontSize: 30,
+                                  height: 1.28,
+                                  color: Colors.white,
+                                  fontWeight: isActive
+                                      ? FontWeight.w800
+                                      : FontWeight.w600,
+                                ),
+                              ),
+                            ),
+                          ),
                         ),
-                        child: Text(line.text),
                       ),
                     ),
                   ),
