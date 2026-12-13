@@ -98,6 +98,8 @@ class DaemonClient:
         self._wake_pending_at = 0.0
         self._utterance_buffer: list[str] = []
         self._followup_until = 0.0
+        self._last_wake_prompt_at = 0.0
+        self._utterance_busy = False
         self._last_wake_gate_tts_at: Optional[float] = None
         self._enroll_prompts: list[tuple[str, str]] = []
         self._enroll_step = 0
@@ -683,8 +685,14 @@ class DaemonClient:
                 text = remainder
                 self._pause_spotify_for_assistant()
                 if not text.strip():
+                    now_mono = time.monotonic()
                     with self._wake_lock:
-                        self._followup_until = time.monotonic() + 10.0
+                        self._followup_until = now_mono + 10.0
+                        recently_prompted = (now_mono - self._last_wake_prompt_at) < 4.0
+                        if not recently_prompted:
+                            self._last_wake_prompt_at = now_mono
+                    if recently_prompted:
+                        return
                     ack = (
                         "Tôi đang nghe."
                         if self._language().lower().startswith("vi")
@@ -782,11 +790,26 @@ class DaemonClient:
                 if not msg:
                     continue
                 if msg.msg_type in self._ORDERED_IPC_TYPES:
-                    self._utterance_executor.submit(self._handle_message, msg)
+                    if (
+                        msg.msg_type == "utterance_audio"
+                        and self._utterance_busy
+                        and not bool(msg.payload.get("continuation", False))
+                        and not self._enroll_prompts
+                    ):
+                        logger.info("[INFO] Dropping overlapping utterance while busy")
+                        continue
+                    self._utterance_executor.submit(self._run_ordered_message, msg)
                 elif msg.msg_type in self._ASYNC_IPC_TYPES:
                     self._ipc_executor.submit(self._handle_message, msg)
                 else:
                     self._handle_message(msg)
+
+    def _run_ordered_message(self, msg: IPCMessage) -> None:
+        self._utterance_busy = True
+        try:
+            self._handle_message(msg)
+        finally:
+            self._utterance_busy = False
 
     def _handle_message(self, msg: IPCMessage) -> None:
         if msg.msg_type == "auth_error":
