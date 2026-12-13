@@ -272,6 +272,11 @@ class DaemonService {
     }
   }
 
+  void sendConfigUpdate(Map<String, dynamic> fields) {
+    if (simulate || fields.isEmpty) return;
+    _send({'type': 'config_update', ...fields});
+  }
+
   void updateConfig({
     String? userName,
     String? wakePhrase,

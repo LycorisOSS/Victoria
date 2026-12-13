@@ -13,6 +13,7 @@ import 'package:daqiao_gui/models/assistant_state.dart';
 import 'package:daqiao_gui/models/weather_data.dart';
 import 'package:daqiao_gui/services/daemon_client.dart';
 import 'package:daqiao_gui/services/daemon_config.dart';
+import 'package:daqiao_gui/services/display_scale.dart';
 import 'package:daqiao_gui/services/froggy_catalog.dart';
 import 'package:daqiao_gui/services/lyrics_service.dart';
 import 'package:daqiao_gui/widgets/assistant_screen.dart';
@@ -737,6 +738,117 @@ void main() {
     expect(docsDone, isTrue);
     expect(docContentDone, isTrue);
     expect(dlDone, isTrue);
+  });
+
+  test('DisplayScaleConfig maps physical resolutions to Android-style DPI', () {
+    expect(
+      DisplayScaleConfig.recommendedDpiForPhysicalSize(const Size(3840, 2160)),
+      640,
+    );
+    expect(
+      DisplayScaleConfig.recommendedDpiForPhysicalSize(const Size(2560, 1440)),
+      560,
+    );
+    expect(
+      DisplayScaleConfig.recommendedDpiForPhysicalSize(const Size(1920, 1080)),
+      420,
+    );
+    expect(
+      DisplayScaleConfig.recommendedDpiForPhysicalSize(const Size(1280, 720)),
+      320,
+    );
+    expect(
+      DisplayScaleConfig.recommendedDpiForPhysicalSize(const Size(1024, 600)),
+      240,
+    );
+    expect(
+      DisplayScaleConfig.recommendedDpiForPhysicalSize(const Size(800, 480)),
+      160,
+    );
+    expect(
+      DisplayScaleConfig.recommendedDpiForPhysicalSize(const Size(480, 320)),
+      160,
+    );
+
+    const scaled = DisplayScaleConfig(displayDpi: 0, displayScale: 1.15);
+    expect(scaled.effectiveDpiFor(const Size(1920, 1080)), 483);
+
+    const explicit = DisplayScaleConfig(displayDpi: 360, displayScale: 1.0);
+    expect(explicit.effectiveDpiFor(const Size(1920, 1080)), 360);
+
+    final parsed = parseDisplayConfigLines([
+      '[display]',
+      'display_dpi = 420',
+      'display_scale = 1.15',
+      'font_scale = 1.30',
+    ]);
+    expect(parsed.displayDpi, 420);
+    expect(parsed.displayScale, closeTo(1.15, 0.001));
+    expect(parsed.fontScale, closeTo(1.30, 0.001));
+  });
+
+  testWidgets('Display size settings updates DPI and font scale live', (
+    WidgetTester tester,
+  ) async {
+    final svc = _TestDaemonService();
+    final notifier = ValueNotifier(const DisplayScaleConfig());
+
+    tester.view.physicalSize = const Size(1024, 600);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+
+    await tester.pumpWidget(
+      DisplayScaleScope(
+        notifier: notifier,
+        child: MaterialApp(
+          home: Scaffold(
+            body: SetupWizardWidget(
+              daemonService: svc,
+              settingsMode: true,
+              onFinish: () {},
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pump(const Duration(milliseconds: 100));
+
+    await tester.scrollUntilVisible(
+      find.text('Display size'),
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.tap(find.text('Display size'));
+    await tester.pump(const Duration(milliseconds: 100));
+
+    expect(find.text('Preview'), findsOneWidget);
+    expect(find.text('Font size'), findsOneWidget);
+    expect(find.text('Base DPI level'), findsOneWidget);
+
+    await tester.tap(find.byTooltip('Larger font size'));
+    await tester.pump(const Duration(milliseconds: 50));
+    expect(notifier.value.fontScale, closeTo(1.15, 0.001));
+
+    await tester.scrollUntilVisible(
+      find.text('360 dpi'),
+      200,
+      scrollable: find.byType(Scrollable).last,
+    );
+    await tester.tap(find.text('360 dpi'));
+    await tester.pump(const Duration(milliseconds: 50));
+    expect(notifier.value.displayDpi, 360);
+
+    await tester.scrollUntilVisible(
+      find.text('Reset settings'),
+      200,
+      scrollable: find.byType(Scrollable).last,
+    );
+    await tester.tap(find.text('Reset settings'));
+    await tester.pump(const Duration(milliseconds: 50));
+    expect(notifier.value.isDefault, isTrue);
+
+    notifier.dispose();
+    svc.dispose();
   });
 }
 

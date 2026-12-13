@@ -919,6 +919,28 @@ class TestDaqiaoBrain(unittest.TestCase):
         client._resume_spotify_after_assistant()
         spotify.resume.assert_called_once()
 
+    def test_display_dpi_and_font_scale_config_roundtrip(self):
+        import tempfile
+        from pathlib import Path
+
+        from daqiao_brain.config import AppConfig
+
+        with tempfile.TemporaryDirectory() as td:
+            cfg_path = Path(td) / "daqiao.toml"
+            cfg = AppConfig()
+            cfg.apply_update(
+                {
+                    "display_dpi": 420,
+                    "display_scale": 1.15,
+                    "font_scale": 1.30,
+                }
+            )
+            cfg.save(cfg_path)
+            reloaded = AppConfig.from_file(cfg_path)
+            self.assertEqual(reloaded.display.display_dpi, 420)
+            self.assertAlmostEqual(reloaded.display.display_scale, 1.15, places=2)
+            self.assertAlmostEqual(reloaded.display.font_scale, 1.30, places=2)
+
 
 if __name__ == "__main__":
     unittest.main()
