@@ -203,10 +203,7 @@ class _SystemUpdateViewState extends State<SystemUpdateView> {
                       highlight: phase == OtaUpdatePhase.available,
                     ),
                   if (sizeLabel.isNotEmpty)
-                    _MetaPill(
-                      icon: Icons.download_outlined,
-                      label: sizeLabel,
-                    ),
+                    _MetaPill(icon: Icons.download_outlined, label: sizeLabel),
                 ],
               ),
               if (phase == OtaUpdatePhase.installing) ...[

@@ -92,7 +92,6 @@ extension _SpotifyBrowseExtension on _SpotifyActivityState {
       _media.title != 'No Media Playing' &&
       _media.title.isNotEmpty;
 
-
   Widget _buildLayout() {
     final scheme = Theme.of(context).colorScheme;
     return ColoredBox(
@@ -298,9 +297,7 @@ extension _SpotifyBrowseExtension on _SpotifyActivityState {
                   ? Icons.speaker_group_outlined
                   : Icons.library_music_outlined,
               size: 44,
-              color: soloistReady
-                  ? _spotifyGreen
-                  : scheme.onSurfaceVariant,
+              color: soloistReady ? _spotifyGreen : scheme.onSurfaceVariant,
             ),
             const SizedBox(height: 12),
             Text(
@@ -775,7 +772,9 @@ extension _SpotifyBrowseExtension on _SpotifyActivityState {
                                 child: Container(
                                   width: 56,
                                   height: 56,
-                                  color: Theme.of(context).colorScheme.surfaceContainerHigh,
+                                  color: Theme.of(context)
+                                      .colorScheme
+                                      .surfaceContainerHigh,
                                   child: item.isLikedSongs
                                       ? Container(
                                           decoration: const BoxDecoration(
@@ -897,13 +896,18 @@ extension _SpotifyBrowseExtension on _SpotifyActivityState {
           ),
           subtitle: Text(
             '${playlist.owner} • ${playlist.tracks.isNotEmpty ? "${playlist.tracks.length} songs" : "Playlist"}',
-            style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant, fontSize: 14),
+            style: TextStyle(
+              color: Theme.of(context).colorScheme.onSurfaceVariant,
+              fontSize: 14,
+            ),
           ),
-          trailing: Icon(Icons.chevron_right, color: Theme.of(context).colorScheme.onSurfaceVariant),
+          trailing: Icon(
+            Icons.chevron_right,
+            color: Theme.of(context).colorScheme.onSurfaceVariant,
+          ),
           onTap: () => _loadPlaylistTracks(playlist),
         );
       },
     );
   }
-
 }
