@@ -680,6 +680,9 @@ class _SpotifyCarThingActivityState extends State<SpotifyCarThingActivity> {
     if (_isLoadingTracks && _selectedPlaylist?.id == playlist.id) return;
     _updatePlaylistAccentColor(playlist);
     final token = _media.accessToken ?? '';
+    if (token.isNotEmpty && !playlist.isLikedSongs && playlist.id.isNotEmpty) {
+      _refreshCollectionSavedState(playlist, token);
+    }
     if (token.isEmpty || playlist.tracks.isNotEmpty) {
       setState(() {
         _selectedPlaylist = playlist;
@@ -837,6 +840,29 @@ class _SpotifyCarThingActivityState extends State<SpotifyCarThingActivity> {
     }
   }
 
+  Future<void> _refreshCollectionSavedState(
+    _CarThingPlaylist playlist,
+    String token,
+  ) async {
+    final uri = playlist.uri ?? '';
+    bool saved = false;
+    if (uri.startsWith('spotify:album:')) {
+      saved = await _api.checkIsAlbumSaved(playlist.id, token);
+    } else if (uri.startsWith('spotify:playlist:') || uri.isEmpty) {
+      saved = await _api.checkIsFollowing(playlist.id, token);
+    } else {
+      return;
+    }
+    if (!mounted) return;
+    setState(() {
+      if (saved) {
+        _followedPlaylistIds.add(playlist.id);
+      } else {
+        _followedPlaylistIds.remove(playlist.id);
+      }
+    });
+  }
+
   Future<void> _performSearch(String query) async {
     final token = _media.accessToken ?? '';
     if (token.isEmpty) return;
@@ -880,6 +906,28 @@ class _SpotifyCarThingActivityState extends State<SpotifyCarThingActivity> {
                 owner: '${matchedTracks.length} results',
                 imageUrl: matchedTracks.first.albumArtUrl,
                 tracks: matchedTracks,
+              ),
+            );
+          }
+        }
+        final albumsObj = res['albums'] as Map?;
+        if (albumsObj != null && albumsObj['items'] is List) {
+          for (final item in albumsObj['items']) {
+            if (item is! Map<String, dynamic>) continue;
+            final images = item['images'] as List?;
+            final imgUrl = (images != null && images.isNotEmpty)
+                ? images[0]['url'] as String?
+                : null;
+            final artist =
+                (item['artists'] as List?)?.map((a) => a['name']).join(', ') ??
+                'Album';
+            results.add(
+              _CarThingPlaylist(
+                id: item['id'] as String? ?? '',
+                name: item['name'] as String? ?? '',
+                owner: artist,
+                imageUrl: (imgUrl != null && imgUrl.isNotEmpty) ? imgUrl : null,
+                uri: item['uri'] as String?,
               ),
             );
           }
@@ -1177,47 +1225,56 @@ class _SpotifyCarThingActivityState extends State<SpotifyCarThingActivity> {
                   ),
                 )
               else
-                ...devices.map((dev) {
-                  final id = dev['id'] as String? ?? '';
-                  final name = dev['name'] as String? ?? 'Speaker';
-                  final type = dev['type'] as String? ?? 'Speaker';
-                  final isActive =
-                      (dev['is_active'] as bool? ?? false) ||
-                      (id.isNotEmpty && id == _media.deviceId);
-                  return ListTile(
-                    leading: Icon(
-                      type == 'Smartphone'
-                          ? Icons.smartphone_rounded
-                          : type == 'Computer'
-                          ? Icons.computer_rounded
-                          : Icons.speaker_rounded,
-                      color: isActive
-                          ? scheme.primary
-                          : scheme.onSurfaceVariant,
+                Flexible(
+                  child: SingleChildScrollView(
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        ...devices.map((dev) {
+                          final id = dev['id'] as String? ?? '';
+                          final name = dev['name'] as String? ?? 'Speaker';
+                          final type = dev['type'] as String? ?? 'Speaker';
+                          final isActive =
+                              (dev['is_active'] as bool? ?? false) ||
+                              (id.isNotEmpty && id == _media.deviceId);
+                          return ListTile(
+                            leading: Icon(
+                              type == 'Smartphone'
+                                  ? Icons.smartphone_rounded
+                                  : type == 'Computer'
+                                  ? Icons.computer_rounded
+                                  : Icons.speaker_rounded,
+                              color: isActive
+                                  ? scheme.primary
+                                  : scheme.onSurfaceVariant,
+                            ),
+                            title: Text(name),
+                            subtitle: Text(type),
+                            trailing: isActive
+                                ? Icon(
+                                    Icons.check_circle_rounded,
+                                    color: scheme.primary,
+                                  )
+                                : null,
+                            onTap: id.isEmpty
+                                ? null
+                                : () async {
+                                    Navigator.of(sheetCtx).pop();
+                                    final ok = await _api.transferPlayback(
+                                      token,
+                                      id,
+                                      play: _media.isPlaying,
+                                    );
+                                    if (ok && mounted) {
+                                      widget.daemonService.requestMediaStatus();
+                                    }
+                                  },
+                          );
+                        }),
+                      ],
                     ),
-                    title: Text(name),
-                    subtitle: Text(type),
-                    trailing: isActive
-                        ? Icon(
-                            Icons.check_circle_rounded,
-                            color: scheme.primary,
-                          )
-                        : null,
-                    onTap: id.isEmpty
-                        ? null
-                        : () async {
-                            Navigator.of(sheetCtx).pop();
-                            final ok = await _api.transferPlayback(
-                              token,
-                              id,
-                              play: _media.isPlaying,
-                            );
-                            if (ok && mounted) {
-                              widget.daemonService.requestMediaStatus();
-                            }
-                          },
-                  );
-                }),
+                  ),
+                ),
             ],
           ),
         );
@@ -2310,10 +2367,19 @@ class _SpotifyCarThingActivityState extends State<SpotifyCarThingActivity> {
                         }
                       });
                       if (token.isNotEmpty) {
-                        if (nextFollowing) {
-                          _api.followPlaylist(playlist.id, token);
-                        } else {
-                          _api.unfollowPlaylist(playlist.id, token);
+                        final uri = playlist.uri ?? '';
+                        if (uri.startsWith('spotify:album:')) {
+                          if (nextFollowing) {
+                            _api.saveAlbum(playlist.id, token);
+                          } else {
+                            _api.removeAlbum(playlist.id, token);
+                          }
+                        } else if (!uri.startsWith('spotify:artist:')) {
+                          if (nextFollowing) {
+                            _api.followPlaylist(playlist.id, token);
+                          } else {
+                            _api.unfollowPlaylist(playlist.id, token);
+                          }
                         }
                       }
                     },
@@ -2521,20 +2587,94 @@ class _SpotifyCarThingActivityState extends State<SpotifyCarThingActivity> {
       }
     }
 
-    void handlePrev() {
+    final soloistActive = _soloist.canControl && _soloist.currentState.isActive;
+    final canSeek = _soloist.canControl || token.isNotEmpty;
+
+    Future<void> seekToPosition(int posMs) async {
+      final clamped = posMs.clamp(0, _media.durationMs > 0 ? _media.durationMs : 86400000);
+      final duration = _media.durationMs;
+      if (duration > 0) {
+        _progress.value = (clamped / duration).clamp(0.0, 1.0);
+      }
+      setState(() {
+        _media = MediaState(
+          isConfigured: _media.isConfigured,
+          isPlaying: _media.isPlaying,
+          title: _media.title,
+          artist: _media.artist,
+          album: _media.album,
+          albumArtUrl: _media.albumArtUrl,
+          trackId: _media.trackId,
+          progressMs: clamped,
+          durationMs: _media.durationMs,
+          volumePercent: _media.volumePercent,
+          deviceId: _media.deviceId,
+          deviceName: _media.deviceName,
+          accessToken: _media.accessToken,
+          receivedAt: DateTime.now(),
+        );
+      });
+      if (soloistActive) {
+        _soloist.seek(clamped);
+      } else if (token.isNotEmpty) {
+        await _api.seekTo(token, clamped, deviceId: _media.deviceId);
+      } else {
+        _soloist.seek(clamped);
+      }
+    }
+
+    Future<void> handlePrev() async {
+      if (soloistActive) {
+        if (!_soloist.skipPrevious()) {
+          widget.daemonService.skipPrevious();
+        }
+        return;
+      }
+      if (token.isNotEmpty &&
+          await _api.previousTrack(token, deviceId: _media.deviceId)) {
+        widget.daemonService.requestMediaStatus();
+        return;
+      }
       if (!_soloist.skipPrevious()) {
         widget.daemonService.skipPrevious();
       }
     }
 
-    void handlePlayPause() {
+    Future<void> handlePlayPause() async {
+      if (soloistActive) {
+        final ok = _media.isPlaying ? _soloist.pause() : _soloist.play();
+        if (!ok) {
+          widget.daemonService.togglePlayback();
+        }
+        return;
+      }
+      if (token.isNotEmpty) {
+        final ok = _media.isPlaying
+            ? await _api.pausePlayback(token, deviceId: _media.deviceId)
+            : await _api.startPlayback(token, deviceId: _media.deviceId);
+        if (ok) {
+          widget.daemonService.requestMediaStatus();
+          return;
+        }
+      }
       final ok = _media.isPlaying ? _soloist.pause() : _soloist.play();
       if (!ok) {
         widget.daemonService.togglePlayback();
       }
     }
 
-    void handleNext() {
+    Future<void> handleNext() async {
+      if (soloistActive) {
+        if (!_soloist.skipNext()) {
+          widget.daemonService.skipNext();
+        }
+        return;
+      }
+      if (token.isNotEmpty &&
+          await _api.nextTrack(token, deviceId: _media.deviceId)) {
+        widget.daemonService.requestMediaStatus();
+        return;
+      }
       if (!_soloist.skipNext()) {
         widget.daemonService.skipNext();
       }
@@ -2557,16 +2697,16 @@ class _SpotifyCarThingActivityState extends State<SpotifyCarThingActivity> {
                 _SquigglySeekBar(
                   value: progress.clamp(0.0, 1.0),
                   isPlaying: _media.isPlaying,
-                  onChanged: !_soloist.canControl
+                  onChanged: !canSeek
                       ? null
                       : (v) {
                           _progress.value = v;
                         },
-                  onChangeEnd: !_soloist.canControl
+                  onChangeEnd: !canSeek
                       ? null
                       : (v) {
                           final posMs = (v * durationMs).round();
-                          _soloist.seek(posMs);
+                          seekToPosition(posMs);
                         },
                 ),
                 Padding(
