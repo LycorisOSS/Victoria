@@ -270,6 +270,23 @@ class AlarmHook(BaseHook):
             ]
         ):
             return True
+        if any(
+            keyword in folded
+            for keyword in ("remind me", "reminder", "nhac toi", "nhac nho")
+        ):
+            if parse_duration(query) is not None or any(
+                word in folded
+                for word in (
+                    "cancel",
+                    "stop",
+                    "delete",
+                    "list",
+                    "huy",
+                    "tat",
+                    "danh sach",
+                )
+            ):
+                return True
         return "タイマー" in query or "アラーム" in query or "残り" in query
 
     def execute(self, query: str, context: dict[str, Any]) -> HookResult:
@@ -364,8 +381,18 @@ class AlarmHook(BaseHook):
             )
 
         duration_text = format_duration(seconds, lang)
+        label = duration_text
+        rem_match = re.search(
+            r"(?:remind\s+me\s+(?:to\s+)?|nhắc\s+tôi\s+)(.+?)(?:\s+(?:in|sau|trong)\s+.+)?$",
+            query.strip(),
+            flags=re.IGNORECASE,
+        )
+        if rem_match:
+            candidate = rem_match.group(1).strip(" .?!,")
+            if candidate:
+                label = candidate
         trigger_at = now + seconds
-        alarm_id = db.add_alarm(label=duration_text, trigger_at=trigger_at)
+        alarm_id = db.add_alarm(label=label, trigger_at=trigger_at)
         return HookResult(
             handled=True,
             response=t("timers.set", lang=lang, duration=duration_text),
