@@ -11,6 +11,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 
+import '../main.dart';
 import '../models/assistant_state.dart';
 import '../services/app_strings.dart';
 import '../services/backdrop_service.dart';
@@ -244,6 +245,7 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
   bool _spotifyAlbumWallpaper = false;
   BackdropMode _backdropMode = BackdropMode.froggy;
   DisplayScaleConfig _displayScale = const DisplayScaleConfig();
+  DisplaySettings _displaySettings = const DisplaySettings();
   late AssistantSettings _savedSettings;
   late final String _wakePhrase;
 
@@ -355,8 +357,9 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
     });
     _backdropMode = loadBackdropMode();
     _displayScale = loadDisplayScaleConfig();
+    _displaySettings = loadDisplaySettings();
     _spotifyAlbumWallpaper = loadSpotifyAlbumWallpaper();
-    _wakePhrase = loadDisplaySettings().wakePhrase;
+    _wakePhrase = _displaySettings.wakePhrase;
     _wakePhraseController.text = _wakePhrase;
     _selectedLanguage = widget.daemonService.language;
     _applySavedSettings(loadAssistantSettings(), initial: true);
