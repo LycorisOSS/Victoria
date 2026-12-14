@@ -254,6 +254,61 @@ class TestSetupPortal(unittest.TestCase):
         client._portal_save({"auth_token": "hijack", "user_name": "Anh"})
         client._apply_config_update.assert_called_once_with({"user_name": "Anh"})
 
+    def test_spotify_oauth_requires_auth_and_state(self):
+        import http.client
+        import urllib.parse
+        from unittest.mock import patch
+
+        saved = []
+        portal = SetupPortalServer(
+            port=0,
+            get_snapshot=lambda: {"spotify_client_id": "cid-1"},
+            on_save=lambda data: (saved.append(data) is None, "Saved!"),
+            get_secret=lambda _: "sec-1",
+            session_token="secret-tok",
+        )
+        portal.start(timeout_seconds=10)
+        try:
+            conn = http.client.HTTPConnection("127.0.0.1", portal.port, timeout=3)
+            conn.request("GET", "/spotify/auth")
+            self.assertEqual(conn.getresponse().status, 403)
+            conn.close()
+
+            conn = http.client.HTTPConnection("127.0.0.1", portal.port, timeout=3)
+            conn.request("GET", "/spotify/callback?code=evil")
+            self.assertEqual(conn.getresponse().status, 403)
+            conn.close()
+            self.assertEqual(saved, [])
+
+            conn = http.client.HTTPConnection("127.0.0.1", portal.port, timeout=3)
+            conn.request("GET", "/spotify/auth?token=secret-tok")
+            resp = conn.getresponse()
+            self.assertEqual(resp.status, 302)
+            loc = resp.getheader("Location") or ""
+            conn.close()
+            qs = urllib.parse.parse_qs(urllib.parse.urlparse(loc).query)
+            state = (qs.get("state") or [""])[0]
+            self.assertTrue(state)
+
+            with patch(
+                "daqiao_brain.setup_portal.exchange_spotify_code",
+                return_value={"refresh_token": "rt-ok"},
+            ):
+                conn = http.client.HTTPConnection("127.0.0.1", portal.port, timeout=3)
+                conn.request(
+                    "GET",
+                    f"/spotify/callback?code=good&state={urllib.parse.quote(state)}",
+                )
+                cb_resp = conn.getresponse()
+                self.assertEqual(cb_resp.status, 302)
+                cb_loc = cb_resp.getheader("Location") or ""
+                conn.close()
+                self.assertIn("/spotify?connected=1", cb_loc)
+                self.assertIn("token=secret-tok", cb_loc)
+            self.assertEqual(saved, [{"spotify_refresh_token": "rt-ok"}])
+        finally:
+            portal.stop()
+
 
 if __name__ == "__main__":
     unittest.main()

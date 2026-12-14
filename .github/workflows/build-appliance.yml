@@ -306,6 +306,20 @@ jobs:
           ./scripts/llm_bundle.sh "${DAQIAO_CACHE_DIR}/llm"
 
       - name: Build appliance disk image
+        env:
+          INPUT_IMAGE_URL: ${{ inputs.image_url }}
+          INPUT_DEFAULT_LANGUAGE: ${{ inputs.default_language }}
+          INPUT_HOSTNAME: ${{ inputs.hostname }}
+          INPUT_EXPAND_MB: ${{ inputs.expand_mb }}
+          INPUT_ENABLE_LLM: ${{ inputs.enable_llm }}
+          INPUT_WIFI_SSID: ${{ inputs.wifi_ssid }}
+          INPUT_WIFI_PASS: ${{ inputs.wifi_pass }}
+          INPUT_WIFI_COUNTRY: ${{ inputs.wifi_country }}
+          INPUT_PASSWORD: ${{ inputs.password }}
+          INPUT_ENABLE_SSH: ${{ inputs.enable_ssh }}
+          INPUT_SSH_KEY: ${{ inputs.ssh_key }}
+          INPUT_SPOTIFY_SOLOIST_API_KEY: ${{ inputs.spotify_soloist_api_key }}
+          INPUT_SPOTIFY_DEVICE_NAME: ${{ inputs.spotify_device_name }}
         run: |
           mkdir -p dist
           export DAQIAO_CACHE_DIR="${HOME}/.cache/daqiao-build"
@@ -313,13 +327,13 @@ jobs:
           export DAQIAO_FLUTTER_ENGINE="$(tr -d '[:space:]' < "${FLUTTER_ROOT}/bin/internal/engine.version")"
           rm -rf "${DAQIAO_CACHE_DIR}/flutter-engine-aarch64"
           BUILD_ARGS=(
-            --image "${{ inputs.image_url || 'https://downloads.raspberrypi.com/raspios_lite_arm64_latest' }}"
+            --image "${INPUT_IMAGE_URL:-https://downloads.raspberrypi.com/raspios_lite_arm64_latest}"
             --daemon-bin target/aarch64-unknown-linux-gnu/release/daqiao-daemon
             --flutter-assets gui/build/flutter_assets
             --flutter-pi-bin bin-aarch64/flutter-pi
-            --lang "${{ inputs.default_language || 'vi' }}"
-            --hostname "${{ inputs.hostname || 'daqiao' }}"
-            --expand "${{ inputs.expand_mb || '5500' }}"
+            --lang "${INPUT_DEFAULT_LANGUAGE:-vi}"
+            --hostname "${INPUT_HOSTNAME:-daqiao}"
+            --expand "${INPUT_EXPAND_MB:-5500}"
             --speech-bundle "${DAQIAO_CACHE_DIR}/speech"
             --output dist/daqiao-pi4b-arm64.img.xz
           )
@@ -328,32 +342,32 @@ jobs:
             BUILD_ARGS+=(--flutter-engine-dir "$PWD/gui/build/flutter_engine")
           fi
 
-          if [ "${{ inputs.enable_llm }}" != "false" ]; then
+          if [ "${INPUT_ENABLE_LLM:-}" != "false" ]; then
             BUILD_ARGS+=(--llm-bundle "${DAQIAO_CACHE_DIR}/llm")
           fi
 
-          if [ -n "${{ inputs.wifi_ssid }}" ]; then
-            BUILD_ARGS+=(--wifi-ssid "${{ inputs.wifi_ssid }}")
+          if [ -n "${INPUT_WIFI_SSID:-}" ]; then
+            BUILD_ARGS+=(--wifi-ssid "${INPUT_WIFI_SSID}")
           fi
-          if [ -n "${{ inputs.wifi_pass }}" ]; then
-            BUILD_ARGS+=(--wifi-pass "${{ inputs.wifi_pass }}")
+          if [ -n "${INPUT_WIFI_PASS:-}" ]; then
+            BUILD_ARGS+=(--wifi-pass "${INPUT_WIFI_PASS}")
           fi
-          if [ -n "${{ inputs.wifi_country }}" ]; then
-            BUILD_ARGS+=(--wifi-country "${{ inputs.wifi_country }}")
+          if [ -n "${INPUT_WIFI_COUNTRY:-}" ]; then
+            BUILD_ARGS+=(--wifi-country "${INPUT_WIFI_COUNTRY}")
           fi
-          if [ -n "${{ inputs.password }}" ]; then
-            BUILD_ARGS+=(--password "${{ inputs.password }}")
+          if [ -n "${INPUT_PASSWORD:-}" ]; then
+            BUILD_ARGS+=(--password "${INPUT_PASSWORD}")
           fi
-          if [ "${{ inputs.enable_ssh }}" = "true" ]; then
+          if [ "${INPUT_ENABLE_SSH:-}" = "true" ]; then
             BUILD_ARGS+=(--enable-ssh)
           fi
-          if [ -n "${{ inputs.ssh_key }}" ]; then
-            echo "${{ inputs.ssh_key }}" > /tmp/workflow_ssh_key.pub
+          if [ -n "${INPUT_SSH_KEY:-}" ]; then
+            printf '%s\n' "${INPUT_SSH_KEY}" > /tmp/workflow_ssh_key.pub
             BUILD_ARGS+=(--ssh-key /tmp/workflow_ssh_key.pub)
           fi
 
-          SPOTIFY_SOLOIST_API_KEY="${{ inputs.spotify_soloist_api_key || secrets.SPOTIFY_SOLOIST_API_KEY }}"
-          SPOTIFY_DEVICE_NAME="${{ inputs.spotify_device_name }}"
+          SPOTIFY_SOLOIST_API_KEY="${INPUT_SPOTIFY_SOLOIST_API_KEY:-}"
+          SPOTIFY_DEVICE_NAME="${INPUT_SPOTIFY_DEVICE_NAME:-}"
           export SPOTIFY_SOLOIST_API_KEY SPOTIFY_DEVICE_NAME
 
           sudo --preserve-env=DAQIAO_CACHE_DIR,DAQIAO_FLUTTER_VERSION,DAQIAO_FLUTTER_ENGINE,SPOTIFY_SOLOIST_API_KEY,SPOTIFY_DEVICE_NAME ./scripts/build_image.sh "${BUILD_ARGS[@]}"
@@ -381,6 +395,9 @@ jobs:
           if [ -d gui/build/flutter_engine ]; then
             mkdir -p "${OTA_STAGE}/lib"
             cp -a gui/build/flutter_engine/*.so* "${OTA_STAGE}/lib/" 2>/dev/null || true
+            if [ -f gui/build/flutter_engine/icudtl.dat ]; then
+              cp -a gui/build/flutter_engine/icudtl.dat "${OTA_STAGE}/lib/"
+            fi
           fi
           cp -a brain/daqiao_brain brain/pyproject.toml "${OTA_STAGE}/brain/"
           cp -a gui/build/flutter_assets "${OTA_STAGE}/gui/build/"

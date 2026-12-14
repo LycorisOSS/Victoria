@@ -78,6 +78,13 @@ class BaseTTSEngine(ABC):
     def prewarm(self) -> None:
         """Load any model needed by the first request, if the engine has one."""
 
+    def _synthesize_via_tempfile(self, text: str) -> Optional[bytes]:
+        with tempfile.NamedTemporaryFile(suffix=".wav", delete=True) as tmp:
+            if self.synthesize_to_file(text, tmp.name):
+                with open(tmp.name, "rb") as f:
+                    return f.read()
+        return None
+
 
 class PiperTTSEngine(BaseTTSEngine):
     """
@@ -240,11 +247,7 @@ class PiperTTSEngine(BaseTTSEngine):
                         "Piper in-memory synthesis failed; falling back to CLI",
                         exc_info=True,
                     )
-        with tempfile.NamedTemporaryFile(suffix=".wav", delete=True) as tmp:
-            if self.synthesize_to_file(text, tmp.name):
-                with open(tmp.name, "rb") as f:
-                    return f.read()
-        return None
+        return self._synthesize_via_tempfile(text)
 
     def speak(self, text: str) -> bool:
         with tempfile.NamedTemporaryFile(suffix=".wav", delete=True) as tmp:
@@ -301,28 +304,9 @@ class ESpeakTTSEngine(BaseTTSEngine):
             return False
 
     def synthesize_to_bytes(self, text: str) -> Optional[bytes]:
-        if not self.is_available() or not self.model_path:
+        if not self.is_available():
             return None
-        if self._piper_api_available():
-            with self._lock:
-                try:
-                    voice = self._load_voice()
-                    buf = io.BytesIO()
-                    with wave.open(buf, "wb") as wav_file:
-                        voice.synthesize_wav(text, wav_file)
-                    data = buf.getvalue()
-                    if len(data) > 44:
-                        return data
-                except Exception:
-                    logger.warning(
-                        "Piper in-memory synthesis failed; falling back to CLI",
-                        exc_info=True,
-                    )
-        with tempfile.NamedTemporaryFile(suffix=".wav", delete=True) as tmp:
-            if self.synthesize_to_file(text, tmp.name):
-                with open(tmp.name, "rb") as f:
-                    return f.read()
-        return None
+        return self._synthesize_via_tempfile(text)
 
     def speak(self, text: str) -> bool:
         if not self.is_available() or not self._bin:
@@ -365,28 +349,9 @@ class Pyttsx3TTSEngine(BaseTTSEngine):
             return False
 
     def synthesize_to_bytes(self, text: str) -> Optional[bytes]:
-        if not self.is_available() or not self.model_path:
+        if not self.is_available():
             return None
-        if self._piper_api_available():
-            with self._lock:
-                try:
-                    voice = self._load_voice()
-                    buf = io.BytesIO()
-                    with wave.open(buf, "wb") as wav_file:
-                        voice.synthesize_wav(text, wav_file)
-                    data = buf.getvalue()
-                    if len(data) > 44:
-                        return data
-                except Exception:
-                    logger.warning(
-                        "Piper in-memory synthesis failed; falling back to CLI",
-                        exc_info=True,
-                    )
-        with tempfile.NamedTemporaryFile(suffix=".wav", delete=True) as tmp:
-            if self.synthesize_to_file(text, tmp.name):
-                with open(tmp.name, "rb") as f:
-                    return f.read()
-        return None
+        return self._synthesize_via_tempfile(text)
 
     def speak(self, text: str) -> bool:
         if not self._engine:

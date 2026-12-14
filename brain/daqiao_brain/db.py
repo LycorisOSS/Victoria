@@ -512,16 +512,17 @@ class AssistantDB:
     ) -> list[dict]:
         with self._connect() as conn:
             if max_age_seconds is not None and max_age_seconds > 0:
+                cutoff = time.time() - int(max_age_seconds)
                 rows = conn.execute(
                     """
                     SELECT role, content, created_at
                     FROM conversation_history
                     WHERE session_id = ?
-                      AND created_at >= datetime('now', ?)
+                      AND created_at >= ?
                     ORDER BY id DESC
                     LIMIT ?
                     """,
-                    (session_id, f"-{int(max_age_seconds)} seconds", limit),
+                    (session_id, cutoff, limit),
                 ).fetchall()
             else:
                 rows = conn.execute(

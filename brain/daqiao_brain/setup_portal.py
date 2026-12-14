@@ -9,8 +9,10 @@ import hmac
 import html
 import json
 import logging
+import secrets
 import socket
 import threading
+import time
 import urllib.parse
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from typing import Any, Callable, Dict, Optional, Tuple
@@ -346,7 +348,9 @@ async function startSpotifyOAuth() {{
     return;
   }}
   const redirectUri = encodeURIComponent(spotifyRedirectUri);
-  location.href = '/spotify/auth?redirect_uri=' + redirectUri;
+  const tok = new URLSearchParams(location.search).get('token');
+  const tokParam = tok ? '&token=' + encodeURIComponent(tok) : '';
+  location.href = '/spotify/auth?redirect_uri=' + redirectUri + tokParam;
 }}
 
 async function exchangeCallbackUrl() {{
@@ -984,6 +988,27 @@ class SetupPortalServer:
         self._server: Optional[ThreadingHTTPServer] = None
         self._timer: Optional[threading.Timer] = None
         self._lock = threading.Lock()
+        self._spotify_states: Dict[str, float] = {}
+
+    def _issue_spotify_state(self, ttl_seconds: float = 600.0) -> str:
+        now = time.monotonic()
+        state = secrets.token_urlsafe(24)
+        with self._lock:
+            self._spotify_states = {
+                k: exp for k, exp in self._spotify_states.items() if exp > now
+            }
+            self._spotify_states[state] = now + ttl_seconds
+        return state
+
+    def _consume_spotify_state(self, state: str) -> bool:
+        if not state:
+            return False
+        now = time.monotonic()
+        with self._lock:
+            self._spotify_states = {
+                k: exp for k, exp in self._spotify_states.items() if exp > now
+            }
+            return self._spotify_states.pop(state, None) is not None
 
     def start(self, timeout_seconds: int = 900) -> str:
         with self._lock:
@@ -1023,6 +1048,7 @@ class SetupPortalServer:
                     body = body_text.encode("utf-8")
                     self.send_response(status)
                     self.send_header("Content-Type", "text/html; charset=utf-8")
+                    self.send_header("Referrer-Policy", "no-referrer")
                     self.send_header("Content-Length", str(len(body)))
                     self.end_headers()
                     self.wfile.write(body)
@@ -1068,26 +1094,39 @@ class SetupPortalServer:
                         )
                         return
                     if self.path.startswith("/spotify/auth"):
-                        parsed = urllib.parse.urlparse(self.path)
-                        qs = urllib.parse.parse_qs(parsed.query)
+                        if not self._is_authorized():
+                            self._send_html(403, "<h2>Unauthorized</h2>")
+                            return
                         snap = portal._get_snapshot()
                         cid = str(snap.get("spotify_client_id", "")).strip()
                         default_cb = f"http://127.0.0.1:{portal.port}/spotify/callback"
-                        redirect_uri = (qs.get("redirect_uri") or [default_cb])[0]
+                        tok_q = (
+                            f"?token={urllib.parse.quote(portal.session_token)}"
+                            if portal.session_token
+                            else ""
+                        )
                         if not cid:
                             self.send_response(302)
-                            self.send_header("Location", "/spotify")
+                            self.send_header("Location", f"/spotify{tok_q}")
                             self.end_headers()
                             return
+                        state = portal._issue_spotify_state()
                         self.send_response(302)
                         self.send_header(
-                            "Location", build_spotify_auth_url(cid, redirect_uri)
+                            "Location",
+                            build_spotify_auth_url(cid, default_cb, state=state),
                         )
                         self.end_headers()
                         return
                     if self.path.startswith("/spotify/callback"):
                         parsed = urllib.parse.urlparse(self.path)
                         qs = urllib.parse.parse_qs(parsed.query)
+                        state = (qs.get("state") or [""])[0]
+                        if not portal._consume_spotify_state(state):
+                            self._send_html(
+                                403, "<h2>Invalid or expired OAuth state</h2>"
+                            )
+                            return
                         code = (qs.get("code") or [""])[0]
                         redirect_uri = (
                             f"http://127.0.0.1:{portal.port}/spotify/callback"
@@ -1107,8 +1146,15 @@ class SetupPortalServer:
                                 portal._on_save(
                                     {"spotify_refresh_token": tokens["refresh_token"]}
                                 )
+                                tok_suffix = (
+                                    f"&token={urllib.parse.quote(portal.session_token)}"
+                                    if portal.session_token
+                                    else ""
+                                )
                                 self.send_response(302)
-                                self.send_header("Location", "/spotify?connected=1")
+                                self.send_header(
+                                    "Location", f"/spotify?connected=1{tok_suffix}"
+                                )
                                 self.end_headers()
                                 return
                         self._send_html(
