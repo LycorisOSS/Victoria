@@ -715,6 +715,10 @@ class TestDaqiaoBrain(unittest.TestCase):
         self.assertEqual(invalid.display.blank_after_seconds, 180)
         self.assertTrue(invalid.display.wake_on_voice)
 
+        cfg.apply_update({"dim_after_seconds": 300, "blank_after_seconds": 600})
+        self.assertEqual(cfg.display.dim_after_seconds, 300)
+        self.assertEqual(cfg.display.blank_after_seconds, 600)
+
     def test_daemon_client_config_update_message(self):
         from daqiao_brain.client import DaemonClient
 

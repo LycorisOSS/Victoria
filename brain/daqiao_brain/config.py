@@ -636,6 +636,17 @@ class AppConfig:
             self.display.font_scale = max(
                 0.75, min(1.6, _safe_float(update["font_scale"], 1.0))
             )
+        if "dim_after_seconds" in update and update["dim_after_seconds"] is not None:
+            self.display.dim_after_seconds = _safe_nonnegative_int(
+                update["dim_after_seconds"], self.display.dim_after_seconds
+            )
+        if (
+            "blank_after_seconds" in update
+            and update["blank_after_seconds"] is not None
+        ):
+            self.display.blank_after_seconds = _safe_nonnegative_int(
+                update["blank_after_seconds"], self.display.blank_after_seconds
+            )
         if "user_name" in update and update["user_name"] is not None:
             self.user.name = str(update["user_name"]).strip()
         if "wake_phrase" in update and update["wake_phrase"]:

@@ -157,6 +157,26 @@ class DisplaySettings {
     this.displayScale = 1.0,
     this.fontScale = 1.0,
   });
+
+  DisplaySettings copyWith({
+    int? dimAfterSeconds,
+    int? blankAfterSeconds,
+    bool? wakeOnVoice,
+    String? wakePhrase,
+    int? displayDpi,
+    double? displayScale,
+    double? fontScale,
+  }) {
+    return DisplaySettings(
+      dimAfterSeconds: dimAfterSeconds ?? this.dimAfterSeconds,
+      blankAfterSeconds: blankAfterSeconds ?? this.blankAfterSeconds,
+      wakeOnVoice: wakeOnVoice ?? this.wakeOnVoice,
+      wakePhrase: wakePhrase ?? this.wakePhrase,
+      displayDpi: displayDpi ?? this.displayDpi,
+      displayScale: displayScale ?? this.displayScale,
+      fontScale: fontScale ?? this.fontScale,
+    );
+  }
 }
 
 String? activeConfigPath;

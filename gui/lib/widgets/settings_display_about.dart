@@ -17,6 +17,26 @@ extension _SettingsDisplayAboutExtension on _SetupWizardWidgetState {
     });
   }
 
+  void _applyScreenTimeout(int dimAfterSeconds, int blankAfterSeconds) {
+    final next = _displaySettings.copyWith(
+      dimAfterSeconds: dimAfterSeconds,
+      blankAfterSeconds: blankAfterSeconds,
+    );
+    _updateUi(() => _displaySettings = next);
+    DisplaySettingsScope.maybeNotifierOf(context)?.value = next;
+    widget.daemonService.sendConfigUpdate({
+      'dim_after_seconds': dimAfterSeconds,
+      'blank_after_seconds': blankAfterSeconds,
+    });
+  }
+
+  String _formatTimeoutLabel(int seconds) {
+    if (seconds <= 0) return 'Never';
+    if (seconds < 60) return '${seconds}s';
+    final minutes = seconds ~/ 60;
+    return '$minutes min';
+  }
+
   Widget _buildDisplaySizeStep() {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
@@ -338,6 +358,66 @@ extension _SettingsDisplayAboutExtension on _SetupWizardWidgetState {
                       onSelected: (_) => _applyDisplayScale(
                         _displayScale.copyWith(displayDpi: dpi),
                       ),
+                    ),
+                ],
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 14),
+        // Screen timeout presets
+        Container(
+          padding: const EdgeInsets.all(16),
+          decoration: BoxDecoration(
+            color: scheme.surfaceContainer,
+            borderRadius: BorderRadius.circular(20),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Text(
+                    'Screen timeout',
+                    style: theme.textTheme.titleSmall?.copyWith(
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                  const Spacer(),
+                  Text(
+                    _formatTimeoutLabel(_displaySettings.blankAfterSeconds),
+                    style: theme.textTheme.labelMedium?.copyWith(
+                      color: scheme.primary,
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 4),
+              Text(
+                'Turn off the display after inactivity.',
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: scheme.onSurfaceVariant,
+                ),
+              ),
+              const SizedBox(height: 10),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  for (final preset in const [
+                    (dim: 30, blank: 60),
+                    (dim: 60, blank: 180),
+                    (dim: 150, blank: 300),
+                    (dim: 300, blank: 600),
+                    (dim: 900, blank: 1800),
+                    (dim: 0, blank: 0),
+                  ])
+                    ChoiceChip(
+                      label: Text(_formatTimeoutLabel(preset.blank)),
+                      selected:
+                          _displaySettings.blankAfterSeconds == preset.blank,
+                      onSelected: (_) =>
+                          _applyScreenTimeout(preset.dim, preset.blank),
                     ),
                 ],
               ),

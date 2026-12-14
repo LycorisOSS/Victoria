@@ -100,6 +100,7 @@ class DaqiaoApp extends StatefulWidget {
 
 class _DaqiaoAppState extends State<DaqiaoApp> {
   late final ValueNotifier<DisplayScaleConfig> _displayScaleNotifier;
+  late final ValueNotifier<DisplaySettings> _displaySettingsNotifier;
 
   @override
   void initState() {
@@ -107,39 +108,64 @@ class _DaqiaoAppState extends State<DaqiaoApp> {
     _displayScaleNotifier = ValueNotifier<DisplayScaleConfig>(
       loadDisplayScaleConfig(fallback: widget.displaySettings),
     );
+    _displaySettingsNotifier = ValueNotifier<DisplaySettings>(
+      widget.displaySettings,
+    );
   }
 
   @override
   void dispose() {
     _displayScaleNotifier.dispose();
+    _displaySettingsNotifier.dispose();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
-    return DisplayScaleScope(
-      notifier: _displayScaleNotifier,
-      child: MaterialApp(
-        title: 'Daqiao Assistant',
-        debugShowCheckedModeBanner: false,
-        theme: DaqiaoTheme.dark(),
-        builder: (context, child) => IdleScreenGuard(
-          displaySettings: widget.displaySettings,
-          daemonService: widget.daemonService,
-          child: ValueListenableBuilder<DisplayScaleConfig>(
-            valueListenable: _displayScaleNotifier,
-            builder: (context, scaleConfig, _) => DisplayScaleViewport(
-              config: scaleConfig,
-              child: child ?? const SizedBox.shrink(),
+    return DisplaySettingsScope(
+      notifier: _displaySettingsNotifier,
+      child: DisplayScaleScope(
+        notifier: _displayScaleNotifier,
+        child: MaterialApp(
+          title: 'Daqiao Assistant',
+          debugShowCheckedModeBanner: false,
+          theme: DaqiaoTheme.dark(),
+          builder: (context, child) => ValueListenableBuilder<DisplaySettings>(
+            valueListenable: _displaySettingsNotifier,
+            builder: (context, displaySettings, _) => IdleScreenGuard(
+              displaySettings: displaySettings,
+              daemonService: widget.daemonService,
+              child: ValueListenableBuilder<DisplayScaleConfig>(
+                valueListenable: _displayScaleNotifier,
+                builder: (context, scaleConfig, _) => DisplayScaleViewport(
+                  config: scaleConfig,
+                  child: child ?? const SizedBox.shrink(),
+                ),
+              ),
             ),
           ),
-        ),
-        home: AssistantScreen(
-          daemonService: widget.daemonService,
-          displaySettings: widget.displaySettings,
+          home: AssistantScreen(
+            daemonService: widget.daemonService,
+            displaySettings: widget.displaySettings,
+          ),
         ),
       ),
     );
+  }
+}
+
+class DisplaySettingsScope
+    extends InheritedNotifier<ValueNotifier<DisplaySettings>> {
+  const DisplaySettingsScope({
+    super.key,
+    required ValueNotifier<DisplaySettings> super.notifier,
+    required super.child,
+  });
+
+  static ValueNotifier<DisplaySettings>? maybeNotifierOf(BuildContext context) {
+    return context
+        .getInheritedWidgetOfExactType<DisplaySettingsScope>()
+        ?.notifier;
   }
 }
 
@@ -177,7 +203,7 @@ class IdleScreenGuard extends StatefulWidget {
 
   static bool isDimmedOrBlankedOf(BuildContext context) {
     return context
-            .dependOnInheritedWidgetOfExactType<_IdleScreenScope>()
+            .getInheritedWidgetOfExactType<_IdleScreenScope>()
             ?.isDimmedOrBlanked ??
         false;
   }
@@ -219,6 +245,23 @@ class _IdleScreenGuardState extends State<IdleScreenGuard> {
         _registerActivity(wake: true);
       }
     });
+  }
+
+  @override
+  void didUpdateWidget(covariant IdleScreenGuard oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.displaySettings.dimAfterSeconds !=
+            widget.displaySettings.dimAfterSeconds ||
+        oldWidget.displaySettings.blankAfterSeconds !=
+            widget.displaySettings.blankAfterSeconds) {
+      if (widget.displaySettings.dimAfterSeconds == 0 && _dimmed) {
+        _dimmed = false;
+      }
+      if (widget.displaySettings.blankAfterSeconds == 0 && _blanked) {
+        _blanked = false;
+      }
+      _scheduleIdleTimers();
+    }
   }
 
   @override
