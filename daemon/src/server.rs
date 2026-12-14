@@ -626,6 +626,22 @@ impl IpcServer {
                                 );
                                 wake_detected.store(true, Ordering::SeqCst);
                             }
+                            BrainCommand::StartListening => {
+                                println!("[INFO] Manual listening triggered");
+                                Self::broadcast_event(
+                                    tx_events,
+                                    client_id,
+                                    &DaemonEvent::StartListening,
+                                );
+                                Self::broadcast_event(
+                                    tx_events,
+                                    0,
+                                    &DaemonEvent::TriggerDetected {
+                                        trigger_type: "manual".to_string(),
+                                        confidence: 1.0,
+                                    },
+                                );
+                            }
                             BrainCommand::UtteranceTranscribed { text } => {
                                 Self::broadcast_event(
                                     tx_events,
