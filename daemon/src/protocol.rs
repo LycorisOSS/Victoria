@@ -196,6 +196,8 @@ pub enum DaemonEvent {
     UtteranceRejected,
     #[serde(rename = "start_listening")]
     StartListening,
+    #[serde(rename = "cancel_listening")]
+    CancelListening,
     #[serde(rename = "media_status")]
     MediaStatus {
         #[serde(default)]
@@ -478,6 +480,8 @@ pub enum BrainCommand {
     },
     #[serde(rename = "start_listening")]
     StartListening,
+    #[serde(rename = "cancel_listening")]
+    CancelListening,
     #[serde(rename = "utterance_transcribed")]
     UtteranceTranscribed { text: String },
     #[serde(rename = "utterance_rejected")]
@@ -1005,6 +1009,10 @@ mod tests {
         assert_eq!(cmd, BrainCommand::StartListening);
         let ev_json = serde_json::to_string(&DaemonEvent::StartListening).unwrap();
         assert!(ev_json.contains("\"type\":\"start_listening\""));
+        let cancel_cmd = BrainCommand::from_line("{\"type\":\"cancel_listening\"}\n").unwrap();
+        assert_eq!(cancel_cmd, BrainCommand::CancelListening);
+        let cancel_json = serde_json::to_string(&DaemonEvent::CancelListening).unwrap();
+        assert!(cancel_json.contains("\"type\":\"cancel_listening\""));
     }
 
     #[test]
