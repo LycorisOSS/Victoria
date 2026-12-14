@@ -910,6 +910,15 @@ class _AssistantScreenState extends State<AssistantScreen> {
                   Wrap(
                     spacing: 8,
                     children: [
+                      _topIconButton(
+                        icon: Icons.mic_rounded,
+                        tooltip: AppStrings.get(
+                          widget.daemonService.language,
+                          'ask_daqiao',
+                          fallback: 'Ask Daqiao',
+                        ),
+                        onPressed: widget.daemonService.startListening,
+                      ),
                       if (_kodiEnabled)
                         _topIconButton(
                           icon: Icons.tv_rounded,

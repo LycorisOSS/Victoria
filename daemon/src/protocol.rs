@@ -194,6 +194,8 @@ pub enum DaemonEvent {
     },
     #[serde(rename = "utterance_rejected")]
     UtteranceRejected,
+    #[serde(rename = "start_listening")]
+    StartListening,
     #[serde(rename = "media_status")]
     MediaStatus {
         #[serde(default)]
@@ -474,6 +476,8 @@ pub enum BrainCommand {
         #[serde(default)]
         confidence: f32,
     },
+    #[serde(rename = "start_listening")]
+    StartListening,
     #[serde(rename = "utterance_transcribed")]
     UtteranceTranscribed { text: String },
     #[serde(rename = "utterance_rejected")]
@@ -993,6 +997,14 @@ mod tests {
         assert!(val.get("webhost_enabled").is_none());
         assert!(val.get("nas_enabled").is_none());
         assert!(val.get("spotify_soloist_api_key").is_none());
+    }
+
+    #[test]
+    fn test_start_listening_roundtrip() {
+        let cmd = BrainCommand::from_line("{\"type\":\"start_listening\"}\n").unwrap();
+        assert_eq!(cmd, BrainCommand::StartListening);
+        let ev_json = serde_json::to_string(&DaemonEvent::StartListening).unwrap();
+        assert!(ev_json.contains("\"type\":\"start_listening\""));
     }
 
     #[test]

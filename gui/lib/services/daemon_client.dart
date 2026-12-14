@@ -1067,6 +1067,16 @@ class DaemonService {
     _send({'type': 'stop_audio'});
   }
 
+  void startListening() {
+    if (simulate) {
+      lastQuery = null;
+      lastResponse = null;
+      _updateState(AssistantState.listening);
+      return;
+    }
+    _send({'type': 'start_listening'});
+  }
+
   void setTimer(int seconds) {
     if (simulate && seconds > 0) {
       timers.add(
