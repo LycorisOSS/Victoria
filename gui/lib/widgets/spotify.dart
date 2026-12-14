@@ -130,7 +130,6 @@ class _SpotifyActivityState extends State<SpotifyActivity> {
   static List<_SpotifyTrack> _cachedQueueTracks = const [];
   static String _cachedQueueTrackId = '';
   _SpotifyCollection? _focusedHomeItem;
-  String? _heroArtUrl;
   Color _playlistAccentColor = const Color(0xFF162238);
   String _playlistColorKey = '';
   Color _playerAccentColor = const Color(0xFF162238);
@@ -696,7 +695,6 @@ class _SpotifyActivityState extends State<SpotifyActivity> {
           _activePlaylists = loaded;
           _recentItems = recent;
           _trendingItems = trending;
-          _heroArtUrl = heroArt;
           _focusedHomeItem ??= loaded.length > 1 ? loaded[1] : loaded.first;
           _isLoadingPlaylists = false;
         });

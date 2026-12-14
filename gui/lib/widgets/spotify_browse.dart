@@ -113,11 +113,11 @@ extension _SpotifyBrowseExtension on _SpotifyActivityState {
     final libraryLabel = _s('spotify_library', 'Your Library');
 
     return NavigationRail(
-      minWidth: 84,
+      minWidth: 78,
       backgroundColor: scheme.surfaceContainerLow,
       indicatorColor: scheme.surfaceContainerHighest,
       selectedIndex: _currentTab.clamp(0, 2),
-      labelType: NavigationRailLabelType.none,
+      labelType: NavigationRailLabelType.all,
       groupAlignment: 0.0,
       onDestinationSelected: (index) {
         _updateUi(() {
@@ -343,165 +343,125 @@ extension _SpotifyBrowseExtension on _SpotifyActivityState {
   }
 
   Widget _buildHomePlaylistsCarousel(List<_SpotifyCollection> playlists) {
-    final focused = _focusedHomeItem ?? playlists.first;
-    final heroImg = _heroArtUrl ?? focused.imageUrl;
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
 
     return LayoutBuilder(
       builder: (context, constraints) {
-        final cols = (constraints.maxWidth / 170).floor().clamp(2, 5);
-        return Stack(
-          children: [
-            if (heroImg != null)
-              Positioned(
-                top: 0,
-                left: 0,
-                right: 0,
-                height: 400,
-                child: Opacity(
-                  opacity: 0.52,
-                  child: Image.network(
-                    heroImg,
-                    fit: BoxFit.cover,
-                    alignment: Alignment.topRight,
-                    cacheWidth: 960,
-                    filterQuality: FilterQuality.low,
-                    errorBuilder: (_, __, ___) => const SizedBox.shrink(),
-                  ),
-                ),
+        final cols = (constraints.maxWidth / 160).floor().clamp(2, 5);
+        final horizontalPad = constraints.maxWidth < 720 ? 20.0 : 28.0;
+
+        return CustomScrollView(
+          physics: const BouncingScrollPhysics(
+            parent: AlwaysScrollableScrollPhysics(),
+          ),
+          slivers: [
+            SliverPadding(
+              padding: EdgeInsets.fromLTRB(
+                horizontalPad,
+                20,
+                horizontalPad,
+                12,
               ),
-            Positioned(
-              top: 0,
-              left: 0,
-              right: 0,
-              height: 405,
-              child: DecoratedBox(
-                decoration: BoxDecoration(
-                  gradient: LinearGradient(
-                    begin: Alignment.centerLeft,
-                    end: Alignment.centerRight,
-                    colors: [
-                      Colors.black.withValues(alpha: 0.85),
-                      Colors.black.withValues(alpha: 0.35),
-                      Colors.transparent,
-                    ],
-                  ),
-                ),
-              ),
-            ),
-            Positioned(
-              top: 0,
-              left: 0,
-              right: 0,
-              height: 405,
-              child: DecoratedBox(
-                decoration: BoxDecoration(
-                  gradient: LinearGradient(
-                    begin: Alignment.topCenter,
-                    end: Alignment.bottomCenter,
-                    colors: [
-                      Colors.black.withValues(alpha: 0.15),
-                      Colors.black.withValues(alpha: 0.65),
-                      Colors.black,
-                    ],
-                  ),
+              sliver: SliverToBoxAdapter(
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        _s('spotify_home', 'Home'),
+                        style: theme.textTheme.headlineSmall?.copyWith(
+                          color: scheme.onSurface,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ),
+                    if (_hasActiveTrack)
+                      ActionChip(
+                        avatar: const Icon(
+                          Icons.graphic_eq_rounded,
+                          size: 18,
+                          color: _spotifyGreen,
+                        ),
+                        label: ConstrainedBox(
+                          constraints: const BoxConstraints(maxWidth: 200),
+                          child: Text(
+                            _media.title,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
+                        onPressed: () {
+                          _updateUi(() => _currentModal = _SpotifyModal.player);
+                          final token = _media.accessToken ?? '';
+                          if (token.isNotEmpty && _queueTracks.isEmpty) {
+                            _loadPlayerQueue(token);
+                          }
+                        },
+                      ),
+                  ],
                 ),
               ),
             ),
-            ListView(
-              physics: const BouncingScrollPhysics(
-                parent: AlwaysScrollableScrollPhysics(),
-              ),
-              padding: const EdgeInsets.fromLTRB(40, 44, 40, 32),
-              children: [
-                Text(
-                  _s('spotify_made_for_you', 'Made for You'),
-                  style: TextStyle(
-                    color: Colors.white.withValues(alpha: 0.82),
-                    fontSize: 15,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-                const SizedBox(height: 6),
-                Text(
-                  focused.name,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                    color: Colors.white,
-                    fontSize: 34,
-                    fontWeight: FontWeight.w800,
-                    height: 1.1,
-                  ),
-                ),
-                const SizedBox(height: 6),
-                Text(
-                  focused.owner,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    color: Colors.white.withValues(alpha: 0.78),
-                    fontSize: 14,
-                  ),
-                ),
-                const SizedBox(height: 24),
-                _buildTvGridSection(
-                  _s('spotify_your_playlists', 'Your Playlists'),
-                  playlists,
-                  cols,
-                ),
-                if (_recentItems.isNotEmpty) ...[
-                  const SizedBox(height: 28),
-                  _buildTvGridSection(
-                    _s('spotify_recently_played', 'Recently Played'),
-                    _recentItems,
-                    cols,
-                  ),
-                ],
-                if (_trendingItems.isNotEmpty) ...[
-                  const SizedBox(height: 28),
-                  _buildTvGridSection(
-                    _s('spotify_trending', 'Trending & Mixes'),
-                    _trendingItems,
-                    cols,
-                  ),
-                ],
-              ],
+            ..._buildHomeSectionSlivers(
+              _s('spotify_your_playlists', 'Your Playlists'),
+              playlists,
+              cols,
+              horizontalPad,
             ),
+            if (_recentItems.isNotEmpty)
+              ..._buildHomeSectionSlivers(
+                _s('spotify_recently_played', 'Recently Played'),
+                _recentItems,
+                cols,
+                horizontalPad,
+              ),
+            if (_trendingItems.isNotEmpty)
+              ..._buildHomeSectionSlivers(
+                _s('spotify_trending', 'Trending & Mixes'),
+                _trendingItems,
+                cols,
+                horizontalPad,
+              ),
+            const SliverPadding(padding: EdgeInsets.only(bottom: 24)),
           ],
         );
       },
     );
   }
 
-  Widget _buildTvGridSection(
+  List<Widget> _buildHomeSectionSlivers(
     String title,
     List<_SpotifyCollection> items,
     int cols,
+    double horizontalPad,
   ) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
     final visible = items.take(10).toList();
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(
-          title,
-          style: const TextStyle(
-            color: Colors.white,
-            fontSize: 18,
-            fontWeight: FontWeight.w700,
+
+    return [
+      SliverPadding(
+        padding: EdgeInsets.fromLTRB(horizontalPad, 14, horizontalPad, 10),
+        sliver: SliverToBoxAdapter(
+          child: Text(
+            title,
+            style: theme.textTheme.titleMedium?.copyWith(
+              color: scheme.onSurface,
+              fontWeight: FontWeight.w700,
+            ),
           ),
         ),
-        const SizedBox(height: 10),
-        GridView.builder(
-          shrinkWrap: true,
-          physics: const NeverScrollableScrollPhysics(),
+      ),
+      SliverPadding(
+        padding: EdgeInsets.symmetric(horizontal: horizontalPad),
+        sliver: SliverGrid(
           gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
             crossAxisCount: cols,
-            mainAxisSpacing: 12,
-            crossAxisSpacing: 12,
-            childAspectRatio: 1.0,
+            mainAxisSpacing: 14,
+            crossAxisSpacing: 14,
+            childAspectRatio: 0.78,
           ),
-          itemCount: visible.length,
-          itemBuilder: (context, index) {
+          delegate: SliverChildBuilderDelegate((context, index) {
             final item = visible[index];
             final isFocused = _focusedHomeItem?.id == item.id;
             return _SpotifyPressable(
@@ -514,83 +474,84 @@ extension _SpotifyBrowseExtension on _SpotifyActivityState {
                 }
               },
               child: Container(
+                padding: const EdgeInsets.all(8),
                 decoration: BoxDecoration(
-                  borderRadius: BorderRadius.circular(10),
+                  color: isFocused
+                      ? scheme.surfaceContainerHigh
+                      : scheme.surfaceContainerLow,
+                  borderRadius: BorderRadius.circular(14),
                   border: Border.all(
-                    color: isFocused ? Colors.white : Colors.transparent,
-                    width: 2.5,
+                    color: isFocused
+                        ? _spotifyGreen.withValues(alpha: 0.75)
+                        : scheme.outlineVariant.withValues(alpha: 0.28),
+                    width: isFocused ? 1.5 : 1.0,
                   ),
                 ),
-                child: ClipRRect(
-                  borderRadius: BorderRadius.circular(8),
-                  child: Stack(
-                    fit: StackFit.expand,
-                    children: [
-                      if (item.isLikedSongs)
-                        Container(
-                          decoration: const BoxDecoration(
-                            gradient: LinearGradient(
-                              colors: _likedGradientColors,
-                              begin: Alignment.topLeft,
-                              end: Alignment.bottomRight,
-                            ),
-                          ),
-                          child: const Center(
-                            child: Icon(
-                              Icons.favorite,
-                              color: Colors.white,
-                              size: 42,
-                            ),
-                          ),
-                        )
-                      else if (item.imageUrl != null)
-                        Image.network(
-                          item.imageUrl!,
-                          fit: BoxFit.cover,
-                          cacheWidth: 320,
-                          filterQuality: FilterQuality.low,
-                          errorBuilder: (_, __, ___) => _buildFallbackArt(),
-                        )
-                      else
-                        _buildFallbackArt(),
-                      Positioned(
-                        left: 0,
-                        right: 0,
-                        bottom: 0,
-                        child: Container(
-                          padding: const EdgeInsets.fromLTRB(8, 18, 8, 8),
-                          decoration: BoxDecoration(
-                            gradient: LinearGradient(
-                              begin: Alignment.topCenter,
-                              end: Alignment.bottomCenter,
-                              colors: [
-                                Colors.transparent,
-                                Colors.black.withValues(alpha: 0.85),
-                              ],
-                            ),
-                          ),
-                          child: Text(
-                            item.name,
-                            maxLines: 2,
-                            overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(
-                              color: Colors.white,
-                              fontSize: 13,
-                              fontWeight: FontWeight.w700,
-                              height: 1.15,
-                            ),
-                          ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    AspectRatio(
+                      aspectRatio: 1.0,
+                      child: ClipRRect(
+                        borderRadius: BorderRadius.circular(10),
+                        child: item.isLikedSongs
+                            ? const DecoratedBox(
+                                decoration: BoxDecoration(
+                                  gradient: LinearGradient(
+                                    colors: _likedGradientColors,
+                                    begin: Alignment.topLeft,
+                                    end: Alignment.bottomRight,
+                                  ),
+                                ),
+                                child: Center(
+                                  child: Icon(
+                                    Icons.favorite,
+                                    color: Colors.white,
+                                    size: 38,
+                                  ),
+                                ),
+                              )
+                            : (item.imageUrl != null
+                                  ? Image.network(
+                                      item.imageUrl!,
+                                      fit: BoxFit.cover,
+                                      cacheWidth: 256,
+                                      filterQuality: FilterQuality.low,
+                                      errorBuilder: (_, __, ___) =>
+                                          _buildFallbackArt(),
+                                    )
+                                  : _buildFallbackArt()),
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    Text(
+                      item.name,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: theme.textTheme.labelLarge?.copyWith(
+                        color: scheme.onSurface,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    if (item.owner.isNotEmpty) ...[
+                      const SizedBox(height: 2),
+                      Text(
+                        item.owner,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: theme.textTheme.labelSmall?.copyWith(
+                          color: scheme.onSurfaceVariant,
                         ),
                       ),
                     ],
-                  ),
+                  ],
                 ),
               ),
             );
-          },
+          }, childCount: visible.length),
         ),
-      ],
-    );
+      ),
+    ];
   }
 
   Widget _buildSearchResults() {
