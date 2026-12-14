@@ -1881,7 +1881,7 @@ class DaemonClient:
                 },
             )
         )
-        if self.tts_engine:
+        if self.tts_engine and result.response:
             self._enqueue_tts(result.response, priority=1)
         else:
             self._resume_spotify_after_assistant()
