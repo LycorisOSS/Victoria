@@ -628,6 +628,13 @@ impl IpcServer {
                             }
                             BrainCommand::StartListening => {
                                 println!("[INFO] Manual listening triggered");
+                                let mut task_guard = playback_task.lock().await;
+                                if let Some(handle) = task_guard.take() {
+                                    handle.abort();
+                                    let _ = handle.await;
+                                }
+                                playback_gen.fetch_add(1, Ordering::SeqCst);
+                                is_playing.store(false, Ordering::Release);
                                 Self::broadcast_event(
                                     tx_events,
                                     client_id,
@@ -640,6 +647,20 @@ impl IpcServer {
                                         trigger_type: "manual".to_string(),
                                         confidence: 1.0,
                                     },
+                                );
+                            }
+                            BrainCommand::CancelListening => {
+                                println!("[INFO] Listening cancelled");
+                                wake_detected.store(false, Ordering::SeqCst);
+                                Self::broadcast_event(
+                                    tx_events,
+                                    client_id,
+                                    &DaemonEvent::CancelListening,
+                                );
+                                Self::broadcast_event(
+                                    tx_events,
+                                    0,
+                                    &DaemonEvent::UtteranceRejected,
                                 );
                             }
                             BrainCommand::UtteranceTranscribed { text } => {

@@ -1077,6 +1077,16 @@ class DaemonService {
     _send({'type': 'start_listening'});
   }
 
+  void cancelListening() {
+    _speechTimeoutTimer?.cancel();
+    if (currentState == AssistantState.listening) {
+      _updateState(AssistantState.idle);
+    }
+    if (!simulate) {
+      _send({'type': 'cancel_listening'});
+    }
+  }
+
   void setTimer(int seconds) {
     if (simulate && seconds > 0) {
       timers.add(

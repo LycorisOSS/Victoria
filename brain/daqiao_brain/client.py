@@ -960,6 +960,15 @@ class DaemonClient:
             self._pause_spotify_for_assistant()
             if self._wake_listener is not None:
                 self._send_message(IPCMessage("wake_detected", {"confidence": 1.0}))
+        elif msg.msg_type == "cancel_listening":
+            with self._wake_lock:
+                self._wake_pending = False
+                self._wake_pending_at = 0.0
+                self._utterance_buffer = []
+                self._followup_until = 0.0
+            if self._vad_listener is not None:
+                self._vad_listener.reset()
+            self._resume_spotify_after_assistant()
         elif msg.msg_type == "audio_frame":
             resume = False
             with self._wake_lock:
