@@ -714,9 +714,9 @@ extension _SpotifyPlayerExtension on _SpotifyActivityState {
                 ),
               ),
               AnimatedSize(
-                duration: const Duration(milliseconds: 260),
+                duration: const Duration(milliseconds: 200),
                 curve: Curves.easeOutCubic,
-                alignment: Alignment.center,
+                alignment: Alignment.bottomCenter,
                 child: _playerCardExpanded
                     ? Column(
                         mainAxisSize: MainAxisSize.min,
@@ -897,83 +897,66 @@ extension _SpotifyPlayerExtension on _SpotifyActivityState {
                   width: halfWidth,
                   child: Stack(
                     children: [
-                      Positioned.fill(
-                        child: Padding(
-                          padding: EdgeInsets.fromLTRB(
-                            24,
-                            compactH ? 14 : 24,
-                            16,
-                            edgePad,
-                          ),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.center,
-                            children: [
-                              Expanded(
-                                child: LayoutBuilder(
-                                  builder: (context, artBox) {
-                                    final maxDim =
-                                        artBox.maxWidth < artBox.maxHeight
-                                        ? artBox.maxWidth
-                                        : artBox.maxHeight;
-                                    final clamped = (maxDim * 0.96).clamp(
-                                      0.0,
-                                      420.0,
-                                    );
-                                    if (clamped < 48) {
-                                      return const SizedBox.shrink();
-                                    }
-                                    final radius = (clamped * 0.10).clamp(
-                                      14.0,
-                                      28.0,
-                                    );
-                                    return Center(
-                                      child: RepaintBoundary(
-                                        child: DecoratedBox(
-                                          decoration: BoxDecoration(
-                                            borderRadius: BorderRadius.circular(
-                                              radius,
-                                            ),
-                                            boxShadow: [
-                                              BoxShadow(
-                                                color: Colors.black.withValues(
-                                                  alpha: 0.36,
-                                                ),
-                                                blurRadius: 22,
-                                                offset: const Offset(0, 10),
-                                              ),
-                                            ],
-                                          ),
-                                          child: ClipRRect(
-                                            borderRadius: BorderRadius.circular(
-                                              radius,
-                                            ),
-                                            child: SizedBox(
-                                              width: clamped,
-                                              height: clamped,
-                                              child: _media.albumArtUrl != null
-                                                  ? Image.network(
-                                                      _media.albumArtUrl!,
-                                                      fit: BoxFit.cover,
-                                                      cacheWidth: 512,
-                                                      filterQuality:
-                                                          FilterQuality.medium,
-                                                      errorBuilder:
-                                                          (_, __, ___) =>
-                                                              _buildFallbackArt(),
-                                                    )
-                                                  : _buildFallbackArt(),
-                                            ),
-                                          ),
+                      Positioned(
+                        left: 24,
+                        right: 16,
+                        top: edgePad + 46,
+                        bottom: edgePad + (compactH ? 92 : 108),
+                        child: LayoutBuilder(
+                          builder: (context, artBox) {
+                            final maxDim = artBox.maxWidth < artBox.maxHeight
+                                ? artBox.maxWidth
+                                : artBox.maxHeight;
+                            final clamped = (maxDim * 0.96).clamp(0.0, 380.0);
+                            if (clamped < 48) {
+                              return const SizedBox.shrink();
+                            }
+                            final radius = (clamped * 0.10).clamp(14.0, 28.0);
+                            return Center(
+                              child: RepaintBoundary(
+                                child: DecoratedBox(
+                                  decoration: BoxDecoration(
+                                    borderRadius: BorderRadius.circular(radius),
+                                    boxShadow: [
+                                      BoxShadow(
+                                        color: Colors.black.withValues(
+                                          alpha: 0.32,
                                         ),
+                                        blurRadius: 16,
+                                        offset: const Offset(0, 8),
                                       ),
-                                    );
-                                  },
+                                    ],
+                                  ),
+                                  child: ClipRRect(
+                                    borderRadius: BorderRadius.circular(radius),
+                                    child: SizedBox(
+                                      width: clamped,
+                                      height: clamped,
+                                      child: _media.albumArtUrl != null
+                                          ? Image.network(
+                                              _media.albumArtUrl!,
+                                              fit: BoxFit.cover,
+                                              cacheWidth: 512,
+                                              filterQuality:
+                                                  FilterQuality.medium,
+                                              errorBuilder: (_, __, ___) =>
+                                                  _buildFallbackArt(),
+                                            )
+                                          : _buildFallbackArt(),
+                                    ),
+                                  ),
                                 ),
                               ),
-                              SizedBox(height: compactH ? 10 : 18),
-                              buildFloatingPlaybackCard(width: cardWidth),
-                            ],
-                          ),
+                            );
+                          },
+                        ),
+                      ),
+                      Positioned(
+                        left: 24,
+                        right: 16,
+                        bottom: edgePad,
+                        child: Center(
+                          child: buildFloatingPlaybackCard(width: cardWidth),
                         ),
                       ),
                       Positioned(

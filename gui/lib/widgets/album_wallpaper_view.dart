@@ -297,27 +297,28 @@ class _AlbumWallpaperViewState extends State<AlbumWallpaperView> {
         fit: StackFit.expand,
         children: [
           Center(
-            child: Container(
-              width: 224,
-              height: 224,
-              decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(22),
-                boxShadow: [
-                  BoxShadow(
-                    color: Colors.black.withValues(alpha: 0.45),
-                    blurRadius: 28,
-                    spreadRadius: 2,
-                    offset: const Offset(0, 10),
-                  ),
-                ],
-              ),
-              clipBehavior: Clip.antiAlias,
-              child: Image.network(
-                widget.imageUrl,
-                fit: BoxFit.cover,
-                cacheWidth: 320,
-                gaplessPlayback: true,
-                errorBuilder: (_, __, ___) => const SizedBox.shrink(),
+            child: RepaintBoundary(
+              child: Container(
+                width: 224,
+                height: 224,
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(22),
+                  boxShadow: [
+                    BoxShadow(
+                      color: Colors.black.withValues(alpha: 0.35),
+                      blurRadius: 14,
+                      offset: const Offset(0, 6),
+                    ),
+                  ],
+                ),
+                clipBehavior: Clip.antiAlias,
+                child: Image.network(
+                  widget.imageUrl,
+                  fit: BoxFit.cover,
+                  cacheWidth: 320,
+                  gaplessPlayback: true,
+                  errorBuilder: (_, __, ___) => const SizedBox.shrink(),
+                ),
               ),
             ),
           ),

@@ -437,8 +437,11 @@ class _AssistantScreenState extends State<AssistantScreen> {
                               enabled: !_showSetupWizard && !_showSettings,
                               child: PageView(
                                 controller: _pageController,
-                                onPageChanged: (page) =>
-                                    setState(() => _currentPage = page),
+                                onPageChanged: (page) {
+                                  if (page != _currentPage) {
+                                    setState(() => _currentPage = page);
+                                  }
+                                },
                                 children: [
                                   _KeepAlivePage(
                                     child: TickerMode(

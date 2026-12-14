@@ -122,7 +122,7 @@ class _FroggyAmbientViewState extends State<FroggyAmbientView>
   int _backgroundCacheExtent(BuildContext context) {
     final media = MediaQuery.of(context);
     final longest = (media.size.longestSide * media.devicePixelRatio).round();
-    return min(max(longest, 640), 1280);
+    return min(max(longest, 480), 960);
   }
 
   String _weatherText() {
@@ -420,7 +420,7 @@ class _LoopingFrogState extends State<_LoopingFrog> {
       animation: _currentAnim,
       callback: _onAnimationCompleted,
       shouldClip: false,
-      isPaused: !TickerMode.valuesOf(context).enabled,
+      isPaused: !TickerMode.valuesOf(context).enabled || _currentAnim == null,
       frameRateLimit: 30,
     );
   }
