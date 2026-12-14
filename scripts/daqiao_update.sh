@@ -249,6 +249,9 @@ apply_release() {
             install -m 644 "$lib_path" "${lib_dir}/${lname}.new"
             mv -f "${lib_dir}/${lname}.new" "${lib_dir}/${lname}"
         done
+        if [[ -f "${lib_dir}/libflutter_engine.so.release" ]] && [[ ! -e "${lib_dir}/libflutter_engine.so" ]]; then
+            ln -sf "libflutter_engine.so.release" "${lib_dir}/libflutter_engine.so"
+        fi
     fi
 
     rm -rf "${opt_dir}/brain.new"

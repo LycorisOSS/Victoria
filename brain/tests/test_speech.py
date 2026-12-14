@@ -15,6 +15,7 @@ from daqiao_brain.speech.stt import FasterWhisperSTTEngine, create_stt_engine
 from daqiao_brain.speech.tts import (
     ESpeakTTSEngine,
     PiperTTSEngine,
+    Pyttsx3TTSEngine,
     create_tts_engine,
 )
 
@@ -89,6 +90,28 @@ class TestSpeechEngines(unittest.TestCase):
             with mock.patch("shutil.which", return_value="/usr/bin/piper"):
                 with mock.patch.dict(sys.modules, {"pyopenjtalk": None}):
                     self.assertFalse(tts.is_available())
+
+    def test_espeak_synthesize_to_bytes_uses_synthesize_to_file(self):
+        espeak = ESpeakTTSEngine(language="en")
+        espeak._bin = "/usr/bin/espeak-ng"
+
+        def fake_synth(text, path):
+            Path(path).write_bytes(b"RIFF0000WAVE")
+            return True
+
+        espeak.synthesize_to_file = fake_synth
+        self.assertEqual(espeak.synthesize_to_bytes("hello"), b"RIFF0000WAVE")
+
+    def test_pyttsx3_synthesize_to_bytes_uses_synthesize_to_file(self):
+        engine = Pyttsx3TTSEngine.__new__(Pyttsx3TTSEngine)
+        engine._engine = object()
+
+        def fake_synth(text, path):
+            Path(path).write_bytes(b"RIFF1111WAVE")
+            return True
+
+        engine.synthesize_to_file = fake_synth
+        self.assertEqual(engine.synthesize_to_bytes("hello"), b"RIFF1111WAVE")
 
 
 if __name__ == "__main__":

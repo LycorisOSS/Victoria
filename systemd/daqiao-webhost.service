@@ -12,6 +12,16 @@ StartLimitBurst=5
 
 [Service]
 Type=simple
+User=webhost
+Group=webhost
+RuntimeDirectory=daqiao-webhost
+RuntimeDirectoryMode=0755
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+ReadOnlyPaths=/etc/daqiao /srv/daqiao/www/html
+AmbientCapabilities=CAP_NET_BIND_SERVICE
+CapabilityBoundingSet=CAP_NET_BIND_SERVICE
 ExecStart=/usr/sbin/nginx -c /etc/daqiao/webhost-nginx.conf -g "daemon off;"
 Restart=on-failure
 RestartSec=3

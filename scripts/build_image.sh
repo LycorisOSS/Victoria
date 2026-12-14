@@ -126,11 +126,11 @@ while [[ $# -gt 0 ]]; do
             ;;
         --ssh-key)
             SSH_KEY_PATH="$2"
-            ENABLE_SSH=false
+            ENABLE_SSH=true
             shift 2
             ;;
         --enable-ssh)
-            ENABLE_SSH=false
+            ENABLE_SSH=true
             shift 1
             ;;
         --extra-debs)

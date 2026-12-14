@@ -943,6 +943,22 @@ class TestDaqiaoBrain(unittest.TestCase):
             self.assertAlmostEqual(reloaded.display.display_scale, 1.15, places=2)
             self.assertAlmostEqual(reloaded.display.font_scale, 1.30, places=2)
 
+    def test_get_recent_history_respects_max_age_seconds(self):
+        db = AssistantDB(":memory:")
+        db.log_turn("s1", "hello", "hi there")
+        recent = db.get_recent_history("s1", limit=10, max_age_seconds=3600)
+        self.assertEqual(len(recent), 2)
+        self.assertEqual(recent[0]["content"], "hello")
+        self.assertEqual(recent[1]["content"], "hi there")
+
+        with db._connect() as conn:
+            conn.execute(
+                "UPDATE conversation_history SET created_at = ? WHERE session_id = ?",
+                (time.time() - 7200, "s1"),
+            )
+        expired = db.get_recent_history("s1", limit=10, max_age_seconds=3600)
+        self.assertEqual(expired, [])
+
 
 if __name__ == "__main__":
     unittest.main()

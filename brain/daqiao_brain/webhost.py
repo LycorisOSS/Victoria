@@ -46,7 +46,8 @@ def render_nginx_config(port: int, site_dir: Path) -> str:
     return "\n".join(
         [
             "worker_processes 1;",
-            "pid /run/daqiao-webhost.pid;",
+            "pid /run/daqiao-webhost/nginx.pid;",
+            "error_log stderr warn;",
             "events { worker_connections 64; }",
             "http {",
             "    include /etc/nginx/mime.types;",

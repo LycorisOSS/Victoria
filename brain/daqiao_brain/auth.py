@@ -146,7 +146,9 @@ def refresh_google_access_token(
     return None
 
 
-def build_spotify_auth_url(client_id: str, redirect_uri: str) -> str:
+def build_spotify_auth_url(
+    client_id: str, redirect_uri: str, state: Optional[str] = None
+) -> str:
     params = {
         "client_id": client_id,
         "response_type": "code",
@@ -158,6 +160,8 @@ def build_spotify_auth_url(client_id: str, redirect_uri: str) -> str:
             "user-library-read"
         ),
     }
+    if state:
+        params["state"] = state
     return f"https://accounts.spotify.com/authorize?{urllib.parse.urlencode(params)}"
 
 

@@ -20,7 +20,7 @@ Environment=HOME=/home/daqiao
 Environment=PATH=/opt/daqiao/venv/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
 NoNewPrivileges=true
 ProtectSystem=full
-ReadWritePaths=/etc/daqiao -/etc/samba -/etc/ssh -/etc/default
+ReadWritePaths=/etc/daqiao -/etc/samba -/etc/ssh -/etc/default -/run/daqiao
 ProtectHome=false
 RestrictSUIDSGID=true
 MemoryHigh=512M
