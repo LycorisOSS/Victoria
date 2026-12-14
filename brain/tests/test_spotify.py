@@ -308,6 +308,32 @@ class TestSpotifyIntegration(unittest.TestCase):
         self.assertEqual(s1.progress_ms, 62000)
         self.assertGreaterEqual(s2.progress_ms, 62000)
 
+    def test_soloist_play_query_fails_cleanly_without_web_client(self):
+        from daqiao_brain.spotify import SpotifyHook
+
+        with patch.object(self.client, "_send_command", return_value=None):
+            self.assertFalse(self.client.play("Sunset Blvd"))
+
+        hook = SpotifyHook(client=self.client)
+        with patch.object(self.client, "_send_command", return_value=None):
+            res = hook.execute("play Sunset Blvd", {"language": "en"})
+        self.assertTrue(res.handled)
+        self.assertFalse(res.data["success"])
+        self.assertIn("could not", res.response.lower())
+
+    def test_soloist_falls_back_to_web_client_when_unauthenticated(self):
+        web = MagicMock()
+        web.is_configured = True
+        web.search_track_uri.return_value = "spotify:track:999"
+        web.play.return_value = True
+        web.pause.return_value = True
+        client = SoloistClient(ws_url="ws://127.0.0.1:9455", web_client=web)
+        with patch.object(client, "_send_command", return_value=None):
+            self.assertTrue(client.play("Sunset Blvd"))
+            self.assertTrue(client.pause())
+        web.play.assert_called_once_with("Sunset Blvd")
+        web.pause.assert_called_once()
+
     def test_parser_avoids_substring_false_positives(self):
         from daqiao_brain.spotify import SpotifyIntentParser
 

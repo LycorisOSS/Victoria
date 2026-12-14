@@ -426,11 +426,19 @@ class SoloistClient(BaseSpotifyClient):
                         if msg_type == expected_type:
                             return data
                         if msg_type == "error":
-                            logger.warning(
-                                "[WARN] Soloist command %s failed: %s",
-                                command,
-                                data.get("message", "unknown error"),
-                            )
+                            err_msg = str(data.get("message", "unknown error"))
+                            if command == "get_state" and "auth" in err_msg.lower():
+                                logger.debug(
+                                    "Soloist command %s waiting for auth: %s",
+                                    command,
+                                    err_msg,
+                                )
+                            else:
+                                logger.warning(
+                                    "[WARN] Soloist command %s failed: %s",
+                                    command,
+                                    err_msg,
+                                )
                             return None
                     return None
                 except Exception as exc:
@@ -451,23 +459,49 @@ class SoloistClient(BaseSpotifyClient):
                     extra = {"uri": uri}
                 else:
                     return self.web_client.play(query)
-        return self._send_command("play", extra) is not None
+            else:
+                return False
+        if self._send_command("play", extra) is not None:
+            return True
+        if self.web_client and self.web_client.is_configured:
+            return self.web_client.play(query)
+        return False
 
     def pause(self) -> bool:
-        return self._send_command("pause") is not None
+        if self._send_command("pause") is not None:
+            return True
+        if self.web_client and self.web_client.is_configured:
+            return self.web_client.pause()
+        return False
 
     def resume(self) -> bool:
-        return self._send_command("play") is not None
+        if self._send_command("play") is not None:
+            return True
+        if self.web_client and self.web_client.is_configured:
+            return self.web_client.resume()
+        return False
 
     def next_track(self) -> bool:
-        return self._send_command("skip_next") is not None
+        if self._send_command("skip_next") is not None:
+            return True
+        if self.web_client and self.web_client.is_configured:
+            return self.web_client.next_track()
+        return False
 
     def previous_track(self) -> bool:
-        return self._send_command("skip_prev") is not None
+        if self._send_command("skip_prev") is not None:
+            return True
+        if self.web_client and self.web_client.is_configured:
+            return self.web_client.previous_track()
+        return False
 
     def set_volume(self, volume_percent: int) -> bool:
         vol = max(0, min(100, int(volume_percent)))
-        return self._send_command("set_volume", {"volume": vol}) is not None
+        if self._send_command("set_volume", {"volume": vol}) is not None:
+            return True
+        if self.web_client and self.web_client.is_configured:
+            return self.web_client.set_volume(vol)
+        return False
 
     def _web_token(self) -> str:
         if self.web_client and self.web_client.is_configured:

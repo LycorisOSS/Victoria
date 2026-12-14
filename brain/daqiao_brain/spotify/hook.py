@@ -125,6 +125,13 @@ class SpotifyHook(BaseHook):
 
         if current_state is None:
             current_state = self.client.get_playback_state()
+        if not success:
+            if str(lang).startswith("vi"):
+                reply = "Spotify không thể thực hiện lệnh này lúc này."
+            elif str(lang).startswith("ja"):
+                reply = "Spotifyで操作を実行できませんでした。"
+            else:
+                reply = "Spotify could not run that command right now."
         return HookResult(
             handled=True,
             response=reply,
