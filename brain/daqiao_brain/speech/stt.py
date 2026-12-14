@@ -134,11 +134,13 @@ class FasterWhisperSTTEngine(BaseSTTEngine):
                 kept.append(s.text.strip())
         return " ".join(kept).strip()
 
-    def transcribe_file(self, wav_path: str) -> str:
+    def transcribe_file(self, wav_path: str, vad_filter: Optional[bool] = None) -> str:
         if not self._model:
             return ""
         lang = (self.language or "").split("-")[0].strip().lower() or None
         try:
+            if vad_filter is not None:
+                return self._run_transcribe(wav_path, lang, vad_filter=vad_filter)
             text = self._run_transcribe(wav_path, lang, vad_filter=True)
             if text:
                 return text
@@ -150,7 +152,12 @@ class FasterWhisperSTTEngine(BaseSTTEngine):
         except Exception:
             return ""
 
-    def transcribe_bytes(self, pcm_bytes: bytes, sample_rate: int = 16000) -> str:
+    def transcribe_bytes(
+        self,
+        pcm_bytes: bytes,
+        sample_rate: int = 16000,
+        vad_filter: Optional[bool] = None,
+    ) -> str:
         if not self._model or not pcm_bytes:
             return ""
         # The daemon already sends a RIFF/WAVE container; wrapping it again
@@ -167,6 +174,8 @@ class FasterWhisperSTTEngine(BaseSTTEngine):
                     wf.setframerate(sample_rate)
                     wf.writeframes(pcm_bytes)
                 buf.seek(0)
+            if vad_filter is not None:
+                return self.transcribe_file(buf, vad_filter=vad_filter)  # type: ignore[arg-type]
             return self.transcribe_file(buf)  # type: ignore[arg-type]
         with tempfile.NamedTemporaryFile(suffix=".wav", delete=False) as tmp:
             path = tmp.name
@@ -180,6 +189,8 @@ class FasterWhisperSTTEngine(BaseSTTEngine):
                     wf.setsampwidth(2)
                     wf.setframerate(sample_rate)
                     wf.writeframes(pcm_bytes)
+            if vad_filter is not None:
+                return self.transcribe_file(path, vad_filter=vad_filter)
             return self.transcribe_file(path)
         finally:
             try:

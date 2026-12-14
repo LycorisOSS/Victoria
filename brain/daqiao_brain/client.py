@@ -26,6 +26,7 @@ from .protocol import IPCMessage
 from .setup_portal import SetupPortalServer
 from .smarthome.live import HomeAssistantLiveClient, device_payload
 from .speech import BaseSTTEngine, BaseTTSEngine
+from .speech.vad import SileroVADListener, SileroVADUnavailable
 from .timers import AlarmScheduler, format_duration
 from .wake import (
     WakePhraseMatcher,
@@ -92,6 +93,7 @@ class DaemonClient:
         self._ota_lock = threading.Lock()
         self._setup_portal: Optional[SetupPortalServer] = None
         self._wake_listener: Optional[WakeWordListener] = None
+        self._vad_listener: Optional[SileroVADListener] = None
         self._phrase_matcher: Optional[WakePhraseMatcher] = None
         self._phrase_gate = False
         self._wake_pending = False
@@ -556,11 +558,56 @@ class DaemonClient:
             return
         self._phrase_gate = True
         logger.info("Wake phrase gate enabled for '%s'", phrase)
+        if self.config.audio.sample_rate == 16000:
+            try:
+                self._vad_listener = SileroVADListener(
+                    on_start=self._on_vad_start,
+                    on_utterance=self._on_vad_utterance,
+                    silence_frames=max(15, min(35, self.config.audio.silence_frames)),
+                )
+            except SileroVADUnavailable as exc:
+                logger.info(
+                    "Silero VAD unavailable (%s); using daemon energy trigger",
+                    exc,
+                )
+            else:
+                self._send_message(IPCMessage("wake_monitor", {"enabled": True}))
+
+    def _on_vad_start(self) -> None:
+        with self._wake_lock:
+            manual_or_enroll = self._wake_pending or bool(self._enroll_prompts)
+        if manual_or_enroll:
+            self._send_message(
+                IPCMessage(
+                    "trigger_detected",
+                    {"trigger_type": "silero_vad", "confidence": 1.0},
+                )
+            )
+
+    def _on_vad_utterance(self, pcm_bytes: bytes, continuation: bool) -> None:
+        if self._utterance_busy and not continuation and not self._enroll_prompts:
+            logger.info("[INFO] Dropping overlapping utterance while busy")
+            return
+        self._utterance_executor.submit(
+            self._run_vad_utterance, pcm_bytes, continuation
+        )
+
+    def _run_vad_utterance(self, pcm_bytes: bytes, continuation: bool) -> None:
+        self._utterance_busy = True
+        try:
+            self._process_audio_utterance(
+                pcm_bytes, continuation=continuation, pre_segmented=True
+            )
+        finally:
+            self._utterance_busy = False
 
     def _stop_wake_word(self, send_disable: bool = True) -> None:
         if self._wake_listener is not None:
             self._wake_listener.stop()
             self._wake_listener = None
+        if self._vad_listener is not None:
+            self._vad_listener.stop()
+            self._vad_listener = None
         self._phrase_matcher = None
         self._phrase_gate = False
         with self._wake_lock:
@@ -743,6 +790,60 @@ class DaemonClient:
         self._send_message(IPCMessage("utterance_transcribed", {"text": text}))
         self._process_and_reply(text)
 
+    def _process_audio_utterance(
+        self,
+        audio_bytes: bytes,
+        *,
+        continuation: bool = False,
+        pre_segmented: bool = False,
+    ) -> None:
+        with self._wake_lock:
+            wake_triggered = self._wake_pending
+        transcribed = ""
+        if audio_bytes and self.stt_engine:
+            try:
+                if pre_segmented:
+                    transcribed = self.stt_engine.transcribe_bytes(
+                        audio_bytes, vad_filter=False
+                    )
+                else:
+                    transcribed = self.stt_engine.transcribe_bytes(audio_bytes)
+            except Exception:
+                logger.warning("Failed to transcribe utterance", exc_info=True)
+        if self._enroll_prompts:
+            with self._wake_lock:
+                self._wake_pending = False
+            self._handle_wake_enroll_sample(transcribed)
+            return
+        if continuation:
+            with self._wake_lock:
+                if transcribed:
+                    self._utterance_buffer.append(transcribed)
+                if len(self._utterance_buffer) < 2:
+                    return
+                transcribed = " ".join(self._utterance_buffer).strip()
+                self._utterance_buffer = []
+            if transcribed:
+                with self._wake_lock:
+                    self._wake_pending = False
+                self._handle_voice_query(transcribed, wake_triggered=wake_triggered)
+            return
+        with self._wake_lock:
+            if self._utterance_buffer:
+                if transcribed:
+                    self._utterance_buffer.append(transcribed)
+                transcribed = " ".join(self._utterance_buffer).strip()
+                self._utterance_buffer = []
+        if transcribed:
+            with self._wake_lock:
+                self._wake_pending = False
+            self._handle_voice_query(transcribed, wake_triggered=wake_triggered)
+        else:
+            with self._wake_lock:
+                self._wake_pending = False
+            self._send_message(IPCMessage("utterance_rejected", {}))
+            self._resume_spotify_after_assistant()
+
     MAX_LINE_LENGTH = 5 * 1024 * 1024
 
     _ORDERED_IPC_TYPES = frozenset({"utterance_audio", "utterance_transcribed"})
@@ -849,6 +950,16 @@ class DaemonClient:
                 threading.Thread(
                     target=self._resume_spotify_after_assistant, daemon=True
                 ).start()
+        elif msg.msg_type == "start_listening":
+            with self._wake_lock:
+                self._wake_pending = True
+                self._wake_pending_at = time.monotonic()
+                self._utterance_buffer = []
+            if self._vad_listener is not None:
+                self._vad_listener.reset()
+            self._pause_spotify_for_assistant()
+            if self._wake_listener is not None:
+                self._send_message(IPCMessage("wake_detected", {"confidence": 1.0}))
         elif msg.msg_type == "audio_frame":
             resume = False
             with self._wake_lock:
@@ -874,65 +985,28 @@ class DaemonClient:
                 threading.Thread(
                     target=self._resume_spotify_after_assistant, daemon=True
                 ).start()
+            feed_target = None
             if self._wake_listener is not None and not pending:
+                feed_target = self._wake_listener
+            elif self._vad_listener is not None:
+                feed_target = self._vad_listener
+            if feed_target is not None:
                 timestamp = msg.payload.get("timestamp", 0.0)
                 if timestamp and time.time() - float(timestamp) > 1.0:
                     return
                 data = msg.payload.get("data_base64", "")
                 if data:
                     try:
-                        self._wake_listener.feed(base64.b64decode(data))
+                        feed_target.feed(base64.b64decode(data))
                     except Exception:
                         logger.warning("Malformed audio frame", exc_info=True)
         elif msg.msg_type == "utterance_audio":
             b64_data = msg.payload.get("data_base64", "")
             continuation = bool(msg.payload.get("continuation", False))
-            with self._wake_lock:
-                wake_triggered = self._wake_pending
-            transcribed = ""
-            if b64_data and self.stt_engine:
-                try:
-                    audio_bytes = base64.b64decode(b64_data)
-                    transcribed = self.stt_engine.transcribe_bytes(audio_bytes)
-                except Exception:
-                    logger.warning("Failed to transcribe utterance", exc_info=True)
-            if self._enroll_prompts:
-                with self._wake_lock:
-                    self._wake_pending = False
-                self._handle_wake_enroll_sample(transcribed)
-                return
-            if continuation:
-                # The capture hit its length cap and continues; hold up to two
-                # chunks so sustained AGC noise can never stall replies forever.
-                with self._wake_lock:
-                    if transcribed:
-                        self._utterance_buffer.append(transcribed)
-                    if len(self._utterance_buffer) < 2:
-                        return
-                    transcribed = " ".join(self._utterance_buffer).strip()
-                    self._utterance_buffer = []
-                if transcribed:
-                    with self._wake_lock:
-                        self._wake_pending = False
-                    self._handle_voice_query(transcribed, wake_triggered=wake_triggered)
-                return
-            with self._wake_lock:
-                if self._utterance_buffer:
-                    if transcribed:
-                        self._utterance_buffer.append(transcribed)
-                    transcribed = " ".join(self._utterance_buffer).strip()
-                    self._utterance_buffer = []
-            if transcribed:
-                with self._wake_lock:
-                    self._wake_pending = False
-                self._handle_voice_query(transcribed, wake_triggered=wake_triggered)
-            else:
-                # A rejected follow-up must not leave capture gated for 15 s,
-                # and the pause taken for the wake must not outlive it.
-                with self._wake_lock:
-                    self._wake_pending = False
-                self._send_message(IPCMessage("utterance_rejected", {}))
-                self._resume_spotify_after_assistant()
+            audio_bytes = base64.b64decode(b64_data) if b64_data else b""
+            self._process_audio_utterance(
+                audio_bytes, continuation=continuation, pre_segmented=False
+            )
         elif msg.msg_type == "config_update":
             ok, message = self._apply_config_update(msg.payload)
             if self.config:
