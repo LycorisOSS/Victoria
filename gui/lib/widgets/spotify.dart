@@ -924,7 +924,9 @@ class _SpotifyActivityState extends State<SpotifyActivity> {
         );
       }
       final idx = tracks.indexWhere((t) => t.id == currentTrackId);
-      final after = idx >= 0 ? tracks.skip(idx + 1).toList() : <_SpotifyTrack>[];
+      final after = idx >= 0
+          ? tracks.skip(idx + 1).toList()
+          : <_SpotifyTrack>[];
       if (after.isNotEmpty) return after;
       return tracks.where((t) => t.id != currentTrackId).toList();
     } catch (_) {
@@ -1542,7 +1544,9 @@ class _SpotifyActivityState extends State<SpotifyActivity> {
         return _hasActiveTrack ? _buildPlayerScreen() : _buildLayout();
       case _SpotifyModal.playlist:
         final playlist = _selectedPlaylist;
-        return playlist != null ? _buildPlaylistScreen(playlist) : _buildLayout();
+        return playlist != null
+            ? _buildPlaylistScreen(playlist)
+            : _buildLayout();
       case _SpotifyModal.none:
         return _buildLayout();
     }
