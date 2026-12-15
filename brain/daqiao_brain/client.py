@@ -102,7 +102,9 @@ class DaemonClient:
         self._followup_until = 0.0
         self._last_wake_prompt_at = 0.0
         self._utterance_busy = False
-        self._last_wake_gate_tts_at: Optional[float] = None
+        self._listen_gen = 0
+        self._tts_gen = 0
+        self._wake_timeout_timer: Optional[threading.Timer] = None
         self._enroll_prompts: list[tuple[str, str]] = []
         self._enroll_step = 0
 
@@ -179,12 +181,16 @@ class DaemonClient:
                         player.stop()
                     except Exception:
                         logger.debug("Failed to stop media player", exc_info=True)
+        with self._wake_lock:
+            if self._wake_timeout_timer is not None:
+                self._wake_timeout_timer.cancel()
+                self._wake_timeout_timer = None
         with self._tts_worker_lock:
             if (
                 self._tts_worker_thread is not None
                 and self._tts_worker_thread.is_alive()
             ):
-                self._tts_queue.put((0, next(self._tts_seq), None))
+                self._tts_queue.put((0, next(self._tts_seq), None, self._tts_gen))
         self._ipc_executor.shutdown(wait=False)
         self._utterance_executor.shutdown(wait=False)
         if self._sock:
@@ -575,8 +581,8 @@ class DaemonClient:
 
     def _on_vad_start(self) -> None:
         with self._wake_lock:
-            manual_or_enroll = self._wake_pending or bool(self._enroll_prompts)
-        if manual_or_enroll:
+            manual = self._wake_pending and not self._enroll_prompts
+        if manual:
             self._send_message(
                 IPCMessage(
                     "trigger_detected",
@@ -799,6 +805,7 @@ class DaemonClient:
     ) -> None:
         with self._wake_lock:
             wake_triggered = self._wake_pending
+            listen_gen = self._listen_gen
         transcribed = ""
         if audio_bytes and self.stt_engine:
             try:
@@ -810,6 +817,9 @@ class DaemonClient:
                     transcribed = self.stt_engine.transcribe_bytes(audio_bytes)
             except Exception:
                 logger.warning("Failed to transcribe utterance", exc_info=True)
+        with self._wake_lock:
+            if self._listen_gen != listen_gen:
+                return
         if self._enroll_prompts:
             with self._wake_lock:
                 self._wake_pending = False
@@ -951,24 +961,37 @@ class DaemonClient:
                     target=self._resume_spotify_after_assistant, daemon=True
                 ).start()
         elif msg.msg_type == "start_listening":
+            self._cancel_tts_playback()
             with self._wake_lock:
+                self._listen_gen += 1
+                gen = self._listen_gen
                 self._wake_pending = True
                 self._wake_pending_at = time.monotonic()
                 self._utterance_buffer = []
+                self._schedule_wake_timeout_locked(gen)
             if self._vad_listener is not None:
                 self._vad_listener.reset()
-            self._pause_spotify_for_assistant()
+            threading.Thread(
+                target=self._pause_spotify_for_assistant, daemon=True
+            ).start()
             if self._wake_listener is not None:
                 self._send_message(IPCMessage("wake_detected", {"confidence": 1.0}))
         elif msg.msg_type == "cancel_listening":
+            self._cancel_tts_playback()
             with self._wake_lock:
+                self._listen_gen += 1
                 self._wake_pending = False
                 self._wake_pending_at = 0.0
                 self._utterance_buffer = []
                 self._followup_until = 0.0
+                if self._wake_timeout_timer is not None:
+                    self._wake_timeout_timer.cancel()
+                    self._wake_timeout_timer = None
             if self._vad_listener is not None:
                 self._vad_listener.reset()
-            self._resume_spotify_after_assistant()
+            threading.Thread(
+                target=self._resume_spotify_after_assistant, daemon=True
+            ).start()
         elif msg.msg_type == "audio_frame":
             resume = False
             with self._wake_lock:
@@ -1012,7 +1035,11 @@ class DaemonClient:
         elif msg.msg_type == "utterance_audio":
             b64_data = msg.payload.get("data_base64", "")
             continuation = bool(msg.payload.get("continuation", False))
-            audio_bytes = base64.b64decode(b64_data) if b64_data else b""
+            try:
+                audio_bytes = base64.b64decode(b64_data) if b64_data else b""
+            except Exception:
+                logger.warning("Malformed utterance_audio base64", exc_info=True)
+                audio_bytes = b""
             self._process_audio_utterance(
                 audio_bytes, continuation=continuation, pre_segmented=False
             )
@@ -1957,6 +1984,39 @@ class DaemonClient:
         except Exception:
             logger.debug("Spotify resume after assistant failed", exc_info=True)
 
+    def _schedule_wake_timeout_locked(self, expected_gen: int) -> None:
+        if self._wake_timeout_timer is not None:
+            self._wake_timeout_timer.cancel()
+
+        def _on_timeout() -> None:
+            resume = False
+            with self._wake_lock:
+                if self._wake_pending and self._listen_gen == expected_gen:
+                    self._wake_pending = False
+                    self._utterance_buffer = []
+                    resume = True
+            if resume:
+                self._resume_spotify_after_assistant()
+
+        timer = threading.Timer(15.0, _on_timeout)
+        timer.daemon = True
+        timer.start()
+        self._wake_timeout_timer = timer
+
+    def _cancel_tts_playback(self) -> None:
+        with self._tts_worker_lock:
+            self._tts_gen += 1
+            while True:
+                try:
+                    item = self._tts_queue.get_nowait()
+                except queue.Empty:
+                    break
+                if item[2] is None:
+                    self._tts_queue.put(item)
+                    self._tts_queue.task_done()
+                    break
+                self._tts_queue.task_done()
+
     def _enqueue_tts(self, text: str, priority: int = 1) -> None:
         if not text or not self.tts_engine:
             return
@@ -1969,26 +2029,33 @@ class DaemonClient:
                     target=self._tts_worker, daemon=True
                 )
                 self._tts_worker_thread.start()
-        self._tts_queue.put((priority, next(self._tts_seq), text))
+            gen = self._tts_gen
+            self._tts_queue.put((priority, next(self._tts_seq), text, gen))
 
     def _tts_worker(self) -> None:
         while True:
-            _, _, text = self._tts_queue.get()
+            _, _, text, gen = self._tts_queue.get()
             if text is None:
                 self._tts_queue.task_done()
                 break
             try:
-                self._synthesize_and_play(text)
+                self._synthesize_and_play(text, gen=gen)
             except Exception:
                 logger.exception("TTS worker failed")
             finally:
                 self._tts_queue.task_done()
 
-    def _synthesize_and_play(self, text: str) -> None:
+    def _synthesize_and_play(self, text: str, *, gen: Optional[int] = None) -> None:
         if not self.tts_engine:
             return
+        if gen is not None and gen != self._tts_gen:
+            return
         self._pause_spotify_for_assistant()
+        if gen is not None and gen != self._tts_gen:
+            return
         audio_bytes = self.tts_engine.synthesize_to_bytes(text)
+        if gen is not None and gen != self._tts_gen:
+            return
         if audio_bytes and self._sock:
             b64 = base64.b64encode(audio_bytes).decode("ascii")
             stream_id = f"tts_{next(self._tts_stream_seq)}"
@@ -2003,7 +2070,7 @@ class DaemonClient:
                 )
             )
             return
-        if self._stopped:
+        if self._stopped or (gen is not None and gen != self._tts_gen):
             return
         if not self.tts_engine.speak(text):
             logger.error(
