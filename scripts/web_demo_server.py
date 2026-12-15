@@ -708,8 +708,9 @@ HTML_PAGE = """<!DOCTYPE html>
             card.className = `device-card ${on ? 'on' : ''}`;
             card.onclick = () => toggleDevice(dev.id);
 
-            const typeName = (dev.device_type || 'device').replace('DeviceType.', '');
-            const statusText = dev.device_type === 'sensor' ? (dev.state + '°C') : (on ? 'ON' : 'OFF');
+            const escHtml = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+            const typeName = escHtml((dev.device_type || 'device').replace('DeviceType.', ''));
+            const statusText = escHtml(dev.device_type === 'sensor' ? (dev.state + '°C') : (on ? 'ON' : 'OFF'));
 
             card.innerHTML = `
               <div class="dev-top">
@@ -717,8 +718,8 @@ HTML_PAGE = """<!DOCTYPE html>
                 <span class="dev-pill">${statusText}</span>
               </div>
               <div>
-                <div class="dev-name">${dev.name}</div>
-                <div class="dev-detail">${dev.room || 'Default Room'}</div>
+                <div class="dev-name">${escHtml(dev.name)}</div>
+                <div class="dev-detail">${escHtml(dev.room || 'Default Room')}</div>
               </div>
             `;
             grid.appendChild(card);
@@ -738,8 +739,8 @@ HTML_PAGE = """<!DOCTYPE html>
           `;
         } else {
           spCont.innerHTML = `
-            <div style="font-size: 15px; font-weight: 600; margin-bottom: 4px;">${pb.current_track ? pb.current_track.title : (i18n.no_music || 'No track playing')}</div>
-            <div style="font-size: 12px; color: var(--text-muted); margin-bottom: 16px;">${pb.current_track ? pb.current_track.artist : 'Spotify'}</div>
+            <div style="font-size: 15px; font-weight: 600; margin-bottom: 4px;">${escHtml(pb.current_track ? pb.current_track.title : (i18n.no_music || 'No track playing'))}</div>
+            <div style="font-size: 12px; color: var(--text-muted); margin-bottom: 16px;">${escHtml(pb.current_track ? pb.current_track.artist : 'Spotify')}</div>
           `;
         }
       } catch (e) {
@@ -774,6 +775,7 @@ class WebDemoHandler(http.server.BaseHTTPRequestHandler):
         elif self.path == "/api/state":
             devices = [d.to_dict() for d in sh_manager.list_devices()]
             playback = sp_client.get_playback_state().to_dict()
+            playback.pop("access_token", None)
             cur_lang = get_i18n().default_language
             payload = {
                 "language": cur_lang,
@@ -815,9 +817,23 @@ class WebDemoHandler(http.server.BaseHTTPRequestHandler):
             self.end_headers()
 
     def do_POST(self):
-        content_len = int(self.headers.get("Content-Length", 0))
-        post_data = self.rfile.read(content_len)
-        data = json.loads(post_data.decode("utf-8")) if post_data else {}
+        try:
+            content_len = int(self.headers.get("Content-Length", 0))
+        except ValueError:
+            self.send_response(400)
+            self.end_headers()
+            return
+        if content_len < 0 or content_len > 65536:
+            self.send_response(413 if content_len > 65536 else 400)
+            self.end_headers()
+            return
+        post_data = self.rfile.read(content_len) if content_len else b""
+        try:
+            data = json.loads(post_data.decode("utf-8")) if post_data else {}
+        except (UnicodeDecodeError, json.JSONDecodeError):
+            self.send_response(400)
+            self.end_headers()
+            return
 
         if self.path == "/api/query":
             query = data.get("query", "")

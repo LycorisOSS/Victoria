@@ -80,6 +80,7 @@ class DaemonClient:
         self._spotify_pause_lock = threading.Lock()
         self._spotify_paused_for_assistant = False
         self._suppress_spotify_resume = False
+        self._spotify_pause_gen = 0
         self._config_lock = threading.Lock()
         self._oauth_lock = threading.Lock()
         self._oauth_stop = threading.Event()
@@ -1961,18 +1962,28 @@ class DaemonClient:
         with self._spotify_pause_lock:
             if self._spotify_paused_for_assistant or self._suppress_spotify_resume:
                 return
+            pause_gen = self._spotify_pause_gen
         try:
             state = spotify.get_playback_state()
             if getattr(state, "is_playing", False) and spotify.pause():
+                should_resume_now = False
                 with self._spotify_pause_lock:
-                    if not self._suppress_spotify_resume:
+                    if (
+                        not self._suppress_spotify_resume
+                        and self._spotify_pause_gen == pause_gen
+                    ):
                         self._spotify_paused_for_assistant = True
+                    elif self._spotify_pause_gen != pause_gen:
+                        should_resume_now = True
+                if should_resume_now:
+                    spotify.resume()
         except Exception:
             logger.debug("Spotify pause before assistant failed", exc_info=True)
 
     def _resume_spotify_after_assistant(self) -> None:
         spotify = getattr(self.engine, "spotify_client", None)
         with self._spotify_pause_lock:
+            self._spotify_pause_gen += 1
             was_paused = self._spotify_paused_for_assistant
             self._spotify_paused_for_assistant = False
             suppress = self._suppress_spotify_resume
