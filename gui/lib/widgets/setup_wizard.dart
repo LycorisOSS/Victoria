@@ -1404,9 +1404,7 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
                   label: const Text('Phone setup'),
                   onPressed: () {
                     if (!widget.daemonService.isConnected) {
-                      _showNotice(
-                        'Connect to the daemon to open Phone Setup.',
-                      );
+                      _showNotice('Connect to the daemon to open Phone Setup.');
                       return;
                     }
                     widget.daemonService.startSetupPortal();
