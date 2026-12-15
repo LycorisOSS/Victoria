@@ -355,6 +355,7 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
     AppStrings.preload().then((_) {
       if (mounted) setState(() {});
     });
+    clearDaemonConfigCache();
     _backdropMode = loadBackdropMode();
     _displayScale = loadDisplayScaleConfig();
     _displaySettings = loadDisplaySettings();
@@ -481,6 +482,15 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
     debugPrint(
       '[PERF] SetupWizard initState (${widget.settingsMode ? "settings" : "wizard"}) took ${sw.elapsedMilliseconds}ms',
     );
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final scoped = DisplaySettingsScope.maybeNotifierOf(context)?.value;
+    if (scoped != null) {
+      _displaySettings = scoped;
+    }
   }
 
   @override
