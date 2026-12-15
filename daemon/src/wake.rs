@@ -69,6 +69,10 @@ impl WakeGate {
         self.capturing || !self.preroll.is_empty()
     }
 
+    pub fn is_capturing(&self) -> bool {
+        self.capturing
+    }
+
     pub fn reset(&mut self) {
         self.capturing = false;
         self.samples.clear();

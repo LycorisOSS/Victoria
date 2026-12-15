@@ -151,6 +151,29 @@ async fn main() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
 
     let test_query = cli.test_query;
     let event_tx_clone = event_tx.clone();
+    let (utterance_tx, mut utterance_rx) = tokio::sync::mpsc::channel::<(Vec<i16>, bool)>(16);
+    {
+        let tx = event_tx_clone.clone();
+        tokio::spawn(async move {
+            while let Some((samples, continuation)) = utterance_rx.recv().await {
+                let tx_inner = tx.clone();
+                let _ = tokio::task::spawn_blocking(move || {
+                    let wav_bytes = audio::encode_pcm_to_wav(&samples, sample_rate, 1);
+                    let b64 = BASE64_STANDARD.encode(&wav_bytes);
+                    IpcServer::broadcast_event(
+                        &tx_inner,
+                        0,
+                        &DaemonEvent::UtteranceAudio {
+                            format: "wav".to_string(),
+                            data_base64: b64,
+                            continuation,
+                        },
+                    );
+                })
+                .await;
+            }
+        });
+    }
 
     let use_virtual = cli.pulse_interval.is_some() || capture_device == "virtual";
     let capture_disabled = capture_device == "none";
@@ -287,13 +310,17 @@ async fn main() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
                 if !use_virtual {
                     post_tts_holdoff = POST_TTS_HOLDOFF_FRAMES;
                 }
+                let had_capture =
+                    wake_detected.swap(false, Ordering::SeqCst) || wake_gate.is_capturing();
                 trigger.reset();
                 wake_gate.reset();
-                wake_detected.store(false, Ordering::SeqCst);
                 preroll_buffer.clear();
                 utterance_samples.clear();
                 if utterance_samples.capacity() > 32768 {
                     utterance_samples.shrink_to(16384);
+                }
+                if had_capture {
+                    IpcServer::broadcast_event(&event_tx_clone, 0, &DaemonEvent::UtteranceRejected);
                 }
                 continue;
             }
@@ -368,22 +395,10 @@ async fn main() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
                                 samples.len(),
                                 more
                             );
-                            if !samples.is_empty() {
-                                let tx = event_tx_clone.clone();
-                                tokio::task::spawn_blocking(move || {
-                                    let wav_bytes =
-                                        audio::encode_pcm_to_wav(&samples, sample_rate, 1);
-                                    let b64 = BASE64_STANDARD.encode(&wav_bytes);
-                                    IpcServer::broadcast_event(
-                                        &tx,
-                                        0,
-                                        &DaemonEvent::UtteranceAudio {
-                                            format: "wav".to_string(),
-                                            data_base64: b64,
-                                            continuation: more,
-                                        },
-                                    );
-                                });
+                            if !samples.is_empty()
+                                && utterance_tx.try_send((samples, more)).is_err()
+                            {
+                                eprintln!("[WARN] Utterance encoder queue full; dropping chunk");
                             }
                         }
                         None => {}
@@ -483,20 +498,9 @@ async fn main() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
                     } else if !utterance_samples.is_empty() {
                         let samples = std::mem::take(&mut utterance_samples);
                         let continued = res.continued;
-                        let tx = event_tx_clone.clone();
-                        tokio::task::spawn_blocking(move || {
-                            let wav_bytes = audio::encode_pcm_to_wav(&samples, sample_rate, 1);
-                            let b64 = BASE64_STANDARD.encode(&wav_bytes);
-                            IpcServer::broadcast_event(
-                                &tx,
-                                0,
-                                &DaemonEvent::UtteranceAudio {
-                                    format: "wav".to_string(),
-                                    data_base64: b64,
-                                    continuation: continued,
-                                },
-                            );
-                        });
+                        if utterance_tx.try_send((samples, continued)).is_err() {
+                            eprintln!("[WARN] Utterance encoder queue full; dropping chunk");
+                        }
                     } else {
                         println!("[WARN] Trigger ended without captured audio");
                     }
