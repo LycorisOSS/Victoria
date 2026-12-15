@@ -1318,7 +1318,11 @@ class _SpotifyActivityState extends State<SpotifyActivity> {
   Future<void> _applySpotifyVolume(String token, int rawPercent) async {
     final percent = rawPercent.clamp(0, 100);
     _volumeDraft.value = percent;
-    _soloist.setVolume(percent);
+    if (_soloist.canControl) {
+      _soloist.setVolume(percent);
+    } else if (token.isNotEmpty) {
+      await _api.setVolume(token, percent);
+    }
   }
 
   Future<void> _playPlaylist(_SpotifyCollection playlist) async {

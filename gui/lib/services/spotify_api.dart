@@ -345,4 +345,14 @@ class SpotifyApiClient {
     final res = await _request('DELETE', '/me/albums?ids=$encoded', token);
     return res != null;
   }
+
+  Future<bool> setVolume(String token, int percent) async {
+    final clamped = percent.clamp(0, 100);
+    final res = await _request(
+      'PUT',
+      '/me/player/volume?volume_percent=$clamped',
+      token,
+    );
+    return res != null;
+  }
 }
