@@ -24,6 +24,7 @@ OTA_ASSET_NAME = "daqiao-ota-arm64.tar.xz"
 OTA_SHA_ASSET_NAME = "daqiao-ota-arm64.tar.xz.sha256"
 
 _SAFE_TAG_RE = re.compile(r"^[A-Za-z0-9._-]+$")
+_SAFE_REPO_RE = re.compile(r"^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$")
 _SEMVER_RE = re.compile(r"^v?(\d+)\.(\d+)\.(\d+)(?:[-+].*)?$")
 
 
@@ -130,6 +131,15 @@ def check_for_update(
         repo or os.environ.get("DAQIAO_OTA_REPO") or DEFAULT_OTA_REPO
     ).strip()
     current = read_installed_version(manifest_path)
+    if not _SAFE_REPO_RE.match(target_repo):
+        return OtaCheckResult(
+            state="error",
+            current_version=current,
+            latest_version="",
+            release_notes="",
+            asset_size_bytes=0,
+            message="Invalid OTA repository name.",
+        )
     url = f"https://api.github.com/repos/{target_repo}/releases/latest"
     req = urllib.request.Request(
         url,
@@ -230,6 +240,8 @@ def trigger_ota_install(
     target_repo = (
         repo or os.environ.get("DAQIAO_OTA_REPO") or DEFAULT_OTA_REPO
     ).strip()
+    if not _SAFE_REPO_RE.match(target_repo):
+        return False, "Invalid repository name."
     try:
         env_path.parent.mkdir(parents=True, exist_ok=True)
         env_path.write_text(

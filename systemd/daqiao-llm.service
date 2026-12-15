@@ -7,6 +7,7 @@
 Description=Daqiao Local LLM Server (llama.cpp)
 After=network.target
 Before=daqiao-brain.service
+ConditionPathExists=/opt/daqiao/llm/bin/llama-server
 StartLimitIntervalSec=60
 StartLimitBurst=5
 

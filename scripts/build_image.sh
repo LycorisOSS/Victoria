@@ -735,9 +735,7 @@ if [[ -n "$LLM_BUNDLE_DIR" ]]; then
     sed -i 's#base_url = "http://localhost:11434/v1"#base_url = "http://127.0.0.1:11434/v1"#' "$CONFIG_DEST"
 fi
 
-# Auto-generate cryptographically secure random token for daemon IPC authentication
-IPC_AUTH_TOKEN=$(openssl rand -hex 16 2>/dev/null || tr -dc 'a-f0-9' < /dev/urandom | head -c 32)
-sed -i "s/auth_token = \"\"/auth_token = \"${IPC_AUTH_TOKEN}\"/g" "$CONFIG_DEST"
+# Leave auth_token = "" so daqiao-firstboot generates a unique per-device token.
 
 # Inject build-time Spotify Soloist configuration if provided
 mkdir -p "${ROOT_MNT}/etc/default"

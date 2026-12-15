@@ -84,20 +84,5 @@ if ! mount -o ro,nodev,nosuid,noexec "$device" "$MOUNT_POINT"; then
     exit 1
 fi
 
-if [[ -f "${MOUNT_POINT}/.daqiao-nas" ]]; then
-    umount "$MOUNT_POINT" 2>/dev/null || true
-    mkdir -p "$NAS_MOUNT_POINT"
-    if mountpoint -q "$NAS_MOUNT_POINT"; then
-        umount "$NAS_MOUNT_POINT" 2>/dev/null || umount -l "$NAS_MOUNT_POINT" 2>/dev/null || true
-    fi
-    if mount -o rw,nodev,nosuid,noexec "$device" "$NAS_MOUNT_POINT"; then
-        echo "[INFO] Mounted NAS volume $device at $NAS_MOUNT_POINT (read-write)"
-        write_state "false" "$device"
-        exit 0
-    fi
-    echo "[ERROR] Could not mount NAS volume $device at $NAS_MOUNT_POINT" >&2
-    exit 1
-fi
-
 echo "[INFO] Mounted $device at $MOUNT_POINT (read-only)"
 write_state "true" "$device"
