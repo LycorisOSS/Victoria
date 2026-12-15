@@ -123,10 +123,7 @@ class _PillSeekBarPainter extends CustomPainter {
   final double value;
   final bool isDragging;
 
-  const _PillSeekBarPainter({
-    required this.value,
-    required this.isDragging,
-  });
+  const _PillSeekBarPainter({required this.value, required this.isDragging});
 
   @override
   void paint(Canvas canvas, Size size) {
