@@ -341,6 +341,19 @@ class TestSpotifyIntegration(unittest.TestCase):
         self.assertIsNone(parser.parse("who is the best basketball player"))
         self.assertIsNone(parser.parse("ask the skipper about the boat"))
 
+    def test_web_client_play_returns_false_when_query_not_found(self):
+        from daqiao_brain.spotify import SpotifyWebClient
+
+        web = SpotifyWebClient(
+            client_id="cid", client_secret="csec", refresh_token="rt"
+        )
+        with (
+            patch.object(web, "search_track_uri", return_value=None),
+            patch.object(web, "_request") as req,
+        ):
+            self.assertFalse(web.play("nonexistent song xyz"))
+            req.assert_not_called()
+
 
 if __name__ == "__main__":
     unittest.main()

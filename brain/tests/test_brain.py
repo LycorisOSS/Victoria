@@ -963,6 +963,25 @@ class TestDaqiaoBrain(unittest.TestCase):
         expired = db.get_recent_history("s1", limit=10, max_age_seconds=3600)
         self.assertEqual(expired, [])
 
+    def test_start_listening_cancels_inflight_tts_synthesis(self):
+        from daqiao_brain.client import DaemonClient
+
+        db = AssistantDB(":memory:")
+        engine = AssistantEngine(db=db, router=MultiProviderRouter([OllamaProvider()]))
+        tts = MagicMock()
+        client = DaemonClient(engine=engine, tts_engine=tts)
+        client._sock = MagicMock()
+        sent = []
+        client._send_message = sent.append
+
+        def slow_synth(_text):
+            client._handle_message(IPCMessage("start_listening", {}))
+            return b"RIFF0000WAVE"
+
+        tts.synthesize_to_bytes.side_effect = slow_synth
+        client._synthesize_and_play("hello", gen=client._tts_gen)
+        self.assertFalse(any(m.msg_type == "play_audio" for m in sent))
+
 
 if __name__ == "__main__":
     unittest.main()

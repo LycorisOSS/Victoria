@@ -242,8 +242,9 @@ class SpotifyWebClient(BaseSpotifyClient):
             uri = (
                 query if query.startswith("spotify:") else self.search_track_uri(query)
             )
-            if uri:
-                payload["uris"] = [uri]
+            if not uri:
+                return False
+            payload["uris"] = [uri]
         dev_id = self.get_device_id()
         endpoint = (
             f"/me/player/play?device_id={dev_id}" if dev_id else "/me/player/play"
