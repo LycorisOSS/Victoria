@@ -1032,7 +1032,9 @@ class _AssistantScreenState extends State<AssistantScreen> {
           onPressed: widget.daemonService.cancelListening,
           style: TextButton.styleFrom(
             foregroundColor: scheme.onSurface.withValues(alpha: 0.85),
-            backgroundColor: scheme.surfaceContainerHigh.withValues(alpha: 0.55),
+            backgroundColor: scheme.surfaceContainerHigh.withValues(
+              alpha: 0.55,
+            ),
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
           ),
           icon: const Icon(Icons.close_rounded, size: 18),
