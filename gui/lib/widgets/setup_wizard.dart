@@ -449,7 +449,9 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
       final success = response['success'] as bool? ?? false;
       if (success) {
         final wasSaving = _isSaving;
-        _reloadSavedSettings();
+        if (wasSaving) {
+          _reloadSavedSettings();
+        }
         if (_isSaving) {
           _saveTimer?.cancel();
           setState(() {

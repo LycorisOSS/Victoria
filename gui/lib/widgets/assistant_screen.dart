@@ -260,6 +260,7 @@ class _AssistantScreenState extends State<AssistantScreen> {
   }
 
   Future<void> _openSpotifyActivity({bool startInPlayer = false}) async {
+    if (_spotifyOpen) return;
     debugPrint('[INFO] _openSpotifyActivity(startInPlayer=$startInPlayer)');
     if (mounted) setState(() => _spotifyOpen = true);
     try {
