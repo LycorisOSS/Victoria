@@ -261,11 +261,21 @@ jobs:
             if flutterpi_tool build --arch=arm64 --cpu=pi4 --release; then
               echo "[INFO] Built Flutter GUI AOT release snapshot with flutterpi_tool"
               AOT_BUNDLE=$(find build/flutter-pi -name flutter_assets -type d 2>/dev/null | head -n 1)
+              AOT_SO=$(find build/flutter-pi -name app.so -type f 2>/dev/null | head -n 1)
               if [ -n "$AOT_BUNDLE" ]; then
+                rm -rf build/flutter_assets
                 mkdir -p build/flutter_assets
                 cp -r "$AOT_BUNDLE"/* build/flutter_assets/
+              elif [ -n "$AOT_SO" ]; then
+                AOT_DIR=$(dirname "$AOT_SO")
+                rm -rf build/flutter_assets
+                mkdir -p build/flutter_assets
+                for item in assets fonts shaders native_assets AssetManifest.bin FontManifest.json NativeAssetsManifest.json NOTICES.Z version.json; do
+                  if [ -e "$AOT_DIR/$item" ]; then
+                    cp -r "$AOT_DIR/$item" build/flutter_assets/
+                  fi
+                done
               fi
-              AOT_SO=$(find build/flutter-pi -name app.so -type f 2>/dev/null | head -n 1)
               if [ -n "$AOT_SO" ]; then
                 mkdir -p build/flutter_assets
                 cp "$AOT_SO" build/flutter_assets/app.so
