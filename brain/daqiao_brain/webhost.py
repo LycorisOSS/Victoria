@@ -127,6 +127,8 @@ class WebHostManager:
 
         if cfg.developer_ssh_enabled and key:
             self._ensure_key_present(self.dev_keys_path, key)
+        elif key:
+            self._remove_key(self.dev_keys_path, key)
 
         if not run_systemctl:
             return
@@ -171,6 +173,22 @@ class WebHostManager:
             path.write_text("\n".join(lines) + "\n", encoding="utf-8")
         try:
             os.chmod(path, 0o600)
+        except OSError:
+            pass
+
+    @staticmethod
+    def _remove_key(path: Path, key: str) -> None:
+        if not path.is_file():
+            return
+        try:
+            existing = path.read_text(encoding="utf-8")
+            lines = [line.strip() for line in existing.splitlines() if line.strip()]
+            filtered = [line for line in lines if line != key]
+            if len(filtered) != len(lines):
+                path.write_text(
+                    ("\n".join(filtered) + "\n") if filtered else "",
+                    encoding="utf-8",
+                )
         except OSError:
             pass
 
