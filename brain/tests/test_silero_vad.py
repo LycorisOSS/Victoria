@@ -101,6 +101,80 @@ class TestSileroVAD(unittest.TestCase):
         client._handle_message(IPCMessage("start_listening", {}))
         self.assertTrue(any(m.msg_type == "wake_detected" for m in sent))
 
+    def test_silero_vad_wrapper_supports_v6_hc_128_and_context(self):
+        import sys
+        import types
+
+        from daqiao_brain.speech.vad import SileroVADModelWrapper
+
+        class FakeArr:
+            def __init__(self, shape, data=None):
+                self.shape = tuple(shape)
+                self._data = data
+
+            def reshape(self, *shape):
+                if shape == (1, -1):
+                    return FakeArr((1, 512), self._data)
+                if shape == (-1,):
+                    return self._data if self._data is not None else [0.85]
+                return FakeArr(shape, self._data)
+
+            def __truediv__(self, other):
+                return self
+
+            def __getitem__(self, item):
+                return FakeArr((1, 64), self._data)
+
+        fake_np = types.ModuleType("numpy")
+        fake_np.float32 = "float32"
+        fake_np.int64 = "int64"
+        fake_np.int16 = "int16"
+        fake_np.zeros = lambda shape, dtype=None: FakeArr(shape)
+        fake_np.asarray = lambda obj, dtype=None: (
+            obj if isinstance(obj, FakeArr) else FakeArr((1,), obj)
+        )
+        fake_np.array = lambda val, dtype=None: FakeArr((), val)
+        fake_np.concatenate = lambda seq, axis=1: FakeArr(
+            (1, sum(a.shape[1] for a in seq))
+        )
+
+        class FakeInput:
+            def __init__(self, name, shape):
+                self.name = name
+                self.shape = shape
+
+        class FakeV6Session:
+            def __init__(self):
+                self.seen_shapes = []
+
+            def get_inputs(self):
+                return [
+                    FakeInput("input", [1, 576]),
+                    FakeInput("h", [1, 1, 128]),
+                    FakeInput("c", [1, 1, 128]),
+                    FakeInput("sr", []),
+                ]
+
+            def run(self, _, feeds):
+                self.seen_shapes.append(
+                    (feeds["input"].shape, feeds["h"].shape, feeds["c"].shape)
+                )
+                assert feeds["input"].shape == (1, 576)
+                assert feeds["h"].shape == (1, 1, 128)
+                assert feeds["c"].shape == (1, 1, 128)
+                return (
+                    FakeArr((1, 1), [0.85]),
+                    feeds["h"],
+                    feeds["c"],
+                )
+
+        sess = FakeV6Session()
+        with patch.dict(sys.modules, {"numpy": fake_np}):
+            wrapper = SileroVADModelWrapper(session=sess)
+            score = wrapper.score_frame(FakeArr((512,)))
+        self.assertAlmostEqual(score, 0.85, places=4)
+        self.assertEqual(sess.seen_shapes[0], ((1, 576), (1, 1, 128), (1, 1, 128)))
+
 
 if __name__ == "__main__":
     unittest.main()
