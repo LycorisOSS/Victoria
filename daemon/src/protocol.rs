@@ -108,6 +108,10 @@ pub struct ConfigUpdatePayload {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub font_scale: Option<f64>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub dim_after_seconds: Option<u32>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub blank_after_seconds: Option<u32>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub webhost_enabled: Option<bool>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub webhost_port: Option<u16>,
@@ -475,6 +479,12 @@ pub enum BrainCommand {
     },
     #[serde(rename = "wake_detected")]
     WakeDetected {
+        #[serde(default)]
+        confidence: f32,
+    },
+    #[serde(rename = "trigger_detected")]
+    TriggerDetected {
+        trigger_type: String,
         #[serde(default)]
         confidence: f32,
     },
@@ -1001,6 +1011,33 @@ mod tests {
         assert!(val.get("webhost_enabled").is_none());
         assert!(val.get("nas_enabled").is_none());
         assert!(val.get("spotify_soloist_api_key").is_none());
+    }
+
+    #[test]
+    fn test_config_update_preserves_screen_timeout_and_trigger_detected() {
+        let line =
+            "{\"type\":\"config_update\",\"dim_after_seconds\":60,\"blank_after_seconds\":300}\n";
+        let cmd = BrainCommand::from_line(line).unwrap();
+        let payload = match cmd {
+            BrainCommand::ConfigUpdate(p) => p,
+            _ => panic!("Unexpected command variant"),
+        };
+        let event_json = serde_json::to_string(&DaemonEvent::ConfigUpdate(payload)).unwrap();
+        let val: serde_json::Value = serde_json::from_str(&event_json).unwrap();
+        assert_eq!(val["dim_after_seconds"], 60);
+        assert_eq!(val["blank_after_seconds"], 300);
+
+        let trig = BrainCommand::from_line(
+            "{\"type\":\"trigger_detected\",\"trigger_type\":\"silero_vad\",\"confidence\":0.9}\n",
+        )
+        .unwrap();
+        assert_eq!(
+            trig,
+            BrainCommand::TriggerDetected {
+                trigger_type: "silero_vad".to_string(),
+                confidence: 0.9,
+            }
+        );
     }
 
     #[test]

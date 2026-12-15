@@ -146,6 +146,8 @@ async fn main() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
     let audio_monitor_count = server.audio_monitor_count();
     let wake_monitor_count = server.wake_monitor_count();
     let wake_detected = server.wake_detected();
+    let clear_holdoff = server.clear_holdoff();
+    let cancel_capture = server.cancel_capture();
 
     let test_query = cli.test_query;
     let event_tx_clone = event_tx.clone();
@@ -293,6 +295,19 @@ async fn main() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
                 if utterance_samples.capacity() > 32768 {
                     utterance_samples.shrink_to(16384);
                 }
+                continue;
+            }
+
+            if clear_holdoff.swap(false, Ordering::SeqCst) {
+                post_tts_holdoff = 0;
+            }
+
+            if cancel_capture.swap(false, Ordering::SeqCst) {
+                trigger.reset();
+                wake_gate.reset();
+                wake_detected.store(false, Ordering::SeqCst);
+                preroll_buffer.clear();
+                utterance_samples.clear();
                 continue;
             }
 
