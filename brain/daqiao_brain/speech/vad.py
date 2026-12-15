@@ -48,31 +48,48 @@ class SileroVADModelWrapper:
         self._input_names = set(inputs.keys())
         self._has_state = "state" in self._input_names
         self._has_hc = "h" in self._input_names and "c" in self._input_names
+        self._state_shape = self._resolve_shape(inputs.get("state"), (2, 1, 128))
+        self._hc_shape = self._resolve_shape(inputs.get("h"), (2, 1, 64))
         self._use_context = False
-        if self._has_state and "input" in inputs:
+        if (self._has_state or self._has_hc) and "input" in inputs:
             shape = getattr(inputs["input"], "shape", None) or []
-            if len(shape) >= 2 and shape[1] == _FRAME_SAMPLES + _CONTEXT_SAMPLES:
-                self._use_context = True
+            if len(shape) >= 2:
+                dim1 = shape[1]
+                if dim1 == _FRAME_SAMPLES + _CONTEXT_SAMPLES or (
+                    not isinstance(dim1, int)
+                    and (self._has_state or self._hc_shape == (1, 1, 128))
+                ):
+                    self._use_context = True
         self.reset()
+
+    @staticmethod
+    def _resolve_shape(inp, default: tuple[int, ...]) -> tuple[int, ...]:
+        raw = getattr(inp, "shape", None) if inp is not None else None
+        if not raw or len(raw) != len(default):
+            return default
+        return tuple(
+            dim if isinstance(dim, int) and dim > 0 else fallback
+            for dim, fallback in zip(raw, default)
+        )
 
     def reset(self) -> None:
         np = self._np
         self._context = np.zeros((1, _CONTEXT_SAMPLES), dtype=np.float32)
         if self._has_state:
-            self._state = np.zeros((2, 1, 128), dtype=np.float32)
+            self._state = np.zeros(self._state_shape, dtype=np.float32)
         elif self._has_hc:
-            self._h = np.zeros((2, 1, 64), dtype=np.float32)
-            self._c = np.zeros((2, 1, 64), dtype=np.float32)
+            self._h = np.zeros(self._hc_shape, dtype=np.float32)
+            self._c = np.zeros(self._hc_shape, dtype=np.float32)
 
     def score_frame(self, pcm_int16) -> float:
         np = self._np
         audio = np.asarray(pcm_int16, dtype=np.float32).reshape(1, -1) / 32768.0
+        if self._use_context:
+            x = np.concatenate([self._context, audio], axis=1)
+            self._context = audio[:, -_CONTEXT_SAMPLES:]
+        else:
+            x = audio
         if self._has_state:
-            if self._use_context:
-                x = np.concatenate([self._context, audio], axis=1)
-                self._context = audio[:, -_CONTEXT_SAMPLES:]
-            else:
-                x = audio
             feeds = {"input": x, "state": self._state}
             if "sr" in self._input_names:
                 feeds["sr"] = np.array(_SAMPLE_RATE, dtype=np.int64)
@@ -82,7 +99,7 @@ class SileroVADModelWrapper:
 
         if self._has_hc:
             feeds = {
-                "input": audio,
+                "input": x,
                 "h": self._h,
                 "c": self._c,
             }
@@ -227,6 +244,8 @@ class SileroVADListener:
             silence_frames=silence_frames,
         )
         self._queue: queue.Queue[bytes] = queue.Queue(maxsize=96)
+        self._state_lock = threading.Lock()
+        self._reset_pending = False
         self._running = True
         self._thread = threading.Thread(
             target=self._run,
@@ -254,8 +273,10 @@ class SileroVADListener:
                 self._queue.get_nowait()
             except queue.Empty:
                 break
-        self._segmenter.reset()
-        self._model.reset()
+        with self._state_lock:
+            self._segmenter.reset()
+            self._model.reset()
+            self._reset_pending = True
 
     def _run(self) -> None:
         raw_buf = bytearray()
@@ -272,9 +293,14 @@ class SileroVADListener:
             try:
                 raw_buf.extend(chunk)
                 while self._running and len(raw_buf) >= frame_bytes:
-                    frame = bytes(raw_buf[:frame_bytes])
-                    del raw_buf[:frame_bytes]
-                    ev = self._segmenter.process_frame(frame)
+                    with self._state_lock:
+                        if self._reset_pending:
+                            raw_buf.clear()
+                            self._reset_pending = False
+                            break
+                        frame = bytes(raw_buf[:frame_bytes])
+                        del raw_buf[:frame_bytes]
+                        ev = self._segmenter.process_frame(frame)
                     if ev.started and self._on_start:
                         self._on_start()
                     if ev.pcm_bytes and self._on_utterance:
