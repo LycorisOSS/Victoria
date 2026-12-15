@@ -53,11 +53,12 @@ done
 RELEASES_DIR="$(rpath "opt/daqiao/releases")"
 STAGING_DIR="${RELEASES_DIR}/.staging-$$"
 BACKUP_DIR=""
+UPDATE_SUCCEEDED=0
 CURRENT_LINK="$(rpath "opt/daqiao/current")"
 
 cleanup() {
     rm -rf "$STAGING_DIR"
-    if [[ -n "$BACKUP_DIR" && -d "$BACKUP_DIR" ]]; then
+    if [[ "$UPDATE_SUCCEEDED" == "1" && -n "$BACKUP_DIR" && -d "$BACKUP_DIR" ]]; then
         rm -rf "$BACKUP_DIR"
     fi
 }
@@ -78,9 +79,12 @@ if [[ -z "$BUNDLE_SRC" ]]; then
 fi
 
 BUNDLE_FILE="${STAGING_DIR}/bundle.tar.xz"
-if [[ "$BUNDLE_SRC" == http://* || "$BUNDLE_SRC" == https://* ]]; then
+if [[ "$BUNDLE_SRC" == https://* ]]; then
     echo "[INFO] Downloading OTA bundle from ${BUNDLE_SRC}..."
     curl -fsSL "$BUNDLE_SRC" -o "$BUNDLE_FILE"
+elif [[ "$BUNDLE_SRC" == http://* ]]; then
+    echo "[ERROR] Refusing insecure http:// OTA bundle URL: ${BUNDLE_SRC}" >&2
+    exit 1
 else
     if [[ ! -f "$BUNDLE_SRC" ]]; then
         echo "[ERROR] OTA bundle not found: ${BUNDLE_SRC}" >&2
@@ -99,8 +103,11 @@ if [[ "$SHA256_SRC" =~ ^[0-9a-fA-F]{64}$ ]]; then
     EXPECTED_SHA="${SHA256_SRC,,}"
 else
     SHA_FILE="${STAGING_DIR}/bundle.sha256"
-    if [[ "$SHA256_SRC" == http://* || "$SHA256_SRC" == https://* ]]; then
+    if [[ "$SHA256_SRC" == https://* ]]; then
         curl -fsSL "$SHA256_SRC" -o "$SHA_FILE"
+    elif [[ "$SHA256_SRC" == http://* ]]; then
+        echo "[ERROR] Refusing insecure http:// checksum URL: ${SHA256_SRC}" >&2
+        exit 1
     elif [[ -f "$SHA256_SRC" ]]; then
         cp -f "$SHA256_SRC" "$SHA_FILE"
     else
@@ -138,6 +145,9 @@ if [[ -z "$VERSION" ]]; then
     VERSION="$(date -u +%Y%m%d%H%M%S)"
 fi
 VERSION="${VERSION//\//_}"
+if [[ "$VERSION" == "." || "$VERSION" == ".." || "$VERSION" == *".."* ]]; then
+    VERSION="$(date -u +%Y%m%d%H%M%S)"
+fi
 
 RELEASE_DIR="${RELEASES_DIR}/${VERSION}"
 if [[ -e "$RELEASE_DIR" ]]; then
@@ -333,4 +343,5 @@ for old_dir in "${old_releases[@]}"; do
     fi
 done
 
+UPDATE_SUCCEEDED=1
 echo "[PASS] OTA update to ${VERSION} succeeded."
