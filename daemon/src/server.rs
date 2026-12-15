@@ -51,6 +51,8 @@ struct ServerState {
     audio_monitor_count: Arc<AtomicUsize>,
     wake_monitor_count: Arc<AtomicUsize>,
     wake_detected: Arc<AtomicBool>,
+    clear_holdoff: Arc<AtomicBool>,
+    cancel_capture: Arc<AtomicBool>,
     playback_task: Arc<Mutex<Option<JoinHandle<()>>>>,
     playback_gen: Arc<AtomicU64>,
     playback_device: Arc<std::sync::RwLock<String>>,
@@ -68,6 +70,8 @@ pub struct IpcServer {
     audio_monitor_count: Arc<AtomicUsize>,
     wake_monitor_count: Arc<AtomicUsize>,
     wake_detected: Arc<AtomicBool>,
+    clear_holdoff: Arc<AtomicBool>,
+    cancel_capture: Arc<AtomicBool>,
     playback_task: Arc<Mutex<Option<JoinHandle<()>>>>,
     playback_gen: Arc<AtomicU64>,
     playback_device: Arc<std::sync::RwLock<String>>,
@@ -96,6 +100,8 @@ impl IpcServer {
             audio_monitor_count: Arc::new(AtomicUsize::new(0)),
             wake_monitor_count: Arc::new(AtomicUsize::new(0)),
             wake_detected: Arc::new(AtomicBool::new(false)),
+            clear_holdoff: Arc::new(AtomicBool::new(false)),
+            cancel_capture: Arc::new(AtomicBool::new(false)),
             playback_task: Arc::new(Mutex::new(None)),
             playback_gen: Arc::new(AtomicU64::new(0)),
             playback_device: Arc::new(std::sync::RwLock::new(playback_device)),
@@ -142,6 +148,14 @@ impl IpcServer {
 
     pub fn wake_detected(&self) -> Arc<AtomicBool> {
         self.wake_detected.clone()
+    }
+
+    pub fn clear_holdoff(&self) -> Arc<AtomicBool> {
+        self.clear_holdoff.clone()
+    }
+
+    pub fn cancel_capture(&self) -> Arc<AtomicBool> {
+        self.cancel_capture.clone()
     }
 
     pub async fn read_line_bounded_with_buf<R: AsyncBufReadExt + Unpin>(
@@ -219,6 +233,8 @@ impl IpcServer {
             audio_monitor_count: self.audio_monitor_count.clone(),
             wake_monitor_count: self.wake_monitor_count.clone(),
             wake_detected: self.wake_detected.clone(),
+            clear_holdoff: self.clear_holdoff.clone(),
+            cancel_capture: self.cancel_capture.clone(),
             playback_task: self.playback_task.clone(),
             playback_gen: self.playback_gen.clone(),
             playback_device: self.playback_device.clone(),
@@ -290,6 +306,8 @@ impl IpcServer {
             audio_monitor_count,
             wake_monitor_count,
             wake_detected,
+            clear_holdoff,
+            cancel_capture,
             playback_task,
             playback_gen,
             playback_device,
@@ -626,6 +644,19 @@ impl IpcServer {
                                 );
                                 wake_detected.store(true, Ordering::SeqCst);
                             }
+                            BrainCommand::TriggerDetected {
+                                trigger_type,
+                                confidence,
+                            } => {
+                                Self::broadcast_event(
+                                    tx_events,
+                                    client_id,
+                                    &DaemonEvent::TriggerDetected {
+                                        trigger_type,
+                                        confidence,
+                                    },
+                                );
+                            }
                             BrainCommand::StartListening => {
                                 println!("[INFO] Manual listening triggered");
                                 let mut task_guard = playback_task.lock().await;
@@ -635,6 +666,8 @@ impl IpcServer {
                                 }
                                 playback_gen.fetch_add(1, Ordering::SeqCst);
                                 is_playing.store(false, Ordering::Release);
+                                clear_holdoff.store(true, Ordering::SeqCst);
+                                cancel_capture.store(false, Ordering::SeqCst);
                                 Self::broadcast_event(
                                     tx_events,
                                     client_id,
@@ -652,6 +685,7 @@ impl IpcServer {
                             BrainCommand::CancelListening => {
                                 println!("[INFO] Listening cancelled");
                                 wake_detected.store(false, Ordering::SeqCst);
+                                cancel_capture.store(true, Ordering::SeqCst);
                                 Self::broadcast_event(
                                     tx_events,
                                     client_id,
