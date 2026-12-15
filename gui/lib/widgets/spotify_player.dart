@@ -1028,194 +1028,202 @@ extension _SpotifyPlayerExtension on _SpotifyActivityState {
           : playlistTracks;
     }
 
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(
-          _s('spotify_now_playing', 'Now Playing'),
-          style: TextStyle(
-            color: Colors.white,
-            fontSize: 15,
-            fontWeight: FontWeight.w700,
-          ),
-        ),
-        const SizedBox(height: 8),
-        Container(
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-          decoration: BoxDecoration(
-            color: Colors.white.withValues(alpha: 0.08),
-            borderRadius: BorderRadius.circular(10),
-          ),
-          child: Row(
+    return CustomScrollView(
+      physics: const BouncingScrollPhysics(
+        parent: AlwaysScrollableScrollPhysics(),
+      ),
+      slivers: [
+        SliverToBoxAdapter(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              ClipRRect(
-                borderRadius: BorderRadius.circular(8),
-                child: SizedBox(
-                  width: 56,
-                  height: 56,
-                  child: _media.albumArtUrl != null
-                      ? Image.network(
-                          _media.albumArtUrl!,
-                          fit: BoxFit.cover,
-                          cacheWidth: 160,
-                          errorBuilder: (_, __, ___) => _buildFallbackArt(),
-                        )
-                      : _buildFallbackArt(),
+              Text(
+                _s('spotify_now_playing', 'Now Playing'),
+                style: TextStyle(
+                  color: Colors.white,
+                  fontSize: 15,
+                  fontWeight: FontWeight.w700,
                 ),
               ),
-              const SizedBox(width: 14),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
+              const SizedBox(height: 8),
+              Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 10,
+                ),
+                decoration: BoxDecoration(
+                  color: Colors.white.withValues(alpha: 0.08),
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: Row(
                   children: [
-                    Text(
-                      _media.title,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        color: Colors.white,
-                        fontSize: 18,
-                        fontWeight: FontWeight.w700,
+                    ClipRRect(
+                      borderRadius: BorderRadius.circular(8),
+                      child: SizedBox(
+                        width: 56,
+                        height: 56,
+                        child: _media.albumArtUrl != null
+                            ? Image.network(
+                                _media.albumArtUrl!,
+                                fit: BoxFit.cover,
+                                cacheWidth: 160,
+                                errorBuilder: (_, __, ___) =>
+                                    _buildFallbackArt(),
+                              )
+                            : _buildFallbackArt(),
                       ),
                     ),
-                    const SizedBox(height: 2),
-                    Text(
-                      _media.album.isNotEmpty
-                          ? '${_media.artist} — ${_media.album}'
-                          : _media.artist,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        color: Colors.white.withValues(alpha: 0.72),
-                        fontSize: 14,
+                    const SizedBox(width: 14),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            _media.title,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              color: Colors.white,
+                              fontSize: 18,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                          const SizedBox(height: 2),
+                          Text(
+                            _media.album.isNotEmpty
+                                ? '${_media.artist} — ${_media.album}'
+                                : _media.artist,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              color: Colors.white.withValues(alpha: 0.72),
+                              fontSize: 14,
+                            ),
+                          ),
+                        ],
                       ),
                     ),
                   ],
                 ),
               ),
+              const SizedBox(height: 22),
+              Text(
+                _s('spotify_playing_next', 'Playing Next'),
+                style: TextStyle(
+                  color: Colors.white,
+                  fontSize: 17,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+              if (_selectedPlaylist != null) ...[
+                const SizedBox(height: 2),
+                Text(
+                  'From ${_selectedPlaylist!.name}',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    color: Colors.white.withValues(alpha: 0.66),
+                    fontSize: 14,
+                  ),
+                ),
+              ],
+              const SizedBox(height: 12),
             ],
           ),
         ),
-        const SizedBox(height: 22),
-        Text(
-          _s('spotify_playing_next', 'Playing Next'),
-          style: TextStyle(
-            color: Colors.white,
-            fontSize: 17,
-            fontWeight: FontWeight.w700,
-          ),
-        ),
-        if (_selectedPlaylist != null) ...[
-          const SizedBox(height: 2),
-          Text(
-            'From ${_selectedPlaylist!.name}',
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: TextStyle(
-              color: Colors.white.withValues(alpha: 0.66),
-              fontSize: 14,
+        if (nextTracks.isEmpty)
+          SliverFillRemaining(
+            hasScrollBody: false,
+            child: Center(
+              child: Text(
+                'Select a playlist or switch to Lyrics',
+                style: TextStyle(
+                  color: Colors.white.withValues(alpha: 0.58),
+                  fontSize: 16,
+                ),
+              ),
             ),
-          ),
-        ],
-        const SizedBox(height: 12),
-        Expanded(
-          child: nextTracks.isEmpty
-              ? Center(
-                  child: Text(
-                    'Select a playlist or switch to Lyrics',
-                    style: TextStyle(
-                      color: Colors.white.withValues(alpha: 0.58),
-                      fontSize: 16,
+          )
+        else
+          SliverList.builder(
+            itemCount: nextTracks.length,
+            itemBuilder: (context, idx) {
+              final track = nextTracks[idx];
+              return Material(
+                color: Colors.transparent,
+                child: InkWell(
+                  borderRadius: BorderRadius.circular(10),
+                  onTap: () =>
+                      _playTrack(track, contextUri: _selectedPlaylist?.uri),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(
+                      vertical: 10,
+                      horizontal: 8,
                     ),
-                  ),
-                )
-              : ListView.builder(
-                  physics: const BouncingScrollPhysics(
-                    parent: AlwaysScrollableScrollPhysics(),
-                  ),
-                  itemCount: nextTracks.length,
-                  itemBuilder: (context, idx) {
-                    final track = nextTracks[idx];
-                    return Material(
-                      color: Colors.transparent,
-                      child: InkWell(
-                        borderRadius: BorderRadius.circular(10),
-                        onTap: () => _playTrack(
-                          track,
-                          contextUri: _selectedPlaylist?.uri,
-                        ),
-                        child: Padding(
-                          padding: const EdgeInsets.symmetric(
-                            vertical: 10,
-                            horizontal: 8,
+                    child: Row(
+                      children: [
+                        SizedBox(
+                          width: 28,
+                          child: Text(
+                            '${idx + 1}',
+                            style: TextStyle(
+                              color: Colors.white.withValues(alpha: 0.5),
+                              fontSize: 14,
+                              fontWeight: FontWeight.w600,
+                            ),
                           ),
-                          child: Row(
+                        ),
+                        ClipRRect(
+                          borderRadius: BorderRadius.circular(8),
+                          child: SizedBox(
+                            width: 52,
+                            height: 52,
+                            child: track.albumArtUrl != null
+                                ? Image.network(
+                                    track.albumArtUrl!,
+                                    fit: BoxFit.cover,
+                                    cacheWidth: 160,
+                                    errorBuilder: (_, __, ___) =>
+                                        _buildFallbackArt(),
+                                  )
+                                : _buildFallbackArt(),
+                          ),
+                        ),
+                        const SizedBox(width: 14),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              SizedBox(
-                                width: 28,
-                                child: Text(
-                                  '${idx + 1}',
-                                  style: TextStyle(
-                                    color: Colors.white.withValues(alpha: 0.5),
-                                    fontSize: 14,
-                                    fontWeight: FontWeight.w600,
-                                  ),
+                              Text(
+                                track.name,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(
+                                  color: Colors.white,
+                                  fontSize: 17,
+                                  fontWeight: FontWeight.w600,
                                 ),
                               ),
-                              ClipRRect(
-                                borderRadius: BorderRadius.circular(8),
-                                child: SizedBox(
-                                  width: 52,
-                                  height: 52,
-                                  child: track.albumArtUrl != null
-                                      ? Image.network(
-                                          track.albumArtUrl!,
-                                          fit: BoxFit.cover,
-                                          cacheWidth: 160,
-                                          errorBuilder: (_, __, ___) =>
-                                              _buildFallbackArt(),
-                                        )
-                                      : _buildFallbackArt(),
-                                ),
-                              ),
-                              const SizedBox(width: 14),
-                              Expanded(
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Text(
-                                      track.name,
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
-                                      style: const TextStyle(
-                                        color: Colors.white,
-                                        fontSize: 17,
-                                        fontWeight: FontWeight.w600,
-                                      ),
-                                    ),
-                                    const SizedBox(height: 2),
-                                    Text(
-                                      track.artist,
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
-                                      style: TextStyle(
-                                        color: Colors.white.withValues(
-                                          alpha: 0.68,
-                                        ),
-                                        fontSize: 14,
-                                      ),
-                                    ),
-                                  ],
+                              const SizedBox(height: 2),
+                              Text(
+                                track.artist,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  color: Colors.white.withValues(alpha: 0.68),
+                                  fontSize: 14,
                                 ),
                               ),
                             ],
                           ),
                         ),
-                      ),
-                    );
-                  },
+                      ],
+                    ),
+                  ),
                 ),
-        ),
+              );
+            },
+          ),
       ],
     );
   }

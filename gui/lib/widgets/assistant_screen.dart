@@ -901,56 +901,64 @@ class _AssistantScreenState extends State<AssistantScreen> {
                 ),
               ),
               const SizedBox(width: 16),
-              Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.end,
-                children: [
-                  SpotifyHomeWidget(
-                    daemonService: widget.daemonService,
-                    onTap: () => _openSpotifyActivity(),
-                  ),
-                  const SizedBox(height: 10),
-                  Wrap(
-                    spacing: 8,
+              Flexible(
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 284),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.end,
                     children: [
-                      _topIconButton(
-                        icon: Icons.mic_rounded,
-                        tooltip: AppStrings.get(
-                          widget.daemonService.language,
-                          'ask_daqiao',
-                          fallback: 'Ask Daqiao',
-                        ),
-                        onPressed: widget.daemonService.startListening,
+                      SpotifyHomeWidget(
+                        daemonService: widget.daemonService,
+                        onTap: () => _openSpotifyActivity(),
                       ),
-                      if (_kodiEnabled)
-                        _topIconButton(
-                          icon: Icons.tv_rounded,
-                          tooltip: _s('kodi_title', 'Kodi'),
-                          onPressed: _launchKodi,
-                        ),
-                      _topIconButton(
-                        icon: Icons.home_outlined,
-                        tooltip: AppStrings.get(
-                          widget.daemonService.language,
-                          'home_controls',
-                          fallback: 'Home controls',
-                        ),
-                        onPressed: () => _goToPage(1),
-                      ),
-                      _topIconButton(
-                        icon: Icons.add_alarm,
-                        tooltip: 'Timers',
-                        onPressed: _openTimerSheet,
-                      ),
-                      _wifiStatusButton(),
-                      _topIconButton(
-                        icon: Icons.settings_outlined,
-                        tooltip: 'Settings (8)',
-                        onPressed: _openSettingsActivity,
+                      const SizedBox(height: 10),
+                      Wrap(
+                        alignment: WrapAlignment.end,
+                        runAlignment: WrapAlignment.end,
+                        spacing: 8,
+                        runSpacing: 8,
+                        children: [
+                          _topIconButton(
+                            icon: Icons.mic_rounded,
+                            tooltip: AppStrings.get(
+                              widget.daemonService.language,
+                              'ask_daqiao',
+                              fallback: 'Ask Daqiao',
+                            ),
+                            onPressed: widget.daemonService.startListening,
+                          ),
+                          if (_kodiEnabled)
+                            _topIconButton(
+                              icon: Icons.tv_rounded,
+                              tooltip: _s('kodi_title', 'Kodi'),
+                              onPressed: _launchKodi,
+                            ),
+                          _topIconButton(
+                            icon: Icons.home_outlined,
+                            tooltip: AppStrings.get(
+                              widget.daemonService.language,
+                              'home_controls',
+                              fallback: 'Home controls',
+                            ),
+                            onPressed: () => _goToPage(1),
+                          ),
+                          _topIconButton(
+                            icon: Icons.add_alarm,
+                            tooltip: 'Timers',
+                            onPressed: _openTimerSheet,
+                          ),
+                          _wifiStatusButton(),
+                          _topIconButton(
+                            icon: Icons.settings_outlined,
+                            tooltip: 'Settings (8)',
+                            onPressed: _openSettingsActivity,
+                          ),
+                        ],
                       ),
                     ],
                   ),
-                ],
+                ),
               ),
             ],
           ),
