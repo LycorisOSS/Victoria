@@ -5,12 +5,17 @@
 
 from .stt import (
     BaseSTTEngine,
+    CloudWhisperSTTEngine,
     FasterWhisperSTTEngine,
+    GoogleCloudSTTEngine,
+    HybridSTTEngine,
     create_stt_engine,
 )
 from .tts import (
     BaseTTSEngine,
     ESpeakTTSEngine,
+    GoogleCloudTTSEngine,
+    HybridTTSEngine,
     PiperTTSEngine,
     Pyttsx3TTSEngine,
     create_tts_engine,
@@ -18,11 +23,16 @@ from .tts import (
 
 __all__ = [
     "BaseSTTEngine",
+    "CloudWhisperSTTEngine",
     "FasterWhisperSTTEngine",
+    "GoogleCloudSTTEngine",
+    "HybridSTTEngine",
     "create_stt_engine",
     "BaseTTSEngine",
-    "PiperTTSEngine",
     "ESpeakTTSEngine",
+    "GoogleCloudTTSEngine",
+    "HybridTTSEngine",
+    "PiperTTSEngine",
     "Pyttsx3TTSEngine",
     "create_tts_engine",
 ]

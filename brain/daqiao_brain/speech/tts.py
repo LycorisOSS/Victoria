@@ -3,6 +3,7 @@
 # SPDX-License-Identifier: Apache-2.0
 #
 
+import base64
 import io
 import json
 import logging
@@ -11,6 +12,9 @@ import shutil
 import subprocess
 import tempfile
 import threading
+import time
+import urllib.parse
+import urllib.request
 import wave
 from abc import ABC, abstractmethod
 from typing import Optional
@@ -364,13 +368,178 @@ class Pyttsx3TTSEngine(BaseTTSEngine):
             return False
 
 
-def create_tts_engine(
+_GOOGLE_TTS_VOICES = {
+    "vi": ("vi-VN", "vi-VN-Neural2-A"),
+    "en": ("en-US", "en-US-Neural2-F"),
+    "ja": ("ja-JP", "ja-JP-Neural2-B"),
+}
+
+
+class GoogleCloudTTSEngine(BaseTTSEngine):
+    """Online Google Cloud Text-to-Speech (Neural2) returning WAV audio directly."""
+
+    def __init__(
+        self,
+        api_key: str,
+        language: str = "vi",
+        voice_name: str = "",
+        timeout: float = 4.0,
+    ) -> None:
+        self.api_key = (api_key or "").strip()
+        self.language = language
+        self.voice_name = (voice_name or "").strip()
+        self.timeout = timeout
+
+    @property
+    def name(self) -> str:
+        return "google_tts"
+
+    def is_available(self) -> bool:
+        return bool(self.api_key)
+
+    def _voice_spec(self) -> tuple[str, str]:
+        lang_key = (self.language or "en").split("-")[0].strip().lower()
+        lang_code, default_voice = _GOOGLE_TTS_VOICES.get(
+            lang_key, _GOOGLE_TTS_VOICES["en"]
+        )
+        return lang_code, (self.voice_name or default_voice)
+
+    def synthesize_to_bytes(self, text: str) -> Optional[bytes]:
+        if not self.api_key or not text or not text.strip():
+            return None
+        lang_code, voice_name = self._voice_spec()
+        body = json.dumps(
+            {
+                "input": {"text": text},
+                "voice": {"languageCode": lang_code, "name": voice_name},
+                "audioConfig": {
+                    "audioEncoding": "LINEAR16",
+                    "sampleRateHertz": 24000,
+                },
+            }
+        ).encode("utf-8")
+        url = (
+            "https://texttospeech.googleapis.com/v1/text:synthesize?key="
+            f"{urllib.parse.quote(self.api_key, safe='')}"
+        )
+        req = urllib.request.Request(
+            url,
+            data=body,
+            headers={"Content-Type": "application/json"},
+            method="POST",
+        )
+        with urllib.request.urlopen(req, timeout=self.timeout) as resp:
+            payload = json.loads(resp.read().decode("utf-8"))
+        audio_b64 = payload.get("audioContent")
+        if not audio_b64:
+            return None
+        return base64.b64decode(audio_b64)
+
+    def synthesize_to_file(self, text: str, output_wav_path: str) -> bool:
+        data = self.synthesize_to_bytes(text)
+        if not data:
+            return False
+        with open(output_wav_path, "wb") as fh:
+            fh.write(data)
+        return True
+
+    def speak(self, text: str) -> bool:
+        data = self.synthesize_to_bytes(text)
+        if not data:
+            return False
+        aplay = shutil.which("aplay")
+        if not aplay:
+            return False
+        with tempfile.NamedTemporaryFile(suffix=".wav", delete=True) as tmp:
+            tmp.write(data)
+            tmp.flush()
+            res = subprocess.run([aplay, tmp.name], timeout=15, check=False)
+            return res.returncode == 0
+
+
+class HybridTTSEngine(BaseTTSEngine):
+    """Cloud-first TTS with automatic cooldown backoff and offline local fallback."""
+
+    def __init__(
+        self,
+        cloud_engine: BaseTTSEngine,
+        fallback: BaseTTSEngine,
+        *,
+        backoff_seconds: float = 30.0,
+    ) -> None:
+        self._cloud = cloud_engine
+        self._fallback = fallback
+        self._backoff_seconds = backoff_seconds
+        self._backoff_until = 0.0
+        self._lock = threading.Lock()
+
+    @property
+    def name(self) -> str:
+        return f"{self._cloud.name}+fallback"
+
+    @property
+    def language(self) -> str:
+        return str(getattr(self._cloud, "language", "vi"))
+
+    @language.setter
+    def language(self, value: str) -> None:
+        if hasattr(self._cloud, "language"):
+            self._cloud.language = value
+        if hasattr(self._fallback, "language"):
+            self._fallback.language = value
+
+    def prewarm(self) -> None:
+        self._fallback.prewarm()
+
+    def _cloud_ready(self) -> bool:
+        with self._lock:
+            return time.monotonic() >= self._backoff_until
+
+    def _mark_cloud_failed(self, exc: Exception) -> None:
+        logger.warning(
+            "Cloud TTS %s failed (%s); falling back to offline TTS",
+            self._cloud.name,
+            exc,
+        )
+        with self._lock:
+            self._backoff_until = time.monotonic() + self._backoff_seconds
+
+    def synthesize_to_bytes(self, text: str) -> Optional[bytes]:
+        if self._cloud_ready():
+            try:
+                audio = self._cloud.synthesize_to_bytes(text)
+                if audio:
+                    return audio
+            except Exception as exc:
+                self._mark_cloud_failed(exc)
+        return self._fallback.synthesize_to_bytes(text)
+
+    def synthesize_to_file(self, text: str, output_wav_path: str) -> bool:
+        if self._cloud_ready():
+            try:
+                if self._cloud.synthesize_to_file(text, output_wav_path):
+                    return True
+            except Exception as exc:
+                self._mark_cloud_failed(exc)
+        return self._fallback.synthesize_to_file(text, output_wav_path)
+
+    def speak(self, text: str) -> bool:
+        if self._cloud_ready():
+            try:
+                if self._cloud.speak(text):
+                    return True
+            except Exception as exc:
+                self._mark_cloud_failed(exc)
+        return self._fallback.speak(text)
+
+
+def _create_local_tts_engine(
     engine_name: str = "piper",
     model_path: Optional[str] = None,
     language: str = "vi",
 ) -> BaseTTSEngine:
     engine_lower = (engine_name or "piper").lower()
-    if engine_lower == "piper":
+    if engine_lower in ("piper", "auto", "google"):
         engine = PiperTTSEngine(model_path=model_path, language=language)
         if engine.is_available():
             return engine
@@ -394,9 +563,27 @@ def create_tts_engine(
             "model or espeak-ng. Responses will be shown on screen only."
         )
         return engine
-    elif engine_lower == "espeak":
+    if engine_lower == "espeak":
         return ESpeakTTSEngine(language=language)
-    elif engine_lower == "pyttsx3":
+    if engine_lower == "pyttsx3":
         return Pyttsx3TTSEngine()
-
     return PiperTTSEngine(model_path=model_path, language=language)
+
+
+def create_tts_engine(
+    engine_name: str = "piper",
+    model_path: Optional[str] = None,
+    language: str = "vi",
+    *,
+    google_api_key: str = "",
+) -> BaseTTSEngine:
+    local_engine = _create_local_tts_engine(
+        engine_name=engine_name, model_path=model_path, language=language
+    )
+    mode = (engine_name or "piper").strip().lower()
+    if mode in ("auto", "google") and (google_api_key or "").strip():
+        return HybridTTSEngine(
+            GoogleCloudTTSEngine(google_api_key, language=language),
+            local_engine,
+        )
+    return local_engine
