@@ -168,6 +168,8 @@ pub enum DaemonEvent {
     },
     #[serde(rename = "playback_done")]
     PlaybackDone,
+    #[serde(rename = "stop_audio")]
+    StopAudio,
     #[serde(rename = "auth_error")]
     AuthError { message: String },
     #[serde(rename = "pong")]

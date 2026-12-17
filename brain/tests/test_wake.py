@@ -26,7 +26,7 @@ class TestWakePhraseMatcher(unittest.TestCase):
             "what time is it",
         )
         self.assertEqual(
-            matcher.extract("daqiao what's the weather"), "whats the weather"
+            matcher.extract("daqiao what's the weather"), "what's the weather"
         )
         self.assertEqual(matcher.extract("hey daqiao"), "")
 

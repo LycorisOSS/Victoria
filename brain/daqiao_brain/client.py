@@ -101,8 +101,10 @@ class DaemonClient:
         self._wake_pending_at = 0.0
         self._utterance_buffer: list[str] = []
         self._followup_until = 0.0
+        self._followup_timer: Optional[threading.Timer] = None
         self._last_wake_prompt_at = 0.0
         self._utterance_busy = False
+        self._continuation_pending = False
         self._listen_gen = 0
         self._tts_gen = 0
         self._wake_timeout_timer: Optional[threading.Timer] = None
@@ -604,9 +606,15 @@ class DaemonClient:
             )
 
     def _on_vad_utterance(self, pcm_bytes: bytes, continuation: bool) -> None:
-        if self._utterance_busy and not continuation and not self._enroll_prompts:
+        if (
+            self._utterance_busy
+            and not continuation
+            and not self._continuation_pending
+            and not self._enroll_prompts
+        ):
             logger.info("[INFO] Dropping overlapping utterance while busy")
             return
+        self._continuation_pending = continuation
         self._utterance_executor.submit(
             self._run_vad_utterance, pcm_bytes, continuation
         )
@@ -753,7 +761,29 @@ class DaemonClient:
                 if not text.strip():
                     now_mono = time.monotonic()
                     with self._wake_lock:
-                        self._followup_until = now_mono + 10.0
+                        self._followup_until = now_mono + 15.0
+                        if self._followup_timer is not None:
+                            self._followup_timer.cancel()
+                        deadline = self._followup_until
+
+                        def _on_followup_expired(
+                            expected_deadline: float = deadline,
+                        ) -> None:
+                            with self._wake_lock:
+                                if (
+                                    self._followup_until != expected_deadline
+                                    or self._wake_pending
+                                ):
+                                    return
+                                self._followup_until = 0.0
+                                self._followup_timer = None
+                            self._resume_spotify_after_assistant()
+
+                        self._followup_timer = threading.Timer(
+                            15.5, _on_followup_expired
+                        )
+                        self._followup_timer.daemon = True
+                        self._followup_timer.start()
                         recently_prompted = (now_mono - self._last_wake_prompt_at) < 4.0
                         if not recently_prompted:
                             self._last_wake_prompt_at = now_mono
@@ -914,14 +944,18 @@ class DaemonClient:
                 if not msg:
                     continue
                 if msg.msg_type in self._ORDERED_IPC_TYPES:
+                    is_continuation = bool(msg.payload.get("continuation", False))
                     if (
                         msg.msg_type == "utterance_audio"
                         and self._utterance_busy
-                        and not bool(msg.payload.get("continuation", False))
+                        and not is_continuation
+                        and not self._continuation_pending
                         and not self._enroll_prompts
                     ):
                         logger.info("[INFO] Dropping overlapping utterance while busy")
                         continue
+                    if msg.msg_type == "utterance_audio":
+                        self._continuation_pending = is_continuation
                     self._utterance_executor.submit(self._run_ordered_message, msg)
                 elif msg.msg_type in self._ASYNC_IPC_TYPES:
                     self._ipc_executor.submit(self._handle_message, msg)
@@ -965,7 +999,11 @@ class DaemonClient:
             self._handle_timer_command(msg.payload)
         elif msg.msg_type == "device_command":
             self._apply_device_command(msg.payload)
+        elif msg.msg_type == "stop_audio":
+            self._cancel_tts_playback()
         elif msg.msg_type == "playback_done":
+            if self._vad_listener is not None:
+                self._vad_listener.reset()
             with self._wake_lock:
                 pending = self._wake_pending
                 followup_expired = time.monotonic() > self._followup_until
@@ -975,6 +1013,7 @@ class DaemonClient:
                 ).start()
         elif msg.msg_type == "start_listening":
             self._cancel_tts_playback()
+            self._continuation_pending = False
             with self._wake_lock:
                 self._listen_gen += 1
                 gen = self._listen_gen
@@ -991,12 +1030,16 @@ class DaemonClient:
                 self._send_message(IPCMessage("wake_detected", {"confidence": 1.0}))
         elif msg.msg_type == "cancel_listening":
             self._cancel_tts_playback()
+            self._continuation_pending = False
             with self._wake_lock:
                 self._listen_gen += 1
                 self._wake_pending = False
                 self._wake_pending_at = 0.0
                 self._utterance_buffer = []
                 self._followup_until = 0.0
+                if self._followup_timer is not None:
+                    self._followup_timer.cancel()
+                    self._followup_timer = None
                 if self._wake_timeout_timer is not None:
                     self._wake_timeout_timer.cancel()
                     self._wake_timeout_timer = None

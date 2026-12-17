@@ -252,6 +252,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
         let mut frame_samples: Vec<i16> = Vec::with_capacity(512);
         let mut frame_raw: Vec<u8> = Vec::with_capacity(1024);
         let mut level_counter: usize = 0;
+        let mut alsa_retry_ticks: usize = 0;
         const POST_TTS_HOLDOFF_FRAMES: usize = 14;
         let mut post_tts_holdoff: usize = 0;
 
@@ -265,6 +266,27 @@ async fn main() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
                     preroll_buffer.clear();
                     utterance_samples.clear();
                     continue;
+                }
+                if !use_virtual && !capture_disabled {
+                    alsa_retry_ticks = alsa_retry_ticks.saturating_add(1);
+                    if alsa_retry_ticks >= 5 {
+                        alsa_retry_ticks = 0;
+                        let active_device =
+                            audio::detect_best_capture_device(&capture_device, &device_hints);
+                        let mut driver =
+                            AlsaAudioDriver::new(&active_device, sample_rate, 1, 512).await;
+                        if !driver.is_alive().await && active_device != "default" {
+                            driver = AlsaAudioDriver::new("default", sample_rate, 1, 512).await;
+                        }
+                        if driver.is_alive().await {
+                            println!(
+                                "[INFO] Recovered ALSA capture on device: {active_device}"
+                            );
+                            alsa = Some(driver);
+                            input_unavailable = false;
+                            continue;
+                        }
+                    }
                 }
                 if audio_monitor_count.load(Ordering::Acquire) > 0 {
                     IpcServer::broadcast_event(

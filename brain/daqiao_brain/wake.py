@@ -270,10 +270,17 @@ class WakePhraseMatcher:
 
     @staticmethod
     def _strip_words(text: str, phrase_words: int) -> Optional[str]:
-        original_words = re.sub(r"[^\w\s]", "", text).split()
-        if len(original_words) < phrase_words:
-            return None
-        return " ".join(original_words[phrase_words:]).strip()
+        if phrase_words <= 0:
+            return text.strip()
+        consumed = 0
+        for match in re.finditer(r"\S+", text):
+            token_words = re.sub(r"[^\w\s]", "", match.group(0)).split()
+            if not token_words:
+                continue
+            consumed += len(token_words)
+            if consumed >= phrase_words:
+                return text[match.end() :].lstrip(" ,.:;!?-").rstrip(" ,.;:!?").strip()
+        return None
 
     def _extract_fuzzy(self, text: str, normalized: str) -> Optional[str]:
         """Phonetic fallback for a wake phrase Whisper spelled differently."""

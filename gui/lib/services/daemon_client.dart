@@ -835,8 +835,8 @@ class DaemonService {
           // Return to idle after the response display duration
           _speechTimeoutTimer?.cancel();
           final durationMs = ((lastResponse?.length ?? 20) * 80).clamp(
-            3000,
-            10000,
+            6000,
+            35000,
           );
           _speechTimeoutTimer = Timer(Duration(milliseconds: durationMs), () {
             if (currentState == AssistantState.speaking) {
