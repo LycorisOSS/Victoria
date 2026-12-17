@@ -83,6 +83,7 @@ class _AssistantScreenState extends State<AssistantScreen> {
   StreamSubscription<String>? _languageSubscription;
   StreamSubscription<UsbStorageState>? _usbSubscription;
   StreamSubscription<MediaState>? _mediaSubscription;
+  StreamSubscription<Map<String, dynamic>>? _configResponseSub;
   UsbStorageState? _usbBanner;
   Timer? _usbBannerTimer;
 
@@ -170,6 +171,32 @@ class _AssistantScreenState extends State<AssistantScreen> {
         _media = media;
       }
     });
+    _configResponseSub = widget.daemonService.configResponses.listen((resp) {
+      if (!mounted) return;
+      final ok = resp['success'] == true;
+      if (ok) {
+        clearDaemonConfigCache();
+        final nextKodi = loadAssistantSettings().kodiEnabled;
+        if (nextKodi != _kodiEnabled) {
+          setState(() => _kodiEnabled = nextKodi);
+        }
+      } else if (_launchingKodi) {
+        _kodiLaunchTimer?.cancel();
+        _kodiDismissTimer?.cancel();
+        final nav = Navigator.of(context);
+        if (nav.canPop()) {
+          nav.pop();
+        }
+        final msg = (resp['message'] as String?)?.trim();
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              msg != null && msg.isNotEmpty ? msg : 'Could not launch Kodi.',
+            ),
+          ),
+        );
+      }
+    });
     if (!widget.daemonService.simulate &&
         !Platform.environment.containsKey('FLUTTER_TEST') &&
         WifiService.isSupported) {
@@ -205,6 +232,7 @@ class _AssistantScreenState extends State<AssistantScreen> {
     _languageSubscription?.cancel();
     _usbSubscription?.cancel();
     _mediaSubscription?.cancel();
+    _configResponseSub?.cancel();
     _usbBannerTimer?.cancel();
     _wifiStatusTimer?.cancel();
     _kodiLaunchTimer?.cancel();
@@ -513,6 +541,12 @@ class _AssistantScreenState extends State<AssistantScreen> {
 
   Future<void> _launchKodi() async {
     if (_launchingKodi) return;
+    if (!widget.daemonService.connection.value) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Daemon not connected.')),
+      );
+      return;
+    }
     _launchingKodi = true;
     _kodiLaunchTimer?.cancel();
     _kodiLaunchTimer = Timer(const Duration(milliseconds: 450), () {

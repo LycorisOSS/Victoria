@@ -16,9 +16,9 @@ TTYVHangup=yes
 StandardInput=tty
 StandardOutput=journal
 StandardError=journal
-ExecStartPre=+/bin/systemctl stop daqiao-gui.service
+ExecStartPre=-+/bin/systemctl stop daqiao-gui.service
 ExecStart=/usr/bin/kodi-standalone
-ExecStopPost=+/bin/systemctl start daqiao-gui.service
+ExecStopPost=-+/bin/systemctl --no-block start daqiao-gui.service
 Restart=no
 
 [Install]
