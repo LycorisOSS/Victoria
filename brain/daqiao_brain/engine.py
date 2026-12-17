@@ -3,6 +3,7 @@
 # SPDX-License-Identifier: Apache-2.0
 #
 
+import re
 import time
 from dataclasses import dataclass
 from typing import Any, Dict, Optional
@@ -31,6 +32,21 @@ DEFAULT_SYSTEM_PROMPT = (
     "claim to control devices, play music, or set timers; the system handles "
     "those commands separately."
 )
+
+
+_FOLLOWUP_REF_RE = re.compile(
+    r"\b(it|that|this|those|these|they|them|their|he|him|his|she|her|"
+    r"more|else|again|why|continue|explain|elaborate|"
+    r"no|do|nay|kia|ho|them|nua|tiep|tai sao|vi sao)\b",
+    re.IGNORECASE,
+)
+
+
+def _is_contextual_followup(query: str) -> bool:
+    words = query.strip().split()
+    if len(words) <= 3:
+        return True
+    return bool(_FOLLOWUP_REF_RE.search(query))
 
 
 @dataclass
@@ -142,7 +158,13 @@ class AssistantEngine:
             )
 
         excerpts = ctx.get("documents")
-        if not excerpts:
+        history = (
+            []
+            if excerpts
+            else self.db.get_recent_history(session_id, limit=12, max_age_seconds=900)
+        )
+        is_followup = bool(history) and _is_contextual_followup(query_str)
+        if not excerpts and not is_followup:
             cached = self.db.get_cached_answer(query_str)
             if cached:
                 self.db.log_turn(session_id, query_str, cached.answer)
@@ -154,10 +176,27 @@ class AssistantEngine:
                     confidence=cached.confidence,
                 )
 
-        history = self.db.get_recent_history(session_id, limit=4, max_age_seconds=180)
         messages = []
+        system_parts = []
         if self.system_prompt.strip():
-            messages.append({"role": "system", "content": self.system_prompt})
+            system_parts.append(self.system_prompt.strip())
+        memory_lines = []
+        user_name = self.db.get_setting("user_name")
+        if user_name:
+            memory_lines.append(f"User's name: {user_name}")
+        if not excerpts:
+            try:
+                notes = self.db.list_notes(limit=8)
+            except Exception:
+                notes = []
+            for note in notes:
+                content = (note.get("content") or "").strip()
+                if content:
+                    memory_lines.append(f"- {content}")
+        if memory_lines:
+            system_parts.append("Known user memory:\n" + "\n".join(memory_lines))
+        if system_parts:
+            messages.append({"role": "system", "content": "\n\n".join(system_parts)})
         if excerpts:
             # Document answers get the whole window: the excerpts are the
             # grounding, and stale chat turns would crowd them out.
@@ -184,7 +223,7 @@ class AssistantEngine:
         self._last_llm_time = time.monotonic()
 
         llm_res: LLMResponse = self.router.route_request(messages)
-        if not excerpts:
+        if not excerpts and not is_followup:
             self.db.cache_answer(query_str, llm_res.content, source=llm_res.provider)
         self.db.log_turn(session_id, query_str, llm_res.content)
 

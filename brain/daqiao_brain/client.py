@@ -103,6 +103,7 @@ class DaemonClient:
         self._utterance_buffer: list[str] = []
         self._followup_until = 0.0
         self._followup_timer: Optional[threading.Timer] = None
+        self._continue_conversation = False
         self._last_wake_prompt_at = 0.0
         self._utterance_busy = False
         self._continuation_pending = False
@@ -1006,18 +1007,54 @@ class DaemonClient:
         elif msg.msg_type == "device_command":
             self._apply_device_command(msg.payload)
         elif msg.msg_type == "stop_audio":
+            self._continue_conversation = False
             self._cancel_tts_playback()
         elif msg.msg_type == "playback_done":
             if self._vad_listener is not None:
                 self._vad_listener.reset()
             with self._wake_lock:
                 pending = self._wake_pending
+                should_continue = self._continue_conversation and not pending
+                if should_continue:
+                    self._continue_conversation = False
+                    self._followup_until = time.monotonic() + 7.0
+                    if self._followup_timer is not None:
+                        self._followup_timer.cancel()
+                    deadline = self._followup_until
+
+                    def _on_conv_followup_expired(
+                        expected_deadline: float = deadline,
+                    ) -> None:
+                        with self._wake_lock:
+                            if (
+                                self._followup_until != expected_deadline
+                                or self._wake_pending
+                            ):
+                                return
+                            self._followup_until = 0.0
+                            self._followup_timer = None
+                        self._send_message(IPCMessage("utterance_rejected", {}))
+                        self._resume_spotify_after_assistant()
+
+                    self._followup_timer = threading.Timer(
+                        7.5, _on_conv_followup_expired
+                    )
+                    self._followup_timer.daemon = True
+                    self._followup_timer.start()
                 followup_expired = time.monotonic() > self._followup_until
-            if not pending and followup_expired:
+            if should_continue:
+                self._send_message(
+                    IPCMessage(
+                        "trigger_detected",
+                        {"trigger_type": "followup", "confidence": 1.0},
+                    )
+                )
+            elif not pending and followup_expired:
                 threading.Thread(
                     target=self._resume_spotify_after_assistant, daemon=True
                 ).start()
         elif msg.msg_type == "start_listening":
+            self._continue_conversation = False
             self._cancel_tts_playback()
             self._continuation_pending = False
             with self._wake_lock:
@@ -1035,6 +1072,7 @@ class DaemonClient:
             if self._wake_listener is not None:
                 self._send_message(IPCMessage("wake_detected", {"confidence": 1.0}))
         elif msg.msg_type == "cancel_listening":
+            self._continue_conversation = False
             self._cancel_tts_playback()
             self._continuation_pending = False
             with self._wake_lock:
@@ -2036,6 +2074,10 @@ class DaemonClient:
             )
         )
         if self.tts_engine and result.response:
+            with self._wake_lock:
+                self._continue_conversation = (
+                    not suppress_resume and result.source.startswith(("llm:", "cache:"))
+                )
             self._enqueue_tts(result.response, priority=1)
         else:
             self._resume_spotify_after_assistant()
