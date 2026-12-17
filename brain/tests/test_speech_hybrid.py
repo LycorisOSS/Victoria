@@ -157,6 +157,21 @@ class TestHybridSpeech(unittest.TestCase):
         self.assertIn('tts_engine = "google"', toml_text)
         self.assertIn('google_cloud_api_key = "AIza-demo-key"', toml_text)
 
+    def test_setup_portal_renders_voice_and_speech_section(self):
+        from daqiao_brain.setup_portal import render_portal_html
+
+        page = render_portal_html(
+            {
+                "stt_engine": "auto",
+                "tts_engine": "google",
+                "has_google_cloud_api_key": True,
+            }
+        )
+        self.assertIn("Voice &amp; Speech", page)
+        self.assertIn("google_cloud_api_key", page)
+        self.assertIn("stt_engine", page)
+        self.assertIn("tts_engine", page)
+
 
 if __name__ == "__main__":
     unittest.main()

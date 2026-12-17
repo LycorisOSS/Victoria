@@ -135,6 +135,12 @@ pub struct ConfigUpdatePayload {
     pub nas_password: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub kodi_enabled: Option<bool>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub stt_engine: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub tts_engine: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub google_cloud_api_key: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
