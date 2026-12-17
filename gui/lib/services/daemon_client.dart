@@ -779,7 +779,8 @@ class DaemonService {
           lastQuery = null;
           lastResponse = null;
           _updateState(AssistantState.listening);
-          _speechTimeoutTimer = Timer(const Duration(seconds: 15), () {
+          final listenSeconds = triggerType == 'followup' ? 8 : 15;
+          _speechTimeoutTimer = Timer(Duration(seconds: listenSeconds), () {
             if (currentState == AssistantState.listening) {
               _updateState(AssistantState.idle);
             }
