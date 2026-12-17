@@ -157,8 +157,7 @@ class _AssistantScreenState extends State<AssistantScreen> {
     });
     _mediaSubscription = widget.daemonService.mediaEvents.listen((media) {
       if (!mounted) return;
-      final changed =
-          media.isConfigured != _media.isConfigured ||
+      final changed = media.isConfigured != _media.isConfigured ||
           media.isPlaying != _media.isPlaying ||
           media.deviceId != _media.deviceId ||
           media.volumePercent != _media.volumePercent ||
@@ -298,19 +297,19 @@ class _AssistantScreenState extends State<AssistantScreen> {
           reverseTransitionDuration: const Duration(milliseconds: 220),
           pageBuilder: (context, animation, secondaryAnimation) =>
               _MetroAppLaunchWrapper(
-                backgroundColor: Colors.black,
-                logo: CustomPaint(painter: _SpotifyLogoPainter()),
-                child: SpotifyActivity(
-                  daemonService: widget.daemonService,
-                  startInPlayer: startInPlayer || widget.daemonService.simulate,
-                  onConfigure: () {
-                    Navigator.of(context).pop();
-                    if (mounted) {
-                      _openSettingsActivity();
-                    }
-                  },
-                ),
-              ),
+            backgroundColor: Colors.black,
+            logo: CustomPaint(painter: _SpotifyLogoPainter()),
+            child: SpotifyActivity(
+              daemonService: widget.daemonService,
+              startInPlayer: startInPlayer || widget.daemonService.simulate,
+              onConfigure: () {
+                Navigator.of(context).pop();
+                if (mounted) {
+                  _openSettingsActivity();
+                }
+              },
+            ),
+          ),
           transitionsBuilder: (context, animation, secondaryAnimation, child) {
             return FadeTransition(
               opacity: CurvedAnimation(
@@ -339,23 +338,23 @@ class _AssistantScreenState extends State<AssistantScreen> {
           reverseTransitionDuration: const Duration(milliseconds: 220),
           pageBuilder: (routeCtx, animation, secondaryAnimation) =>
               _MetroAppLaunchWrapper(
-                backgroundColor: bg,
-                logo: CustomPaint(
-                  painter: _SettingsGearPainter(color: scheme.onSurface),
-                ),
-                child: Scaffold(
-                  backgroundColor: bg,
-                  body: SafeArea(
-                    child: SetupWizardWidget(
-                      daemonService: widget.daemonService,
-                      settingsMode: true,
-                      onFinish: () {
-                        Navigator.of(routeCtx).pop();
-                      },
-                    ),
-                  ),
+            backgroundColor: bg,
+            logo: CustomPaint(
+              painter: _SettingsGearPainter(color: scheme.onSurface),
+            ),
+            child: Scaffold(
+              backgroundColor: bg,
+              body: SafeArea(
+                child: SetupWizardWidget(
+                  daemonService: widget.daemonService,
+                  settingsMode: true,
+                  onFinish: () {
+                    Navigator.of(routeCtx).pop();
+                  },
                 ),
               ),
+            ),
+          ),
           transitionsBuilder: (context, animation, secondaryAnimation, child) {
             return FadeTransition(
               opacity: CurvedAnimation(
@@ -625,9 +624,8 @@ class _AssistantScreenState extends State<AssistantScreen> {
         _s('usb_audio_count', '{count} audio', {'count': '${usb.audioCount}'}),
       );
     }
-    final detail = parts.isEmpty
-        ? _s('usb_ready', 'USB drive ready')
-        : parts.join(' • ');
+    final detail =
+        parts.isEmpty ? _s('usb_ready', 'USB drive ready') : parts.join(' • ');
 
     return Positioned(
       top: 18,
@@ -887,117 +885,124 @@ class _AssistantScreenState extends State<AssistantScreen> {
   Widget _buildAmbientIdleScreen() {
     return Padding(
       padding: const EdgeInsets.fromLTRB(32, 24, 32, 28),
-      child: Column(
-        children: [
-          const Spacer(),
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.end,
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final rightMaxWidth = constraints.maxWidth >= 640
+              ? 360.0
+              : (constraints.maxWidth * 0.52).clamp(160.0, 284.0);
+          return Column(
             children: [
-              Expanded(
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    RepaintBoundary(
-                      child: _AmbientClock(
-                        language: widget.daemonService.language,
-                      ),
-                    ),
-                    const SizedBox(height: 12),
-                    Wrap(
-                      spacing: 8,
-                      runSpacing: 6,
+              const Spacer(),
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.end,
+                children: [
+                  Expanded(
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        if (_outdoorWeather != null)
-                          _GlassPill(
-                            icon: Icons.wb_sunny_outlined,
-                            iconColor: DaqiaoTheme.googleYellow,
-                            child: Text(
-                              _weatherService.cityName != null
-                                  ? '${_outdoorWeather!.temperatureC.round()}${_weatherService.temperatureUnit} · ${_weatherService.cityName}'
-                                  : '${_outdoorWeather!.temperatureC.round()}${_weatherService.temperatureUnit} · ${_outdoorWeather!.description}',
-                              style: Theme.of(context).textTheme.labelMedium
-                                  ?.copyWith(
-                                    color: Theme.of(context)
-                                        .colorScheme
-                                        .onSurface
-                                        .withValues(alpha: 0.9),
-                                  ),
-                            ),
+                        RepaintBoundary(
+                          child: _AmbientClock(
+                            language: widget.daemonService.language,
                           ),
-                        _buildTemperaturePill(),
-                        _TimerPill(
-                          daemonService: widget.daemonService,
-                          onTap: _openTimerSheet,
+                        ),
+                        const SizedBox(height: 12),
+                        Wrap(
+                          spacing: 8,
+                          runSpacing: 6,
+                          children: [
+                            if (_outdoorWeather != null)
+                              _GlassPill(
+                                icon: Icons.wb_sunny_outlined,
+                                iconColor: DaqiaoTheme.googleYellow,
+                                child: Text(
+                                  _weatherService.cityName != null
+                                      ? '${_outdoorWeather!.temperatureC.round()}${_weatherService.temperatureUnit} · ${_weatherService.cityName}'
+                                      : '${_outdoorWeather!.temperatureC.round()}${_weatherService.temperatureUnit} · ${_outdoorWeather!.description}',
+                                  style: Theme.of(context)
+                                      .textTheme
+                                      .labelMedium
+                                      ?.copyWith(
+                                        color: Theme.of(context)
+                                            .colorScheme
+                                            .onSurface
+                                            .withValues(alpha: 0.9),
+                                      ),
+                                ),
+                              ),
+                            _buildTemperaturePill(),
+                            _TimerPill(
+                              daemonService: widget.daemonService,
+                              onTap: _openTimerSheet,
+                            ),
+                          ],
                         ),
                       ],
                     ),
-                  ],
-                ),
-              ),
-              const SizedBox(width: 16),
-              Flexible(
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 284),
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    crossAxisAlignment: CrossAxisAlignment.end,
-                    children: [
-                      SpotifyHomeWidget(
-                        daemonService: widget.daemonService,
-                        onTap: () => _openSpotifyActivity(),
-                      ),
-                      const SizedBox(height: 10),
-                      Wrap(
-                        alignment: WrapAlignment.end,
-                        runAlignment: WrapAlignment.end,
-                        spacing: 8,
-                        runSpacing: 8,
-                        children: [
-                          _topIconButton(
-                            icon: Icons.mic_rounded,
-                            tooltip: AppStrings.get(
-                              widget.daemonService.language,
-                              'ask_daqiao',
-                              fallback: 'Ask Daqiao',
-                            ),
-                            onPressed: widget.daemonService.startListening,
-                          ),
-                          if (_kodiEnabled)
-                            _topIconButton(
-                              icon: Icons.tv_rounded,
-                              tooltip: _s('kodi_title', 'Kodi'),
-                              onPressed: _launchKodi,
-                            ),
-                          _topIconButton(
-                            icon: Icons.home_outlined,
-                            tooltip: AppStrings.get(
-                              widget.daemonService.language,
-                              'home_controls',
-                              fallback: 'Home controls',
-                            ),
-                            onPressed: () => _goToPage(1),
-                          ),
-                          _topIconButton(
-                            icon: Icons.add_alarm,
-                            tooltip: 'Timers',
-                            onPressed: _openTimerSheet,
-                          ),
-                          _wifiStatusButton(),
-                          _topIconButton(
-                            icon: Icons.settings_outlined,
-                            tooltip: 'Settings (8)',
-                            onPressed: _openSettingsActivity,
-                          ),
-                        ],
-                      ),
-                    ],
                   ),
-                ),
+                  const SizedBox(width: 16),
+                  ConstrainedBox(
+                    constraints: BoxConstraints(maxWidth: rightMaxWidth),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.end,
+                      children: [
+                        SpotifyHomeWidget(
+                          daemonService: widget.daemonService,
+                          onTap: () => _openSpotifyActivity(),
+                        ),
+                        const SizedBox(height: 10),
+                        Wrap(
+                          alignment: WrapAlignment.end,
+                          runAlignment: WrapAlignment.end,
+                          spacing: 8,
+                          runSpacing: 8,
+                          children: [
+                            _topIconButton(
+                              icon: Icons.mic_rounded,
+                              tooltip: AppStrings.get(
+                                widget.daemonService.language,
+                                'ask_daqiao',
+                                fallback: 'Ask Daqiao',
+                              ),
+                              onPressed: widget.daemonService.startListening,
+                            ),
+                            if (_kodiEnabled)
+                              _topIconButton(
+                                icon: Icons.tv_rounded,
+                                tooltip: _s('kodi_title', 'Kodi'),
+                                onPressed: _launchKodi,
+                              ),
+                            _topIconButton(
+                              icon: Icons.home_outlined,
+                              tooltip: AppStrings.get(
+                                widget.daemonService.language,
+                                'home_controls',
+                                fallback: 'Home controls',
+                              ),
+                              onPressed: () => _goToPage(1),
+                            ),
+                            _topIconButton(
+                              icon: Icons.add_alarm,
+                              tooltip: 'Timers',
+                              onPressed: _openTimerSheet,
+                            ),
+                            _wifiStatusButton(),
+                            _topIconButton(
+                              icon: Icons.settings_outlined,
+                              tooltip: 'Settings (8)',
+                              onPressed: _openSettingsActivity,
+                            ),
+                          ],
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
               ),
             ],
-          ),
-        ],
+          );
+        },
       ),
     );
   }
@@ -1014,8 +1019,7 @@ class _AssistantScreenState extends State<AssistantScreen> {
           if (device.deviceType != 'sensor') continue;
           fallbackSensor ??= device;
           final deviceClass = device.attributes['device_class'];
-          final unit =
-              device.attributes['unit_of_measurement'] ??
+          final unit = device.attributes['unit_of_measurement'] ??
               device.attributes['unit'];
           if (deviceClass == 'temperature' || unit == '°C') {
             sensor = device;
@@ -1024,20 +1028,21 @@ class _AssistantScreenState extends State<AssistantScreen> {
         }
         sensor ??= fallbackSensor;
         if (sensor == null) return const SizedBox.shrink();
-        final unit =
-            (sensor.attributes['unit_of_measurement'] ??
-                    sensor.attributes['unit'] ??
-                    '°C')
-                .toString();
+        final unit = (sensor.attributes['unit_of_measurement'] ??
+                sensor.attributes['unit'] ??
+                '°C')
+            .toString();
         return _GlassPill(
           icon: Icons.thermostat_rounded,
           iconColor: DaqiaoTheme.googleGreen,
           child: Text(
             '${sensor.state}$unit · ${sensor.room}',
             style: Theme.of(context).textTheme.labelMedium?.copyWith(
-              color: Theme.of(context).colorScheme.onSurface
-                  .withValues(alpha: 0.9),
-            ),
+                  color: Theme.of(context)
+                      .colorScheme
+                      .onSurface
+                      .withValues(alpha: 0.9),
+                ),
           ),
         );
       },
@@ -1183,7 +1188,9 @@ class _AssistantScreenState extends State<AssistantScreen> {
             children: [
               Text(
                 'Debug',
-                style: Theme.of(context).textTheme.labelLarge
+                style: Theme.of(context)
+                    .textTheme
+                    .labelLarge
                     ?.copyWith(fontWeight: FontWeight.w600),
               ),
               const SizedBox(width: 10),
@@ -1309,17 +1316,16 @@ class _MetroAppLaunchWrapperState extends State<_MetroAppLaunchWrapper>
   @override
   void initState() {
     super.initState();
-    _controller =
-        AnimationController(
-          vsync: this,
-          duration: const Duration(milliseconds: 1650),
-        )..addStatusListener((status) {
-          if (status == AnimationStatus.completed &&
-              !widget.holdOpen &&
-              mounted) {
-            setState(() => _splashGone = true);
-          }
-        });
+    _controller = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 1650),
+    )..addStatusListener((status) {
+        if (status == AnimationStatus.completed &&
+            !widget.holdOpen &&
+            mounted) {
+          setState(() => _splashGone = true);
+        }
+      });
     if (widget.holdOpen) {
       _controller.animateTo(0.5);
     } else {
