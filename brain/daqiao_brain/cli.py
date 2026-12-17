@@ -428,11 +428,15 @@ def main() -> None:
         engine_name=config.speech.stt_engine,
         model_path=config.speech.stt_model_path,
         language=config.speech.language,
+        google_api_key=config.speech.google_cloud_api_key,
+        groq_api_key=config.providers.groq.api_key,
+        openai_api_key=config.providers.openai.api_key,
     )
     tts = create_tts_engine(
         engine_name=config.speech.tts_engine,
         model_path=config.speech.tts_model_path,
         language=config.speech.language,
+        google_api_key=config.speech.google_cloud_api_key,
     )
     optimize_runtime_gc()
 

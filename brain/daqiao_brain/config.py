@@ -261,6 +261,7 @@ class SpeechConfig:
     tts_engine: str = "piper"
     tts_model_path: str = ""
     language: str = "vi"
+    google_cloud_api_key: str = ""
 
 
 @dataclass
@@ -559,6 +560,9 @@ class AppConfig:
                 tts_engine=speech_data.get("tts_engine", "piper"),
                 tts_model_path=speech_data.get("tts_model_path", ""),
                 language=speech_lang,
+                google_cloud_api_key=str(
+                    speech_data.get("google_cloud_api_key", "") or ""
+                ).strip(),
             ),
             smarthome=SmartHomeConfig(
                 provider=smarthome_data.get("provider", "homeassistant"),
@@ -658,6 +662,21 @@ class AppConfig:
         ):
             self.i18n.default_language = update["language"].strip()
             self.speech.language = update["language"].strip()
+        if "stt_engine" in update and isinstance(update["stt_engine"], str):
+            val = update["stt_engine"].strip().lower()
+            if val in ("auto", "google", "groq", "openai", "faster_whisper"):
+                self.speech.stt_engine = val
+        if "tts_engine" in update and isinstance(update["tts_engine"], str):
+            val = update["tts_engine"].strip().lower()
+            if val in ("auto", "google", "piper", "espeak", "pyttsx3"):
+                self.speech.tts_engine = val
+        if (
+            "google_cloud_api_key" in update
+            and update["google_cloud_api_key"] is not None
+        ):
+            self.speech.google_cloud_api_key = str(
+                update["google_cloud_api_key"]
+            ).strip()
         if "llm_provider" in update and update["llm_provider"]:
             normalized_provider = normalize_provider_name(update["llm_provider"])
             if normalized_provider:
@@ -871,6 +890,7 @@ class AppConfig:
             f"tts_engine = {_toml_string(self.speech.tts_engine)}",
             f"tts_model_path = {_toml_string(self.speech.tts_model_path)}",
             f"language = {_toml_string(self.speech.language)}",
+            f"google_cloud_api_key = {_toml_string(self.speech.google_cloud_api_key)}",
             "",
             "[smarthome]",
             f"provider = {_toml_string(self.smarthome.provider)}",

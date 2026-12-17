@@ -3,14 +3,20 @@
 # SPDX-License-Identifier: Apache-2.0
 #
 
+import base64
 import io
+import json
 import logging
 import os
 import tempfile
 import threading
+import time
+import urllib.parse
+import urllib.request
+import uuid
 import wave
 from abc import ABC, abstractmethod
-from typing import Optional
+from typing import List, Optional
 
 logger = logging.getLogger(__name__)
 
@@ -231,10 +237,342 @@ class FasterWhisperSTTEngine(BaseSTTEngine):
                 pass
 
 
+def _to_wav_bytes(pcm_bytes: bytes, sample_rate: int = 16000) -> bytes:
+    if pcm_bytes[:4] == b"RIFF":
+        return pcm_bytes
+    buf = io.BytesIO()
+    with wave.open(buf, "wb") as wf:
+        wf.setnchannels(1)
+        wf.setsampwidth(2)
+        wf.setframerate(sample_rate)
+        wf.writeframes(pcm_bytes)
+    return buf.getvalue()
+
+
+def _to_raw_pcm(audio_bytes: bytes, default_rate: int = 16000) -> tuple[bytes, int]:
+    if audio_bytes[:4] == b"RIFF":
+        try:
+            with wave.open(io.BytesIO(audio_bytes), "rb") as wf:
+                return wf.readframes(wf.getnframes()), wf.getframerate()
+        except Exception:
+            pass
+    return audio_bytes, default_rate
+
+
+def _google_lang_code(language: Optional[str]) -> str:
+    raw = (language or "en").strip()
+    low = raw.lower()
+    if low.startswith("vi"):
+        return "vi-VN"
+    if low.startswith("ja"):
+        return "ja-JP"
+    if low.startswith("en"):
+        return "en-US"
+    return raw if "-" in raw else "en-US"
+
+
+class CloudWhisperSTTEngine(BaseSTTEngine):
+    """Online Whisper STT via Groq (whisper-large-v3-turbo) or OpenAI (whisper-1)."""
+
+    def __init__(
+        self,
+        api_key: str,
+        *,
+        provider: str = "groq",
+        language: Optional[str] = "vi",
+        timeout: float = 4.0,
+    ) -> None:
+        self.api_key = (api_key or "").strip()
+        self.provider = provider
+        self.language = language
+        self.timeout = timeout
+        if provider == "openai":
+            self.endpoint = "https://api.openai.com/v1/audio/transcriptions"
+            self.model = "whisper-1"
+        else:
+            self.endpoint = "https://api.groq.com/openai/v1/audio/transcriptions"
+            self.model = "whisper-large-v3-turbo"
+
+    @property
+    def name(self) -> str:
+        return f"{self.provider}_whisper"
+
+    def is_available(self) -> bool:
+        return bool(self.api_key)
+
+    def transcribe_file(self, wav_path: str) -> str:
+        if not self.api_key:
+            return ""
+        with open(wav_path, "rb") as fh:
+            return self.transcribe_bytes(fh.read())
+
+    def transcribe_bytes(
+        self,
+        pcm_bytes: bytes,
+        sample_rate: int = 16000,
+        vad_filter: Optional[bool] = None,
+        timeout: Optional[float] = None,
+    ) -> str:
+        if not self.api_key or not pcm_bytes:
+            return ""
+        wav_data = _to_wav_bytes(pcm_bytes, sample_rate=sample_rate)
+        boundary = f"----daqiao{uuid.uuid4().hex}"
+        parts: list[bytes] = []
+
+        def _add_field(field_name: str, value: str) -> None:
+            parts.append(
+                f"--{boundary}\r\n"
+                f'Content-Disposition: form-data; name="{field_name}"\r\n\r\n'
+                f"{value}\r\n".encode("utf-8")
+            )
+
+        _add_field("model", self.model)
+        _add_field("response_format", "json")
+        lang = (self.language or "").split("-")[0].strip().lower()
+        if lang:
+            _add_field("language", lang)
+        parts.append(
+            f"--{boundary}\r\n"
+            'Content-Disposition: form-data; name="file"; filename="audio.wav"\r\n'
+            "Content-Type: audio/wav\r\n\r\n".encode("utf-8")
+        )
+        parts.append(wav_data)
+        parts.append(f"\r\n--{boundary}--\r\n".encode("utf-8"))
+        body = b"".join(parts)
+        req = urllib.request.Request(
+            self.endpoint,
+            data=body,
+            headers={
+                "Authorization": f"Bearer {self.api_key}",
+                "Content-Type": f"multipart/form-data; boundary={boundary}",
+            },
+            method="POST",
+        )
+        with urllib.request.urlopen(req, timeout=timeout or self.timeout) as resp:
+            payload = json.loads(resp.read().decode("utf-8"))
+        return str(payload.get("text") or "").strip()
+
+
+class GoogleCloudSTTEngine(BaseSTTEngine):
+    """Online Google Cloud Speech-to-Text v1 over HTTPS."""
+
+    def __init__(
+        self,
+        api_key: str,
+        *,
+        language: Optional[str] = "vi",
+        timeout: float = 4.0,
+    ) -> None:
+        self.api_key = (api_key or "").strip()
+        self.language = language
+        self.timeout = timeout
+
+    @property
+    def name(self) -> str:
+        return "google_stt"
+
+    def is_available(self) -> bool:
+        return bool(self.api_key)
+
+    def transcribe_file(self, wav_path: str) -> str:
+        if not self.api_key:
+            return ""
+        with open(wav_path, "rb") as fh:
+            return self.transcribe_bytes(fh.read())
+
+    def transcribe_bytes(
+        self,
+        pcm_bytes: bytes,
+        sample_rate: int = 16000,
+        vad_filter: Optional[bool] = None,
+        timeout: Optional[float] = None,
+    ) -> str:
+        if not self.api_key or not pcm_bytes:
+            return ""
+        raw_pcm, rate = _to_raw_pcm(pcm_bytes, default_rate=sample_rate)
+        lang_code = _google_lang_code(self.language)
+        alt_langs = ["en-US"] if lang_code != "en-US" else ["vi-VN"]
+        body = json.dumps(
+            {
+                "config": {
+                    "encoding": "LINEAR16",
+                    "sampleRateHertz": rate,
+                    "languageCode": lang_code,
+                    "alternativeLanguageCodes": alt_langs,
+                    "enableAutomaticPunctuation": True,
+                },
+                "audio": {"content": base64.b64encode(raw_pcm).decode("ascii")},
+            }
+        ).encode("utf-8")
+        url = (
+            "https://speech.googleapis.com/v1/speech:recognize?key="
+            f"{urllib.parse.quote(self.api_key, safe='')}"
+        )
+        req = urllib.request.Request(
+            url,
+            data=body,
+            headers={"Content-Type": "application/json"},
+            method="POST",
+        )
+        with urllib.request.urlopen(req, timeout=timeout or self.timeout) as resp:
+            payload = json.loads(resp.read().decode("utf-8"))
+        pieces: list[str] = []
+        for result in payload.get("results") or []:
+            alts = result.get("alternatives") or []
+            if alts and alts[0].get("transcript"):
+                pieces.append(str(alts[0]["transcript"]).strip())
+        return " ".join(pieces).strip()
+
+
+class HybridSTTEngine(BaseSTTEngine):
+    """Cloud-first STT with automatic cooldown backoff and offline local fallback."""
+
+    def __init__(
+        self,
+        cloud_engines: List[BaseSTTEngine],
+        fallback: BaseSTTEngine,
+        *,
+        backoff_seconds: float = 30.0,
+    ) -> None:
+        self._cloud_engines = [e for e in cloud_engines if e.is_available()]
+        self._fallback = fallback
+        self._backoff_seconds = backoff_seconds
+        self._backoff_until: dict[str, float] = {}
+        self._lock = threading.Lock()
+
+    @property
+    def name(self) -> str:
+        if self._cloud_engines:
+            return f"{self._cloud_engines[0].name}+fallback"
+        return self._fallback.name
+
+    @property
+    def language(self) -> Optional[str]:
+        return getattr(self._fallback, "language", None)
+
+    @language.setter
+    def language(self, value: Optional[str]) -> None:
+        for eng in self._cloud_engines:
+            if hasattr(eng, "language"):
+                eng.language = value
+        if hasattr(self._fallback, "language"):
+            self._fallback.language = value
+
+    def is_available(self) -> bool:
+        return bool(self._cloud_engines) or self._fallback.is_available()
+
+    def _try_cloud(
+        self, pcm_bytes: bytes, sample_rate: int, *, timeout: Optional[float] = None
+    ) -> Optional[str]:
+        now = time.monotonic()
+        for eng in self._cloud_engines:
+            with self._lock:
+                if now < self._backoff_until.get(eng.name, 0.0):
+                    continue
+            try:
+                if timeout is not None:
+                    return eng.transcribe_bytes(
+                        pcm_bytes, sample_rate=sample_rate, timeout=timeout
+                    )  # type: ignore[call-arg]
+                return eng.transcribe_bytes(pcm_bytes, sample_rate=sample_rate)
+            except Exception as exc:
+                logger.warning(
+                    "Cloud STT %s failed (%s); falling back to offline STT",
+                    eng.name,
+                    exc,
+                )
+                with self._lock:
+                    self._backoff_until[eng.name] = (
+                        time.monotonic() + self._backoff_seconds
+                    )
+        return None
+
+    def transcribe_file(self, wav_path: str) -> str:
+        with open(wav_path, "rb") as fh:
+            return self.transcribe_bytes(fh.read())
+
+    def transcribe_bytes(
+        self,
+        pcm_bytes: bytes,
+        sample_rate: int = 16000,
+        vad_filter: Optional[bool] = None,
+    ) -> str:
+        cloud_text = self._try_cloud(pcm_bytes, sample_rate)
+        if cloud_text is not None:
+            return cloud_text
+        if vad_filter is not None:
+            try:
+                return self._fallback.transcribe_bytes(
+                    pcm_bytes, sample_rate=sample_rate, vad_filter=vad_filter
+                )  # type: ignore[call-arg]
+            except TypeError:
+                pass
+        return self._fallback.transcribe_bytes(pcm_bytes, sample_rate=sample_rate)
+
+    def transcribe_bytes_partial(
+        self, pcm_bytes: bytes, sample_rate: int = 16000
+    ) -> str:
+        cloud_text = self._try_cloud(pcm_bytes, sample_rate, timeout=2.5)
+        if cloud_text is not None:
+            return cloud_text
+        if hasattr(self._fallback, "transcribe_bytes_partial"):
+            return self._fallback.transcribe_bytes_partial(
+                pcm_bytes, sample_rate=sample_rate
+            )
+        return ""
+
+
 def create_stt_engine(
     engine_name: str = "faster_whisper",
     model_path: Optional[str] = None,
     language: str = "vi",
+    *,
+    google_api_key: str = "",
+    groq_api_key: str = "",
+    openai_api_key: str = "",
 ) -> BaseSTTEngine:
     model_target = model_path or "tiny"
-    return FasterWhisperSTTEngine(model_size_or_path=model_target, language=language)
+    local_engine = FasterWhisperSTTEngine(
+        model_size_or_path=model_target, language=language
+    )
+    mode = (engine_name or "faster_whisper").strip().lower()
+    if mode == "faster_whisper":
+        return local_engine
+
+    cloud_engines: list[BaseSTTEngine] = []
+    if mode == "google":
+        if google_api_key:
+            cloud_engines.append(
+                GoogleCloudSTTEngine(google_api_key, language=language)
+            )
+    elif mode == "groq":
+        if groq_api_key:
+            cloud_engines.append(
+                CloudWhisperSTTEngine(groq_api_key, provider="groq", language=language)
+            )
+    elif mode == "openai":
+        if openai_api_key:
+            cloud_engines.append(
+                CloudWhisperSTTEngine(
+                    openai_api_key, provider="openai", language=language
+                )
+            )
+    elif mode == "auto":
+        if groq_api_key:
+            cloud_engines.append(
+                CloudWhisperSTTEngine(groq_api_key, provider="groq", language=language)
+            )
+        if google_api_key:
+            cloud_engines.append(
+                GoogleCloudSTTEngine(google_api_key, language=language)
+            )
+        if openai_api_key:
+            cloud_engines.append(
+                CloudWhisperSTTEngine(
+                    openai_api_key, provider="openai", language=language
+                )
+            )
+
+    if cloud_engines:
+        return HybridSTTEngine(cloud_engines, local_engine)
+    return local_engine

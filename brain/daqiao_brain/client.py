@@ -1820,10 +1820,44 @@ class DaemonClient:
                             engine_name=self.config.speech.tts_engine,
                             model_path=self.config.speech.tts_model_path,
                             language=lang_short,
+                            google_api_key=self.config.speech.google_cloud_api_key,
                         )
                         threading.Thread(
                             target=self.tts_engine.prewarm, daemon=True
                         ).start()
+            speech_keys_changed = any(
+                k in payload
+                for k in (
+                    "stt_engine",
+                    "tts_engine",
+                    "google_cloud_api_key",
+                    "groq_api_key",
+                    "openai_api_key",
+                )
+            )
+            if speech_keys_changed:
+                from .speech import create_stt_engine, create_tts_engine
+
+                lang_short = self.config.speech.language.split("-")[0].lower()
+                if self.stt_engine is not None:
+                    self.stt_engine = create_stt_engine(
+                        engine_name=self.config.speech.stt_engine,
+                        model_path=self.config.speech.stt_model_path,
+                        language=lang_short,
+                        google_api_key=self.config.speech.google_cloud_api_key,
+                        groq_api_key=self.config.providers.groq.api_key,
+                        openai_api_key=self.config.providers.openai.api_key,
+                    )
+                if self.tts_engine is not None:
+                    self.tts_engine = create_tts_engine(
+                        engine_name=self.config.speech.tts_engine,
+                        model_path=self.config.speech.tts_model_path,
+                        language=lang_short,
+                        google_api_key=self.config.speech.google_cloud_api_key,
+                    )
+                    threading.Thread(
+                        target=self.tts_engine.prewarm, daemon=True
+                    ).start()
             if self.config.wake.phrase != previous_wake_phrase:
                 self._start_wake_word()
             if payload.get("user_name") is not None and self.engine.db:
