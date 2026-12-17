@@ -52,6 +52,11 @@ def render_nginx_config(port: int, site_dir: Path) -> str:
             "http {",
             "    include /etc/nginx/mime.types;",
             "    default_type application/octet-stream;",
+            "    client_body_temp_path /run/daqiao-webhost/client_body;",
+            "    proxy_temp_path /run/daqiao-webhost/proxy;",
+            "    fastcgi_temp_path /run/daqiao-webhost/fastcgi;",
+            "    uwsgi_temp_path /run/daqiao-webhost/uwsgi;",
+            "    scgi_temp_path /run/daqiao-webhost/scgi;",
             "    sendfile on;",
             "    access_log off;",
             "    server {",
@@ -101,7 +106,12 @@ class WebHostManager:
         self.webhost_keys_path = webhost_keys_path
         self.dev_keys_path = dev_keys_path or (Path.home() / ".ssh" / "authorized_keys")
 
-    def apply(self, cfg: WebHostConfig, run_systemctl: bool = True) -> None:
+    def apply(
+        self,
+        cfg: WebHostConfig,
+        run_systemctl: bool = True,
+        stop_ssh_if_disabled: bool = False,
+    ) -> None:
         root_dir = Path(cfg.root_dir or "/srv/daqiao/www")
         site_dir = root_dir / "html"
         key = validate_ssh_public_key(cfg.ssh_public_key)
@@ -112,6 +122,8 @@ class WebHostManager:
                 render_nginx_config(cfg.port, site_dir),
                 mode=0o644,
             )
+        else:
+            self._remove_file(self.nginx_conf_path)
 
         if cfg.sftp_enabled and key:
             self._write_text(self.webhost_keys_path, key + "\n", mode=0o644)
@@ -140,7 +152,7 @@ class WebHostManager:
 
         if cfg.sftp_enabled or cfg.developer_ssh_enabled:
             self._systemctl("reload-or-restart", "ssh.service")
-        else:
+        elif stop_ssh_if_disabled:
             self._systemctl("stop", "ssh.service")
 
     @staticmethod
@@ -156,6 +168,11 @@ class WebHostManager:
     def _remove_file(path: Path) -> None:
         try:
             path.unlink(missing_ok=True)
+        except PermissionError:
+            try:
+                path.write_text("", encoding="utf-8")
+            except OSError:
+                pass
         except OSError:
             pass
 

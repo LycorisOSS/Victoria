@@ -27,14 +27,19 @@ def validate_share_name(name: str) -> str:
     return cleaned
 
 
+def validate_username(username: str) -> str:
+    cleaned = (username or "daqiao").strip()
+    if cleaned == "root" or not re.fullmatch(r"[a-z_][a-z0-9_-]{0,31}", cleaned):
+        raise ValueError("Invalid NAS username")
+    return cleaned
+
+
 def render_samba_share(cfg: NasConfig) -> str:
     share_name = validate_share_name(cfg.share_name)
     mount_path = (cfg.mount_path or "/srv/daqiao/nas").strip()
-    username = (cfg.username or "daqiao").strip()
+    username = validate_username(cfg.username or "daqiao")
     if any(ch in mount_path for ch in ("\n", "\r")):
         raise ValueError("NAS mount path must be single-line")
-    if username == "root" or not re.fullmatch(r"[a-z_][a-z0-9_-]{0,31}", username):
-        raise ValueError("Invalid NAS username")
     read_only = "yes" if cfg.read_only else "no"
     guest_ok = "yes" if cfg.guest_ok else "no"
     lines = [
@@ -46,10 +51,10 @@ def render_samba_share(cfg: NasConfig) -> str:
         f"    guest ok = {guest_ok}",
         "    create mask = 0644",
         "    directory mask = 0755",
+        f"    force user = {username}",
     ]
     if not cfg.guest_ok:
         lines.append(f"    valid users = {username}")
-        lines.append(f"    force user = {username}")
     lines.append("")
     return "\n".join(lines)
 
@@ -137,3 +142,19 @@ class NasManager:
                 )
         except Exception as exc:
             logger.debug("systemctl %s %s unavailable: %s", action, unit, exc)
+
+
+def main(argv: list[str] | None = None) -> int:
+    import sys
+
+    from .config import AppConfig
+
+    args = argv if argv is not None else sys.argv[1:]
+    config_path = Path(args[0]) if args else Path("/etc/daqiao/daqiao.toml")
+    cfg = AppConfig.load(config_path)
+    NasManager().apply(cfg.nas, run_systemctl=True)
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
