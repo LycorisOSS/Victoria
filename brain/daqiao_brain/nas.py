@@ -7,6 +7,7 @@
 
 import logging
 import os
+import pwd
 import re
 import subprocess
 from pathlib import Path
@@ -27,10 +28,17 @@ def validate_share_name(name: str) -> str:
     return cleaned
 
 
-def validate_username(username: str) -> str:
+def validate_username(username: str, *, check_exists: bool = False) -> str:
     cleaned = (username or "daqiao").strip()
     if cleaned == "root" or not re.fullmatch(r"[a-z_][a-z0-9_-]{0,31}", cleaned):
         raise ValueError("Invalid NAS username")
+    if check_exists:
+        try:
+            pwd.getpwnam(cleaned)
+        except KeyError as exc:
+            raise ValueError(
+                f"NAS user '{cleaned}' does not exist on this device"
+            ) from exc
     return cleaned
 
 
@@ -71,6 +79,8 @@ class NasManager:
     def apply(self, cfg: NasConfig, run_systemctl: bool = True) -> None:
         mount_path = Path(cfg.mount_path or "/srv/daqiao/nas")
         if cfg.enabled:
+            if run_systemctl:
+                validate_username(cfg.username or "daqiao", check_exists=True)
             content = render_samba_share(cfg)
             mount_path.mkdir(parents=True, exist_ok=True)
             self._write_text(self.smb_include_path, content, mode=0o644)
@@ -100,12 +110,11 @@ class NasManager:
                 timeout=10,
                 check=False,
             )
-            if proc.returncode != 0:
-                logger.info(
-                    "smbpasswd failed for %s: %s", username, proc.stderr.strip()
-                )
-        except Exception as exc:
-            logger.debug("smbpasswd unavailable: %s", exc)
+        except OSError as exc:
+            raise RuntimeError(f"smbpasswd unavailable: {exc}") from exc
+        if proc.returncode != 0:
+            err = (proc.stderr or proc.stdout).strip() or f"exit {proc.returncode}"
+            raise RuntimeError(f"smbpasswd failed for {username}: {err}")
 
     @staticmethod
     def _write_text(path: Path, content: str, mode: int) -> None:
@@ -133,15 +142,11 @@ class NasManager:
                 timeout=10,
                 check=False,
             )
-            if res.returncode != 0:
-                logger.info(
-                    "systemctl %s %s skipped/failed: %s",
-                    action,
-                    unit,
-                    res.stderr.strip(),
-                )
-        except Exception as exc:
-            logger.debug("systemctl %s %s unavailable: %s", action, unit, exc)
+        except OSError as exc:
+            raise RuntimeError(f"systemctl {action} {unit} unavailable: {exc}") from exc
+        if res.returncode != 0:
+            err = (res.stderr or res.stdout).strip() or f"exit {res.returncode}"
+            raise RuntimeError(f"systemctl {action} {unit} failed: {err}")
 
 
 def main(argv: list[str] | None = None) -> int:

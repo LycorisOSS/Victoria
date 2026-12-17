@@ -87,3 +87,11 @@ class TestWebHost(unittest.TestCase):
             mgr.apply(cfg, run_systemctl=False)
             self.assertFalse((base / "99-daqiao-webhost.conf").exists())
             self.assertFalse((base / "daqiao_webhost_keys").exists())
+
+    def test_systemctl_failure_raises_runtime_error(self):
+        from unittest.mock import MagicMock, patch
+
+        fake_proc = MagicMock(returncode=1, stderr="unit failed", stdout="")
+        with patch("subprocess.run", return_value=fake_proc):
+            with self.assertRaises(RuntimeError):
+                WebHostManager._systemctl("restart", "daqiao-webhost.service")

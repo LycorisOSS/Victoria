@@ -1434,7 +1434,11 @@ class DaemonClient:
 
         try:
             WebHostManager().apply(
-                self.config.webhost, stop_ssh_if_disabled=stop_ssh_if_disabled
+                self.config.webhost,
+                run_systemctl=os.path.exists(
+                    "/etc/systemd/system/daqiao-webhost.service"
+                ),
+                stop_ssh_if_disabled=stop_ssh_if_disabled,
             )
             return None
         except Exception as exc:
@@ -1465,7 +1469,10 @@ class DaemonClient:
         from .nas import NasManager
 
         try:
-            NasManager().apply(self.config.nas)
+            NasManager().apply(
+                self.config.nas,
+                run_systemctl=os.path.exists("/etc/systemd/system/smbd.service"),
+            )
             return None
         except Exception as exc:
             logger.warning("Failed to apply NAS settings: %s", exc)
@@ -1758,7 +1765,12 @@ class DaemonClient:
             from .nas import validate_username
 
             try:
-                validate_username(str(raw_nas_user))
+                validate_username(
+                    str(raw_nas_user),
+                    check_exists=os.path.exists(
+                        "/etc/systemd/system/daqiao-nas-sync.service"
+                    ),
+                )
             except ValueError as exc:
                 return False, str(exc)
         if "language" in payload and payload["language"] is not None:
