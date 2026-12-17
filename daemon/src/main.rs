@@ -279,9 +279,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
                             driver = AlsaAudioDriver::new("default", sample_rate, 1, 512).await;
                         }
                         if driver.is_alive().await {
-                            println!(
-                                "[INFO] Recovered ALSA capture on device: {active_device}"
-                            );
+                            println!("[INFO] Recovered ALSA capture on device: {active_device}");
                             alsa = Some(driver);
                             input_unavailable = false;
                             continue;
