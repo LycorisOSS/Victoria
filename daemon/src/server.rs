@@ -715,6 +715,7 @@ impl IpcServer {
                                 }
                                 playback_gen.fetch_add(1, Ordering::SeqCst);
                                 is_playing.store(false, Ordering::SeqCst);
+                                Self::broadcast_event(tx_events, client_id, &DaemonEvent::StopAudio);
                                 Self::broadcast_event(tx_events, 0, &DaemonEvent::PlaybackDone);
                             }
                             BrainCommand::PlayTestTone => {

@@ -91,7 +91,7 @@ class OpenAICompatibleProvider(BaseLLMProvider):
         first_choice = choices[0] if isinstance(choices[0], dict) else {}
         message = first_choice.get("message")
         content = message.get("content") if isinstance(message, dict) else None
-        if not isinstance(content, str):
+        if not isinstance(content, str) or not content.strip():
             finish_reason = first_choice.get("finish_reason")
             raise RuntimeError(
                 f"{self.name} returned empty message content (finish_reason={finish_reason})"

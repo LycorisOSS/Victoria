@@ -300,7 +300,7 @@ class AlarmHook(BaseHook):
         pending = db.get_pending_alarms()
 
         cancel_words = ("cancel", "stop", "delete", "huy", "tat")
-        if (
+        if parse_duration(query) is None and (
             any(re.search(rf"\b{re.escape(word)}\b", folded) for word in cancel_words)
             or "キャンセル" in query
         ):
@@ -316,6 +316,10 @@ class AlarmHook(BaseHook):
             return HookResult(
                 handled=True,
                 response=t("timers.cancelled", lang=lang, count=len(targets)),
+                data={
+                    "alarm_id": targets[0]["id"],
+                    "cancelled_ids": [a["id"] for a in targets],
+                },
             )
 
         if "list" in folded or "danh sach" in folded or "一覧" in query:
