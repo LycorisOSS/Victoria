@@ -7,6 +7,7 @@ import io
 import logging
 import os
 import tempfile
+import threading
 import wave
 from abc import ABC, abstractmethod
 from typing import Optional
@@ -79,6 +80,7 @@ class FasterWhisperSTTEngine(BaseSTTEngine):
         self.language = language
         self.beam_size = beam_size
         self._model = None
+        self._transcribe_lock = threading.Lock()
         self.last_error = ""
         self._init_model()
 
@@ -107,11 +109,17 @@ class FasterWhisperSTTEngine(BaseSTTEngine):
         return self._model is not None
 
     def _run_transcribe(
-        self, audio_source, lang: Optional[str], vad_filter: bool
+        self,
+        audio_source,
+        lang: Optional[str],
+        vad_filter: bool,
+        beam_size: Optional[int] = None,
     ) -> str:
         kwargs = {
             "language": lang,
-            "beam_size": getattr(self, "beam_size", 2),
+            "beam_size": (
+                beam_size if beam_size is not None else getattr(self, "beam_size", 2)
+            ),
             "vad_filter": vad_filter,
             "condition_on_previous_text": False,
             "no_speech_threshold": 0.6,
@@ -138,19 +146,43 @@ class FasterWhisperSTTEngine(BaseSTTEngine):
         if not self._model:
             return ""
         lang = (self.language or "").split("-")[0].strip().lower() or None
+        with self._transcribe_lock:
+            try:
+                if vad_filter is not None:
+                    return self._run_transcribe(wav_path, lang, vad_filter=vad_filter)
+                text = self._run_transcribe(wav_path, lang, vad_filter=True)
+                if text:
+                    return text
+                # Silero VAD can clip quiet or AGC-compressed speakerphone commands;
+                # retry once without VAD before giving up on the utterance.
+                if hasattr(wav_path, "seek"):
+                    wav_path.seek(0)  # type: ignore[union-attr]
+                return self._run_transcribe(wav_path, lang, vad_filter=False)
+            except Exception:
+                return ""
+
+    def transcribe_bytes_partial(
+        self, pcm_bytes: bytes, sample_rate: int = 16000
+    ) -> str:
+        """Best-effort greedy transcription for live UI previews while speaking."""
+        if not self._model or not pcm_bytes:
+            return ""
+        if not self._transcribe_lock.acquire(blocking=False):
+            return ""
         try:
-            if vad_filter is not None:
-                return self._run_transcribe(wav_path, lang, vad_filter=vad_filter)
-            text = self._run_transcribe(wav_path, lang, vad_filter=True)
-            if text:
-                return text
-            # Silero VAD can clip quiet or AGC-compressed speakerphone commands;
-            # retry once without VAD before giving up on the utterance.
-            if hasattr(wav_path, "seek"):
-                wav_path.seek(0)  # type: ignore[union-attr]
-            return self._run_transcribe(wav_path, lang, vad_filter=False)
+            lang = (self.language or "").split("-")[0].strip().lower() or None
+            buf = io.BytesIO()
+            with wave.open(buf, "wb") as wf:
+                wf.setnchannels(1)
+                wf.setsampwidth(2)
+                wf.setframerate(sample_rate)
+                wf.writeframes(pcm_bytes)
+            buf.seek(0)
+            return self._run_transcribe(buf, lang, vad_filter=False, beam_size=1)
         except Exception:
             return ""
+        finally:
+            self._transcribe_lock.release()
 
     def transcribe_bytes(
         self,

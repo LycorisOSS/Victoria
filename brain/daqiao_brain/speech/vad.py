@@ -119,6 +119,7 @@ class SegmentEvent:
     started: bool = False
     pcm_bytes: Optional[bytes] = None
     continuation: bool = False
+    partial_pcm_bytes: Optional[bytes] = None
 
 
 class SpeechSegmenter:
@@ -135,6 +136,7 @@ class SpeechSegmenter:
         preroll_frames: int = 10,
         max_utterance_frames: int = 350,
         max_continuations: int = 2,
+        partial_interval_frames: int = 24,
     ) -> None:
         self._scorer = scorer
         self.threshold = threshold
@@ -144,6 +146,7 @@ class SpeechSegmenter:
         self.preroll_frames = max(0, preroll_frames)
         self.max_utterance_frames = max(1, max_utterance_frames)
         self.max_continuations = max(0, max_continuations)
+        self.partial_interval_frames = max(0, partial_interval_frames)
 
         self._active = False
         self._speech_streak = 0
@@ -214,6 +217,14 @@ class SpeechSegmenter:
             self.reset()
             return SegmentEvent(pcm_bytes=pcm, continuation=False)
 
+        if (
+            self.partial_interval_frames > 0
+            and self._silence_count < 6
+            and self._active_frames >= self.partial_interval_frames
+            and self._active_frames % self.partial_interval_frames == 0
+        ):
+            return SegmentEvent(partial_pcm_bytes=bytes(self._capture))
+
         return SegmentEvent()
 
 
@@ -224,6 +235,7 @@ class SileroVADListener:
         self,
         on_start: Optional[Callable[[], None]] = None,
         on_utterance: Optional[Callable[[bytes, bool], None]] = None,
+        on_partial: Optional[Callable[[bytes], None]] = None,
         *,
         threshold: float = 0.5,
         silence_frames: int = 28,
@@ -238,6 +250,7 @@ class SileroVADListener:
         self._np = np
         self._on_start = on_start
         self._on_utterance = on_utterance
+        self._on_partial = on_partial
         self._segmenter = SpeechSegmenter(
             self._score_bytes,
             threshold=threshold,
@@ -303,6 +316,8 @@ class SileroVADListener:
                         ev = self._segmenter.process_frame(frame)
                     if ev.started and self._on_start:
                         self._on_start()
+                    if ev.partial_pcm_bytes and self._on_partial:
+                        self._on_partial(ev.partial_pcm_bytes)
                     if ev.pcm_bytes and self._on_utterance:
                         self._on_utterance(ev.pcm_bytes, ev.continuation)
             except Exception:
