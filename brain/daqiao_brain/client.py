@@ -107,6 +107,8 @@ class DaemonClient:
         self._last_wake_prompt_at = 0.0
         self._utterance_busy = False
         self._continuation_pending = False
+        self._partial_busy = False
+        self._last_partial_text = ""
         self._listen_gen = 0
         self._tts_gen = 0
         self._wake_timeout_timer: Optional[threading.Timer] = None
@@ -590,6 +592,7 @@ class DaemonClient:
                 self._vad_listener = SileroVADListener(
                     on_start=self._on_vad_start,
                     on_utterance=self._on_vad_utterance,
+                    on_partial=self._on_vad_partial,
                     silence_frames=max(15, min(35, self.config.audio.silence_frames)),
                 )
             except SileroVADUnavailable as exc:
@@ -611,7 +614,50 @@ class DaemonClient:
                 )
             )
 
+    def _on_vad_partial(self, pcm_bytes: bytes) -> None:
+        if (
+            self._partial_busy
+            or self._utterance_busy
+            or self._enroll_prompts
+            or self.stt_engine is None
+            or not hasattr(self.stt_engine, "transcribe_bytes_partial")
+        ):
+            return
+        with self._wake_lock:
+            active_listen = (
+                self._wake_pending or time.monotonic() <= self._followup_until
+            )
+            gen = self._listen_gen
+        if not active_listen:
+            return
+        self._partial_busy = True
+        threading.Thread(
+            target=self._run_vad_partial,
+            args=(pcm_bytes, gen),
+            daemon=True,
+        ).start()
+
+    def _run_vad_partial(self, pcm_bytes: bytes, gen: int) -> None:
+        try:
+            text = self.stt_engine.transcribe_bytes_partial(pcm_bytes)  # type: ignore[union-attr]
+            text = (text or "").strip()
+            if not text or text == self._last_partial_text:
+                return
+            with self._wake_lock:
+                if gen != self._listen_gen:
+                    return
+                active_listen = (
+                    self._wake_pending or time.monotonic() <= self._followup_until
+                )
+            if not active_listen or self._utterance_busy:
+                return
+            self._last_partial_text = text
+            self._send_message(IPCMessage("partial_transcript", {"text": text}))
+        finally:
+            self._partial_busy = False
+
     def _on_vad_utterance(self, pcm_bytes: bytes, continuation: bool) -> None:
+        self._last_partial_text = ""
         if (
             self._utterance_busy
             and not continuation

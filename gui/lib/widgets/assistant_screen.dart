@@ -1060,9 +1060,15 @@ class _AssistantScreenState extends State<AssistantScreen> {
         const SizedBox(height: 20),
         _GlassPill(
           child: Text(
-            isVi ? 'Đang lắng nghe...' : 'Listening...',
+            (_query != null && _query!.trim().isNotEmpty)
+                ? '"$_query"'
+                : (isVi ? 'Đang lắng nghe...' : 'Listening...'),
+            textAlign: TextAlign.center,
             style: theme.textTheme.titleMedium?.copyWith(
               color: scheme.onSurface,
+              fontStyle: (_query != null && _query!.trim().isNotEmpty)
+                  ? FontStyle.italic
+                  : FontStyle.normal,
             ),
           ),
         ),
