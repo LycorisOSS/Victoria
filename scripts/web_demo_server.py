@@ -690,6 +690,8 @@ HTML_PAGE = """<!DOCTYPE html>
         if (i18n.hint_prompt) document.getElementById('query-input').placeholder = i18n.hint_prompt;
         if (i18n.btn_send) document.getElementById('send-btn').textContent = i18n.btn_send;
 
+        const escHtml = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
         // 1. Render Smart Home
         const grid = document.getElementById('devices-list');
         grid.innerHTML = '';
@@ -708,7 +710,6 @@ HTML_PAGE = """<!DOCTYPE html>
             card.className = `device-card ${on ? 'on' : ''}`;
             card.onclick = () => toggleDevice(dev.id);
 
-            const escHtml = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
             const typeName = escHtml((dev.device_type || 'device').replace('DeviceType.', ''));
             const statusText = escHtml(dev.device_type === 'sensor' ? (dev.state + '°C') : (on ? 'ON' : 'OFF'));
 

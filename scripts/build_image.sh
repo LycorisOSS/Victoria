@@ -804,8 +804,9 @@ with open(path, "w", encoding="utf-8") as f:
 PY
 fi
 
-# Secure config file permissions
-chmod 700 "${ROOT_MNT}/etc/daqiao"
+# Keep /etc/daqiao traversable by webhost for webhost-nginx.conf while
+# restricting daqiao.toml secrets to 0600.
+chmod 755 "${ROOT_MNT}/etc/daqiao"
 chmod 600 "$CONFIG_DEST"
 
 # 4. Provision dedicated unprivileged appliance user
@@ -847,9 +848,15 @@ done
 sed -i "s|^daqiao:\([^:]*\):\([^:]*\):\([^:]*\):\([^:]*\):[^:]*:[^:]*$|daqiao:\1:\2:\3:\4:/home/daqiao:/bin/bash|" "${ROOT_MNT}/etc/passwd"
 mkdir -p "${ROOT_MNT}/home/daqiao/.config/daqiao"
 chown -R 1000:1000 "${ROOT_MNT}/home/daqiao" "${ROOT_MNT}/opt/daqiao" "${ROOT_MNT}/etc/daqiao"
-chmod 700 "${ROOT_MNT}/etc/daqiao"
+chmod 755 "${ROOT_MNT}/etc/daqiao"
 chmod 600 "$CONFIG_DEST"
 chmod 700 "${ROOT_MNT}/home/daqiao/.config/daqiao"
+
+# Pre-create SSH drop-in files owned by daqiao so WebHostManager can update SFTP keys under NoNewPrivileges
+mkdir -p "${ROOT_MNT}/etc/ssh/sshd_config.d"
+touch "${ROOT_MNT}/etc/ssh/daqiao_webhost_keys" "${ROOT_MNT}/etc/ssh/sshd_config.d/99-daqiao-webhost.conf"
+chown 1000:1000 "${ROOT_MNT}/etc/ssh/daqiao_webhost_keys" "${ROOT_MNT}/etc/ssh/sshd_config.d/99-daqiao-webhost.conf"
+chmod 644 "${ROOT_MNT}/etc/ssh/daqiao_webhost_keys" "${ROOT_MNT}/etc/ssh/sshd_config.d/99-daqiao-webhost.conf"
 
 # Configure passwordless sudo for daqiao user for seamless debugging
 mkdir -p "${ROOT_MNT}/etc/sudoers.d"
@@ -880,6 +887,7 @@ polkit.addRule(function(action, subject) {
             unit === "daqiao-audio-hotplug.service" ||
             unit === "daqiao-llm.service" ||
             unit === "daqiao-update.service" ||
+            unit === "daqiao-nas-sync.service" ||
             unit === "ssh.service" ||
             unit === "smbd.service" ||
             unit === "nmbd.service") {
@@ -1100,6 +1108,7 @@ if [[ -d "${REPO_ROOT}/systemd" ]]; then
     ln -sf /etc/systemd/system/daqiao-brain.service "${ROOT_MNT}/etc/systemd/system/multi-user.target.wants/daqiao-brain.service"
     ln -sf /etc/systemd/system/daqiao-gui.service "${ROOT_MNT}/etc/systemd/system/multi-user.target.wants/daqiao-gui.service"
     ln -sf /etc/systemd/system/soloist.service "${ROOT_MNT}/etc/systemd/system/multi-user.target.wants/soloist.service"
+    ln -sf /etc/systemd/system/daqiao-nas-sync.service "${ROOT_MNT}/etc/systemd/system/multi-user.target.wants/daqiao-nas-sync.service"
     if [[ -n "$LLM_BUNDLE_DIR" ]]; then
         ln -sf /etc/systemd/system/daqiao-llm.service "${ROOT_MNT}/etc/systemd/system/multi-user.target.wants/daqiao-llm.service"
     fi

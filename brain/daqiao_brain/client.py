@@ -216,6 +216,18 @@ class DaemonClient:
                     self._alarm_scheduler.start()
                 if self._ha_live:
                     self._ha_live.start()
+                if (
+                    self.config
+                    and os.path.exists("/etc/systemd/system/daqiao-webhost.service")
+                    and (
+                        self.config.webhost.enabled
+                        or self.config.webhost.sftp_enabled
+                        or self.config.webhost.developer_ssh_enabled
+                    )
+                ):
+                    threading.Thread(
+                        target=self._sync_webhost_service, daemon=True
+                    ).start()
                 self._start_media_poller()
                 self._read_stream(self._sock)
             except (ConnectionRefusedError, OSError):
@@ -1262,27 +1274,52 @@ class DaemonClient:
             with self._download_lock:
                 self._active_downloads.discard(binary_id)
 
-    def _sync_webhost_service(self) -> None:
+    def _sync_webhost_service(
+        self, stop_ssh_if_disabled: bool = False
+    ) -> Optional[str]:
         """Apply [webhost] settings to nginx, sshd SFTP chroot, and systemd."""
         if not self.config:
-            return
+            return None
         from .webhost import WebHostManager
 
         try:
-            WebHostManager().apply(self.config.webhost)
+            WebHostManager().apply(
+                self.config.webhost, stop_ssh_if_disabled=stop_ssh_if_disabled
+            )
+            return None
         except Exception as exc:
             logger.warning("Failed to apply webhost settings: %s", exc)
+            return f"Failed to apply webhost settings: {exc}"
 
-    def _sync_nas_service(self) -> None:
+    def _sync_nas_service(self) -> Optional[str]:
         """Apply [nas] settings to Samba and systemd."""
         if not self.config:
-            return
+            return None
+        if os.path.exists("/etc/systemd/system/daqiao-nas-sync.service"):
+            try:
+                res = subprocess.run(
+                    ["systemctl", "restart", "daqiao-nas-sync.service"],
+                    capture_output=True,
+                    text=True,
+                    timeout=15,
+                    check=False,
+                )
+                if res.returncode != 0:
+                    err = (res.stderr or res.stdout).strip() or f"exit {res.returncode}"
+                    logger.warning("Failed to apply NAS settings: %s", err)
+                    return f"Failed to apply NAS settings: {err}"
+                return None
+            except Exception as exc:
+                logger.warning("Failed to apply NAS settings: %s", exc)
+                return f"Failed to apply NAS settings: {exc}"
         from .nas import NasManager
 
         try:
             NasManager().apply(self.config.nas)
+            return None
         except Exception as exc:
             logger.warning("Failed to apply NAS settings: %s", exc)
+            return f"Failed to apply NAS settings: {exc}"
 
     def _sync_soloist_service(self) -> None:
         """Write Soloist API key env file and restart soloist.service on the appliance."""
@@ -1563,6 +1600,14 @@ class DaemonClient:
                 validate_share_name(str(raw_share or ""))
             except ValueError as exc:
                 return False, str(exc)
+        raw_nas_user = payload.get("nas_username")
+        if raw_nas_user is not None and str(raw_nas_user).strip():
+            from .nas import validate_username
+
+            try:
+                validate_username(str(raw_nas_user))
+            except ValueError as exc:
+                return False, str(exc)
         if "language" in payload and payload["language"] is not None:
             if not isinstance(payload["language"], str):
                 return False, "Language must be a string"
@@ -1596,6 +1641,10 @@ class DaemonClient:
             previous_wake_phrase = self.config.wake.phrase
             previous_playback_device = self.config.audio.playback_device
             previous_language = self.config.i18n.default_language
+            previous_webhost_ssh = (
+                self.config.webhost.sftp_enabled
+                or self.config.webhost.developer_ssh_enabled
+            )
             config_snapshot = copy.deepcopy(self.config.__dict__)
             self.config.apply_update(payload)
             try:
@@ -1658,12 +1707,23 @@ class DaemonClient:
             self._sync_soloist_service()
         if self.config.audio.playback_device != previous_playback_device:
             threading.Timer(0.4, self._sync_audio_output).start()
+        sync_errors: list[str] = []
         if any(k.startswith("webhost_") for k in payload):
-            self._sync_webhost_service()
+            stop_ssh = previous_webhost_ssh and not (
+                self.config.webhost.sftp_enabled
+                or self.config.webhost.developer_ssh_enabled
+            )
+            err = self._sync_webhost_service(stop_ssh_if_disabled=stop_ssh)
+            if err:
+                sync_errors.append(err)
         if any(k.startswith("nas_") for k in payload):
-            self._sync_nas_service()
+            err = self._sync_nas_service()
+            if err:
+                sync_errors.append(err)
         self._send_device_list()
         threading.Thread(target=self._send_media_status, daemon=True).start()
+        if sync_errors:
+            return False, "; ".join(sync_errors)
         return True, f"Saved configuration to {saved_path.name} and reloaded providers"
 
     def _portal_save(self, payload: Dict[str, Any]) -> tuple[bool, str]:

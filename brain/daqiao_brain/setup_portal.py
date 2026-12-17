@@ -11,6 +11,7 @@ import json
 import logging
 import secrets
 import socket
+import subprocess
 import threading
 import time
 import urllib.parse
@@ -54,6 +55,32 @@ def get_lan_ip() -> str:
         with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as sock:
             sock.connect(("8.8.8.8", 80))
             ip = sock.getsockname()[0]
+            if ip and not ip.startswith("127."):
+                return ip
+    except OSError:
+        pass
+    try:
+        res = subprocess.run(
+            ["ip", "-4", "-o", "addr", "show", "scope", "global"],
+            capture_output=True,
+            text=True,
+            timeout=2,
+            check=False,
+        )
+        if res.returncode == 0:
+            for line in res.stdout.splitlines():
+                parts = line.split()
+                if "inet" in parts:
+                    idx = parts.index("inet")
+                    if idx + 1 < len(parts):
+                        ip = parts[idx + 1].split("/", 1)[0]
+                        if ip and not ip.startswith("127."):
+                            return ip
+    except OSError:
+        pass
+    try:
+        for info in socket.getaddrinfo(socket.gethostname(), None, socket.AF_INET):
+            ip = info[4][0]
             if ip and not ip.startswith("127."):
                 return ip
     except OSError:
@@ -1157,9 +1184,14 @@ class SetupPortalServer:
                                 )
                                 self.end_headers()
                                 return
+                        tok_query = (
+                            f"?token={urllib.parse.quote(portal.session_token)}"
+                            if portal.session_token
+                            else ""
+                        )
                         self._send_html(
                             400,
-                            "<h2>Spotify OAuth failed</h2><p>Missing code or token exchange failed. <a href='/spotify'>Back</a></p>",
+                            f"<h2>Spotify OAuth failed</h2><p>Missing code or token exchange failed. <a href='/spotify{tok_query}'>Back</a></p>",
                         )
                         return
                     if self.path == "/webhost" or self.path.startswith("/webhost?"):
