@@ -279,15 +279,36 @@ class SpotifyApiClient {
     return res != null;
   }
 
+  String? _cachedUserToken;
+  String? _cachedUserId;
+
+  Future<String?> _getCurrentUserId(String token) async {
+    if (_cachedUserToken == token && _cachedUserId != null) {
+      return _cachedUserId;
+    }
+    final me = await _request('GET', '/me', token);
+    if (me is Map<String, dynamic>) {
+      final id = me['id'] as String?;
+      if (id != null && id.isNotEmpty) {
+        _cachedUserToken = token;
+        _cachedUserId = id;
+        return id;
+      }
+    }
+    return null;
+  }
+
   Future<bool> checkIsFollowing(
     String playlistId,
     String token, {
     String? userId,
   }) async {
-    final user = userId ?? 'me';
+    final user = userId ?? await _getCurrentUserId(token);
+    if (user == null || user.isEmpty) return false;
+    final encoded = Uri.encodeQueryComponent(user);
     final res = await _request(
       'GET',
-      '/playlists/$playlistId/followers/contains?ids=$user',
+      '/playlists/$playlistId/followers/contains?ids=$encoded',
       token,
     );
     if (res is List && res.isNotEmpty) {
@@ -346,11 +367,14 @@ class SpotifyApiClient {
     return res != null;
   }
 
-  Future<bool> setVolume(String token, int percent) async {
+  Future<bool> setVolume(String token, int percent, {String? deviceId}) async {
     final clamped = percent.clamp(0, 100);
+    final deviceQuery = (deviceId != null && deviceId.isNotEmpty)
+        ? '&device_id=${Uri.encodeQueryComponent(deviceId)}'
+        : '';
     final res = await _request(
       'PUT',
-      '/me/player/volume?volume_percent=$clamped',
+      '/me/player/volume?volume_percent=$clamped$deviceQuery',
       token,
     );
     return res != null;

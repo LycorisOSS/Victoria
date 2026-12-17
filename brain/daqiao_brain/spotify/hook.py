@@ -119,7 +119,13 @@ class SpotifyHook(BaseHook):
             success = True
 
         elif action == "volume":
-            vol = intent.target_value if intent.target_value is not None else 70
+            if intent.target_value is not None:
+                vol = max(0, min(100, intent.target_value))
+            else:
+                state = self.client.get_playback_state()
+                base = state.volume_percent if state.volume_percent > 0 else 50
+                delta = -15 if intent.query == "down" else 15
+                vol = max(0, min(100, base + delta))
             success = self.client.set_volume(vol)
             reply = t("spotify.volume_set", lang=lang, volume=vol)
 

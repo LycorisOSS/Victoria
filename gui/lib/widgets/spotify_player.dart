@@ -601,12 +601,18 @@ extension _SpotifyPlayerExtension on _SpotifyActivityState {
                     max: 100,
                     divisions: 100,
                     label: '$currentVol%',
+                    onChangeStart: !canVolume
+                        ? null
+                        : (_) => _isDraggingVolume = true,
                     onChanged: !canVolume
                         ? null
                         : (value) => _volumeDraft.value = value.round(),
                     onChangeEnd: !canVolume
                         ? null
-                        : (value) => _applySpotifyVolume(token, value.round()),
+                        : (value) {
+                            _isDraggingVolume = false;
+                            _applySpotifyVolume(token, value.round());
+                          },
                   ),
                 ),
               ),
@@ -1115,7 +1121,7 @@ extension _SpotifyPlayerExtension on _SpotifyActivityState {
                   fontWeight: FontWeight.w700,
                 ),
               ),
-              if (_selectedPlaylist != null) ...[
+              if (_queueTracks.isEmpty && _selectedPlaylist != null) ...[
                 const SizedBox(height: 2),
                 Text(
                   'From ${_selectedPlaylist!.name}',
@@ -1153,8 +1159,12 @@ extension _SpotifyPlayerExtension on _SpotifyActivityState {
                 color: Colors.transparent,
                 child: InkWell(
                   borderRadius: BorderRadius.circular(10),
-                  onTap: () =>
-                      _playTrack(track, contextUri: _selectedPlaylist?.uri),
+                  onTap: () => _playTrack(
+                    track,
+                    contextUri: _queueTracks.isEmpty
+                        ? _selectedPlaylist?.uri
+                        : null,
+                  ),
                   child: Padding(
                     padding: const EdgeInsets.symmetric(
                       vertical: 10,
