@@ -106,24 +106,33 @@ class SpotifyWebClient(BaseSpotifyClient):
         self.device_name = device_name
         self.base_url = "https://api.spotify.com/v1"
         self._target_device_id: Optional[str] = None
+        self._target_device_expires_at = 0.0
         self._token_lock = threading.Lock()
+        self._token_expires_at = 0.0
         self._token_fail_until = 0.0
 
     @property
     def is_configured(self) -> bool:
         return bool(self.access_token or (self.refresh_token and self.client_id))
 
+    def _token_needs_refresh(self) -> bool:
+        if not self.access_token:
+            return True
+        if self._token_expires_at > 0.0 and time.monotonic() >= self._token_expires_at:
+            return True
+        return False
+
     def _ensure_access_token(self) -> bool:
-        if self.access_token:
+        if not self._token_needs_refresh():
             return True
         if not (self.refresh_token and self.client_id):
-            return False
+            return bool(self.access_token)
 
         with self._token_lock:
-            if self.access_token:
+            if not self._token_needs_refresh():
                 return True
             if time.monotonic() < self._token_fail_until:
-                return False
+                return bool(self.access_token)
             try:
                 fields = {
                     "grant_type": "refresh_token",
@@ -149,6 +158,12 @@ class SpotifyWebClient(BaseSpotifyClient):
                     if resp.status == 200:
                         payload = json.loads(resp.read().decode("utf-8"))
                         self.access_token = payload.get("access_token", "")
+                        if payload.get("refresh_token"):
+                            self.refresh_token = str(payload["refresh_token"])
+                        expires_in = int(payload.get("expires_in", 3600))
+                        self._token_expires_at = time.monotonic() + max(
+                            60, expires_in - 120
+                        )
                         return bool(self.access_token)
             except Exception as e:
                 self._token_fail_until = time.monotonic() + 30.0
@@ -217,8 +232,10 @@ class SpotifyWebClient(BaseSpotifyClient):
         return None
 
     def get_device_id(self) -> Optional[str]:
-        if self._target_device_id:
+        now = time.monotonic()
+        if self._target_device_id and now < self._target_device_expires_at:
             return self._target_device_id
+        self._target_device_id = None
         data = self._request("/me/player/devices")
         if data and "devices" in data:
             for dev in data["devices"]:
@@ -227,11 +244,14 @@ class SpotifyWebClient(BaseSpotifyClient):
                     and self.device_name.lower() in dev.get("name", "").lower()
                 ):
                     self._target_device_id = dev.get("id")
+                    self._target_device_expires_at = now + 30.0
                     return self._target_device_id
                 if dev.get("is_active"):
                     self._target_device_id = dev.get("id")
             if data["devices"] and not self._target_device_id:
                 self._target_device_id = data["devices"][0].get("id")
+            if self._target_device_id:
+                self._target_device_expires_at = now + 30.0
         return self._target_device_id
 
     def play(self, query: Optional[str] = None) -> bool:
@@ -298,7 +318,7 @@ class SpotifyWebClient(BaseSpotifyClient):
         if not self.is_configured:
             return PlaybackState(is_configured=False, is_playing=False)
         self._ensure_access_token()
-        data = self._request("/me/player/currently-playing")
+        data = self._request("/me/player")
         if not data or not isinstance(data.get("item"), dict):
             return PlaybackState(
                 is_configured=True,
@@ -411,6 +431,7 @@ class SoloistClient(BaseSpotifyClient):
         with self._ws_lock:
             for attempt in range(2):
                 try:
+                    reused = self._ws is not None
                     if self._ws is None:
                         raw_conn = connect(self.ws_url, open_timeout=self.timeout)
                         self._ws_ctx = raw_conn
@@ -419,9 +440,22 @@ class SoloistClient(BaseSpotifyClient):
                             if hasattr(raw_conn, "__enter__")
                             else raw_conn
                         )
+                    if reused:
+                        # Drain any stale server-push frames before sending a new command.
+                        while True:
+                            try:
+                                self._ws.recv(timeout=0)
+                            except TimeoutError:
+                                break
+                            except Exception:
+                                break
                     self._ws.send(encoded)
-                    for _ in range(8):
-                        raw = self._ws.recv(timeout=self.timeout)
+                    deadline = time.monotonic() + self.timeout
+                    while True:
+                        remaining = deadline - time.monotonic()
+                        if remaining <= 0:
+                            break
+                        raw = self._ws.recv(timeout=remaining)
                         data = json.loads(raw)
                         msg_type = data.get("type")
                         if msg_type == expected_type:
@@ -476,6 +510,7 @@ class SoloistClient(BaseSpotifyClient):
         return False
 
     def resume(self) -> bool:
+        self._send_command("activate")
         if self._send_command("play") is not None:
             return True
         if self.web_client and self.web_client.is_configured:

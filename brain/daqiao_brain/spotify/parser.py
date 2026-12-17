@@ -24,6 +24,13 @@ def _compile_phrases(phrases: tuple[str, ...]) -> re.Pattern[str]:
 
 _VOLUME_RE = _compile_phrases(("am luong", "volume"))
 _VOLUME_NUM_RE = re.compile(r"\b(\d+)\s*(%|percent)?\b")
+_VOLUME_UP_RE = _compile_phrases(
+    ("up", "louder", "increase", "higher", "tang", "to len", "lon len")
+)
+_VOLUME_DOWN_RE = _compile_phrases(
+    ("down", "quieter", "lower", "decrease", "giam", "nho lai", "be lai")
+)
+_VOLUME_MUTE_RE = _compile_phrases(("mute", "tat tieng", "im lang"))
 _NEXT_RE = _compile_phrases(
     (
         "bai tiep theo",
@@ -107,8 +114,15 @@ class SpotifyIntentParser:
 
         if _VOLUME_RE.search(folded):
             num_match = _VOLUME_NUM_RE.search(folded)
-            vol = int(num_match.group(1)) if num_match else 70
-            return SpotifyIntent(action="volume", target_value=vol, raw_query=text)
+            if num_match:
+                vol = int(num_match.group(1))
+                return SpotifyIntent(action="volume", target_value=vol, raw_query=text)
+            if _VOLUME_MUTE_RE.search(folded):
+                return SpotifyIntent(action="volume", target_value=0, raw_query=text)
+            if _VOLUME_DOWN_RE.search(folded):
+                return SpotifyIntent(action="volume", query="down", raw_query=text)
+            if _VOLUME_UP_RE.search(folded):
+                return SpotifyIntent(action="volume", query="up", raw_query=text)
 
         if _NEXT_RE.search(folded):
             return SpotifyIntent(action="next", raw_query=text)

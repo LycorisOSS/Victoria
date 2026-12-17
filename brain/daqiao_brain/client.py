@@ -81,6 +81,7 @@ class DaemonClient:
         self._spotify_paused_for_assistant = False
         self._suppress_spotify_resume = False
         self._spotify_pause_gen = 0
+        self._last_suppressed_gen = 0
         self._config_lock = threading.Lock()
         self._oauth_lock = threading.Lock()
         self._oauth_stop = threading.Event()
@@ -994,7 +995,8 @@ class DaemonClient:
         elif msg.msg_type == "speak_test":
             self._speak_test(msg.payload)
         elif msg.msg_type == "media_command":
-            self._handle_media_command(str(msg.payload.get("action", "")))
+            action = str(msg.payload.get("action", ""))
+            self._ipc_executor.submit(self._handle_media_command, action)
         elif msg.msg_type == "timer_command":
             self._handle_timer_command(msg.payload)
         elif msg.msg_type == "device_command":
@@ -1990,7 +1992,7 @@ class DaemonClient:
         meta = getattr(result, "metadata", None)
         action = meta.get("action") if isinstance(meta, dict) else None
         suppress_resume = (
-            (result.source == "spotify" and action != "query")
+            (result.source == "spotify" and action not in ("query", "volume"))
             or (isinstance(meta, dict) and bool(meta.get("suppress_spotify_resume")))
             or (
                 isinstance(meta, dict)
@@ -2076,7 +2078,10 @@ class DaemonClient:
                         and self._spotify_pause_gen == pause_gen
                     ):
                         self._spotify_paused_for_assistant = True
-                    elif self._spotify_pause_gen != pause_gen:
+                    elif (
+                        self._spotify_pause_gen != pause_gen
+                        and pause_gen >= self._last_suppressed_gen
+                    ):
                         should_resume_now = True
                 if should_resume_now:
                     spotify.resume()
@@ -2090,6 +2095,8 @@ class DaemonClient:
             was_paused = self._spotify_paused_for_assistant
             self._spotify_paused_for_assistant = False
             suppress = self._suppress_spotify_resume
+            if suppress:
+                self._last_suppressed_gen = self._spotify_pause_gen
             self._suppress_spotify_resume = False
         if spotify is None or not was_paused or suppress:
             return

@@ -106,6 +106,7 @@ class _SpotifyActivityState extends State<SpotifyActivity> {
   final ValueNotifier<double> _progress = ValueNotifier<double>(0.0);
   final ValueNotifier<int> _activeLyricIndex = ValueNotifier<int>(-1);
   final ValueNotifier<int?> _volumeDraft = ValueNotifier<int?>(null);
+  bool _isDraggingVolume = false;
   bool _isLiked = false;
   int _searchSeq = 0;
   DateTime? _lastSoloistPositionAt;
@@ -279,7 +280,9 @@ class _SpotifyActivityState extends State<SpotifyActivity> {
           accessToken: _media.accessToken,
           receivedAt: nextReceivedAt,
         );
-        _volumeDraft.value = null;
+        if (!_isDraggingVolume && s.volume != null) {
+          _volumeDraft.value = null;
+        }
         if ((_media.accessToken == null || _media.accessToken!.isEmpty) &&
             _hasActiveTrack &&
             _currentModal == _SpotifyModal.none) {
@@ -419,8 +422,11 @@ class _SpotifyActivityState extends State<SpotifyActivity> {
             )
           : media;
       setState(() {
+        final volChanged = effectiveMedia.volumePercent != _media.volumePercent;
         _media = effectiveMedia;
-        _volumeDraft.value = null;
+        if (!_isDraggingVolume && volChanged) {
+          _volumeDraft.value = null;
+        }
       });
       _syncProgressTimer();
       if (artChanged) {
@@ -535,6 +541,9 @@ class _SpotifyActivityState extends State<SpotifyActivity> {
     if (mounted && _lyricsTrackKey == key) {
       setState(() {
         _lyricsResult = res;
+        if (res == null) {
+          _lyricsTrackKey = '';
+        }
         _isLoadingLyrics = false;
       });
     }
@@ -1180,14 +1189,14 @@ class _SpotifyActivityState extends State<SpotifyActivity> {
               ),
             );
           }
-          if (matchedTracks.isNotEmpty) {
+          for (final track in matchedTracks) {
             results.add(
               _SpotifyCollection(
-                id: 'search-tracks',
-                name: 'Songs for "$query"',
-                owner: '${matchedTracks.length} results',
-                imageUrl: matchedTracks.first.albumArtUrl,
-                tracks: matchedTracks,
+                id: 'search-track-${track.id.isNotEmpty ? track.id : track.uri}',
+                name: track.name,
+                owner: track.artist,
+                imageUrl: track.albumArtUrl,
+                tracks: [track],
               ),
             );
           }
@@ -1320,10 +1329,10 @@ class _SpotifyActivityState extends State<SpotifyActivity> {
   Future<void> _applySpotifyVolume(String token, int rawPercent) async {
     final percent = rawPercent.clamp(0, 100);
     _volumeDraft.value = percent;
-    if (_soloist.canControl) {
+    if (_soloist.canControl && _soloist.currentState.isActive) {
       _soloist.setVolume(percent);
     } else if (token.isNotEmpty) {
-      await _api.setVolume(token, percent);
+      await _api.setVolume(token, percent, deviceId: _media.deviceId);
     }
   }
 

@@ -61,6 +61,7 @@ class SoloistState {
     String? albumName,
     String? albumArtUrl,
     String? contextUri,
+    bool replaceTrackMeta = false,
   }) {
     return SoloistState(
       isConnected: isConnected ?? this.isConnected,
@@ -73,10 +74,14 @@ class SoloistState {
       positionUpdatedAt: positionUpdatedAt ?? this.positionUpdatedAt,
       durationMs: durationMs ?? this.durationMs,
       trackUri: trackUri ?? this.trackUri,
-      trackName: trackName ?? this.trackName,
-      artistName: artistName ?? this.artistName,
-      albumName: albumName ?? this.albumName,
-      albumArtUrl: albumArtUrl ?? this.albumArtUrl,
+      trackName: replaceTrackMeta ? trackName : (trackName ?? this.trackName),
+      artistName: replaceTrackMeta
+          ? artistName
+          : (artistName ?? this.artistName),
+      albumName: replaceTrackMeta ? albumName : (albumName ?? this.albumName),
+      albumArtUrl: replaceTrackMeta
+          ? albumArtUrl
+          : (albumArtUrl ?? this.albumArtUrl),
       contextUri: contextUri ?? this.contextUri,
     );
   }
@@ -224,6 +229,7 @@ class SoloistClient {
                 albumArtUrl: parsed.artUrl,
                 positionMs: isTransition ? 0 : null,
                 positionUpdatedAt: isTransition ? DateTime.now() : null,
+                replaceTrackMeta: isTransition,
               ),
             );
             if (!isTransition) {
