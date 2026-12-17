@@ -479,6 +479,9 @@ def render_portal_html(snapshot: Dict[str, Any]) -> str:
     has_ollama_key = bool(snapshot.get("has_ollama_api_key"))
     has_ha_token = bool(snapshot.get("has_ha_token"))
     has_soloist_key = bool(snapshot.get("has_spotify_soloist_api_key"))
+    stt_engine = str(snapshot.get("stt_engine") or "faster_whisper").strip().lower()
+    tts_engine = str(snapshot.get("tts_engine") or "piper").strip().lower()
+    has_google_cloud_key = bool(snapshot.get("has_google_cloud_api_key"))
 
     def badge(ok: bool, extra_class: str = "") -> str:
         cls = f" {extra_class}" if extra_class else ""
@@ -709,6 +712,41 @@ def render_portal_html(snapshot: Dict[str, Any]) -> str:
 
     <div class="card">
       <div class="card-head">
+        <h2 class="card-title">Voice &amp; Speech</h2>
+        {badge(has_google_cloud_key)}
+      </div>
+      <div class="field">
+        <label>Speech recognition (STT)</label>
+        <div class="chips">
+          {chip("stt", "auto", "Auto", stt_engine)}
+          {chip("stt", "google", "Google Cloud", stt_engine)}
+          {chip("stt", "groq", "Groq Whisper", stt_engine)}
+          {chip("stt", "openai", "OpenAI Whisper", stt_engine)}
+          {chip("stt", "faster_whisper", "Offline", stt_engine)}
+        </div>
+        <input id="stt_engine" type="hidden" value="{html.escape(stt_engine, quote=True)}">
+      </div>
+      <div class="field">
+        <label>Assistant voice (TTS)</label>
+        <div class="chips">
+          {chip("tts", "auto", "Auto", tts_engine)}
+          {chip("tts", "google", "Google Voice", tts_engine)}
+          {chip("tts", "piper", "Offline (Piper)", tts_engine)}
+        </div>
+        <input id="tts_engine" type="hidden" value="{html.escape(tts_engine, quote=True)}">
+      </div>
+      <div class="field">
+        <label for="google_cloud_api_key">Google Cloud API Key {badge(has_google_cloud_key)}</label>
+        <input id="google_cloud_api_key" type="password" placeholder="AIza... (leave blank to keep)">
+        <label for="clear_google_cloud_api_key" style="justify-content:flex-start;gap:6px;margin-top:6px;"><input id="clear_google_cloud_api_key" type="checkbox" style="width:auto;">Clear saved Google Cloud API key</label>
+      </div>
+      <p class="hint">
+        Auto uses Groq/Google/OpenAI cloud speech when online and automatically falls back to local faster-whisper and Piper offline.
+      </p>
+    </div>
+
+    <div class="card">
+      <div class="card-head">
         <h2 class="card-title">Home Assistant</h2>
         {badge(has_ha_token)}
       </div>
@@ -783,6 +821,8 @@ function selectChip(group, val) {{
     c.classList.toggle('active', c.dataset.val === val);
   }});
   if (group === 'language') document.getElementById('language').value = val;
+  if (group === 'stt') document.getElementById('stt_engine').value = val;
+  if (group === 'tts') document.getElementById('tts_engine').value = val;
   if (group === 'llm') {{
     document.getElementById('llm_provider').value = val;
     updatePanes();
@@ -802,6 +842,8 @@ function collectPayload() {{
     user_name: document.getElementById('user_name').value.trim(),
     wake_phrase: document.getElementById('wake_phrase').value.trim(),
     language: document.getElementById('language').value,
+    stt_engine: document.getElementById('stt_engine').value,
+    tts_engine: document.getElementById('tts_engine').value,
     llm_provider: document.getElementById('llm_provider').value,
     gemini_model: document.getElementById('gemini_model').value.trim(),
     ollama_endpoint: document.getElementById('ollama_endpoint').value.trim(),
@@ -815,7 +857,7 @@ function collectPayload() {{
     webhost_sftp_enabled: document.getElementById('webhost_sftp_enabled').checked,
     webhost_developer_ssh_enabled: document.getElementById('webhost_developer_ssh_enabled').checked
   }};
-  ['gemini_api_key','openai_api_key','groq_api_key','ollama_api_key','ha_token','spotify_soloist_api_key','webhost_ssh_public_key'].forEach(id => {{
+  ['gemini_api_key','openai_api_key','groq_api_key','ollama_api_key','google_cloud_api_key','ha_token','spotify_soloist_api_key','webhost_ssh_public_key'].forEach(id => {{
     const v = document.getElementById(id).value.trim();
     const clearEl = document.getElementById('clear_' + id);
     if (v) out[id] = v;

@@ -1699,6 +1699,9 @@ class DaemonClient:
             "user_name": cfg.user.name,
             "wake_phrase": cfg.wake.phrase,
             "language": cfg.speech.language,
+            "stt_engine": cfg.speech.stt_engine,
+            "tts_engine": cfg.speech.tts_engine,
+            "has_google_cloud_api_key": bool(cfg.speech.google_cloud_api_key),
             "llm_provider": normalize_provider_name(cfg.brain.default_provider)
             or "gemini",
             "gemini_model": cfg.providers.gemini.model,
