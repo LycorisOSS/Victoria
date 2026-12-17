@@ -63,6 +63,7 @@ class AssistantEngine:
             client=UnconfiguredSmartHomeClient(), db=self.db
         )
         self.spotify_client = spotify_client or UnconfiguredSpotifyClient()
+        self.kodi_enabled_fn: Any = None
         if hooks is None:
             self.hooks = HookRegistry()
             self.hooks.register(TimeHook())
@@ -73,7 +74,16 @@ class AssistantEngine:
             self.hooks.register(UserNameHook(db=self.db))
             self.hooks.register(SmartHomeHook(manager=self.smarthome_manager))
             self.hooks.register(UsbMediaHook())
-            self.hooks.register(KodiHook(spotify_client=self.spotify_client))
+            self.hooks.register(
+                KodiHook(
+                    spotify_client=self.spotify_client,
+                    is_enabled=lambda: (
+                        True
+                        if self.kodi_enabled_fn is None
+                        else bool(self.kodi_enabled_fn())
+                    ),
+                )
+            )
             self.hooks.register(SpotifyHook(client=self.spotify_client))
             self.hooks.register(DocumentHook(db=self.db))
         else:
@@ -92,7 +102,16 @@ class AssistantEngine:
             self.hooks.register(SmartHomeHook(manager=self.smarthome_manager))
         if spotify_client is not None:
             self.spotify_client = spotify_client
-            self.hooks.register(KodiHook(spotify_client=self.spotify_client))
+            self.hooks.register(
+                KodiHook(
+                    spotify_client=self.spotify_client,
+                    is_enabled=lambda: (
+                        True
+                        if self.kodi_enabled_fn is None
+                        else bool(self.kodi_enabled_fn())
+                    ),
+                )
+            )
             self.hooks.register(SpotifyHook(client=self.spotify_client))
 
     def process_query(

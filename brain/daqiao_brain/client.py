@@ -126,6 +126,10 @@ class DaemonClient:
         )
 
         self._ha_live: Optional[HomeAssistantLiveClient] = self._build_ha_live()
+        if self.config is not None and hasattr(self.engine, "kodi_enabled_fn"):
+            self.engine.kodi_enabled_fn = lambda: bool(
+                self.config and self.config.kodi.enabled
+            )
 
     def _build_ha_live(self) -> Optional[HomeAssistantLiveClient]:
         if (
@@ -1159,16 +1163,33 @@ class DaemonClient:
         elif msg.msg_type == "kodi_command":
             action = str(msg.payload.get("action", "") or "").strip()
             if action:
+                if (
+                    action.lower() == "launch"
+                    and self.config is not None
+                    and not self.config.kodi.enabled
+                ):
+                    self._send_message(
+                        IPCMessage(
+                            "config_response",
+                            {
+                                "success": False,
+                                "message": "Kodi is disabled in settings.",
+                            },
+                        )
+                    )
+                    return
                 from .hooks.kodi import control_kodi
 
-                if action.lower() == "launch" and getattr(
-                    self.engine, "spotify_client", None
+                ok, message = control_kodi(action)
+                if (
+                    ok
+                    and action.lower() == "launch"
+                    and getattr(self.engine, "spotify_client", None)
                 ):
                     try:
                         self.engine.spotify_client.pause()
                     except Exception:
                         pass
-                ok, message = control_kodi(action)
                 self._send_message(
                     IPCMessage(
                         "config_response",

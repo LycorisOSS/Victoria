@@ -56,6 +56,12 @@ def control_kodi(action: str) -> Tuple[bool, str]:
             if res.returncode == 0:
                 msg = "Launching Kodi." if act == "launch" else "Returning to Daqiao."
                 return True, msg
+            logger.warning(
+                "Kodi command %s failed (exit %s): %s",
+                " ".join(cmd),
+                res.returncode,
+                (res.stderr or res.stdout).strip(),
+            )
         except Exception as exc:
             logger.debug("Kodi systemctl %s failed: %s", systemctl_action, exc)
 
@@ -65,8 +71,13 @@ def control_kodi(action: str) -> Tuple[bool, str]:
 class KodiHook(BaseHook):
     """Handles voice commands to launch or exit Kodi."""
 
-    def __init__(self, spotify_client: Any = None) -> None:
+    def __init__(
+        self,
+        spotify_client: Any = None,
+        is_enabled: Any = None,
+    ) -> None:
         self.spotify_client = spotify_client
+        self._is_enabled = is_enabled
 
     @property
     def name(self) -> str:
@@ -74,20 +85,24 @@ class KodiHook(BaseHook):
 
     def can_handle(self, query: str) -> bool:
         q = query.lower()
-        return any(t in q for t in _LAUNCH_TRIGGERS + _EXIT_TRIGGERS)
+        if any(t in q for t in _EXIT_TRIGGERS):
+            return True
+        if self._is_enabled is not None and not self._is_enabled():
+            return False
+        return any(t in q for t in _LAUNCH_TRIGGERS)
 
     def execute(self, query: str, context: dict[str, Any]) -> HookResult:
         q = query.lower()
         action = "exit" if any(t in q for t in _EXIT_TRIGGERS) else "launch"
-        if action == "launch" and self.spotify_client is not None:
+        ok, msg = control_kodi(action)
+        if ok and action == "launch" and self.spotify_client is not None:
             try:
                 self.spotify_client.pause()
             except Exception:
                 pass
-        _, msg = control_kodi(action)
         data = (
             {"action": action, "suppress_spotify_resume": True}
-            if action == "launch"
+            if ok and action == "launch"
             else None
         )
         return HookResult(handled=True, response=msg, data=data)

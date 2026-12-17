@@ -1209,7 +1209,10 @@ extension _SettingsEngineIntegrationsExtension on _SetupWizardWidgetState {
           borderRadius: _groupBottomRadius,
           clipBehavior: Clip.antiAlias,
           child: InkWell(
-            onTap: () => widget.daemonService.sendKodiCommand('launch'),
+            onTap: () {
+              if (!_canApplyToggle()) return;
+              widget.daemonService.sendKodiCommand('launch');
+            },
             child: Padding(
               padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
               child: Row(
