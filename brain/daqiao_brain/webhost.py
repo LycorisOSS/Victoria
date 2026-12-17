@@ -219,12 +219,8 @@ class WebHostManager:
                 timeout=10,
                 check=False,
             )
-            if res.returncode != 0:
-                logger.info(
-                    "systemctl %s %s skipped/failed: %s",
-                    action,
-                    unit,
-                    res.stderr.strip(),
-                )
-        except Exception as exc:
-            logger.debug("systemctl %s %s unavailable: %s", action, unit, exc)
+        except OSError as exc:
+            raise RuntimeError(f"systemctl {action} {unit} unavailable: {exc}") from exc
+        if res.returncode != 0:
+            err = (res.stderr or res.stdout).strip() or f"exit {res.returncode}"
+            raise RuntimeError(f"systemctl {action} {unit} failed: {err}")

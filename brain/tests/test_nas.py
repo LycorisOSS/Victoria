@@ -65,3 +65,20 @@ class TestNas(unittest.TestCase):
             nas_cfg.enabled = False
             mgr.apply(nas_cfg, run_systemctl=False)
             self.assertFalse(smb_conf.exists())
+
+    def test_validate_username_and_error_propagation(self):
+        from unittest.mock import MagicMock, patch
+
+        from daqiao_brain.nas import validate_username
+
+        with self.assertRaises(ValueError):
+            validate_username("root")
+        with self.assertRaises(ValueError):
+            validate_username("definitely_missing_user_99999", check_exists=True)
+
+        fake_proc = MagicMock(returncode=1, stderr="permission denied", stdout="")
+        with patch("subprocess.run", return_value=fake_proc):
+            with self.assertRaises(RuntimeError):
+                NasManager._set_smb_password("daqiao", "secret")
+            with self.assertRaises(RuntimeError):
+                NasManager._systemctl("restart", "smbd.service")
