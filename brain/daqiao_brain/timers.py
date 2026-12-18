@@ -7,6 +7,7 @@ import logging
 import re
 import threading
 import time
+from datetime import datetime, timedelta
 from typing import Any, Callable, Optional
 
 from .db import AssistantDB, strip_accents
@@ -104,6 +105,49 @@ _WORD_NUM_RE = re.compile(
 
 def _fold(query: str) -> str:
     return " ".join(strip_accents(query.lower()).split())
+
+
+_CLOCK_TIME_RE = re.compile(
+    r"\b(?:at|for|luc|vao luc)?\s*"
+    r"(\d{1,2})(?:(?::|h|gio\s*)(\d{1,2})|(?:\s*gio\s*(ruoi))|\s*gio)?\s*"
+    r"(am|pm|a\.m\.|p\.m\.|sang|chieu|toi|dem)?\b",
+    re.IGNORECASE,
+)
+
+
+def parse_clock_time(query: str, now: Optional[float] = None) -> Optional[int]:
+    """Parse a wall-clock alarm time (e.g. '7:30 am', '19:00', '7 gio 30 sang') into seconds from now."""
+    folded = _fold(query)
+    for m in _CLOCK_TIME_RE.finditer(folded):
+        hour_raw, min_raw, ruoi_raw, period = m.groups()
+        # Require an explicit clock marker (:, h, gio, or am/pm/sang/chieu/toi/dem)
+        # so bare numbers like "set alarm 5" don't misparse as 5:00.
+        matched = m.group(0)
+        has_marker = (
+            ":" in matched
+            or "gio" in matched
+            or bool(period)
+            or bool(re.search(r"\d+h\d+", matched))
+        )
+        if not has_marker:
+            continue
+        hour = int(hour_raw)
+        minute = 30 if ruoi_raw else (int(min_raw) if min_raw else 0)
+        if minute > 59 or hour > 23:
+            continue
+        p = (period or "").replace(".", "").lower()
+        if p in ("pm", "chieu", "toi"):
+            if 1 <= hour <= 11:
+                hour += 12
+        elif p in ("am", "sang", "dem"):
+            if hour == 12:
+                hour = 0
+        current = datetime.fromtimestamp(now if now is not None else time.time())
+        target = current.replace(hour=hour, minute=minute, second=0, microsecond=0)
+        if target <= current:
+            target += timedelta(days=1)
+        return max(1, int((target - current).total_seconds()))
+    return None
 
 
 def parse_duration(query: str) -> Optional[int]:
