@@ -482,6 +482,18 @@ def render_portal_html(snapshot: Dict[str, Any]) -> str:
     stt_engine = str(snapshot.get("stt_engine") or "faster_whisper").strip().lower()
     tts_engine = str(snapshot.get("tts_engine") or "piper").strip().lower()
     has_google_cloud_key = bool(snapshot.get("has_google_cloud_api_key"))
+    smarthome_provider = (
+        str(snapshot.get("smarthome_provider") or "homeassistant").strip().lower()
+    )
+    if smarthome_provider not in ("homeassistant", "tuya_ir"):
+        smarthome_provider = "homeassistant"
+    tuya_device_id = html.escape(str(snapshot.get("tuya_device_id") or ""), quote=True)
+    tuya_ip = html.escape(str(snapshot.get("tuya_ip") or "Auto"), quote=True)
+    tuya_version = str(snapshot.get("tuya_version") or 3.3)
+    has_tuya_local_key = bool(snapshot.get("has_tuya_local_key"))
+    tuya_ir_devices_json = json.dumps(snapshot.get("tuya_ir_devices") or []).replace(
+        "<", "\\u003c"
+    )
 
     def badge(ok: bool, extra_class: str = "") -> str:
         cls = f" {extra_class}" if extra_class else ""
@@ -747,16 +759,78 @@ def render_portal_html(snapshot: Dict[str, Any]) -> str:
 
     <div class="card">
       <div class="card-head">
-        <h2 class="card-title">Home Assistant</h2>
-        {badge(has_ha_token)}
+        <h2 class="card-title">Smart Home</h2>
+        {badge(has_ha_token if smarthome_provider == "homeassistant" else has_tuya_local_key)}
       </div>
       <div class="field">
-        <label for="ha_url">Home Assistant URL</label>
-        <input id="ha_url" value="{ha_url}" placeholder="http://homeassistant.local:8123">
+        <label>Provider</label>
+        <div class="chips">
+          {chip("smarthome", "homeassistant", "Home Assistant", smarthome_provider)}
+          {chip("smarthome", "tuya_ir", "Tuya Wi-Fi IR (Local LAN)", smarthome_provider)}
+        </div>
+        <input id="smarthome_provider" type="hidden" value="{smarthome_provider}">
       </div>
-      <div class="field">
-        <label for="ha_token">Long-Lived Access Token</label>
-        <input id="ha_token" type="password" placeholder="Leave blank to keep existing">
+
+      <div id="sh-pane-homeassistant" class="pane">
+        <div class="field">
+          <label for="ha_url">Home Assistant URL</label>
+          <input id="ha_url" value="{ha_url}" placeholder="http://homeassistant.local:8123">
+        </div>
+        <div class="field">
+          <label for="ha_token">Long-Lived Access Token {badge(has_ha_token)}</label>
+          <input id="ha_token" type="password" placeholder="Leave blank to keep existing">
+        </div>
+      </div>
+
+      <div id="sh-pane-tuya_ir" class="pane">
+        <p class="hint" style="margin-bottom:10px;">
+          Works 100% offline over Wi-Fi using tinytuya. Save Device ID &amp; Local Key first, then learn buttons from your physical remote below.
+        </p>
+        <div class="field">
+          <label for="tuya_device_id">Tuya Device ID</label>
+          <input id="tuya_device_id" value="{tuya_device_id}" placeholder="bf...">
+        </div>
+        <div class="field">
+          <label for="tuya_local_key">Tuya Local Key {badge(has_tuya_local_key)}</label>
+          <input id="tuya_local_key" type="password" placeholder="16-char local key (leave blank to keep)">
+          <label for="clear_tuya_local_key" style="justify-content:flex-start;gap:6px;margin-top:6px;"><input id="clear_tuya_local_key" type="checkbox" style="width:auto;">Clear saved Tuya local key</label>
+        </div>
+        <div class="field">
+          <label for="tuya_ip">Blaster IP Address</label>
+          <input id="tuya_ip" value="{tuya_ip}" placeholder="Auto or 192.168.1.50">
+        </div>
+        <div class="field">
+          <label for="tuya_version">Protocol Version</label>
+          <input id="tuya_version" value="{html.escape(tuya_version, quote=True)}" placeholder="3.3">
+        </div>
+        <hr style="border:0;border-top:1px solid rgba(255,255,255,0.1);margin:14px 0;">
+        <div class="field">
+          <label for="ir_dev_name">Learn Remote Button</label>
+          <input id="ir_dev_name" placeholder="Device name (e.g. Bedroom AC, Living Room TV)">
+        </div>
+        <div style="display:flex;gap:8px;margin-bottom:10px;">
+          <select id="ir_dev_type" style="flex:1;padding:10px;border-radius:10px;background:var(--surface-high);color:var(--on-surface);border:1px solid rgba(255,255,255,0.12);">
+            <option value="climate">Air Conditioner</option>
+            <option value="media_player">TV</option>
+            <option value="fan">Fan</option>
+            <option value="light">Light</option>
+            <option value="switch">Switch</option>
+          </select>
+          <select id="ir_dev_room" style="flex:1;padding:10px;border-radius:10px;background:var(--surface-high);color:var(--on-surface);border:1px solid rgba(255,255,255,0.12);">
+            <option value="living_room">Living Room</option>
+            <option value="bedroom">Bedroom</option>
+            <option value="kitchen">Kitchen</option>
+          </select>
+          <select id="ir_dev_action" style="flex:1;padding:10px;border-radius:10px;background:var(--surface-high);color:var(--on-surface);border:1px solid rgba(255,255,255,0.12);">
+            <option value="on">Power On</option>
+            <option value="off">Power Off</option>
+            <option value="toggle">Power Toggle</option>
+          </select>
+        </div>
+        <button type="button" id="btn-ir-learn" class="btn btn-tonal" onclick="learnTuyaIr()">
+          Learn from Remote (15s)
+        </button>
+        <div id="tuya_ir_list" style="margin-top:12px;"></div>
       </div>
     </div>
 
@@ -823,6 +897,10 @@ function selectChip(group, val) {{
   if (group === 'language') document.getElementById('language').value = val;
   if (group === 'stt') document.getElementById('stt_engine').value = val;
   if (group === 'tts') document.getElementById('tts_engine').value = val;
+  if (group === 'smarthome') {{
+    document.getElementById('smarthome_provider').value = val;
+    updateSmartHomePanes();
+  }}
   if (group === 'llm') {{
     document.getElementById('llm_provider').value = val;
     updatePanes();
@@ -835,7 +913,95 @@ function updatePanes() {{
     document.getElementById('pane-' + k).classList.toggle('hidden', k !== p);
   }});
 }}
+function updateSmartHomePanes() {{
+  const p = document.getElementById('smarthome_provider').value;
+  ['homeassistant','tuya_ir'].forEach(k => {{
+    const el = document.getElementById('sh-pane-' + k);
+    if (el) el.classList.toggle('hidden', k !== p);
+  }});
+}}
 updatePanes();
+updateSmartHomePanes();
+
+let _tuyaDevices = {tuya_ir_devices_json};
+function escPortalHtml(s) {{
+  return String(s || '').replace(/[&<>"']/g, c => ({{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}}[c]));
+}}
+function renderTuyaIrList() {{
+  const box = document.getElementById('tuya_ir_list');
+  if (!box) return;
+  if (!_tuyaDevices || !_tuyaDevices.length) {{
+    box.innerHTML = '<p class="hint">No learned IR devices yet.</p>';
+    return;
+  }}
+  box.innerHTML = _tuyaDevices.map(d => {{
+    const actions = (d.actions || []).join(', ');
+    const id = escPortalHtml(d.id);
+    return '<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 10px;margin-bottom:6px;border-radius:10px;background:var(--surface-high);">'
+      + '<div><div style="font-weight:600;font-size:14px;">' + escPortalHtml(d.name) + '</div>'
+      + '<div class="hint">' + escPortalHtml(d.device_type) + ' · ' + escPortalHtml(d.room) + ' · [' + escPortalHtml(actions) + ']</div></div>'
+      + '<div style="display:flex;gap:6px;">'
+      + '<button type="button" class="chip" onclick="testTuyaIr(\\'' + id + '\\',\\'on\\')">On</button>'
+      + '<button type="button" class="chip" onclick="testTuyaIr(\\'' + id + '\\',\\'off\\')">Off</button>'
+      + '<button type="button" class="chip" onclick="deleteTuyaIr(\\'' + id + '\\')">Del</button>'
+      + '</div></div>';
+  }}).join('');
+}}
+renderTuyaIrList();
+
+async function learnTuyaIr() {{
+  const btn = document.getElementById('btn-ir-learn');
+  const name = document.getElementById('ir_dev_name').value.trim();
+  if (!name) {{ showToast('Enter a device name first.'); return; }}
+  btn.disabled = true;
+  btn.textContent = 'Point remote at blaster & press button...';
+  try {{
+    const res = await fetch('/api/tuya-ir/learn', {{
+      method: 'POST',
+      headers: {{'Content-Type': 'application/json'}},
+      body: JSON.stringify({{
+        name: name,
+        device_type: document.getElementById('ir_dev_type').value,
+        room: document.getElementById('ir_dev_room').value,
+        action: document.getElementById('ir_dev_action').value
+      }})
+    }});
+    const data = await res.json();
+    if (data.devices) {{ _tuyaDevices = data.devices; renderTuyaIrList(); }}
+    showToast(data.message || (data.ok ? 'IR button saved!' : 'Learn failed'));
+  }} catch (e) {{
+    showToast('Connection error: ' + e);
+  }} finally {{
+    btn.disabled = false;
+    btn.textContent = 'Learn from Remote (15s)';
+  }}
+}}
+
+async function testTuyaIr(devId, state) {{
+  try {{
+    const res = await fetch('/api/tuya-ir/test', {{
+      method: 'POST',
+      headers: {{'Content-Type': 'application/json'}},
+      body: JSON.stringify({{device_id: devId, state: state}})
+    }});
+    const data = await res.json();
+    if (data.devices) {{ _tuyaDevices = data.devices; renderTuyaIrList(); }}
+    showToast(data.message || (data.ok ? 'Sent!' : 'Failed'));
+  }} catch (e) {{ showToast('Connection error: ' + e); }}
+}}
+
+async function deleteTuyaIr(devId) {{
+  try {{
+    const res = await fetch('/api/tuya-ir/delete', {{
+      method: 'POST',
+      headers: {{'Content-Type': 'application/json'}},
+      body: JSON.stringify({{device_id: devId}})
+    }});
+    const data = await res.json();
+    if (data.devices) {{ _tuyaDevices = data.devices; renderTuyaIrList(); }}
+    showToast(data.message || (data.ok ? 'Deleted' : 'Failed'));
+  }} catch (e) {{ showToast('Connection error: ' + e); }}
+}}
 
 function collectPayload() {{
   const out = {{
@@ -851,13 +1017,17 @@ function collectPayload() {{
     openai_base_url: document.getElementById('openai_base_url').value.trim(),
     openai_model: document.getElementById('openai_model').value.trim(),
     groq_model: document.getElementById('groq_model').value.trim(),
+    smarthome_provider: document.getElementById('smarthome_provider').value,
     ha_url: document.getElementById('ha_url').value.trim(),
+    tuya_device_id: document.getElementById('tuya_device_id').value.trim(),
+    tuya_ip: document.getElementById('tuya_ip').value.trim() || 'Auto',
+    tuya_version: parseFloat(document.getElementById('tuya_version').value || '3.3'),
     webhost_enabled: document.getElementById('webhost_enabled').checked,
     webhost_port: parseInt(document.getElementById('webhost_port').value || '8080', 10),
     webhost_sftp_enabled: document.getElementById('webhost_sftp_enabled').checked,
     webhost_developer_ssh_enabled: document.getElementById('webhost_developer_ssh_enabled').checked
   }};
-  ['gemini_api_key','openai_api_key','groq_api_key','ollama_api_key','google_cloud_api_key','ha_token','spotify_soloist_api_key','webhost_ssh_public_key'].forEach(id => {{
+  ['gemini_api_key','openai_api_key','groq_api_key','ollama_api_key','google_cloud_api_key','ha_token','tuya_local_key','spotify_soloist_api_key','webhost_ssh_public_key'].forEach(id => {{
     const v = document.getElementById(id).value.trim();
     const clearEl = document.getElementById('clear_' + id);
     if (v) out[id] = v;
@@ -1047,6 +1217,9 @@ class SetupPortalServer:
         get_secret: Optional[Callable[[str], str]] = None,
         session_token: Optional[str] = None,
         on_stop: Optional[Callable[[], None]] = None,
+        on_tuya_ir: Optional[
+            Callable[[str, Dict[str, Any]], Tuple[bool, str, Dict[str, Any]]]
+        ] = None,
     ):
         self.port = port
         self._get_snapshot = get_snapshot
@@ -1054,6 +1227,7 @@ class SetupPortalServer:
         self._get_secret = get_secret
         self.session_token = session_token
         self._on_stop = on_stop
+        self._on_tuya_ir = on_tuya_ir
         self._server: Optional[ThreadingHTTPServer] = None
         self._timer: Optional[threading.Timer] = None
         self._lock = threading.Lock()
@@ -1265,6 +1439,30 @@ class SetupPortalServer:
                             return
                         ok, msg = portal._on_save(data)
                         self._send_json(200 if ok else 400, {"ok": ok, "message": msg})
+                        return
+                    if self.path in (
+                        "/api/tuya-ir/learn",
+                        "/api/tuya-ir/test",
+                        "/api/tuya-ir/delete",
+                    ):
+                        data = self._read_json()
+                        if data is None:
+                            self._send_json(
+                                400, {"ok": False, "message": "Invalid Content-Length"}
+                            )
+                            return
+                        if portal._on_tuya_ir is None:
+                            self._send_json(
+                                400,
+                                {"ok": False, "message": "Tuya IR is unavailable"},
+                            )
+                            return
+                        ir_action = self.path.rsplit("/", 1)[-1]
+                        ok, msg, extra = portal._on_tuya_ir(ir_action, data)
+                        body = {"ok": ok, "message": msg}
+                        if extra:
+                            body.update(extra)
+                        self._send_json(200 if ok else 400, body)
                         return
                     if self.path == "/api/spotify/exchange":
                         data = self._read_json()
