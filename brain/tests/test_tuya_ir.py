@@ -185,6 +185,44 @@ class TestTuyaIR(unittest.TestCase):
             self.assertTrue(ok_del)
             self.assertEqual(len(db.list_devices()), 0)
 
+    def test_multi_room_climate_resolution(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            base = Path(tmp)
+            driver = _FakeIRDriver()
+            client = TuyaIRClient(
+                device_id="bf123",
+                local_key="secretkey1234567",
+                ip="192.168.1.50",
+                codes_path=base / "tuya_ir_codes.json",
+                driver_factory=lambda *_: driver,
+            )
+            client.save_device_code(
+                name="Living Room AC",
+                device_type="climate",
+                room="living_room",
+                action="on",
+                code="AC_LIVING_ON",
+            )
+            client.save_device_code(
+                name="Bedroom AC",
+                device_type="climate",
+                room="bedroom",
+                action="on",
+                code="AC_BEDROOM_ON",
+            )
+            mgr = SmartHomeManager(client=client, db=AssistantDB(str(base / "d.db")))
+            parser = SmartHomeIntentParser()
+            ok, _ = mgr.execute_intent(
+                parser.parse("turn on the bedroom ac"), lang="en"
+            )
+            self.assertTrue(ok)
+            self.assertEqual(driver.sent_codes, ["AC_BEDROOM_ON"])
+            ok2, _ = mgr.execute_intent(
+                parser.parse("bật điều hòa phòng khách"), lang="vi"
+            )
+            self.assertTrue(ok2)
+            self.assertEqual(driver.sent_codes, ["AC_BEDROOM_ON", "AC_LIVING_ON"])
+
 
 if __name__ == "__main__":
     unittest.main()
