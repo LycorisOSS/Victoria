@@ -11,6 +11,7 @@ import sys
 import threading
 import time
 import urllib.parse
+from pathlib import Path
 from typing import Optional, Tuple
 
 from .auth import refresh_google_access_token
@@ -28,6 +29,7 @@ from .llm import (
 from .smarthome import (
     HomeAssistantClient,
     SmartHomeManager,
+    TuyaIRClient,
     UnconfiguredSmartHomeClient,
 )
 from .speech import create_stt_engine, create_tts_engine
@@ -215,10 +217,28 @@ def build_providers_for_engine(
     )
     if config and config.smarthome.provider == "homeassistant" and ha_token:
         sh_client = HomeAssistantClient(base_url=ha_url, token=ha_token)
+    elif (
+        config
+        and config.smarthome.provider == "tuya_ir"
+        and config.smarthome.tuya_device_id
+        and config.smarthome.tuya_local_key
+    ):
+        codes_path = (
+            Path(config.smarthome.tuya_codes_path)
+            if config.smarthome.tuya_codes_path
+            else Path(db.db_path).parent / "tuya_ir_codes.json"
+        )
+        sh_client = TuyaIRClient(
+            device_id=config.smarthome.tuya_device_id,
+            local_key=config.smarthome.tuya_local_key,
+            ip=config.smarthome.tuya_ip or "Auto",
+            version=config.smarthome.tuya_version,
+            codes_path=codes_path,
+        )
     else:
         if config and config.smarthome.provider == "mqtt":
             logging.getLogger(__name__).warning(
-                "MQTT smart home provider is not implemented; configure Home Assistant instead"
+                "MQTT smart home provider is not implemented; configure Home Assistant or Tuya IR instead"
             )
         sh_client = UnconfiguredSmartHomeClient()
     sh_manager = SmartHomeManager(client=sh_client, db=db)

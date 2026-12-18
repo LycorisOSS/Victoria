@@ -38,6 +38,8 @@ _LIGHT_RE = _compile_phrases(("den", "light", "bong den"))
 _CLIMATE_RE = _compile_phrases(
     ("dieu hoa", "may lanh", "ac", "air conditioner", "climate")
 )
+_FAN_RE = _compile_phrases(("quat", "fan"))
+_TV_RE = _compile_phrases(("tivi", "tv", "television"))
 _LOCK_DEV_RE = _compile_phrases(("cua", "door", "khoa", "lock"))
 _SENSOR_RE = _compile_phrases(("nhiet do", "temperature", "do am"))
 _NUM_RE = re.compile(r"\b(\d+)\s*(do|degrees?|%|percent)?\b")
@@ -107,6 +109,12 @@ class SmartHomeIntentParser:
         elif _CLIMATE_RE.search(folded):
             device_type = "climate"
             device_id = "climate.ac"
+        elif _FAN_RE.search(folded):
+            device_type = "fan"
+            device_id = f"fan.{room}" if room else "fan.living_room"
+        elif _TV_RE.search(folded):
+            device_type = "media_player"
+            device_id = f"media_player.{room}" if room else "media_player.tv"
         elif _LOCK_DEV_RE.search(folded):
             device_type = "lock"
             device_id = "lock.front_door"

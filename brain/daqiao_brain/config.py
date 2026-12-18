@@ -266,9 +266,14 @@ class SpeechConfig:
 
 @dataclass
 class SmartHomeConfig:
-    provider: str = "homeassistant"  # MQTT is not implemented
+    provider: str = "homeassistant"  # "homeassistant" or "tuya_ir"
     ha_url: str = "http://localhost:8123"
     ha_token: str = ""
+    tuya_device_id: str = ""
+    tuya_ip: str = "Auto"
+    tuya_local_key: str = ""
+    tuya_version: float = 3.3
+    tuya_codes_path: str = ""
 
 
 @dataclass
@@ -568,6 +573,17 @@ class AppConfig:
                 provider=smarthome_data.get("provider", "homeassistant"),
                 ha_url=smarthome_data.get("ha_url", "http://localhost:8123"),
                 ha_token=smarthome_data.get("ha_token", ""),
+                tuya_device_id=str(
+                    smarthome_data.get("tuya_device_id", "") or ""
+                ).strip(),
+                tuya_ip=str(smarthome_data.get("tuya_ip", "Auto") or "Auto").strip(),
+                tuya_local_key=str(
+                    smarthome_data.get("tuya_local_key", "") or ""
+                ).strip(),
+                tuya_version=_safe_float(smarthome_data.get("tuya_version"), 3.3),
+                tuya_codes_path=str(
+                    smarthome_data.get("tuya_codes_path", "") or ""
+                ).strip(),
             ),
             spotify=SpotifyConfig(
                 soloist_api_key=spotify_data.get("soloist_api_key", ""),
@@ -723,11 +739,23 @@ class AppConfig:
         if "ollama_api_key" in update and update["ollama_api_key"] is not None:
             self.providers.ollama.api_key = update["ollama_api_key"].strip()
         if "smarthome_provider" in update and update["smarthome_provider"]:
-            self.smarthome.provider = update["smarthome_provider"]
+            self.smarthome.provider = str(update["smarthome_provider"]).strip().lower()
         if "ha_url" in update and update["ha_url"]:
             self.smarthome.ha_url = update["ha_url"]
         if "ha_token" in update and update["ha_token"] is not None:
             self.smarthome.ha_token = update["ha_token"]
+        if "tuya_device_id" in update and update["tuya_device_id"] is not None:
+            self.smarthome.tuya_device_id = str(update["tuya_device_id"]).strip()
+        if "tuya_ip" in update and update["tuya_ip"] is not None:
+            self.smarthome.tuya_ip = str(update["tuya_ip"]).strip() or "Auto"
+        if "tuya_local_key" in update and update["tuya_local_key"] is not None:
+            self.smarthome.tuya_local_key = str(update["tuya_local_key"]).strip()
+        if "tuya_version" in update and update["tuya_version"] is not None:
+            ver = _safe_float(update["tuya_version"], 3.3)
+            if 3.1 <= ver <= 3.6:
+                self.smarthome.tuya_version = ver
+        if "tuya_codes_path" in update and update["tuya_codes_path"] is not None:
+            self.smarthome.tuya_codes_path = str(update["tuya_codes_path"]).strip()
         if "auth_token" in update and update["auth_token"] is not None:
             self.daemon.auth_token = update["auth_token"]
         if (
@@ -896,6 +924,11 @@ class AppConfig:
             f"provider = {_toml_string(self.smarthome.provider)}",
             f"ha_url = {_toml_string(self.smarthome.ha_url)}",
             f"ha_token = {_toml_string(self.smarthome.ha_token)}",
+            f"tuya_device_id = {_toml_string(self.smarthome.tuya_device_id)}",
+            f"tuya_ip = {_toml_string(self.smarthome.tuya_ip)}",
+            f"tuya_local_key = {_toml_string(self.smarthome.tuya_local_key)}",
+            f"tuya_version = {self.smarthome.tuya_version}",
+            f"tuya_codes_path = {_toml_string(self.smarthome.tuya_codes_path)}",
             "",
             "[spotify]",
             f"soloist_api_key = {_toml_string(self.spotify.soloist_api_key)}",
