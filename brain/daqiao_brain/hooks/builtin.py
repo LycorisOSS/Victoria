@@ -11,7 +11,12 @@ from typing import Any
 
 from ..db import normalize_query
 from ..i18n import detect_language, t
-from ..timers import format_duration, parse_clock_time, parse_duration
+from ..timers import (
+    format_duration,
+    is_clock_alarm_query,
+    parse_clock_time,
+    parse_duration,
+)
 from .base import BaseHook, HookResult
 
 TIME_PATTERNS = [
@@ -275,16 +280,20 @@ class AlarmHook(BaseHook):
             keyword in folded
             for keyword in ("remind me", "reminder", "nhac toi", "nhac nho")
         ):
-            if parse_duration(query) is not None or any(
-                word in folded
-                for word in (
-                    "cancel",
-                    "stop",
-                    "delete",
-                    "list",
-                    "huy",
-                    "tat",
-                    "danh sach",
+            if (
+                parse_duration(query) is not None
+                or parse_clock_time(query) is not None
+                or any(
+                    word in folded
+                    for word in (
+                        "cancel",
+                        "stop",
+                        "delete",
+                        "list",
+                        "huy",
+                        "tat",
+                        "danh sach",
+                    )
                 )
             ):
                 return True
@@ -385,9 +394,14 @@ class AlarmHook(BaseHook):
                 )
             return HookResult(handled=True, response=response)
 
-        seconds = parse_duration(query)
-        if seconds is None:
-            seconds = parse_clock_time(query, now=now)
+        clock_seconds = parse_clock_time(query, now=now)
+        dur_seconds = parse_duration(query)
+        if clock_seconds is not None and (
+            dur_seconds is None or is_clock_alarm_query(query)
+        ):
+            seconds = clock_seconds
+        else:
+            seconds = dur_seconds
         if seconds is None:
             return HookResult(
                 handled=True,
