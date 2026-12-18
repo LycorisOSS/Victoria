@@ -115,6 +115,9 @@ class DaemonService {
   final _eventController = StreamController<AssistantEvent>.broadcast();
   Stream<AssistantEvent> get events => _eventController.stream;
 
+  final _navigateController = StreamController<String>.broadcast();
+  Stream<String> get navigationEvents => _navigateController.stream;
+
   final _mediaController = StreamController<MediaState>.broadcast();
   Stream<MediaState> get mediaEvents => _mediaController.stream;
 
@@ -532,7 +535,8 @@ class DaemonService {
                   ? 'v0.1.0-sim'
                   : currentOta.currentVersion,
               latestVersion: 'v0.2.0',
-              releaseNotes: 'Improved voice trigger stability, faster responses, and Display size settings.',
+              releaseNotes:
+                  'Improved voice trigger stability, faster responses, and Display size settings.',
               assetSizeBytes: 18 * 1024 * 1024,
               message: 'Daqiao v0.2.0 is ready to install.',
             ),
@@ -548,8 +552,8 @@ class DaemonService {
     final targetTag = (tag != null && tag.trim().isNotEmpty)
         ? tag.trim()
         : (currentOta.latestVersion.isNotEmpty
-              ? currentOta.latestVersion
-              : 'latest');
+            ? currentOta.latestVersion
+            : 'latest');
     if (simulate) {
       _emitOta(
         OtaUpdateState(
@@ -599,9 +603,8 @@ class DaemonService {
 
   void startSetupPortal({String? page}) {
     final suffix = (page != null && page.isNotEmpty) ? page : '';
-    final simPort = suffix == 'spotify'
-        ? 13337
-        : (suffix == 'webhost' ? 13336 : 8888);
+    final simPort =
+        suffix == 'spotify' ? 13337 : (suffix == 'webhost' ? 13336 : 8888);
     if (simulate) {
       _setupPortalController.add({
         'active': true,
@@ -696,6 +699,7 @@ class DaemonService {
     _documentContentController.close();
     _downloadBinaryController.close();
     _otaController.close();
+    _navigateController.close();
   }
 
   void _connect() async {
@@ -794,6 +798,13 @@ class DaemonService {
               currentState == AssistantState.listening) {
             lastQuery = partial;
             _updateState(AssistantState.listening, query: lastQuery);
+          }
+          break;
+
+        case 'navigate':
+          final target = (json['target'] as String?)?.trim().toLowerCase();
+          if (target != null && target.isNotEmpty) {
+            _navigateController.add(target);
           }
           break;
 

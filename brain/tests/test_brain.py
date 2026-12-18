@@ -982,6 +982,23 @@ class TestDaqiaoBrain(unittest.TestCase):
         client._synthesize_and_play("hello", gen=client._tts_gen)
         self.assertFalse(any(m.msg_type == "play_audio" for m in sent))
 
+    def test_clock_time_alarm_and_navigation_hooks(self):
+        engine = AssistantEngine(
+            db=self.db, router=MultiProviderRouter([OllamaProvider()])
+        )
+
+        res_nav = engine.process_query("open settings")
+        self.assertEqual(res_nav.source, "hook")
+        self.assertEqual((res_nav.metadata or {}).get("navigate"), "settings")
+
+        res_alarm = engine.process_query("set an alarm for 7:30 am")
+        self.assertEqual(res_alarm.source, "hook")
+        self.assertIn("alarm_id", res_alarm.metadata or {})
+
+        res_alarm_vi = engine.process_query("đặt báo thức 7 giờ sáng")
+        self.assertEqual(res_alarm_vi.source, "hook")
+        self.assertIn("alarm_id", res_alarm_vi.metadata or {})
+
 
 if __name__ == "__main__":
     unittest.main()

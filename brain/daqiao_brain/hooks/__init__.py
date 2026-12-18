@@ -6,6 +6,7 @@
 from .base import BaseHook, HookRegistry, HookResult
 from .builtin import (
     AlarmHook,
+    NavigationHook,
     NoteHook,
     OfflineKnowledgeHook,
     SystemInfoHook,
@@ -24,6 +25,7 @@ __all__ = [
     "HookRegistry",
     "HookResult",
     "KodiHook",
+    "NavigationHook",
     "NoteHook",
     "OfflineKnowledgeHook",
     "SmartHomeHook",

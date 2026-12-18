@@ -2307,6 +2307,11 @@ class DaemonClient:
         elif result.source == "spotify":
             self._ipc_executor.submit(self._send_media_status)
 
+        if isinstance(meta, dict) and meta.get("navigate"):
+            self._send_message(
+                IPCMessage("navigate", {"target": str(meta["navigate"])})
+            )
+
         if (
             isinstance(meta, dict) and ("device_id" in meta or "devices" in meta)
         ) or result.source == "smarthome":
