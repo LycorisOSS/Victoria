@@ -1469,9 +1469,17 @@ class DaemonClient:
         from .nas import NasManager
 
         try:
+            smbd_installed = any(
+                os.path.exists(p)
+                for p in (
+                    "/etc/systemd/system/smbd.service",
+                    "/lib/systemd/system/smbd.service",
+                    "/usr/lib/systemd/system/smbd.service",
+                )
+            )
             NasManager().apply(
                 self.config.nas,
-                run_systemctl=os.path.exists("/etc/systemd/system/smbd.service"),
+                run_systemctl=smbd_installed,
             )
             return None
         except Exception as exc:
@@ -1817,6 +1825,16 @@ class DaemonClient:
             previous_wake_phrase = self.config.wake.phrase
             previous_playback_device = self.config.audio.playback_device
             previous_language = self.config.i18n.default_language
+            previous_stt_spec = (
+                self.config.speech.stt_engine,
+                self.config.speech.google_cloud_api_key,
+                self.config.providers.groq.api_key,
+                self.config.providers.openai.api_key,
+            )
+            previous_tts_spec = (
+                self.config.speech.tts_engine,
+                self.config.speech.google_cloud_api_key,
+            )
             previous_webhost_ssh = (
                 self.config.webhost.sftp_enabled
                 or self.config.webhost.developer_ssh_enabled
@@ -1851,21 +1869,27 @@ class DaemonClient:
                         threading.Thread(
                             target=self.tts_engine.prewarm, daemon=True
                         ).start()
-            speech_keys_changed = any(
-                k in payload
-                for k in (
-                    "stt_engine",
-                    "tts_engine",
-                    "google_cloud_api_key",
-                    "groq_api_key",
-                    "openai_api_key",
-                )
+            current_stt_spec = (
+                self.config.speech.stt_engine,
+                self.config.speech.google_cloud_api_key,
+                self.config.providers.groq.api_key,
+                self.config.providers.openai.api_key,
             )
-            if speech_keys_changed:
+            current_tts_spec = (
+                self.config.speech.tts_engine,
+                self.config.speech.google_cloud_api_key,
+            )
+            if (
+                current_stt_spec != previous_stt_spec
+                or current_tts_spec != previous_tts_spec
+            ):
                 from .speech import create_stt_engine, create_tts_engine
 
                 lang_short = self.config.speech.language.split("-")[0].lower()
-                if self.stt_engine is not None:
+                if (
+                    self.stt_engine is not None
+                    and current_stt_spec != previous_stt_spec
+                ):
                     self.stt_engine = create_stt_engine(
                         engine_name=self.config.speech.stt_engine,
                         model_path=self.config.speech.stt_model_path,
@@ -1874,7 +1898,10 @@ class DaemonClient:
                         groq_api_key=self.config.providers.groq.api_key,
                         openai_api_key=self.config.providers.openai.api_key,
                     )
-                if self.tts_engine is not None:
+                if (
+                    self.tts_engine is not None
+                    and current_tts_spec != previous_tts_spec
+                ):
                     self.tts_engine = create_tts_engine(
                         engine_name=self.config.speech.tts_engine,
                         model_path=self.config.speech.tts_model_path,
@@ -2010,7 +2037,7 @@ class DaemonClient:
             if ok and self.engine.db:
                 with self.engine.db._connect() as conn:
                     conn.execute(
-                        "DELETE FROM smarthome_devices WHERE device_id = ?",
+                        "DELETE FROM smarthome_devices WHERE id = ?",
                         (dev_id,),
                     )
             self._send_device_list()

@@ -147,6 +147,44 @@ class TestTuyaIR(unittest.TestCase):
         self.assertIn("Learn from Remote (15s)", page)
         self.assertIn("Bedroom AC", page)
 
+    def test_portal_tuya_ir_delete_removes_db_row(self):
+        from daqiao_brain.client import DaemonClient
+        from daqiao_brain.engine import AssistantEngine
+
+        with tempfile.TemporaryDirectory() as tmp:
+            base = Path(tmp)
+            db = AssistantDB(db_path=str(base / "daqiao.db"))
+            driver = _FakeIRDriver("IR_CODE_FAN_ON")
+            client = TuyaIRClient(
+                device_id="bf123",
+                local_key="secretkey1234567",
+                ip="192.168.1.50",
+                codes_path=base / "tuya_ir_codes.json",
+                driver_factory=lambda *_: driver,
+            )
+            mgr = SmartHomeManager(client=client, db=db)
+            engine = AssistantEngine(db=db, smarthome_manager=mgr)
+            daemon_client = DaemonClient(engine=engine, config=AppConfig())
+
+            ok, _, extra = daemon_client._portal_tuya_ir(
+                "learn",
+                {
+                    "name": "Desk Fan",
+                    "device_type": "fan",
+                    "room": "bedroom",
+                    "action": "on",
+                },
+            )
+            self.assertTrue(ok)
+            dev_id = extra["devices"][0]["id"]
+            self.assertEqual(len(db.list_devices()), 1)
+
+            ok_del, _, _ = daemon_client._portal_tuya_ir(
+                "delete", {"device_id": dev_id}
+            )
+            self.assertTrue(ok_del)
+            self.assertEqual(len(db.list_devices()), 0)
+
 
 if __name__ == "__main__":
     unittest.main()
