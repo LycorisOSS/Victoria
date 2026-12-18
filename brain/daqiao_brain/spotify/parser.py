@@ -96,11 +96,20 @@ _PLAY_PREFIX_RES = tuple(
         "bat bai hat",
         "bat bai",
         "bat nhac",
+        "mo bai hat",
+        "mo bai",
+        "mo nhac",
         "play song",
         "play track",
         "play music",
+        "open song",
+        "open track",
+        "listen to",
         "play",
     )
+)
+_OPEN_SPOTIFY_PREFIX_RES = tuple(
+    (p, re.compile(rf"\b{re.escape(p)}\b")) for p in ("open", "mo")
 )
 
 
@@ -139,18 +148,35 @@ class SpotifyIntentParser:
         if _QUERY_RE.search(folded):
             return SpotifyIntent(action="query", raw_query=text)
 
-        for p, pattern in _PLAY_PREFIX_RES:
+        prefixes = _PLAY_PREFIX_RES
+        if "spotify" in folded:
+            prefixes = prefixes + _OPEN_SPOTIFY_PREFIX_RES
+
+        for p, pattern in prefixes:
             m = pattern.search(folded)
             if m:
                 idx = m.start()
                 words_before = len(folded[:idx].split()) + len(p.split())
                 raw_sub = " ".join(text.split()[words_before:]).strip()
                 raw_sub = re.sub(
-                    r"\s+(?:on|trên|tren|bằng|bang)\s+spotify\b[\W]*$",
-                    "",
+                    r"\b(?:on|trên|tren|bằng|bang|in)\s+spotify\b",
+                    " ",
                     raw_sub,
                     flags=re.IGNORECASE,
-                ).strip(" .?!,")
+                )
+                raw_sub = re.sub(
+                    r"\b(?:songs?|tracks?|bài\s+hát|bai\s+hat)\s+(?=by\b|của\b|cua\b)",
+                    " ",
+                    raw_sub,
+                    flags=re.IGNORECASE,
+                )
+                raw_sub = re.sub(
+                    r"\s+\b(?:by|của|cua)\b\s+",
+                    " ",
+                    raw_sub,
+                    flags=re.IGNORECASE,
+                )
+                raw_sub = " ".join(raw_sub.split()).strip(" .?!,")
                 if raw_sub.lower() in ("spotify", "nhạc", "nhac", "music"):
                     raw_sub = ""
                 sub = raw_sub if raw_sub else None

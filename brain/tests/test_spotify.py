@@ -226,6 +226,13 @@ class TestSpotifyIntegration(unittest.TestCase):
         self.assertIsNotNone(intent)
         self.assertEqual(intent.query, "bohemian rhapsody")
 
+        intent_open = SpotifyIntentParser().parse(
+            "open Blinding Lights on spotify by The Weeknd"
+        )
+        self.assertIsNotNone(intent_open)
+        self.assertEqual(intent_open.action, "play")
+        self.assertEqual(intent_open.query, "Blinding Lights The Weeknd")
+
     def test_cli_spotify_config_resolution(self):
         cfg_real = AppConfig(
             spotify=SpotifyConfig(
