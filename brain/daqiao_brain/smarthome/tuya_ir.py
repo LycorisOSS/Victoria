@@ -144,23 +144,21 @@ class TuyaIRClient(BaseSmartHomeClient):
 
     def get_device(self, device_id: str) -> Optional[Device]:
         with self._lock:
-            entry = self._devices.get(device_id)
-            if entry:
-                return self._entry_to_device(entry)
-            # Match by domain fallback when voice parser targets a generic ID
-            # like "climate.ac" or "fan.living_room".
-            domain = device_id.split(".", 1)[0] if "." in device_id else ""
-            if domain:
-                for candidate in self._devices.values():
-                    if candidate.get("device_type") == domain:
-                        return self._entry_to_device(candidate)
-            return None
+            entry = self._resolve_entry_locked(device_id)
+            return self._entry_to_device(entry) if entry else None
 
     def _resolve_entry_locked(self, device_id: str) -> Optional[Dict[str, Any]]:
         if device_id in self._devices:
             return self._devices[device_id]
-        domain = device_id.split(".", 1)[0] if "." in device_id else ""
-        if domain:
+        if "." in device_id:
+            domain, hint = device_id.split(".", 1)
+            # Prefer a device of the same domain matching the requested room or slug.
+            for candidate in self._devices.values():
+                if candidate.get("device_type") == domain and (
+                    candidate.get("room") == hint
+                    or hint in str(candidate.get("id", ""))
+                ):
+                    return candidate
             for candidate in self._devices.values():
                 if candidate.get("device_type") == domain:
                     return candidate

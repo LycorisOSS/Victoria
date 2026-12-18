@@ -40,7 +40,7 @@ _CLIMATE_RE = _compile_phrases(
 )
 _FAN_RE = _compile_phrases(("quat", "fan"))
 _TV_RE = _compile_phrases(("tivi", "tv", "television"))
-_LOCK_DEV_RE = _compile_phrases(("cua", "door", "khoa", "lock"))
+_LOCK_DEV_RE = _compile_phrases(("door", "khoa", "lock"))
 _SENSOR_RE = _compile_phrases(("nhiet do", "temperature", "do am"))
 _NUM_RE = re.compile(r"\b(\d+)\s*(do|degrees?|%|percent)?\b")
 
@@ -87,13 +87,19 @@ class SmartHomeIntentParser:
         device_type = None
         room = None
 
+        raw_lower = query.lower()
+        has_vi_door = bool(
+            re.search(r"\bcửa\b", raw_lower)
+            or (re.search(r"\bcua\b", folded) and not re.search(r"\bcủa\b", raw_lower))
+        )
+
         if "phong khach" in folded or "living room" in folded:
             room = "living_room"
         elif "phong ngu" in folded or "bedroom" in folded:
             room = "bedroom"
         elif "bep" in folded or "kitchen" in folded:
             room = "kitchen"
-        elif "cua" in folded or "door" in folded or "entrance" in folded:
+        elif has_vi_door or "door" in folded or "entrance" in folded:
             room = "entrance"
 
         if _LIGHT_RE.search(folded):
@@ -108,14 +114,14 @@ class SmartHomeIntentParser:
                 device_id = "light.living_room"  # default target
         elif _CLIMATE_RE.search(folded):
             device_type = "climate"
-            device_id = "climate.ac"
+            device_id = f"climate.{room}" if room else "climate.ac"
         elif _FAN_RE.search(folded):
             device_type = "fan"
             device_id = f"fan.{room}" if room else "fan.living_room"
         elif _TV_RE.search(folded):
             device_type = "media_player"
             device_id = f"media_player.{room}" if room else "media_player.tv"
-        elif _LOCK_DEV_RE.search(folded):
+        elif has_vi_door or _LOCK_DEV_RE.search(folded):
             device_type = "lock"
             device_id = "lock.front_door"
         elif _SENSOR_RE.search(folded):
