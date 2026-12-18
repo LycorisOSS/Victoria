@@ -594,6 +594,7 @@ class DaemonClient:
                     on_utterance=self._on_vad_utterance,
                     on_partial=self._on_vad_partial,
                     silence_frames=max(15, min(35, self.config.audio.silence_frames)),
+                    partial_interval_frames=self._desired_partial_interval_frames(),
                 )
             except SileroVADUnavailable as exc:
                 logger.info(
@@ -602,6 +603,10 @@ class DaemonClient:
                 )
             else:
                 self._send_message(IPCMessage("wake_monitor", {"enabled": True}))
+
+    def _desired_partial_interval_frames(self) -> int:
+        # ~0.45s live updates when cloud STT is active, ~0.9s for local CPU fallback.
+        return 14 if getattr(self.stt_engine, "uses_cloud", False) else 28
 
     def _on_vad_start(self) -> None:
         with self._wake_lock:
@@ -1898,6 +1903,10 @@ class DaemonClient:
                         groq_api_key=self.config.providers.groq.api_key,
                         openai_api_key=self.config.providers.openai.api_key,
                     )
+                    if self._vad_listener is not None:
+                        self._vad_listener.set_partial_interval(
+                            self._desired_partial_interval_frames()
+                        )
                 if (
                     self.tts_engine is not None
                     and current_tts_spec != previous_tts_spec
