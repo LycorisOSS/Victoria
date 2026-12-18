@@ -54,6 +54,10 @@ class BaseSTTEngine(ABC):
     def is_available(self) -> bool:
         pass
 
+    @property
+    def uses_cloud(self) -> bool:
+        return False
+
     @abstractmethod
     def transcribe_file(self, wav_path: str) -> str:
         """Transcribe an audio file into text."""
@@ -297,6 +301,10 @@ class CloudWhisperSTTEngine(BaseSTTEngine):
     def name(self) -> str:
         return f"{self.provider}_whisper"
 
+    @property
+    def uses_cloud(self) -> bool:
+        return self.is_available()
+
     def is_available(self) -> bool:
         return bool(self.api_key)
 
@@ -370,6 +378,10 @@ class GoogleCloudSTTEngine(BaseSTTEngine):
     @property
     def name(self) -> str:
         return "google_stt"
+
+    @property
+    def uses_cloud(self) -> bool:
+        return self.is_available()
 
     def is_available(self) -> bool:
         return bool(self.api_key)
@@ -461,6 +473,15 @@ class HybridSTTEngine(BaseSTTEngine):
     def is_available(self) -> bool:
         return bool(self._cloud_engines) or self._fallback.is_available()
 
+    @property
+    def uses_cloud(self) -> bool:
+        now = time.monotonic()
+        with self._lock:
+            return any(
+                now >= self._backoff_until.get(eng.name, 0.0)
+                for eng in self._cloud_engines
+            )
+
     def _try_cloud(
         self, pcm_bytes: bytes, sample_rate: int, *, timeout: Optional[float] = None
     ) -> Optional[str]:
@@ -512,7 +533,7 @@ class HybridSTTEngine(BaseSTTEngine):
     def transcribe_bytes_partial(
         self, pcm_bytes: bytes, sample_rate: int = 16000
     ) -> str:
-        cloud_text = self._try_cloud(pcm_bytes, sample_rate, timeout=2.5)
+        cloud_text = self._try_cloud(pcm_bytes, sample_rate, timeout=1.8)
         if cloud_text is not None:
             return cloud_text
         if hasattr(self._fallback, "transcribe_bytes_partial"):

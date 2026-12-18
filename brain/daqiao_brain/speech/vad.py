@@ -239,6 +239,7 @@ class SileroVADListener:
         *,
         threshold: float = 0.5,
         silence_frames: int = 28,
+        partial_interval_frames: int = 24,
         model_wrapper: Optional[SileroVADModelWrapper] = None,
     ) -> None:
         self._model = model_wrapper or SileroVADModelWrapper()
@@ -255,6 +256,7 @@ class SileroVADListener:
             self._score_bytes,
             threshold=threshold,
             silence_frames=silence_frames,
+            partial_interval_frames=partial_interval_frames,
         )
         self._queue: queue.Queue[bytes] = queue.Queue(maxsize=96)
         self._state_lock = threading.Lock()
@@ -279,6 +281,10 @@ class SileroVADListener:
             self._queue.put_nowait(pcm_bytes)
         except queue.Full:
             pass
+
+    def set_partial_interval(self, frames: int) -> None:
+        with self._state_lock:
+            self._segmenter.partial_interval_frames = max(0, int(frames))
 
     def reset(self) -> None:
         while not self._queue.empty():
