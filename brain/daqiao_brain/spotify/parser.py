@@ -142,14 +142,11 @@ class SpotifyIntentParser:
         if _PAUSE_RE.search(folded):
             return SpotifyIntent(action="pause", raw_query=text)
 
-        if _RESUME_RE.search(folded):
-            return SpotifyIntent(action="resume", raw_query=text)
-
         if _QUERY_RE.search(folded):
             return SpotifyIntent(action="query", raw_query=text)
 
         prefixes = _PLAY_PREFIX_RES
-        if "spotify" in folded:
+        if "spotify" in folded and not _RESUME_RE.fullmatch(folded):
             prefixes = prefixes + _OPEN_SPOTIFY_PREFIX_RES
 
         for p, pattern in prefixes:
@@ -181,5 +178,8 @@ class SpotifyIntentParser:
                     raw_sub = ""
                 sub = raw_sub if raw_sub else None
                 return SpotifyIntent(action="play", query=sub, raw_query=text)
+
+        if _RESUME_RE.search(folded):
+            return SpotifyIntent(action="resume", raw_query=text)
 
         return None

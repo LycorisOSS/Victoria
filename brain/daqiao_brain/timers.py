@@ -109,10 +109,19 @@ def _fold(query: str) -> str:
 
 _CLOCK_TIME_RE = re.compile(
     r"\b(?:at|for|luc|vao luc)?\s*"
-    r"(\d{1,2})(?:(?::|h|gio\s*)(\d{1,2})|(?:\s*gio\s*(ruoi))|\s*gio)?\s*"
+    r"(\d{1,2})(?:(?::|h|\s*gio\s*)(\d{1,2})|(?:\s*gio\s*(ruoi))|\s*gio)?\s*"
     r"(am|pm|a\.m\.|p\.m\.|sang|chieu|toi|dem)?\b",
     re.IGNORECASE,
 )
+
+_CLOCK_HINT_RE = re.compile(
+    r"\b(alarm|bao thuc|luc|at|am|pm|sang|chieu|toi|dem|ruoi)\b|:\d{2}\b|\b\d{1,2}h\d{1,2}\b",
+    re.IGNORECASE,
+)
+
+
+def is_clock_alarm_query(query: str) -> bool:
+    return bool(_CLOCK_HINT_RE.search(_fold(query)))
 
 
 def parse_clock_time(query: str, now: Optional[float] = None) -> Optional[int]:

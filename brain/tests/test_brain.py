@@ -999,6 +999,39 @@ class TestDaqiaoBrain(unittest.TestCase):
         self.assertEqual(res_alarm_vi.source, "hook")
         self.assertIn("alarm_id", res_alarm_vi.metadata or {})
 
+        res_nav_timers = engine.process_query("open timers")
+        self.assertEqual((res_nav_timers.metadata or {}).get("navigate"), "timers")
+
+        res_nav_timers_vi = engine.process_query("mở hẹn giờ")
+        self.assertEqual((res_nav_timers_vi.metadata or {}).get("navigate"), "timers")
+
+        res_rem_clock = engine.process_query("remind me to take medicine at 8 pm")
+        self.assertEqual(res_rem_clock.source, "hook")
+        self.assertIn("alarm_id", res_rem_clock.metadata or {})
+
+        from datetime import datetime
+
+        from daqiao_brain.timers import parse_clock_time
+
+        fixed_now = datetime(2026, 12, 18, 10, 0, 0).timestamp()
+        self.assertEqual(
+            parse_clock_time("đặt báo thức 7 giờ 30 sáng", now=fixed_now), 77400
+        )
+        self.assertEqual(
+            parse_clock_time("đặt báo thức 7 giờ rưỡi sáng", now=fixed_now), 77400
+        )
+        self.assertEqual(
+            parse_clock_time("đặt báo thức 8 giờ tối", now=fixed_now), 36000
+        )
+        self.assertIsNone(parse_clock_time("set an alarm for 5", now=fixed_now))
+        self.assertIsNone(parse_clock_time("set an alarm for 25:00", now=fixed_now))
+
+        # Vietnamese "của" must not be hijacked as "cửa" (front door lock)
+        res_vi_sp = engine.hooks.dispatch(
+            "mở bài Lạc Trôi trên spotify của Sơn Tùng", {"db": self.db}
+        )
+        self.assertNotEqual((res_vi_sp.data or {}).get("device_id"), "lock.front_door")
+
 
 if __name__ == "__main__":
     unittest.main()

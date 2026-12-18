@@ -233,6 +233,17 @@ class TestSpotifyIntegration(unittest.TestCase):
         self.assertEqual(intent_open.action, "play")
         self.assertEqual(intent_open.query, "Blinding Lights The Weeknd")
 
+        intent_and_play = SpotifyIntentParser().parse(
+            "open spotify and play Blinding Lights"
+        )
+        self.assertIsNotNone(intent_and_play)
+        self.assertEqual(intent_and_play.action, "play")
+        self.assertEqual(intent_and_play.query, "Blinding Lights")
+
+        intent_resume = SpotifyIntentParser().parse("open spotify")
+        self.assertIsNotNone(intent_resume)
+        self.assertEqual(intent_resume.action, "resume")
+
     def test_cli_spotify_config_resolution(self):
         cfg_real = AppConfig(
             spotify=SpotifyConfig(
