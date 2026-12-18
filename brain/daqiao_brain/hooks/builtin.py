@@ -11,7 +11,7 @@ from typing import Any
 
 from ..db import normalize_query
 from ..i18n import detect_language, t
-from ..timers import format_duration, parse_duration
+from ..timers import format_duration, parse_clock_time, parse_duration
 from .base import BaseHook, HookResult
 
 TIME_PATTERNS = [
@@ -262,6 +262,7 @@ class AlarmHook(BaseHook):
             keyword in folded
             for keyword in [
                 "hen gio",
+                "bao thuc",
                 "con bao lau",
                 "danh sach hen gio",
                 "time remaining",
@@ -300,9 +301,16 @@ class AlarmHook(BaseHook):
         pending = db.get_pending_alarms()
 
         cancel_words = ("cancel", "stop", "delete", "huy", "tat")
-        if parse_duration(query) is None and (
-            any(re.search(rf"\b{re.escape(word)}\b", folded) for word in cancel_words)
-            or "キャンセル" in query
+        if (
+            parse_duration(query) is None
+            and parse_clock_time(query, now=now) is None
+            and (
+                any(
+                    re.search(rf"\b{re.escape(word)}\b", folded)
+                    for word in cancel_words
+                )
+                or "キャンセル" in query
+            )
         ):
             if not pending:
                 return HookResult(
@@ -378,6 +386,8 @@ class AlarmHook(BaseHook):
             return HookResult(handled=True, response=response)
 
         seconds = parse_duration(query)
+        if seconds is None:
+            seconds = parse_clock_time(query, now=now)
         if seconds is None:
             return HookResult(
                 handled=True,
@@ -467,3 +477,86 @@ class UserNameHook(BaseHook):
             )
 
         return HookResult(handled=False)
+
+
+class NavigationHook(BaseHook):
+    """Handles voice commands to open Daqiao GUI screens."""
+
+    _TARGETS: tuple[tuple[str, tuple[str, ...], str, str], ...] = (
+        (
+            "settings",
+            (
+                "open settings",
+                "show settings",
+                "go to settings",
+                "mo cai dat",
+                "bat cai dat",
+                "vao cai dat",
+            ),
+            "Opening settings.",
+            "Đang mở cài đặt.",
+        ),
+        (
+            "smarthome",
+            (
+                "open smart home",
+                "show smart home",
+                "open home controls",
+                "mo nha thong minh",
+                "vao nha thong minh",
+            ),
+            "Opening smart home.",
+            "Đang mở nhà thông minh.",
+        ),
+        (
+            "timers",
+            (
+                "open timers",
+                "show timers",
+                "mo hen gio",
+                "mo bao thuc",
+            ),
+            "Opening timers.",
+            "Đang mở hẹn giờ.",
+        ),
+        (
+            "home",
+            (
+                "go home",
+                "go to home screen",
+                "back to home",
+                "ve man hinh chinh",
+                "mo man hinh chinh",
+            ),
+            "Returning home.",
+            "Đang về màn hình chính.",
+        ),
+    )
+
+    @property
+    def name(self) -> str:
+        return "navigation"
+
+    def _match(self, query: str):
+        folded = normalize_query(query, strip_diacritics=True)
+        for target, phrases, en_reply, vi_reply in self._TARGETS:
+            for phrase in phrases:
+                if re.search(rf"\b{re.escape(phrase)}\b", folded):
+                    return target, en_reply, vi_reply
+        return None
+
+    def can_handle(self, query: str) -> bool:
+        return self._match(query) is not None
+
+    def execute(self, query: str, context: dict[str, Any]) -> HookResult:
+        matched = self._match(query)
+        if matched is None:
+            return HookResult(handled=False)
+        target, en_reply, vi_reply = matched
+        lang = (context.get("language") if context else None) or detect_language(query)
+        reply = vi_reply if str(lang).lower().startswith("vi") else en_reply
+        return HookResult(
+            handled=True,
+            response=reply,
+            data={"navigate": target},
+        )
