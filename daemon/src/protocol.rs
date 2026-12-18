@@ -157,6 +157,8 @@ pub enum DaemonEvent {
     UtteranceTranscribed { text: String },
     #[serde(rename = "partial_transcript")]
     PartialTranscript { text: String },
+    #[serde(rename = "navigate")]
+    Navigate { target: String },
     #[serde(rename = "text_query")]
     TextQuery { text: String },
     #[serde(rename = "utterance_audio")]
@@ -506,6 +508,8 @@ pub enum BrainCommand {
     UtteranceTranscribed { text: String },
     #[serde(rename = "partial_transcript")]
     PartialTranscript { text: String },
+    #[serde(rename = "navigate")]
+    Navigate { target: String },
     #[serde(rename = "utterance_rejected")]
     UtteranceRejected,
     #[serde(rename = "play_test_tone")]

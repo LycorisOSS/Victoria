@@ -14,6 +14,7 @@ from .hooks import (
     DocumentHook,
     HookRegistry,
     KodiHook,
+    NavigationHook,
     NoteHook,
     OfflineKnowledgeHook,
     SmartHomeHook,
@@ -88,6 +89,7 @@ class AssistantEngine:
             self.hooks.register(NoteHook(db=self.db))
             self.hooks.register(AlarmHook(db=self.db))
             self.hooks.register(UserNameHook(db=self.db))
+            self.hooks.register(NavigationHook())
             self.hooks.register(SmartHomeHook(manager=self.smarthome_manager))
             self.hooks.register(UsbMediaHook())
             self.hooks.register(

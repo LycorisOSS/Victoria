@@ -711,6 +711,13 @@ impl IpcServer {
                                     &DaemonEvent::PartialTranscript { text },
                                 );
                             }
+                            BrainCommand::Navigate { target } => {
+                                Self::broadcast_event(
+                                    tx_events,
+                                    client_id,
+                                    &DaemonEvent::Navigate { target },
+                                );
+                            }
                             BrainCommand::UtteranceRejected => {
                                 Self::broadcast_event(tx_events, client_id, &DaemonEvent::UtteranceRejected);
                             }
