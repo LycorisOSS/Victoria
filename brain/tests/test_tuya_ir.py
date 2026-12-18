@@ -120,6 +120,33 @@ class TestTuyaIR(unittest.TestCase):
         self.assertEqual(loaded.smarthome.tuya_local_key, "localkey123")
         self.assertAlmostEqual(loaded.smarthome.tuya_version, 3.4)
 
+    def test_setup_portal_renders_tuya_ir_section(self):
+        from daqiao_brain.setup_portal import render_portal_html
+
+        page = render_portal_html(
+            {
+                "smarthome_provider": "tuya_ir",
+                "tuya_device_id": "bf1234",
+                "tuya_ip": "192.168.1.50",
+                "tuya_version": 3.3,
+                "has_tuya_local_key": True,
+                "tuya_ir_devices": [
+                    {
+                        "id": "climate.bedroom_ac",
+                        "name": "Bedroom AC",
+                        "device_type": "climate",
+                        "room": "bedroom",
+                        "state": "off",
+                        "actions": ["on", "off"],
+                    }
+                ],
+            }
+        )
+        self.assertIn("Tuya Wi-Fi IR (Local LAN)", page)
+        self.assertIn("tuya_device_id", page)
+        self.assertIn("Learn from Remote (15s)", page)
+        self.assertIn("Bedroom AC", page)
+
 
 if __name__ == "__main__":
     unittest.main()

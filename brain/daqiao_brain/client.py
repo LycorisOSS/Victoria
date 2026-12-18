@@ -1718,6 +1718,17 @@ class DaemonClient:
             "openai_model": cfg.providers.openai.model,
             "groq_model": cfg.providers.groq.model,
             "ha_url": cfg.smarthome.ha_url,
+            "smarthome_provider": cfg.smarthome.provider,
+            "tuya_device_id": cfg.smarthome.tuya_device_id,
+            "tuya_ip": cfg.smarthome.tuya_ip,
+            "tuya_version": cfg.smarthome.tuya_version,
+            "has_tuya_local_key": bool(cfg.smarthome.tuya_local_key),
+            "tuya_ir_devices": (
+                self.engine.smarthome_manager.client.list_raw_devices()
+                if hasattr(getattr(self.engine, "smarthome_manager", None), "client")
+                and hasattr(self.engine.smarthome_manager.client, "list_raw_devices")
+                else []
+            ),
             "has_gemini_api_key": bool(cfg.providers.gemini.api_key),
             "has_google_oauth": bool(cfg.google.client_id and cfg.google.refresh_token),
             "google_client_id": cfg.google.client_id,
@@ -1929,6 +1940,88 @@ class DaemonClient:
         sanitized = {k: v for k, v in payload.items() if k != "auth_token"}
         return self._apply_config_update(sanitized)
 
+    def _portal_tuya_ir(
+        self, action: str, payload: Dict[str, Any]
+    ) -> tuple[bool, str, Dict[str, Any]]:
+        from .smarthome import TuyaIRClient
+
+        mgr = getattr(self.engine, "smarthome_manager", None)
+        client = getattr(mgr, "client", None)
+        if not isinstance(client, TuyaIRClient) or not client.is_configured:
+            return (
+                False,
+                "Select Tuya Wi-Fi IR and save Device ID + Local Key first.",
+                {},
+            )
+
+        if action == "learn":
+            name = str(payload.get("name") or "").strip()
+            if not name:
+                return False, "Device name is required.", {}
+            device_type = str(payload.get("device_type") or "climate").strip().lower()
+            room = str(payload.get("room") or "living_room").strip()
+            btn_action = str(payload.get("action") or "on").strip().lower()
+            timeout = float(payload.get("timeout") or 15.0)
+            try:
+                code = client.learn_button(timeout=timeout)
+                dev = client.save_device_code(
+                    name=name,
+                    device_type=device_type,
+                    room=room,
+                    action=btn_action,
+                    code=code,
+                )
+            except Exception as exc:
+                return False, f"IR learn failed: {exc}", {}
+            if self.engine.db:
+                self.engine.db.upsert_device(
+                    device_id=dev.id,
+                    name=dev.name,
+                    device_type=str(dev.device_type),
+                    state=dev.state,
+                    room=dev.room,
+                    attributes=dev.attributes,
+                )
+            self._send_device_list()
+            return (
+                True,
+                f"Learned '{btn_action}' for {dev.name}.",
+                {"devices": client.list_raw_devices()},
+            )
+
+        if action == "test":
+            dev_id = str(payload.get("device_id") or "").strip()
+            state = str(payload.get("state") or "on").strip().lower()
+            if not dev_id:
+                return False, "Missing device_id.", {}
+            ok = mgr.set_device_state(dev_id, state)
+            self._send_device_list()
+            return (
+                ok,
+                f"Sent '{state}' to {dev_id}." if ok else f"Failed to blast '{state}'.",
+                {"devices": client.list_raw_devices()},
+            )
+
+        if action == "delete":
+            dev_id = str(payload.get("device_id") or "").strip()
+            if not dev_id:
+                return False, "Missing device_id.", {}
+            ok = client.delete_device(dev_id)
+            if ok and self.engine.db:
+                with self.engine.db._connect() as conn:
+                    conn.execute(
+                        "DELETE FROM smarthome_devices WHERE device_id = ?",
+                        (dev_id,),
+                    )
+            self._send_device_list()
+            return (
+                ok,
+                f"Removed {dev_id}." if ok else "Device not found.",
+                {"devices": client.list_raw_devices()},
+            )
+
+        return False, f"Unknown Tuya IR action: {action}", {}
+
     def _on_setup_portal_stopped(self) -> None:
         if self._sock is not None:
             self._send_message(
@@ -1956,6 +2049,7 @@ class DaemonClient:
             ),
             session_token=token,
             on_stop=self._on_setup_portal_stopped,
+            on_tuya_ir=self._portal_tuya_ir,
         )
         try:
             url = portal.start()
