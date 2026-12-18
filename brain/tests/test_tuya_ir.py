@@ -1,0 +1,125 @@
+#
+# SPDX-FileCopyrightText: LycorisOSS
+# SPDX-License-Identifier: Apache-2.0
+#
+
+import tempfile
+import unittest
+from pathlib import Path
+
+from daqiao_brain.config import AppConfig
+from daqiao_brain.db import AssistantDB
+from daqiao_brain.smarthome import (
+    SmartHomeIntentParser,
+    SmartHomeManager,
+    TuyaIRClient,
+    make_ir_device_id,
+)
+
+
+class _FakeIRDriver:
+    def __init__(self, captured_code: str = "BASE64_IR_CODE_ON"):
+        self.captured_code = captured_code
+        self.sent_codes: list[str] = []
+
+    def send_button(self, code: str) -> None:
+        self.sent_codes.append(code)
+
+    def receive_button(self, timeout: int = 15) -> str:
+        return self.captured_code
+
+
+class TestTuyaIR(unittest.TestCase):
+    def test_learn_save_blast_and_voice_control(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            base = Path(tmp)
+            driver = _FakeIRDriver("IR_CODE_AC_ON")
+            client = TuyaIRClient(
+                device_id="bf1234567890",
+                local_key="secretkey1234567",
+                ip="192.168.1.50",
+                version=3.3,
+                codes_path=base / "tuya_ir_codes.json",
+                driver_factory=lambda *_: driver,
+            )
+            self.assertTrue(client.is_configured)
+
+            code = client.learn_button(timeout=10)
+            self.assertEqual(code, "IR_CODE_AC_ON")
+
+            dev = client.save_device_code(
+                name="Bedroom AC",
+                device_type="climate",
+                room="bedroom",
+                action="on",
+                code=code,
+            )
+            self.assertEqual(dev.id, make_ir_device_id("climate", "Bedroom AC"))
+            client.save_device_code(
+                device_id=dev.id,
+                name="Bedroom AC",
+                device_type="climate",
+                room="bedroom",
+                action="off",
+                code="IR_CODE_AC_OFF",
+            )
+
+            # Reload from disk to verify persistence
+            reloaded = TuyaIRClient(
+                device_id="bf1234567890",
+                local_key="secretkey1234567",
+                ip="192.168.1.50",
+                codes_path=base / "tuya_ir_codes.json",
+                driver_factory=lambda *_: driver,
+            )
+            db = AssistantDB(db_path=str(base / "daqiao.db"))
+            mgr = SmartHomeManager(client=reloaded, db=db)
+
+            parser = SmartHomeIntentParser()
+            intent = parser.parse("turn on the air conditioner")
+            self.assertIsNotNone(intent)
+            ok, reply = mgr.execute_intent(intent, lang="en")
+            self.assertTrue(ok, reply)
+            self.assertEqual(driver.sent_codes, ["IR_CODE_AC_ON"])
+
+            # Single toggle code works for both on and off (e.g. TV/fan remotes)
+            tv = reloaded.save_device_code(
+                name="Living Room TV",
+                device_type="media_player",
+                room="living_room",
+                action="toggle",
+                code="IR_CODE_TV_POWER",
+            )
+            self.assertTrue(mgr.set_device_state(tv.id, "on"))
+            self.assertTrue(mgr.set_device_state(tv.id, "off"))
+            self.assertEqual(
+                driver.sent_codes[-2:], ["IR_CODE_TV_POWER", "IR_CODE_TV_POWER"]
+            )
+
+            self.assertTrue(reloaded.delete_device(tv.id))
+            self.assertEqual(len(reloaded.list_devices()), 1)
+
+    def test_config_roundtrip_tuya_ir(self):
+        cfg = AppConfig()
+        cfg.apply_update(
+            {
+                "smarthome_provider": "tuya_ir",
+                "tuya_device_id": "bf999",
+                "tuya_ip": "192.168.1.88",
+                "tuya_local_key": "localkey123",
+                "tuya_version": 3.4,
+            }
+        )
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "daqiao.toml"
+            cfg.save(path)
+            loaded = AppConfig.from_file(path)
+        self.assertEqual(loaded.smarthome.provider, "tuya_ir")
+        self.assertEqual(loaded.smarthome.tuya_device_id, "bf999")
+        self.assertEqual(loaded.smarthome.tuya_ip, "192.168.1.88")
+        self.assertEqual(loaded.smarthome.tuya_local_key, "localkey123")
+        self.assertAlmostEqual(loaded.smarthome.tuya_version, 3.4)
+
+
+if __name__ == "__main__":
+    unittest.main()
