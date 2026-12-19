@@ -46,14 +46,19 @@ class SpotifyHook(BaseHook):
         current_state = None
         if action == "play":
             success = self.client.play(intent.query)
+            searched = getattr(self.client, "last_searched_track", None)
             current_state = self.client.get_playback_state()
-            track = current_state.current_track
-            if track:
+            track = (
+                searched
+                if (intent.query and searched and searched.title)
+                else current_state.current_track
+            )
+            if track and track.title:
                 reply = t(
                     "spotify.now_playing",
                     lang=lang,
                     title=track.title,
-                    artist=track.artist,
+                    artist=track.artist or "Spotify",
                 )
             else:
                 reply = t("spotify.now_playing_generic", lang=lang)
