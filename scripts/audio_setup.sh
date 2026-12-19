@@ -347,4 +347,8 @@ fi
 
 install -m 644 "$tmp_conf" "$CONF_PATH"
 rm -f "$tmp_conf"
+if [[ -n "$cap_card" ]] && command -v amixer >/dev/null 2>&1; then
+    # Keep USB conference mic capture gain at 0dB (avoid +6dB digital boost clipping).
+    amixer -c "$cap_card" sset Mic 0dB >/dev/null 2>&1 || true
+fi
 log "Audio profile written: playback card ${play_card:-none}, capture card ${cap_card:-none}."
