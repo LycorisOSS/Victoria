@@ -324,7 +324,7 @@ class CloudWhisperSTTEngine(BaseSTTEngine):
         *,
         provider: str = "groq",
         language: Optional[str] = "vi",
-        timeout: float = 4.0,
+        timeout: float = 8.0,
     ) -> None:
         self.api_key = (api_key or "").strip()
         self.provider = provider
@@ -509,7 +509,7 @@ class HybridSTTEngine(BaseSTTEngine):
         cloud_engines: List[BaseSTTEngine],
         fallback: BaseSTTEngine,
         *,
-        backoff_seconds: float = 30.0,
+        backoff_seconds: float = 15.0,
     ) -> None:
         self._cloud_engines = [e for e in cloud_engines if e.is_available()]
         self._fallback = fallback
