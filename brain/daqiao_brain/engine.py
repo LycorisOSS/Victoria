@@ -6,6 +6,7 @@
 import re
 import time
 from dataclasses import dataclass
+from datetime import datetime
 from typing import Any, Dict, Optional
 
 from .db import AssistantDB
@@ -182,6 +183,8 @@ class AssistantEngine:
         system_parts = []
         if self.system_prompt.strip():
             system_parts.append(self.system_prompt.strip())
+        now_str = datetime.now().strftime("%A, %B %d, %Y %H:%M")
+        system_parts.append(f"Current local date and time: {now_str}.")
         memory_lines = []
         user_name = self.db.get_setting("user_name")
         if user_name:
