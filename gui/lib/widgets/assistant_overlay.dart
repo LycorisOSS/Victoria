@@ -230,7 +230,7 @@ class _AssistantOverlayHostState extends State<AssistantOverlayHost> {
           _scrollToBottom();
         },
         onVerticalDragEnd: (details) {
-          if ((details.primaryVelocity ?? 0) > 180) {
+          if ((details.primaryVelocity ?? 0) > 60) {
             setState(() => _expanded = true);
             _scrollToBottom();
           }

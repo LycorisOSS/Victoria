@@ -141,11 +141,17 @@ class _DaqiaoAppState extends State<DaqiaoApp> {
                 valueListenable: _displayScaleNotifier,
                 builder: (context, scaleConfig, _) => DisplayScaleViewport(
                   config: scaleConfig,
-                  child: VirtualKeyboardHost(
-                    child: AssistantOverlayHost(
-                      daemonService: widget.daemonService,
-                      child: child ?? const SizedBox.shrink(),
-                    ),
+                  child: Overlay(
+                    initialEntries: [
+                      OverlayEntry(
+                        builder: (_) => VirtualKeyboardHost(
+                          child: AssistantOverlayHost(
+                            daemonService: widget.daemonService,
+                            child: child ?? const SizedBox.shrink(),
+                          ),
+                        ),
+                      ),
+                    ],
                   ),
                 ),
               ),

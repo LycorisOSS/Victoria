@@ -8,6 +8,7 @@ import 'package:daqiao_gui/services/daemon_client.dart';
 import 'package:daqiao_gui/theme.dart';
 import 'package:daqiao_gui/widgets/assistant_overlay.dart';
 import 'package:daqiao_gui/widgets/virtual_keyboard.dart';
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -73,7 +74,7 @@ void main() {
 
       // Close returns cleanly to underlying app.
       await tester.tap(find.byTooltip('Close'));
-      await tester.pump();
+      await tester.pump(const Duration(seconds: 5));
       expect(find.text('Underlying App'), findsOneWidget);
     },
   );
@@ -119,7 +120,7 @@ void main() {
       expect(find.text('second reply'), findsOneWidget);
 
       await tester.tap(find.byTooltip('Show keyboard'));
-      await tester.pump();
+      await tester.pump(const Duration(seconds: 5));
       expect(find.byType(VirtualKeyboard), findsOneWidget);
       expect(tester.takeException(), isNull);
     },
@@ -165,10 +166,14 @@ void main() {
       await tester.pump();
       expect(find.byType(VirtualKeyboard), findsOneWidget);
 
-      // Typing keys updates controller and invokes onChanged without losing focus.
-      await tester.tap(find.text('a'));
-      await tester.tap(find.text('n'));
+      // Typing keys via mouse click updates controller and invokes onChanged
+      // without dismissing the keyboard.
+      await tester.tap(find.text('a'), kind: PointerDeviceKind.mouse);
       await tester.pump();
+      expect(find.byType(VirtualKeyboard), findsOneWidget);
+      await tester.tap(find.text('n'), kind: PointerDeviceKind.mouse);
+      await tester.pump();
+      expect(find.byType(VirtualKeyboard), findsOneWidget);
       expect(nameController.text, 'an');
       expect(latestChanged, 'an');
 
@@ -177,6 +182,55 @@ void main() {
       await tester.pump();
       expect(submittedValue, 'an');
       expect(find.byType(VirtualKeyboard), findsNothing);
+    },
+  );
+
+  testWidgets(
+    'AssistantOverlayHost inside MaterialApp.builder Overlay expands and types without Overlay errors',
+    (tester) async {
+      tester.view.physicalSize = const Size(800, 480);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+
+      final service = DaemonService(simulate: true, initialLanguage: 'en-US');
+      addTearDown(service.dispose);
+
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: DaqiaoTheme.dark(),
+          builder: (context, child) => Overlay(
+            initialEntries: [
+              OverlayEntry(
+                builder: (_) => VirtualKeyboardHost(
+                  child: AssistantOverlayHost(
+                    daemonService: service,
+                    child: child ?? const SizedBox.shrink(),
+                  ),
+                ),
+              ),
+            ],
+          ),
+          home: const Scaffold(body: Center(child: Text('Home App'))),
+        ),
+      );
+
+      service.startListening();
+      await tester.pump();
+      await tester.pump();
+
+      await tester.tap(find.byTooltip('Expand chat'));
+      await tester.pump();
+      expect(find.text('Daqiao'), findsOneWidget);
+
+      await tester.tap(find.byType(TextField));
+      await tester.pump();
+      expect(find.byType(VirtualKeyboard), findsOneWidget);
+
+      await tester.tap(find.text('h'), kind: PointerDeviceKind.mouse);
+      await tester.tap(find.text('i'), kind: PointerDeviceKind.mouse);
+      await tester.pump();
+      expect(find.text('hi'), findsOneWidget);
+      expect(tester.takeException(), isNull);
     },
   );
 }
