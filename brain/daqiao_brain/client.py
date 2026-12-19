@@ -2281,10 +2281,121 @@ class DaemonClient:
                 )
             )
 
-    def _process_and_reply(self, query: str) -> None:
+    def _stream_tts_worker(
+        self, chunk_queue: "queue.Queue[Optional[str]]", *, gen: int
+    ) -> None:
+        if not self.tts_engine or not self._sock:
+            return
+        self._pause_spotify_for_assistant()
+        self._tts_has_more_chunks = True
+        pending_chunk: Optional[str] = None
+        next_future = None
         try:
-            result = self.engine.process_query(query)
+            while True:
+                if self._stopped or gen != self._tts_gen:
+                    return
+                if pending_chunk is None:
+                    item = chunk_queue.get()
+                    if item is None:
+                        return
+                    chunk = item
+                else:
+                    chunk = pending_chunk
+                    pending_chunk = None
+
+                if next_future is not None:
+                    audio_bytes = next_future.result()
+                    next_future = None
+                else:
+                    audio_bytes = self.tts_engine.synthesize_to_bytes(chunk)
+
+                if self._stopped or gen != self._tts_gen:
+                    return
+
+                # Peek whether another chunk is already queued to pre-synthesize
+                try:
+                    peek = chunk_queue.get_nowait()
+                    if peek is None:
+                        self._tts_has_more_chunks = False
+                    else:
+                        pending_chunk = peek
+                        next_future = self._ipc_executor.submit(
+                            self.tts_engine.synthesize_to_bytes, pending_chunk
+                        )
+                except queue.Empty:
+                    self._tts_has_more_chunks = True
+
+                if not audio_bytes:
+                    if not self._tts_has_more_chunks:
+                        return
+                    continue
+                b64 = base64.b64encode(audio_bytes).decode("ascii")
+                stream_id = f"tts_{next(self._tts_stream_seq)}"
+                self._tts_chunk_done.clear()
+                self._send_message(
+                    IPCMessage(
+                        "play_audio",
+                        {
+                            "stream_id": stream_id,
+                            "format": "wav",
+                            "data_base64": b64,
+                        },
+                    )
+                )
+                self._tts_chunk_done.wait(timeout=45.0)
+                if not self._tts_has_more_chunks:
+                    return
         except Exception:
+            logger.exception("Streaming TTS worker failed")
+        finally:
+            self._tts_has_more_chunks = False
+
+    def _process_and_reply(self, query: str) -> None:
+        stream_queue: queue.Queue[Optional[str]] = queue.Queue()
+        stream_state: Dict[str, Any] = {"buf": "", "started": False, "gen": 0}
+
+        def _flush_stream_chunk(chunk_text: str) -> None:
+            cleaned = chunk_text.strip()
+            if not cleaned or not self.tts_engine or not self._sock:
+                return
+            if not stream_state["started"]:
+                with self._tts_worker_lock:
+                    self._tts_gen += 1
+                    stream_state["gen"] = self._tts_gen
+                stream_state["started"] = True
+                threading.Thread(
+                    target=self._stream_tts_worker,
+                    args=(stream_queue,),
+                    kwargs={"gen": stream_state["gen"]},
+                    name="daqiao-tts-stream",
+                    daemon=True,
+                ).start()
+            stream_queue.put(cleaned)
+
+        def _on_token(tok: str) -> None:
+            if not self.tts_engine or not self._sock:
+                return
+            stream_state["buf"] += tok
+            buf = stream_state["buf"]
+            min_len = 28 if not stream_state["started"] else 180
+            if len(buf) >= min_len:
+                m = re.search(r"[.!?](?:\s|$)|\n", buf[min_len - 1 :])
+                if m:
+                    cut = (min_len - 1) + m.end()
+                    _flush_stream_chunk(buf[:cut])
+                    stream_state["buf"] = buf[cut:]
+                elif len(buf) >= 320:
+                    cut = buf.rfind(" ", 0, 320)
+                    if cut <= 0:
+                        cut = 320
+                    _flush_stream_chunk(buf[:cut])
+                    stream_state["buf"] = buf[cut:]
+
+        try:
+            result = self.engine.process_query(query, on_token=_on_token)
+        except Exception:
+            if stream_state["started"]:
+                stream_queue.put(None)
             logger.exception("Query processing failed")
             lang = "en"
             if self.config and getattr(self.config, "i18n", None):
@@ -2330,7 +2441,17 @@ class DaemonClient:
                 },
             )
         )
-        if self.tts_engine and result.response:
+        if stream_state["started"]:
+            with self._wake_lock:
+                self._continue_conversation = (
+                    not suppress_resume and result.source.startswith(("llm:", "cache:"))
+                )
+            tail = stream_state["buf"].strip()
+            if tail:
+                for piece in self._split_tts_chunks(tail):
+                    stream_queue.put(piece)
+            stream_queue.put(None)
+        elif self.tts_engine and result.response:
             with self._wake_lock:
                 self._continue_conversation = (
                     not suppress_resume and result.source.startswith(("llm:", "cache:"))

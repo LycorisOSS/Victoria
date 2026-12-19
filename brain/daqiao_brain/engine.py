@@ -7,7 +7,7 @@ import re
 import time
 from dataclasses import dataclass
 from datetime import datetime
-from typing import Any, Dict, Optional
+from typing import Any, Callable, Dict, Optional
 
 from .db import AssistantDB
 from .hooks import (
@@ -138,6 +138,7 @@ class AssistantEngine:
         query: str,
         session_id: str = "default",
         context: Optional[Dict[str, Any]] = None,
+        on_token: Optional[Callable[[str], None]] = None,
     ) -> TurnResult:
         query_str = query.strip()
         if not query_str:
@@ -227,7 +228,7 @@ class AssistantEngine:
             time.sleep(self.min_llm_interval_seconds - elapsed)
         self._last_llm_time = time.monotonic()
 
-        llm_res: LLMResponse = self.router.route_request(messages)
+        llm_res: LLMResponse = self.router.route_request(messages, on_token=on_token)
         if not excerpts and not is_followup:
             self.db.cache_answer(query_str, llm_res.content, source=llm_res.provider)
         self.db.log_turn(session_id, query_str, llm_res.content)

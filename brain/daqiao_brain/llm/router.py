@@ -58,16 +58,21 @@ class OpenAICompatibleProvider(BaseLLMProvider):
         return self._name
 
     def generate(
-        self, messages: List[Dict[str, str]], temperature: float = 0.7
+        self,
+        messages: List[Dict[str, str]],
+        temperature: float = 0.7,
+        on_token: Optional[Callable[[str], None]] = None,
     ) -> LLMResponse:
         url = f"{self.base_url}/chat/completions"
-        payload = {
+        payload: Dict[str, Any] = {
             "model": self.model,
             "messages": messages,
             "temperature": temperature,
         }
         if self.max_tokens:
             payload["max_tokens"] = self.max_tokens
+        if on_token is not None:
+            payload["stream"] = True
         headers = {
             "Content-Type": "application/json",
             "Authorization": f"Bearer {self.api_key}",
@@ -82,6 +87,39 @@ class OpenAICompatibleProvider(BaseLLMProvider):
         )
 
         start = time.perf_counter()
+        if on_token is not None:
+            parts: List[str] = []
+            with urllib.request.urlopen(req, timeout=self.timeout) as resp:
+                for raw_line in resp:
+                    line = raw_line.decode("utf-8", errors="ignore").strip()
+                    if not line.startswith("data:"):
+                        continue
+                    data_str = line[5:].strip()
+                    if not data_str or data_str == "[DONE]":
+                        continue
+                    try:
+                        chunk = json.loads(data_str)
+                    except Exception:
+                        continue
+                    choices = chunk.get("choices") or []
+                    if not choices:
+                        continue
+                    delta = choices[0].get("delta") or {}
+                    text = delta.get("content")
+                    if isinstance(text, str) and text:
+                        parts.append(text)
+                        on_token(text)
+            latency_ms = (time.perf_counter() - start) * 1000
+            content = "".join(parts)
+            if not content:
+                raise RuntimeError("OpenAI-compatible stream returned empty content")
+            return LLMResponse(
+                content=content,
+                provider=self.name,
+                model=self.model,
+                latency_ms=latency_ms,
+            )
+
         with urllib.request.urlopen(req, timeout=self.timeout) as resp:
             data = json.loads(resp.read().decode("utf-8"))
         latency_ms = (time.perf_counter() - start) * 1000
@@ -144,12 +182,58 @@ class GeminiProvider(BaseLLMProvider):
         with urllib.request.urlopen(req, timeout=self.timeout) as resp:
             return json.loads(resp.read().decode("utf-8"))
 
+    def _stream_once(
+        self,
+        url: str,
+        payload: Dict[str, Any],
+        headers: Dict[str, str],
+        on_token: Callable[[str], None],
+    ) -> str:
+        req = urllib.request.Request(
+            url,
+            data=json.dumps(payload).encode("utf-8"),
+            headers=headers,
+            method="POST",
+        )
+        parts: List[str] = []
+        with urllib.request.urlopen(req, timeout=self.timeout) as resp:
+            for raw_line in resp:
+                line = raw_line.decode("utf-8", errors="ignore").strip()
+                if not line.startswith("data:"):
+                    continue
+                data_str = line[5:].strip()
+                if not data_str:
+                    continue
+                try:
+                    chunk = json.loads(data_str)
+                except Exception:
+                    continue
+                candidates = chunk.get("candidates")
+                if not isinstance(candidates, list) or not candidates:
+                    continue
+                cand = candidates[0] if isinstance(candidates[0], dict) else {}
+                content_obj = cand.get("content")
+                cparts = (
+                    content_obj.get("parts") if isinstance(content_obj, dict) else None
+                )
+                for p in cparts if isinstance(cparts, list) else []:
+                    if isinstance(p, dict) and isinstance(p.get("text"), str):
+                        t = p["text"]
+                        if t:
+                            parts.append(t)
+                            on_token(t)
+        return "".join(parts)
+
     def generate(
-        self, messages: List[Dict[str, str]], temperature: float = 0.7
+        self,
+        messages: List[Dict[str, str]],
+        temperature: float = 0.7,
+        on_token: Optional[Callable[[str], None]] = None,
     ) -> LLMResponse:
+        action = "streamGenerateContent" if on_token is not None else "generateContent"
         base_url = (
             "https://generativelanguage.googleapis.com/v1beta/models/"
-            f"{self.model}:generateContent"
+            f"{self.model}:{action}"
         )
         headers = {"Content-Type": "application/json"}
 
@@ -183,6 +267,35 @@ class GeminiProvider(BaseLLMProvider):
             self.access_token = refreshed
 
         start = time.perf_counter()
+        if on_token is not None:
+            if self.access_token:
+                headers["Authorization"] = f"Bearer {self.access_token}"
+                url = f"{base_url}?alt=sse"
+            else:
+                url = f"{base_url}?alt=sse&key={self.api_key}"
+            try:
+                content = self._stream_once(url, payload, headers, on_token)
+            except urllib.error.HTTPError as exc:
+                if exc.code != 401 or not self._token_refresh:
+                    raise
+                refreshed = self._token_refresh()
+                if not refreshed:
+                    raise
+                self.access_token = refreshed
+                headers["Authorization"] = f"Bearer {self.access_token}"
+                content = self._stream_once(
+                    f"{base_url}?alt=sse", payload, headers, on_token
+                )
+            latency_ms = (time.perf_counter() - start) * 1000
+            if not content:
+                raise RuntimeError("Gemini stream returned empty content")
+            return LLMResponse(
+                content=content,
+                provider=self.name,
+                model=self.model,
+                latency_ms=latency_ms,
+            )
+
         if self.access_token:
             headers["Authorization"] = f"Bearer {self.access_token}"
             url = base_url
@@ -270,10 +383,18 @@ class MultiProviderRouter:
         self,
         messages: List[Dict[str, str]],
         temperature: float = 0.7,
+        on_token: Optional[Callable[[str], None]] = None,
     ) -> LLMResponse:
         errors = []
         for provider in self.providers:
             try:
+                if on_token is not None:
+                    try:
+                        return provider.generate(
+                            messages, temperature=temperature, on_token=on_token
+                        )
+                    except TypeError:
+                        return provider.generate(messages, temperature=temperature)
                 return provider.generate(messages, temperature=temperature)
             except Exception as e:
                 errors.append(f"{provider.name}: {str(e)}")
