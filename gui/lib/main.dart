@@ -19,6 +19,7 @@ import 'services/display_scale.dart';
 import 'theme.dart';
 import 'widgets/assistant_overlay.dart';
 import 'widgets/assistant_screen.dart';
+import 'widgets/virtual_keyboard.dart';
 
 Future<void> main(List<String> args) async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -140,9 +141,11 @@ class _DaqiaoAppState extends State<DaqiaoApp> {
                 valueListenable: _displayScaleNotifier,
                 builder: (context, scaleConfig, _) => DisplayScaleViewport(
                   config: scaleConfig,
-                  child: AssistantOverlayHost(
-                    daemonService: widget.daemonService,
-                    child: child ?? const SizedBox.shrink(),
+                  child: VirtualKeyboardHost(
+                    child: AssistantOverlayHost(
+                      daemonService: widget.daemonService,
+                      child: child ?? const SizedBox.shrink(),
+                    ),
                   ),
                 ),
               ),

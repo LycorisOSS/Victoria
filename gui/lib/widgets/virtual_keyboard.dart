@@ -9,12 +9,16 @@ class VirtualKeyboard extends StatefulWidget {
   final TextEditingController controller;
   final VoidCallback onSubmit;
   final VoidCallback? onHide;
+  final ValueChanged<TextEditingValue>? onValueChanged;
+  final IconData submitIcon;
 
   const VirtualKeyboard({
     super.key,
     required this.controller,
     required this.onSubmit,
     this.onHide,
+    this.onValueChanged,
+    this.submitIcon = Icons.send_rounded,
   });
 
   @override
@@ -37,6 +41,14 @@ class _VirtualKeyboardState extends State<VirtualKeyboard> {
     ['/', ':', ';', "'", '"', ',', '.', '?'],
   ];
 
+  void _applyValue(TextEditingValue next) {
+    if (widget.onValueChanged != null) {
+      widget.onValueChanged!(next);
+    } else {
+      widget.controller.value = next;
+    }
+  }
+
   void _insert(String text) {
     final c = widget.controller;
     final val = c.value;
@@ -44,9 +56,11 @@ class _VirtualKeyboardState extends State<VirtualKeyboard> {
         val.selection.start >= 0 ? val.selection.start : val.text.length;
     final end = val.selection.end >= 0 ? val.selection.end : val.text.length;
     final nextText = val.text.replaceRange(start, end, text);
-    c.value = TextEditingValue(
-      text: nextText,
-      selection: TextSelection.collapsed(offset: start + text.length),
+    _applyValue(
+      TextEditingValue(
+        text: nextText,
+        selection: TextSelection.collapsed(offset: start + text.length),
+      ),
     );
     if (_shifted && !_symbols) {
       setState(() => _shifted = false);
@@ -61,16 +75,20 @@ class _VirtualKeyboardState extends State<VirtualKeyboard> {
         val.selection.start >= 0 ? val.selection.start : val.text.length;
     final end = val.selection.end >= 0 ? val.selection.end : val.text.length;
     if (start != end) {
-      c.value = TextEditingValue(
-        text: val.text.replaceRange(start, end, ''),
-        selection: TextSelection.collapsed(offset: start),
+      _applyValue(
+        TextEditingValue(
+          text: val.text.replaceRange(start, end, ''),
+          selection: TextSelection.collapsed(offset: start),
+        ),
       );
       return;
     }
     if (start <= 0) return;
-    c.value = TextEditingValue(
-      text: val.text.replaceRange(start - 1, start, ''),
-      selection: TextSelection.collapsed(offset: start - 1),
+    _applyValue(
+      TextEditingValue(
+        text: val.text.replaceRange(start - 1, start, ''),
+        selection: TextSelection.collapsed(offset: start - 1),
+      ),
     );
   }
 
@@ -90,6 +108,7 @@ class _VirtualKeyboardState extends State<VirtualKeyboard> {
           borderRadius: BorderRadius.circular(8),
           clipBehavior: Clip.antiAlias,
           child: InkWell(
+            canRequestFocus: false,
             onTap: onTap,
             child: SizedBox(
               height: 36,
@@ -212,7 +231,7 @@ class _VirtualKeyboardState extends State<VirtualKeyboard> {
                   flex: 18,
                   bg: const Color(0xFF4285F4),
                   fg: Colors.white,
-                  child: const Icon(Icons.send_rounded),
+                  child: Icon(widget.submitIcon),
                   onTap: widget.onSubmit,
                 ),
               ],
@@ -220,6 +239,144 @@ class _VirtualKeyboardState extends State<VirtualKeyboard> {
           ],
         ),
       ),
+    );
+  }
+}
+
+class VirtualKeyboardHost extends StatefulWidget {
+  final Widget child;
+
+  const VirtualKeyboardHost({super.key, required this.child});
+
+  static VirtualKeyboardHostState? maybeOf(BuildContext context) {
+    return context.findAncestorStateOfType<VirtualKeyboardHostState>();
+  }
+
+  @override
+  State<VirtualKeyboardHost> createState() => VirtualKeyboardHostState();
+}
+
+class VirtualKeyboardHostState extends State<VirtualKeyboardHost> {
+  EditableTextState? _activeEditable;
+  bool _visible = false;
+
+  bool get isVisible => _visible && _activeEditable != null;
+
+  @override
+  void initState() {
+    super.initState();
+    FocusManager.instance.addListener(_onFocusChanged);
+  }
+
+  @override
+  void dispose() {
+    FocusManager.instance.removeListener(_onFocusChanged);
+    super.dispose();
+  }
+
+  void _onFocusChanged() {
+    if (!mounted) return;
+    final primary = FocusManager.instance.primaryFocus;
+    final ctx = primary?.context;
+    EditableTextState? editable;
+    if (ctx != null) {
+      if (ctx is StatefulElement && ctx.state is EditableTextState) {
+        editable = ctx.state as EditableTextState;
+      } else {
+        editable = ctx.findAncestorStateOfType<EditableTextState>();
+      }
+    }
+
+    if (editable != null && editable.mounted && !editable.widget.readOnly) {
+      final changed = _activeEditable != editable || !_visible;
+      if (changed) {
+        setState(() {
+          _activeEditable = editable;
+          _visible = true;
+        });
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (!mounted) return;
+          final target = _activeEditable;
+          if (target != null && target.mounted) {
+            Scrollable.ensureVisible(
+              target.context,
+              alignment: 0.5,
+              duration: const Duration(milliseconds: 160),
+              curve: Curves.easeOutCubic,
+            );
+          }
+        });
+      }
+    } else if (_visible || _activeEditable != null) {
+      setState(() {
+        _activeEditable = null;
+        _visible = false;
+      });
+    }
+  }
+
+  void hide() {
+    FocusManager.instance.primaryFocus?.unfocus();
+    if (_visible || _activeEditable != null) {
+      setState(() {
+        _activeEditable = null;
+        _visible = false;
+      });
+    }
+  }
+
+  void toggleFor(FocusNode focusNode) {
+    if (isVisible && focusNode.hasFocus) {
+      hide();
+    } else {
+      focusNode.requestFocus();
+    }
+  }
+
+  void _handleValueChanged(TextEditingValue next) {
+    final editable = _activeEditable;
+    if (editable == null || !editable.mounted) return;
+    editable.userUpdateTextEditingValue(next, SelectionChangedCause.keyboard);
+  }
+
+  void _handleSubmit() {
+    final editable = _activeEditable;
+    if (editable == null || !editable.mounted) return;
+    final action = editable.widget.textInputAction ?? TextInputAction.done;
+    editable.performAction(action);
+    if (action != TextInputAction.newline && action != TextInputAction.next) {
+      hide();
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final editable = _activeEditable;
+    final show = _visible && editable != null && editable.mounted;
+    final action = editable?.widget.textInputAction ?? TextInputAction.done;
+    final submitIcon = switch (action) {
+      TextInputAction.send => Icons.send_rounded,
+      TextInputAction.search => Icons.search_rounded,
+      TextInputAction.next => Icons.arrow_forward_rounded,
+      _ => Icons.check_rounded,
+    };
+
+    return Column(
+      children: [
+        Expanded(child: widget.child),
+        if (show)
+          Focus(
+            canRequestFocus: false,
+            descendantsAreFocusable: false,
+            child: VirtualKeyboard(
+              controller: editable.widget.controller,
+              onValueChanged: _handleValueChanged,
+              onSubmit: _handleSubmit,
+              onHide: hide,
+              submitIcon: submitIcon,
+            ),
+          ),
+      ],
     );
   }
 }

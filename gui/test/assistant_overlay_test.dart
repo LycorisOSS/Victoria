@@ -124,4 +124,59 @@ void main() {
     expect(find.byType(VirtualKeyboard), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
+
+  testWidgets(
+    'VirtualKeyboardHost opens automatically for any TextField and fires onChanged/onSubmitted',
+    (tester) async {
+      tester.view.physicalSize = const Size(800, 480);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+
+      final nameController = TextEditingController();
+      addTearDown(nameController.dispose);
+      String latestChanged = '';
+      String? submittedValue;
+
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: DaqiaoTheme.dark(),
+          builder: (context, child) =>
+              VirtualKeyboardHost(child: child ?? const SizedBox.shrink()),
+          home: Scaffold(
+            body: Center(
+              child: Padding(
+                padding: const EdgeInsets.all(24),
+                child: TextField(
+                  controller: nameController,
+                  decoration: const InputDecoration(hintText: 'Your name'),
+                  onChanged: (v) => latestChanged = v,
+                  onSubmitted: (v) => submittedValue = v,
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+
+      expect(find.byType(VirtualKeyboard), findsNothing);
+
+      // Tapping the TextField opens the global virtual keyboard automatically.
+      await tester.tap(find.byType(TextField));
+      await tester.pump();
+      expect(find.byType(VirtualKeyboard), findsOneWidget);
+
+      // Typing keys updates controller and invokes onChanged without losing focus.
+      await tester.tap(find.text('a'));
+      await tester.tap(find.text('n'));
+      await tester.pump();
+      expect(nameController.text, 'an');
+      expect(latestChanged, 'an');
+
+      // Pressing check submits and hides the keyboard.
+      await tester.tap(find.byIcon(Icons.check_rounded));
+      await tester.pump();
+      expect(submittedValue, 'an');
+      expect(find.byType(VirtualKeyboard), findsNothing);
+    },
+  );
 }

@@ -43,6 +43,7 @@ class _AssistantOverlayHostState extends State<AssistantOverlayHost> {
   bool _showKeyboard = false;
   final List<_ChatMessage> _messages = [];
   final TextEditingController _textController = TextEditingController();
+  final FocusNode _inputFocusNode = FocusNode();
   final ScrollController _scrollController = ScrollController();
   StreamSubscription<AssistantEvent>? _eventSub;
 
@@ -137,6 +138,7 @@ class _AssistantOverlayHostState extends State<AssistantOverlayHost> {
   }
 
   void _collapseOverlay() {
+    VirtualKeyboardHost.maybeOf(context)?.hide();
     setState(() {
       _expanded = false;
       _showKeyboard = false;
@@ -156,6 +158,7 @@ class _AssistantOverlayHostState extends State<AssistantOverlayHost> {
   void dispose() {
     _eventSub?.cancel();
     _textController.dispose();
+    _inputFocusNode.dispose();
     _scrollController.dispose();
     super.dispose();
   }
@@ -371,6 +374,9 @@ class _AssistantOverlayHostState extends State<AssistantOverlayHost> {
     final isListening = _state == AssistantState.listening;
     final isSpeaking = _state == AssistantState.speaking;
     final isThinking = _state == AssistantState.thinking;
+    final globalKeyboard = VirtualKeyboardHost.maybeOf(context);
+    final keyboardShown =
+        globalKeyboard != null ? globalKeyboard.isVisible : _showKeyboard;
 
     return Material(
       color: const Color(0xFF0F1115),
@@ -577,10 +583,12 @@ class _AssistantOverlayHostState extends State<AssistantOverlayHost> {
                       padding: const EdgeInsets.symmetric(horizontal: 14),
                       child: TextField(
                         controller: _textController,
-                        readOnly: _showKeyboard,
+                        focusNode: _inputFocusNode,
+                        textInputAction: TextInputAction.send,
+                        readOnly: globalKeyboard == null && _showKeyboard,
                         showCursor: true,
                         onTap: () {
-                          if (!_showKeyboard) {
+                          if (globalKeyboard == null && !_showKeyboard) {
                             setState(() => _showKeyboard = true);
                           }
                         },
@@ -603,15 +611,20 @@ class _AssistantOverlayHostState extends State<AssistantOverlayHost> {
                   ),
                   const SizedBox(width: 6),
                   IconButton(
-                    tooltip: _showKeyboard ? 'Hide keyboard' : 'Show keyboard',
+                    tooltip: keyboardShown ? 'Hide keyboard' : 'Show keyboard',
                     icon: Icon(
-                      _showKeyboard
+                      keyboardShown
                           ? Icons.keyboard_hide_rounded
                           : Icons.keyboard_alt_outlined,
                       color: const Color(0xFFB6C0D2),
                     ),
-                    onPressed: () =>
-                        setState(() => _showKeyboard = !_showKeyboard),
+                    onPressed: () {
+                      if (globalKeyboard != null) {
+                        globalKeyboard.toggleFor(_inputFocusNode);
+                      } else {
+                        setState(() => _showKeyboard = !_showKeyboard);
+                      }
+                    },
                   ),
                   IconButton(
                     tooltip: isListening
@@ -650,7 +663,7 @@ class _AssistantOverlayHostState extends State<AssistantOverlayHost> {
               ),
             ),
 
-            if (_showKeyboard)
+            if (globalKeyboard == null && _showKeyboard)
               VirtualKeyboard(
                 controller: _textController,
                 onSubmit: _submitText,
