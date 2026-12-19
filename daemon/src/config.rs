@@ -137,7 +137,7 @@ fn default_min_speech_frames() -> usize {
 }
 
 fn default_max_utterance_frames() -> usize {
-    350
+    1000
 }
 
 fn default_hysteresis_ratio() -> f32 {
@@ -242,7 +242,7 @@ energy_threshold = 1500.0
         assert_eq!(audio.sample_rate, 16000);
         assert_eq!(audio.preroll_frames, 3);
         assert_eq!(audio.min_speech_frames, 5);
-        assert_eq!(audio.max_utterance_frames, 350);
+        assert_eq!(audio.max_utterance_frames, 1000);
         assert_eq!(audio.preamble_ms, 300);
         assert!(audio.adaptive_noise);
     }

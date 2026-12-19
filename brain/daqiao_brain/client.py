@@ -1150,7 +1150,7 @@ class DaemonClient:
             with self._wake_lock:
                 if (
                     self._wake_pending
-                    and time.monotonic() - self._wake_pending_at > 15.0
+                    and time.monotonic() - self._wake_pending_at > 38.0
                 ):
                     logger.warning("Wake capture timed out; resuming wake listening")
                     self._wake_pending = False

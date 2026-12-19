@@ -45,7 +45,7 @@ impl Default for SoundTriggerConfig {
             energy_threshold: 750.0,
             silence_timeout_frames: 15,
             min_speech_frames: 5,
-            max_utterance_frames: 350,
+            max_utterance_frames: 1000,
             hysteresis_ratio: 0.7,
             adaptive_noise: true,
             noise_adapt_rate: 0.05,
