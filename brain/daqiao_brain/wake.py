@@ -405,7 +405,7 @@ class WakeWordListener:
                     del raw_buf[:frame_bytes]
                     rms = float(np.sqrt(np.mean(frame.astype(np.float32) ** 2)))
                     scores = self._model.predict(frame)
-                    if not scores or rms < 220.0:
+                    if not scores or rms < 80.0:
                         consecutive_hits = 0
                         continue
 
@@ -417,7 +417,7 @@ class WakeWordListener:
                         consecutive_hits = 0
 
                     if (
-                        consecutive_hits >= 3
+                        consecutive_hits >= 2
                         and now - self._last_detect >= self._cooldown_seconds
                     ):
                         self._last_detect = now
