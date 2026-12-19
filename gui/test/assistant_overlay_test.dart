@@ -99,7 +99,7 @@ void main() {
         ),
       );
 
-      // Two turns trigger auto-expand into full-screen chat.
+      // Two turns stay in the top bar until the user explicitly expands chat.
       service.simulateState(
         AssistantState.speaking,
         query: 'first question',
@@ -113,6 +113,10 @@ void main() {
         response: 'second reply',
       );
       await tester.pump();
+      await tester.pump();
+
+      expect(find.text('Daqiao'), findsNothing);
+      await tester.tap(find.byTooltip('Expand chat'));
       await tester.pump();
 
       expect(find.text('Daqiao'), findsOneWidget);
