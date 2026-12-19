@@ -353,6 +353,7 @@ class CloudWhisperSTTEngine(BaseSTTEngine):
             headers={
                 "Authorization": f"Bearer {self.api_key}",
                 "Content-Type": f"multipart/form-data; boundary={boundary}",
+                "User-Agent": "Daqiao/1.0",
             },
             method="POST",
         )
