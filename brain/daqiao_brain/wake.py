@@ -342,10 +342,17 @@ class WakeWordListener:
             ) from exc
 
         try:
-            model = Model(
-                wakeword_models=[resolved],
-                inference_framework="onnx",
-            )
+            import inspect
+
+            params = inspect.signature(Model.__init__).parameters
+            kwargs: dict[str, object] = {}
+            if "wakeword_models" in params:
+                kwargs["wakeword_models"] = [resolved]
+            else:
+                kwargs["wakeword_model_paths"] = [resolved]
+            if "inference_framework" in params:
+                kwargs["inference_framework"] = "onnx"
+            model = Model(**kwargs)
         except Exception as exc:
             raise WakeWordUnavailable(f"failed to load wake word model: {exc}") from exc
 
