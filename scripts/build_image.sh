@@ -549,6 +549,9 @@ cat << 'EOF' > "${ROOT_MNT}/usr/local/bin/daqiao-brain"
 set -e
 if [ -x "/opt/daqiao/venv/bin/daqiao-brain" ]; then
     exec /opt/daqiao/venv/bin/daqiao-brain "$@"
+elif [ -x "/opt/daqiao/venv/bin/python" ]; then
+    export PYTHONPATH="/opt/daqiao/brain:${PYTHONPATH:-}"
+    exec /opt/daqiao/venv/bin/python -m daqiao_brain.cli "$@"
 else
     export PYTHONPATH="/opt/daqiao/brain:${PYTHONPATH:-}"
     exec /usr/bin/python3 -m daqiao_brain.cli "$@"
