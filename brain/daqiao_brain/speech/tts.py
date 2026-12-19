@@ -8,6 +8,7 @@ import io
 import json
 import logging
 import os
+import re
 import shutil
 import subprocess
 import tempfile
@@ -540,6 +541,26 @@ _EDGE_VOICES = {
 }
 
 
+_MD_LINK_RE = re.compile(r"\[([^\]]+)\]\([^)]+\)")
+_MD_BULLET_RE = re.compile(r"(?m)^\s*(?:[-*•]+|\d+\.)\s+")
+_MD_HEADING_RE = re.compile(r"(?m)^\s*#{1,6}\s+")
+_MD_MARKS_RE = re.compile(r"[*_`~]+")
+
+
+def clean_text_for_tts(text: str) -> str:
+    """Strip Markdown formatting so TTS reads responses naturally."""
+    cleaned = (text or "").strip()
+    if not cleaned:
+        return ""
+    cleaned = _MD_LINK_RE.sub(r"\1", cleaned)
+    cleaned = _MD_HEADING_RE.sub("", cleaned)
+    cleaned = _MD_BULLET_RE.sub("", cleaned)
+    cleaned = _MD_MARKS_RE.sub("", cleaned)
+    cleaned = re.sub(r"\n{2,}", ". ", cleaned)
+    cleaned = re.sub(r"\s+", " ", cleaned).strip()
+    return cleaned
+
+
 class EdgeTTSEngine(BaseTTSEngine):
     """Fast neural cloud TTS via Microsoft Edge TTS with ffmpeg WAV conversion."""
 
@@ -563,7 +584,7 @@ class EdgeTTSEngine(BaseTTSEngine):
         return _EDGE_VOICES.get(lang, _EDGE_VOICES["en"])
 
     def synthesize_to_bytes(self, text: str) -> Optional[bytes]:
-        cleaned = (text or "").strip()
+        cleaned = clean_text_for_tts(text)
         if not cleaned:
             return None
         import asyncio
