@@ -667,6 +667,7 @@ class DaemonClient:
             self._utterance_busy
             and not continuation
             and not self._continuation_pending
+            and not self._wake_pending
             and not self._enroll_prompts
         ):
             logger.info("[INFO] Dropping overlapping utterance while busy")
@@ -1007,6 +1008,7 @@ class DaemonClient:
                         and self._utterance_busy
                         and not is_continuation
                         and not self._continuation_pending
+                        and not self._wake_pending
                         and not self._enroll_prompts
                     ):
                         logger.info("[INFO] Dropping overlapping utterance while busy")
