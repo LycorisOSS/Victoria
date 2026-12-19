@@ -735,26 +735,26 @@ void main() {
     expect(dlDone, isTrue);
   });
 
-  test('DisplayScaleConfig maps physical resolutions to Android-style DPI', () {
+  test('DisplayScaleConfig maps physical resolutions to smart-display DPI', () {
     expect(
       DisplayScaleConfig.recommendedDpiForPhysicalSize(const Size(3840, 2160)),
-      640,
+      480,
     );
     expect(
       DisplayScaleConfig.recommendedDpiForPhysicalSize(const Size(2560, 1440)),
-      560,
-    );
-    expect(
-      DisplayScaleConfig.recommendedDpiForPhysicalSize(const Size(1920, 1080)),
-      420,
-    );
-    expect(
-      DisplayScaleConfig.recommendedDpiForPhysicalSize(const Size(1280, 720)),
       320,
     );
     expect(
-      DisplayScaleConfig.recommendedDpiForPhysicalSize(const Size(1024, 600)),
+      DisplayScaleConfig.recommendedDpiForPhysicalSize(const Size(1920, 1080)),
       240,
+    );
+    expect(
+      DisplayScaleConfig.recommendedDpiForPhysicalSize(const Size(1280, 720)),
+      160,
+    );
+    expect(
+      DisplayScaleConfig.recommendedDpiForPhysicalSize(const Size(1024, 600)),
+      160,
     );
     expect(
       DisplayScaleConfig.recommendedDpiForPhysicalSize(const Size(800, 480)),
@@ -766,7 +766,7 @@ void main() {
     );
 
     const scaled = DisplayScaleConfig(displayDpi: 0, displayScale: 1.15);
-    expect(scaled.effectiveDpiFor(const Size(1920, 1080)), 483);
+    expect(scaled.effectiveDpiFor(const Size(1920, 1080)), 276);
 
     const explicit = DisplayScaleConfig(displayDpi: 360, displayScale: 1.0);
     expect(explicit.effectiveDpiFor(const Size(1920, 1080)), 360);

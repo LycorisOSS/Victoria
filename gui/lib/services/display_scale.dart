@@ -47,16 +47,14 @@ class DisplayScaleConfig {
     );
   }
 
-  /// Android-style baseline DPI bucket from the physical display short side.
+  /// Smart-display baseline DPI bucket targeting a ~1024-1280px logical canvas.
   static int recommendedDpiForPhysicalSize(Size physicalSize) {
     final shortSide = math.min(physicalSize.width, physicalSize.height);
-    if (shortSide >= 2160) return 640; // 4K (xxxhdpi)
-    if (shortSide >= 1440) return 560; // 1440p
-    if (shortSide >= 1080) return 420; // 1080p (Android 420dpi)
-    if (shortSide >= 900) return 360; // 900p
-    if (shortSide >= 720) return 320; // 720p (xhdpi)
-    if (shortSide >= 600) return 240; // 1024x600 (hdpi)
-    return 160; // 800x480 / 480x480 / 480x320 (mdpi)
+    if (shortSide >= 2160) return 480; // 4K -> 1280x720 logical (3.0x)
+    if (shortSide >= 1440) return 320; // 1440p -> 1280x720 logical (2.0x)
+    if (shortSide >= 1080) return 240; // 1080p -> 1280x720 logical (1.5x)
+    if (shortSide >= 900) return 240; // 900p -> 1066x600 logical (1.5x)
+    return 160; // 720p / 1024x600 / 800x480 / 480x480 (1.0x)
   }
 
   /// Effective logical DPI for the given physical screen size.
@@ -111,10 +109,10 @@ class DisplayScaleConfig {
 
   @override
   int get hashCode => Object.hash(
-    displayDpi,
-    displayScale.toStringAsFixed(2),
-    fontScale.toStringAsFixed(2),
-  );
+        displayDpi,
+        displayScale.toStringAsFixed(2),
+        fontScale.toStringAsFixed(2),
+      );
 }
 
 String? _displayScaleFilePath() {
