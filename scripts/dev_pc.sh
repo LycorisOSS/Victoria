@@ -81,6 +81,13 @@ if [[ ! -d "${GUI_DIR}/linux" ]]; then
     (cd "$GUI_DIR" && "$FLUTTER_BIN" create --platforms=linux .)
 fi
 
+if [[ "$REBUILD_GUI" != true && -x "$GUI_BIN" ]]; then
+    if [[ -n "$(find "${GUI_DIR}/lib" "${GUI_DIR}/pubspec.yaml" -newer "$GUI_BIN" -print -quit 2>/dev/null)" ]]; then
+        echo "[INFO] Detected newer GUI sources; rebuilding Linux GUI release bundle..."
+        REBUILD_GUI=true
+    fi
+fi
+
 if [[ "$REBUILD_GUI" == true || ! -x "$GUI_BIN" ]]; then
     echo "[INFO] Building Linux GUI release bundle..."
     (cd "$GUI_DIR" && "$FLUTTER_BIN" build linux --release --no-pub)
