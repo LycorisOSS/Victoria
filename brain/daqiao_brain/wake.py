@@ -384,7 +384,6 @@ class WakeWordListener:
         np = self._np
         raw_buf = bytearray()
         frame_bytes = _FRAME_SAMPLES * 2
-        consecutive_hits = 0
 
         while self._running:
             try:
@@ -403,23 +402,16 @@ class WakeWordListener:
                     del raw_buf[:frame_bytes]
                     rms = float(np.sqrt(np.mean(frame.astype(np.float32) ** 2)))
                     scores = self._model.predict(frame)
-                    if not scores or rms < 80.0:
-                        consecutive_hits = 0
+                    if not scores or rms < 120.0:
                         continue
 
                     confidence = max(float(score) for score in scores.values())
                     now = time.monotonic()
-                    if confidence >= self._threshold:
-                        consecutive_hits += 1
-                    else:
-                        consecutive_hits = 0
-
                     if (
-                        consecutive_hits >= 2
+                        confidence >= self._threshold
                         and now - self._last_detect >= self._cooldown_seconds
                     ):
                         self._last_detect = now
-                        consecutive_hits = 0
                         raw_buf.clear()
                         while not self._queue.empty():
                             try:
