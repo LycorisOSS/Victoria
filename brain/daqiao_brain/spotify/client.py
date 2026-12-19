@@ -107,6 +107,7 @@ class SpotifyWebClient(BaseSpotifyClient):
         self.base_url = "https://api.spotify.com/v1"
         self._target_device_id: Optional[str] = None
         self._target_device_expires_at = 0.0
+        self.last_searched_track: Optional[Track] = None
         self._token_lock = threading.Lock()
         self._token_expires_at = 0.0
         self._token_fail_until = 0.0
@@ -244,6 +245,18 @@ class SpotifyWebClient(BaseSpotifyClient):
             return sum(1 for w in query_words if w in haystack)
 
         best = max(tracks, key=_score)
+        artists = ", ".join(
+            str(a.get("name") or "").strip()
+            for a in (best.get("artists") or [])
+            if isinstance(a, dict) and a.get("name")
+        )
+        self.last_searched_track = Track(
+            title=str(best.get("name") or "").strip(),
+            artist=artists,
+            album=str((best.get("album") or {}).get("name") or "").strip(),
+            uri=str(best.get("uri") or ""),
+            duration_ms=int(best.get("duration_ms") or 0),
+        )
         return best.get("uri")
 
     def get_device_id(self) -> Optional[str]:
@@ -497,10 +510,18 @@ class SoloistClient(BaseSpotifyClient):
                         logger.warning("[WARN] Soloist WebSocket error: %s", exc)
         return None
 
+    @property
+    def last_searched_track(self) -> Optional[Track]:
+        if self.web_client is not None:
+            return self.web_client.last_searched_track
+        return None
+
     def play(self, query: Optional[str] = None) -> bool:
         self._send_command("activate")
         extra = None
         if query:
+            if self.web_client is not None:
+                self.web_client.last_searched_track = None
             if query.startswith("spotify:"):
                 extra = {"uri": query}
             elif self.web_client and self.web_client.is_configured:
