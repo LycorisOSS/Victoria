@@ -10,6 +10,7 @@ import json
 import logging
 import os
 import queue
+import re
 import secrets
 import socket
 import subprocess
@@ -71,6 +72,10 @@ class DaemonClient:
         self._tts_worker_thread: Optional[threading.Thread] = None
         self._tts_worker_lock = threading.Lock()
         self._tts_stream_seq = itertools.count(1)
+        self._tts_chunk_done = threading.Event()
+        self._tts_has_more_chunks = False
+        self._wake_partial_buf = bytearray()
+        self._wake_partial_frames = 0
         self._ipc_executor = ThreadPoolExecutor(
             max_workers=3, thread_name_prefix="daqiao-ipc"
         )
@@ -1063,6 +1068,9 @@ class DaemonClient:
             self._continue_conversation = False
             self._cancel_tts_playback()
         elif msg.msg_type == "playback_done":
+            self._tts_chunk_done.set()
+            if self._tts_has_more_chunks:
+                return
             if self._vad_listener is not None:
                 self._vad_listener.reset()
             with self._wake_lock:
@@ -1155,6 +1163,8 @@ class DaemonClient:
                     logger.warning("Wake capture timed out; resuming wake listening")
                     self._wake_pending = False
                     self._utterance_buffer = []
+                    self._wake_partial_buf.clear()
+                    self._wake_partial_frames = 0
                     resume = True
                 pending = self._wake_pending
                 if (
@@ -1185,7 +1195,27 @@ class DaemonClient:
                         feed_target.feed(base64.b64decode(data))
                     except Exception:
                         logger.warning("Malformed audio frame", exc_info=True)
+            elif pending and not self._utterance_busy:
+                data = msg.payload.get("data_base64", "")
+                if data:
+                    try:
+                        raw = base64.b64decode(data)
+                        self._wake_partial_buf.extend(raw)
+                        # Cap live preview buffer to last 12 seconds (~384 KB)
+                        if len(self._wake_partial_buf) > 384000:
+                            del self._wake_partial_buf[:-384000]
+                        self._wake_partial_frames += 1
+                        step = (
+                            14 if getattr(self.stt_engine, "uses_cloud", False) else 32
+                        )
+                        if self._wake_partial_frames >= step:
+                            self._wake_partial_frames = 0
+                            self._on_vad_partial(bytes(self._wake_partial_buf))
+                    except Exception:
+                        pass
         elif msg.msg_type == "utterance_audio":
+            self._wake_partial_buf.clear()
+            self._wake_partial_frames = 0
             b64_data = msg.payload.get("data_base64", "")
             continuation = bool(msg.payload.get("continuation", False))
             try:
@@ -2414,12 +2444,14 @@ class DaemonClient:
             if resume:
                 self._resume_spotify_after_assistant()
 
-        timer = threading.Timer(15.0, _on_timeout)
+        timer = threading.Timer(38.0, _on_timeout)
         timer.daemon = True
         timer.start()
         self._wake_timeout_timer = timer
 
     def _cancel_tts_playback(self) -> None:
+        self._tts_has_more_chunks = False
+        self._tts_chunk_done.set()
         with self._tts_worker_lock:
             self._tts_gen += 1
             while True:
@@ -2461,6 +2493,30 @@ class DaemonClient:
             finally:
                 self._tts_queue.task_done()
 
+    @staticmethod
+    def _split_tts_chunks(text: str, max_chars: int = 320) -> list[str]:
+        cleaned = " ".join((text or "").split()).strip()
+        if not cleaned:
+            return []
+        if len(cleaned) <= max_chars:
+            return [cleaned]
+        sentences = [
+            s.strip() for s in re.split(r"(?<=[.!?])\s+", cleaned) if s.strip()
+        ]
+        chunks: list[str] = []
+        current = ""
+        for sent in sentences:
+            if not current:
+                current = sent
+            elif len(current) + 1 + len(sent) <= max_chars:
+                current = f"{current} {sent}"
+            else:
+                chunks.append(current)
+                current = sent
+        if current:
+            chunks.append(current)
+        return chunks
+
     def _synthesize_and_play(self, text: str, *, gen: Optional[int] = None) -> None:
         if not self.tts_engine:
             return
@@ -2469,22 +2525,48 @@ class DaemonClient:
         self._pause_spotify_for_assistant()
         if gen is not None and gen != self._tts_gen:
             return
-        audio_bytes = self.tts_engine.synthesize_to_bytes(text)
-        if gen is not None and gen != self._tts_gen:
+        chunks = self._split_tts_chunks(text)
+        if not chunks:
+            self._resume_spotify_after_assistant()
             return
-        if audio_bytes and self._sock:
-            b64 = base64.b64encode(audio_bytes).decode("ascii")
-            stream_id = f"tts_{next(self._tts_stream_seq)}"
-            self._send_message(
-                IPCMessage(
-                    "play_audio",
-                    {
-                        "stream_id": stream_id,
-                        "format": "wav",
-                        "data_base64": b64,
-                    },
-                )
-            )
+        if self._sock:
+            next_future = None
+            try:
+                for idx, chunk in enumerate(chunks):
+                    if self._stopped or (gen is not None and gen != self._tts_gen):
+                        return
+                    if next_future is not None:
+                        audio_bytes = next_future.result()
+                        next_future = None
+                    else:
+                        audio_bytes = self.tts_engine.synthesize_to_bytes(chunk)
+                    if self._stopped or (gen is not None and gen != self._tts_gen):
+                        return
+                    has_more = idx < len(chunks) - 1
+                    self._tts_has_more_chunks = has_more
+                    if has_more:
+                        next_future = self._ipc_executor.submit(
+                            self.tts_engine.synthesize_to_bytes, chunks[idx + 1]
+                        )
+                    if not audio_bytes:
+                        continue
+                    b64 = base64.b64encode(audio_bytes).decode("ascii")
+                    stream_id = f"tts_{next(self._tts_stream_seq)}"
+                    self._tts_chunk_done.clear()
+                    self._send_message(
+                        IPCMessage(
+                            "play_audio",
+                            {
+                                "stream_id": stream_id,
+                                "format": "wav",
+                                "data_base64": b64,
+                            },
+                        )
+                    )
+                    if has_more:
+                        self._tts_chunk_done.wait(timeout=45.0)
+            finally:
+                self._tts_has_more_chunks = False
             return
         if self._stopped or (gen is not None and gen != self._tts_gen):
             return

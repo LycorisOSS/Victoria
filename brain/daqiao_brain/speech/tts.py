@@ -621,7 +621,7 @@ class EdgeTTSEngine(BaseTTSEngine):
                 "-f",
                 "wav",
                 "-ar",
-                "24000",
+                "16000",
                 "-ac",
                 "1",
                 "pipe:1",
