@@ -168,7 +168,7 @@ class SpotifyIntentParser:
                     flags=re.IGNORECASE,
                 )
                 raw_sub = re.sub(
-                    r"\s+\b(?:by|from|của|cua)\b\s+",
+                    r"\s+\b(?:by|from|for|of|của|cua)\b\s+",
                     " ",
                     raw_sub,
                     flags=re.IGNORECASE,
