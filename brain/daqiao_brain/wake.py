@@ -327,7 +327,7 @@ class WakeWordListener:
         model_path: str,
         threshold: float = 0.5,
         on_detect: Optional[Callable[[float], None]] = None,
-        cooldown_seconds: float = 1.5,
+        cooldown_seconds: float = 3.0,
     ) -> None:
         resolved = os.path.abspath(os.path.expanduser(model_path or ""))
         if not resolved or not os.path.isfile(resolved):
@@ -384,6 +384,7 @@ class WakeWordListener:
         np = self._np
         raw_buf = bytearray()
         frame_bytes = _FRAME_SAMPLES * 2
+        consecutive_hits = 0
 
         while self._running:
             try:
@@ -402,16 +403,31 @@ class WakeWordListener:
                     del raw_buf[:frame_bytes]
                     scores = self._model.predict(frame)
                     if not scores:
+                        consecutive_hits = 0
                         continue
 
                     confidence = max(float(score) for score in scores.values())
                     now = time.monotonic()
+                    if confidence >= self._threshold:
+                        consecutive_hits += 1
+                    else:
+                        consecutive_hits = 0
+
                     if (
-                        confidence >= self._threshold
+                        consecutive_hits >= 2
                         and now - self._last_detect >= self._cooldown_seconds
                     ):
                         self._last_detect = now
+                        consecutive_hits = 0
                         raw_buf.clear()
+                        while not self._queue.empty():
+                            try:
+                                self._queue.get_nowait()
+                            except queue.Empty:
+                                break
+                        reset_fn = getattr(self._model, "reset", None)
+                        if callable(reset_fn):
+                            reset_fn()
                         logger.info("Wake word detected (confidence: %.2f)", confidence)
                         if self._on_detect:
                             try:
