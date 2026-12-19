@@ -742,18 +742,23 @@ def render_portal_html(snapshot: Dict[str, Any]) -> str:
         <label>Assistant voice (TTS)</label>
         <div class="chips">
           {chip("tts", "auto", "Auto", tts_engine)}
+          {chip("tts", "edge_tts", "Edge Neural", tts_engine)}
           {chip("tts", "google", "Google Voice", tts_engine)}
           {chip("tts", "piper", "Offline (Piper)", tts_engine)}
         </div>
         <input id="tts_engine" type="hidden" value="{html.escape(tts_engine, quote=True)}">
       </div>
-      <div class="field">
-        <label for="google_cloud_api_key">Google Cloud API Key {badge(has_google_cloud_key)}</label>
+      <div id="speech-pane-groq" class="field">
+        <label for="stt_groq_api_key">Groq API Key (for Groq Whisper) {badge(has_groq)}</label>
+        <input id="stt_groq_api_key" type="password" placeholder="gsk_... (free at console.groq.com)">
+      </div>
+      <div id="speech-pane-google" class="field">
+        <label for="google_cloud_api_key">Google Cloud API Key (for Google STT/TTS) {badge(has_google_cloud_key)}</label>
         <input id="google_cloud_api_key" type="password" placeholder="AIza... (leave blank to keep)">
         <label for="clear_google_cloud_api_key" style="justify-content:flex-start;gap:6px;margin-top:6px;"><input id="clear_google_cloud_api_key" type="checkbox" style="width:auto;">Clear saved Google Cloud API key</label>
       </div>
       <p class="hint">
-        Auto uses Groq/Google/OpenAI cloud speech when online and automatically falls back to local faster-whisper and Piper offline.
+        Auto uses Groq/Google/OpenAI cloud speech and Edge Neural voice when online, and falls back to local faster-whisper and Piper offline.
       </p>
     </div>
 
@@ -895,8 +900,14 @@ function selectChip(group, val) {{
     c.classList.toggle('active', c.dataset.val === val);
   }});
   if (group === 'language') document.getElementById('language').value = val;
-  if (group === 'stt') document.getElementById('stt_engine').value = val;
-  if (group === 'tts') document.getElementById('tts_engine').value = val;
+  if (group === 'stt') {{
+    document.getElementById('stt_engine').value = val;
+    updateSpeechPanes();
+  }}
+  if (group === 'tts') {{
+    document.getElementById('tts_engine').value = val;
+    updateSpeechPanes();
+  }}
   if (group === 'smarthome') {{
     document.getElementById('smarthome_provider').value = val;
     updateSmartHomePanes();
@@ -920,8 +931,17 @@ function updateSmartHomePanes() {{
     if (el) el.classList.toggle('hidden', k !== p);
   }});
 }}
+function updateSpeechPanes() {{
+  const stt = document.getElementById('stt_engine').value;
+  const tts = document.getElementById('tts_engine').value;
+  const groqEl = document.getElementById('speech-pane-groq');
+  const googleEl = document.getElementById('speech-pane-google');
+  if (groqEl) groqEl.classList.toggle('hidden', stt !== 'groq' && stt !== 'auto');
+  if (googleEl) googleEl.classList.toggle('hidden', stt !== 'google' && tts !== 'google' && stt !== 'auto' && tts !== 'auto');
+}}
 updatePanes();
 updateSmartHomePanes();
+updateSpeechPanes();
 
 let _tuyaDevices = {tuya_ir_devices_json};
 function escPortalHtml(s) {{
@@ -1033,6 +1053,10 @@ function collectPayload() {{
     if (v) out[id] = v;
     else if (clearEl && clearEl.checked) out[id] = '';
   }});
+  const sttGroqEl = document.getElementById('stt_groq_api_key');
+  if (sttGroqEl && sttGroqEl.value.trim() && !out.groq_api_key) {{
+    out.groq_api_key = sttGroqEl.value.trim();
+  }}
   return out;
 }}
 
