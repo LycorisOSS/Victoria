@@ -71,6 +71,7 @@ class OpenAICompatibleProvider(BaseLLMProvider):
         headers = {
             "Content-Type": "application/json",
             "Authorization": f"Bearer {self.api_key}",
+            "User-Agent": "Daqiao/1.0",
         }
 
         req = urllib.request.Request(
