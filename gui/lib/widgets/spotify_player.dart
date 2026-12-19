@@ -34,14 +34,14 @@ extension _SpotifyPlayerExtension on _SpotifyActivityState {
                 ),
               )
             : (playlist.imageUrl != null
-                  ? Image.network(
-                      playlist.imageUrl!,
-                      fit: BoxFit.cover,
-                      cacheWidth: 640,
-                      filterQuality: FilterQuality.medium,
-                      errorBuilder: (_, __, ___) => _buildFallbackArt(),
-                    )
-                  : _buildFallbackArt()),
+                ? Image.network(
+                    playlist.imageUrl!,
+                    fit: BoxFit.cover,
+                    cacheWidth: 640,
+                    filterQuality: FilterQuality.medium,
+                    errorBuilder: (_, __, ___) => _buildFallbackArt(),
+                  )
+                : _buildFallbackArt()),
       );
     }
 
@@ -111,9 +111,8 @@ extension _SpotifyPlayerExtension on _SpotifyActivityState {
                     ),
                   ),
                   child: IconButton(
-                    tooltip: isFollowing
-                        ? 'Remove from library'
-                        : 'Save to library',
+                    tooltip:
+                        isFollowing ? 'Remove from library' : 'Save to library',
                     icon: Icon(
                       isFollowing
                           ? Icons.favorite_rounded
@@ -171,9 +170,12 @@ extension _SpotifyPlayerExtension on _SpotifyActivityState {
         );
       }
       return ListView.builder(
-        physics: const BouncingScrollPhysics(
+        controller: _playlistScrollController,
+        physics: const ClampingScrollPhysics(
           parent: AlwaysScrollableScrollPhysics(),
         ),
+        cacheExtent: 700,
+        itemExtent: 68,
         padding: const EdgeInsets.only(top: 12, bottom: 32),
         itemCount: playlist.tracks.length,
         itemBuilder: (context, index) {
@@ -332,14 +334,15 @@ extension _SpotifyPlayerExtension on _SpotifyActivityState {
       bgColor,
       Colors.black,
       0.24,
-    )!.withValues(alpha: 0.92);
+    )!
+        .withValues(alpha: 0.92);
     final token = _media.accessToken ?? '';
     final trackId = _media.trackId ?? '';
     final canLike = token.isNotEmpty && trackId.isNotEmpty;
     final deviceLabel =
         (_media.deviceName != null && _media.deviceName!.isNotEmpty)
-        ? _media.deviceName!
-        : 'Devices';
+            ? _media.deviceName!
+            : 'Devices';
 
     Future<void> toggleLike() async {
       final nextLiked = !_isLiked;
@@ -601,9 +604,8 @@ extension _SpotifyPlayerExtension on _SpotifyActivityState {
                     max: 100,
                     divisions: 100,
                     label: '$currentVol%',
-                    onChangeStart: !canVolume
-                        ? null
-                        : (_) => _isDraggingVolume = true,
+                    onChangeStart:
+                        !canVolume ? null : (_) => _isDraggingVolume = true,
                     onChanged: !canVolume
                         ? null
                         : (value) => _volumeDraft.value = value.round(),
@@ -699,11 +701,14 @@ extension _SpotifyPlayerExtension on _SpotifyActivityState {
                       onPressed: canLike ? toggleLike : null,
                     ),
                     IconButton(
-                      icon: Icon(
-                        _playerCardExpanded
-                            ? Icons.keyboard_arrow_down_rounded
-                            : Icons.keyboard_arrow_up_rounded,
-                        color: Colors.white,
+                      icon: AnimatedRotation(
+                        turns: _playerCardExpanded ? 0.0 : 0.5,
+                        duration: const Duration(milliseconds: 420),
+                        curve: Curves.easeInOutCubic,
+                        child: const Icon(
+                          Icons.keyboard_arrow_down_rounded,
+                          color: Colors.white,
+                        ),
                       ),
                       iconSize: 22,
                       visualDensity: VisualDensity.compact,
@@ -720,9 +725,10 @@ extension _SpotifyPlayerExtension on _SpotifyActivityState {
                 ),
               ),
               AnimatedSize(
-                duration: const Duration(milliseconds: 200),
-                curve: Curves.easeOutCubic,
-                alignment: Alignment.bottomCenter,
+                duration: const Duration(milliseconds: 420),
+                curve: Curves.easeInOutCubic,
+                alignment: Alignment.topCenter,
+                clipBehavior: Clip.hardEdge,
                 child: _playerCardExpanded
                     ? Column(
                         mainAxisSize: MainAxisSize.min,
@@ -756,12 +762,12 @@ extension _SpotifyPlayerExtension on _SpotifyActivityState {
           children: [
             IconButton(
               icon: const Icon(
-                Icons.arrow_back_rounded,
+                Icons.keyboard_arrow_down_rounded,
                 color: Colors.white,
-                size: 22,
+                size: 26,
               ),
               visualDensity: VisualDensity.compact,
-              tooltip: 'Browse library',
+              tooltip: 'Minimize player',
               onPressed: () {
                 _updateUi(() {
                   _currentModal = _SpotifyModal.none;
@@ -894,83 +900,96 @@ extension _SpotifyPlayerExtension on _SpotifyActivityState {
 
             final halfWidth = constraints.maxWidth * 0.5;
             final edgePad = compactH ? 14.0 : 24.0;
-            final cardWidth = (halfWidth - 64).clamp(280.0, 440.0);
+            final cardWidth = (halfWidth - 48).clamp(280.0, 440.0);
 
             return Row(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 SizedBox(
                   width: halfWidth,
-                  child: Stack(
-                    children: [
-                      Positioned(
-                        left: 24,
-                        right: 16,
-                        top: edgePad + 46,
-                        bottom: edgePad + (compactH ? 92 : 108),
-                        child: LayoutBuilder(
-                          builder: (context, artBox) {
-                            final maxDim = artBox.maxWidth < artBox.maxHeight
-                                ? artBox.maxWidth
-                                : artBox.maxHeight;
-                            final clamped = (maxDim * 0.96).clamp(0.0, 380.0);
-                            if (clamped < 48) {
-                              return const SizedBox.shrink();
-                            }
-                            final radius = (clamped * 0.10).clamp(14.0, 28.0);
-                            return Center(
-                              child: RepaintBoundary(
-                                child: DecoratedBox(
-                                  decoration: BoxDecoration(
-                                    borderRadius: BorderRadius.circular(radius),
-                                    boxShadow: [
-                                      BoxShadow(
-                                        color: Colors.black.withValues(
-                                          alpha: 0.32,
-                                        ),
-                                        blurRadius: 16,
-                                        offset: const Offset(0, 8),
+                  child: Padding(
+                    padding: EdgeInsets.fromLTRB(
+                      edgePad,
+                      edgePad,
+                      16,
+                      edgePad,
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Align(
+                          alignment: Alignment.centerLeft,
+                          child: buildTopPill(),
+                        ),
+                        SizedBox(height: compactH ? 10 : 16),
+                        Expanded(
+                          child: LayoutBuilder(
+                            builder: (context, artBox) {
+                              final maxDim = artBox.maxWidth < artBox.maxHeight
+                                  ? artBox.maxWidth
+                                  : artBox.maxHeight;
+                              final clamped = (maxDim * 0.94).clamp(0.0, 380.0);
+                              if (clamped < 48) {
+                                return const SizedBox.shrink();
+                              }
+                              final radius = (clamped * 0.09).clamp(14.0, 26.0);
+                              return Center(
+                                child: RepaintBoundary(
+                                  child: DecoratedBox(
+                                    decoration: BoxDecoration(
+                                      borderRadius: BorderRadius.circular(
+                                        radius,
                                       ),
-                                    ],
-                                  ),
-                                  child: ClipRRect(
-                                    borderRadius: BorderRadius.circular(radius),
-                                    child: SizedBox(
-                                      width: clamped,
-                                      height: clamped,
-                                      child: _media.albumArtUrl != null
-                                          ? Image.network(
-                                              _media.albumArtUrl!,
-                                              fit: BoxFit.cover,
-                                              cacheWidth: 512,
-                                              filterQuality:
-                                                  FilterQuality.medium,
-                                              errorBuilder: (_, __, ___) =>
-                                                  _buildFallbackArt(),
-                                            )
-                                          : _buildFallbackArt(),
+                                      boxShadow: [
+                                        BoxShadow(
+                                          color: Colors.black.withValues(
+                                            alpha: 0.34,
+                                          ),
+                                          blurRadius: 18,
+                                          offset: const Offset(0, 8),
+                                        ),
+                                      ],
+                                    ),
+                                    child: ClipRRect(
+                                      borderRadius: BorderRadius.circular(
+                                        radius,
+                                      ),
+                                      child: AnimatedContainer(
+                                        duration: const Duration(
+                                          milliseconds: 380,
+                                        ),
+                                        curve: Curves.easeOutCubic,
+                                        width: clamped,
+                                        height: clamped,
+                                        child: _media.albumArtUrl != null
+                                            ? Image.network(
+                                                _media.albumArtUrl!,
+                                                fit: BoxFit.cover,
+                                                cacheWidth: 512,
+                                                gaplessPlayback: true,
+                                                filterQuality:
+                                                    FilterQuality.low,
+                                                errorBuilder: (_, __, ___) =>
+                                                    _buildFallbackArt(),
+                                              )
+                                            : _buildFallbackArt(),
+                                      ),
                                     ),
                                   ),
                                 ),
-                              ),
-                            );
-                          },
+                              );
+                            },
+                          ),
                         ),
-                      ),
-                      Positioned(
-                        left: 24,
-                        right: 16,
-                        bottom: edgePad,
-                        child: Center(
-                          child: buildFloatingPlaybackCard(width: cardWidth),
+                        SizedBox(height: compactH ? 10 : 18),
+                        Center(
+                          child: buildFloatingPlaybackCard(
+                            width: cardWidth,
+                            compact: compactH,
+                          ),
                         ),
-                      ),
-                      Positioned(
-                        left: edgePad,
-                        top: edgePad,
-                        child: buildTopPill(),
-                      ),
-                    ],
+                      ],
+                    ),
                   ),
                 ),
                 Expanded(
@@ -1035,9 +1054,11 @@ extension _SpotifyPlayerExtension on _SpotifyActivityState {
     }
 
     return CustomScrollView(
-      physics: const BouncingScrollPhysics(
+      controller: _queueScrollController,
+      physics: const ClampingScrollPhysics(
         parent: AlwaysScrollableScrollPhysics(),
       ),
+      cacheExtent: 500,
       slivers: [
         SliverToBoxAdapter(
           child: Column(
@@ -1161,9 +1182,8 @@ extension _SpotifyPlayerExtension on _SpotifyActivityState {
                   borderRadius: BorderRadius.circular(10),
                   onTap: () => _playTrack(
                     track,
-                    contextUri: _queueTracks.isEmpty
-                        ? _selectedPlaylist?.uri
-                        : null,
+                    contextUri:
+                        _queueTracks.isEmpty ? _selectedPlaylist?.uri : null,
                   ),
                   child: Padding(
                     padding: const EdgeInsets.symmetric(
@@ -1289,9 +1309,9 @@ extension _SpotifyPlayerExtension on _SpotifyActivityState {
             final rowStep = minRowHeight + 6.0;
             final target =
                 (activeIdx * rowStep - posState.viewportDimension * 0.34).clamp(
-                  0.0,
-                  posState.maxScrollExtent,
-                );
+              0.0,
+              posState.maxScrollExtent,
+            );
             _lyricsScrollController.animateTo(
               target,
               duration: const Duration(milliseconds: 420),
@@ -1315,9 +1335,8 @@ extension _SpotifyPlayerExtension on _SpotifyActivityState {
                   final isActive = idx == activeIdx;
                   final distance = activeIdx >= 0 ? (idx - activeIdx).abs() : 1;
                   final inactiveOpacity = distance == 1 ? 0.52 : 0.30;
-                  final targetDy = activeIdx >= 0 && idx < activeIdx
-                      ? -3.0
-                      : 4.0;
+                  final targetDy =
+                      activeIdx >= 0 && idx < activeIdx ? -3.0 : 4.0;
                   final ts = line.timestamp;
                   return _LyricLineItem(
                     text: line.text,

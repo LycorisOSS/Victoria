@@ -47,8 +47,7 @@ extension _SpotifyBrowseExtension on _SpotifyActivityState {
                     ),
                     const SizedBox(height: 20),
                     FilledButton.icon(
-                      onPressed:
-                          widget.onConfigure ??
+                      onPressed: widget.onConfigure ??
                           () => Navigator.of(context).pop(),
                       style: FilledButton.styleFrom(
                         backgroundColor: _spotifyGreen,
@@ -141,9 +140,8 @@ extension _SpotifyBrowseExtension on _SpotifyActivityState {
             child: IconButton(
               icon: Icon(
                 Icons.music_note_rounded,
-                color: _hasActiveTrack
-                    ? _spotifyGreen
-                    : scheme.onSurfaceVariant,
+                color:
+                    _hasActiveTrack ? _spotifyGreen : scheme.onSurfaceVariant,
               ),
               iconSize: 30,
               tooltip: _s('spotify_now_playing', 'Now Playing'),
@@ -352,9 +350,11 @@ extension _SpotifyBrowseExtension on _SpotifyActivityState {
         final horizontalPad = constraints.maxWidth < 720 ? 20.0 : 28.0;
 
         return CustomScrollView(
-          physics: const BouncingScrollPhysics(
+          controller: _homeScrollController,
+          physics: const ClampingScrollPhysics(
             parent: AlwaysScrollableScrollPhysics(),
           ),
+          cacheExtent: 700,
           slivers: [
             SliverPadding(
               padding: EdgeInsets.fromLTRB(
@@ -364,41 +364,12 @@ extension _SpotifyBrowseExtension on _SpotifyActivityState {
                 12,
               ),
               sliver: SliverToBoxAdapter(
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: Text(
-                        _s('spotify_home', 'Home'),
-                        style: theme.textTheme.headlineSmall?.copyWith(
-                          color: scheme.onSurface,
-                          fontWeight: FontWeight.w700,
-                        ),
-                      ),
-                    ),
-                    if (_hasActiveTrack)
-                      ActionChip(
-                        avatar: const Icon(
-                          Icons.graphic_eq_rounded,
-                          size: 18,
-                          color: _spotifyGreen,
-                        ),
-                        label: ConstrainedBox(
-                          constraints: const BoxConstraints(maxWidth: 200),
-                          child: Text(
-                            _media.title,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                        ),
-                        onPressed: () {
-                          _updateUi(() => _currentModal = _SpotifyModal.player);
-                          final token = _media.accessToken ?? '';
-                          if (token.isNotEmpty && _queueTracks.isEmpty) {
-                            _loadPlayerQueue(token);
-                          }
-                        },
-                      ),
-                  ],
+                child: Text(
+                  _s('spotify_home', 'Home'),
+                  style: theme.textTheme.headlineSmall?.copyWith(
+                    color: scheme.onSurface,
+                    fontWeight: FontWeight.w700,
+                  ),
                 ),
               ),
             ),
@@ -464,87 +435,90 @@ extension _SpotifyBrowseExtension on _SpotifyActivityState {
           delegate: SliverChildBuilderDelegate((context, index) {
             final item = visible[index];
             final isFocused = _focusedHomeItem?.id == item.id;
-            return _SpotifyPressable(
-              onTap: () {
-                _updateUi(() => _focusedHomeItem = item);
-                if (item.id.startsWith('recent-') && item.tracks.isNotEmpty) {
-                  _playTrack(item.tracks.first);
-                } else {
-                  _loadPlaylistTracks(item);
-                }
-              },
-              child: Container(
-                padding: const EdgeInsets.all(8),
-                decoration: BoxDecoration(
-                  color: isFocused
-                      ? scheme.surfaceContainerHigh
-                      : scheme.surfaceContainerLow,
-                  borderRadius: BorderRadius.circular(14),
-                  border: Border.all(
+            return RepaintBoundary(
+              child: _SpotifyPressable(
+                onTap: () {
+                  _updateUi(() => _focusedHomeItem = item);
+                  if (item.id.startsWith('recent-') && item.tracks.isNotEmpty) {
+                    _playTrack(item.tracks.first);
+                  } else {
+                    _loadPlaylistTracks(item);
+                  }
+                },
+                child: Container(
+                  padding: const EdgeInsets.all(8),
+                  decoration: BoxDecoration(
                     color: isFocused
-                        ? _spotifyGreen.withValues(alpha: 0.75)
-                        : scheme.outlineVariant.withValues(alpha: 0.28),
-                    width: isFocused ? 1.5 : 1.0,
+                        ? scheme.surfaceContainerHigh
+                        : scheme.surfaceContainerLow,
+                    borderRadius: BorderRadius.circular(14),
+                    border: Border.all(
+                      color: isFocused
+                          ? _spotifyGreen.withValues(alpha: 0.75)
+                          : scheme.outlineVariant.withValues(alpha: 0.28),
+                      width: isFocused ? 1.5 : 1.0,
+                    ),
                   ),
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    AspectRatio(
-                      aspectRatio: 1.0,
-                      child: ClipRRect(
-                        borderRadius: BorderRadius.circular(10),
-                        child: item.isLikedSongs
-                            ? const DecoratedBox(
-                                decoration: BoxDecoration(
-                                  gradient: LinearGradient(
-                                    colors: _likedGradientColors,
-                                    begin: Alignment.topLeft,
-                                    end: Alignment.bottomRight,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      AspectRatio(
+                        aspectRatio: 1.0,
+                        child: ClipRRect(
+                          borderRadius: BorderRadius.circular(10),
+                          child: item.isLikedSongs
+                              ? const DecoratedBox(
+                                  decoration: BoxDecoration(
+                                    gradient: LinearGradient(
+                                      colors: _likedGradientColors,
+                                      begin: Alignment.topLeft,
+                                      end: Alignment.bottomRight,
+                                    ),
                                   ),
-                                ),
-                                child: Center(
-                                  child: Icon(
-                                    Icons.favorite,
-                                    color: Colors.white,
-                                    size: 38,
+                                  child: Center(
+                                    child: Icon(
+                                      Icons.favorite,
+                                      color: Colors.white,
+                                      size: 38,
+                                    ),
                                   ),
-                                ),
-                              )
-                            : (item.imageUrl != null
+                                )
+                              : (item.imageUrl != null
                                   ? Image.network(
                                       item.imageUrl!,
                                       fit: BoxFit.cover,
                                       cacheWidth: 256,
+                                      gaplessPlayback: true,
                                       filterQuality: FilterQuality.low,
                                       errorBuilder: (_, __, ___) =>
                                           _buildFallbackArt(),
                                     )
                                   : _buildFallbackArt()),
-                      ),
-                    ),
-                    const SizedBox(height: 8),
-                    Text(
-                      item.name,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: theme.textTheme.labelLarge?.copyWith(
-                        color: scheme.onSurface,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                    if (item.owner.isNotEmpty) ...[
-                      const SizedBox(height: 2),
-                      Text(
-                        item.owner,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: theme.textTheme.labelSmall?.copyWith(
-                          color: scheme.onSurfaceVariant,
                         ),
                       ),
+                      const SizedBox(height: 8),
+                      Text(
+                        item.name,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: theme.textTheme.labelLarge?.copyWith(
+                          color: scheme.onSurface,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                      if (item.owner.isNotEmpty) ...[
+                        const SizedBox(height: 2),
+                        Text(
+                          item.owner,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: theme.textTheme.labelSmall?.copyWith(
+                            color: scheme.onSurfaceVariant,
+                          ),
+                        ),
+                      ],
                     ],
-                  ],
+                  ),
                 ),
               ),
             );
@@ -559,18 +533,18 @@ extension _SpotifyBrowseExtension on _SpotifyActivityState {
     final playlistsToDisplay = _searchResults.isNotEmpty
         ? _searchResults
         : (query.isEmpty
-              ? _activePlaylists
-              : _activePlaylists
-                    .where(
-                      (p) =>
-                          p.name.toLowerCase().contains(query) ||
-                          p.tracks.any(
-                            (t) =>
-                                t.name.toLowerCase().contains(query) ||
-                                t.artist.toLowerCase().contains(query),
-                          ),
-                    )
-                    .toList());
+            ? _activePlaylists
+            : _activePlaylists
+                .where(
+                  (p) =>
+                      p.name.toLowerCase().contains(query) ||
+                      p.tracks.any(
+                        (t) =>
+                            t.name.toLowerCase().contains(query) ||
+                            t.artist.toLowerCase().contains(query),
+                      ),
+                )
+                .toList());
     const quickTags = ['Pop', 'Chill', 'Hip-Hop', 'Indie', 'Workout'];
 
     final theme = Theme.of(context);
@@ -711,8 +685,7 @@ extension _SpotifyBrowseExtension on _SpotifyActivityState {
                     itemCount: playlistsToDisplay.length,
                     itemBuilder: (context, index) {
                       final item = playlistsToDisplay[index];
-                      final subtitle =
-                          item.tracks.isNotEmpty &&
+                      final subtitle = item.tracks.isNotEmpty &&
                               item.id.startsWith('search-')
                           ? item.tracks.first.artist
                           : item.owner;
@@ -758,16 +731,15 @@ extension _SpotifyBrowseExtension on _SpotifyActivityState {
                                           ),
                                         )
                                       : (item.imageUrl != null
-                                            ? Image.network(
-                                                item.imageUrl!,
-                                                fit: BoxFit.cover,
-                                                cacheWidth: 160,
-                                                filterQuality:
-                                                    FilterQuality.low,
-                                                errorBuilder: (_, __, ___) =>
-                                                    _buildFallbackArt(),
-                                              )
-                                            : _buildFallbackArt()),
+                                          ? Image.network(
+                                              item.imageUrl!,
+                                              fit: BoxFit.cover,
+                                              cacheWidth: 160,
+                                              filterQuality: FilterQuality.low,
+                                              errorBuilder: (_, __, ___) =>
+                                                  _buildFallbackArt(),
+                                            )
+                                          : _buildFallbackArt()),
                                 ),
                               ),
                               const SizedBox(width: 14),
@@ -841,14 +813,14 @@ extension _SpotifyBrowseExtension on _SpotifyActivityState {
               child: playlist.isLikedSongs
                   ? const Icon(Icons.favorite, color: Colors.white, size: 28)
                   : (playlist.imageUrl != null
-                        ? Image.network(
-                            playlist.imageUrl!,
-                            fit: BoxFit.cover,
-                            cacheWidth: 112,
-                            filterQuality: FilterQuality.low,
-                            errorBuilder: (_, __, ___) => _buildFallbackArt(),
-                          )
-                        : _buildFallbackArt()),
+                      ? Image.network(
+                          playlist.imageUrl!,
+                          fit: BoxFit.cover,
+                          cacheWidth: 112,
+                          filterQuality: FilterQuality.low,
+                          errorBuilder: (_, __, ___) => _buildFallbackArt(),
+                        )
+                      : _buildFallbackArt()),
             ),
           ),
           title: Text(

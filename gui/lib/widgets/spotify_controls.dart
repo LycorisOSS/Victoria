@@ -105,16 +105,16 @@ class _SquigglySeekBarState extends State<_SquigglySeekBar> {
 
 class _PillSeekBarPainter extends CustomPainter {
   static final Paint _inactivePaint = Paint()
-    ..color = Colors.white.withValues(alpha: 0.26)
-    ..strokeWidth = 4.0
-    ..strokeCap = StrokeCap.round
-    ..style = PaintingStyle.stroke;
+    ..color = Colors.white.withValues(alpha: 0.24)
+    ..style = PaintingStyle.fill;
 
   static final Paint _activePaint = Paint()
-    ..color = Colors.white
-    ..strokeWidth = 4.0
-    ..strokeCap = StrokeCap.round
-    ..style = PaintingStyle.stroke;
+    ..color = Colors.white.withValues(alpha: 0.95)
+    ..style = PaintingStyle.fill;
+
+  static final Paint _thumbShadowPaint = Paint()
+    ..color = Colors.black.withValues(alpha: 0.35)
+    ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 3.0);
 
   static final Paint _thumbPaint = Paint()
     ..color = Colors.white
@@ -127,38 +127,53 @@ class _PillSeekBarPainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
-    const pad = 8.0;
+    const pad = 10.0;
     final startX = pad;
     final endX = size.width - pad;
     final trackWidth = (endX - startX).clamp(1.0, double.infinity);
     final thumbX = startX + trackWidth * value;
     final centerY = size.height / 2;
+    final trackHeight = isDragging ? 8.0 : 6.0;
+    final trackRadius = Radius.circular(trackHeight / 2);
 
-    canvas.drawLine(
-      Offset(startX, centerY),
-      Offset(endX, centerY),
+    // Full capsule background track (Apple Music / Material pill style)
+    canvas.drawRRect(
+      RRect.fromRectAndRadius(
+        Rect.fromLTRB(
+          startX,
+          centerY - trackHeight / 2,
+          endX,
+          centerY + trackHeight / 2,
+        ),
+        trackRadius,
+      ),
       _inactivePaint,
     );
 
-    if (thumbX > startX + 1) {
-      canvas.drawLine(
-        Offset(startX, centerY),
-        Offset(thumbX, centerY),
+    // Filled capsule progress track
+    if (thumbX > startX + 0.5) {
+      canvas.drawRRect(
+        RRect.fromRectAndRadius(
+          Rect.fromLTRB(
+            startX,
+            centerY - trackHeight / 2,
+            thumbX,
+            centerY + trackHeight / 2,
+          ),
+          trackRadius,
+        ),
         _activePaint,
       );
     }
 
-    canvas.drawRRect(
-      RRect.fromRectAndRadius(
-        Rect.fromCenter(
-          center: Offset(thumbX, centerY),
-          width: isDragging ? 7 : 5,
-          height: isDragging ? 20 : 16,
-        ),
-        const Radius.circular(3.5),
-      ),
-      _thumbPaint,
+    // Circular thumb indicator matching the Material volume slider
+    final thumbRadius = isDragging ? 8.5 : 6.5;
+    canvas.drawCircle(
+      Offset(thumbX, centerY + 1),
+      thumbRadius,
+      _thumbShadowPaint,
     );
+    canvas.drawCircle(Offset(thumbX, centerY), thumbRadius, _thumbPaint);
   }
 
   @override
