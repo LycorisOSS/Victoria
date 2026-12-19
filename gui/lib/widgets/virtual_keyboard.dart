@@ -137,108 +137,111 @@ class _VirtualKeyboardState extends State<VirtualKeyboard> {
   @override
   Widget build(BuildContext context) {
     final rows = _symbols ? _symbolRows : _alphaRows;
-    return RepaintBoundary(
-      child: Container(
-        color: const Color(0xFF13161C),
-        padding: const EdgeInsets.fromLTRB(6, 4, 6, 8),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Row(
-              children: [
-                for (final k in rows[0])
+    return TapRegion(
+      groupId: EditableText,
+      child: RepaintBoundary(
+        child: Container(
+          color: const Color(0xFF13161C),
+          padding: const EdgeInsets.fromLTRB(6, 4, 6, 8),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Row(
+                children: [
+                  for (final k in rows[0])
+                    _keyCap(
+                      child: Text(_shifted && !_symbols ? k.toUpperCase() : k),
+                      onTap: () =>
+                          _insert(_shifted && !_symbols ? k.toUpperCase() : k),
+                    ),
+                ],
+              ),
+              Row(
+                children: [
+                  const Spacer(flex: 4),
+                  for (final k in rows[1])
+                    _keyCap(
+                      child: Text(_shifted && !_symbols ? k.toUpperCase() : k),
+                      onTap: () =>
+                          _insert(_shifted && !_symbols ? k.toUpperCase() : k),
+                    ),
+                  const Spacer(flex: 4),
+                ],
+              ),
+              Row(
+                children: [
                   _keyCap(
-                    child: Text(_shifted && !_symbols ? k.toUpperCase() : k),
-                    onTap: () =>
-                        _insert(_shifted && !_symbols ? k.toUpperCase() : k),
+                    flex: 15,
+                    bg: _shifted && !_symbols
+                        ? const Color(0xFF4285F4)
+                        : const Color(0xFF2C313D),
+                    child: Icon(
+                      _symbols ? Icons.tag_rounded : Icons.arrow_upward_rounded,
+                    ),
+                    onTap: () {
+                      if (!_symbols) {
+                        setState(() => _shifted = !_shifted);
+                      } else {
+                        _insert('!');
+                      }
+                    },
                   ),
-              ],
-            ),
-            Row(
-              children: [
-                const Spacer(flex: 4),
-                for (final k in rows[1])
+                  for (final k in rows[2])
+                    _keyCap(
+                      child: Text(_shifted && !_symbols ? k.toUpperCase() : k),
+                      onTap: () =>
+                          _insert(_shifted && !_symbols ? k.toUpperCase() : k),
+                    ),
                   _keyCap(
-                    child: Text(_shifted && !_symbols ? k.toUpperCase() : k),
-                    onTap: () =>
-                        _insert(_shifted && !_symbols ? k.toUpperCase() : k),
-                  ),
-                const Spacer(flex: 4),
-              ],
-            ),
-            Row(
-              children: [
-                _keyCap(
-                  flex: 15,
-                  bg: _shifted && !_symbols
-                      ? const Color(0xFF4285F4)
-                      : const Color(0xFF2C313D),
-                  child: Icon(
-                    _symbols ? Icons.tag_rounded : Icons.arrow_upward_rounded,
-                  ),
-                  onTap: () {
-                    if (!_symbols) {
-                      setState(() => _shifted = !_shifted);
-                    } else {
-                      _insert('!');
-                    }
-                  },
-                ),
-                for (final k in rows[2])
-                  _keyCap(
-                    child: Text(_shifted && !_symbols ? k.toUpperCase() : k),
-                    onTap: () =>
-                        _insert(_shifted && !_symbols ? k.toUpperCase() : k),
-                  ),
-                _keyCap(
-                  flex: 15,
-                  bg: const Color(0xFF2C313D),
-                  child: const Icon(Icons.backspace_outlined),
-                  onTap: _backspace,
-                ),
-              ],
-            ),
-            Row(
-              children: [
-                _keyCap(
-                  flex: 16,
-                  bg: const Color(0xFF2C313D),
-                  child: Text(
-                    _symbols ? 'ABC' : '123',
-                    style: const TextStyle(fontSize: 13),
-                  ),
-                  onTap: () => setState(() {
-                    _symbols = !_symbols;
-                    _shifted = false;
-                  }),
-                ),
-                if (widget.onHide != null)
-                  _keyCap(
-                    flex: 12,
+                    flex: 15,
                     bg: const Color(0xFF2C313D),
-                    child: const Icon(Icons.keyboard_hide_rounded),
-                    onTap: widget.onHide!,
+                    child: const Icon(Icons.backspace_outlined),
+                    onTap: _backspace,
                   ),
-                _keyCap(
-                  flex: 46,
-                  child: const Text('Space', style: TextStyle(fontSize: 13)),
-                  onTap: () => _insert(' '),
-                ),
-                _keyCap(
-                  flex: 10,
-                  child: const Text('.'),
-                  onTap: () => _insert('.'),
-                ),
-                _keyCap(
-                  flex: 18,
-                  bg: const Color(0xFF4285F4),
-                  fg: Colors.white,
-                  child: Icon(widget.submitIcon),
-                  onTap: widget.onSubmit,
-                ),
-              ],
-            ),
-          ],
+                ],
+              ),
+              Row(
+                children: [
+                  _keyCap(
+                    flex: 16,
+                    bg: const Color(0xFF2C313D),
+                    child: Text(
+                      _symbols ? 'ABC' : '123',
+                      style: const TextStyle(fontSize: 13),
+                    ),
+                    onTap: () => setState(() {
+                      _symbols = !_symbols;
+                      _shifted = false;
+                    }),
+                  ),
+                  if (widget.onHide != null)
+                    _keyCap(
+                      flex: 12,
+                      bg: const Color(0xFF2C313D),
+                      child: const Icon(Icons.keyboard_hide_rounded),
+                      onTap: widget.onHide!,
+                    ),
+                  _keyCap(
+                    flex: 46,
+                    child: const Text('Space', style: TextStyle(fontSize: 13)),
+                    onTap: () => _insert(' '),
+                  ),
+                  _keyCap(
+                    flex: 10,
+                    child: const Text('.'),
+                    onTap: () => _insert('.'),
+                  ),
+                  _keyCap(
+                    flex: 18,
+                    bg: const Color(0xFF4285F4),
+                    fg: Colors.white,
+                    child: Icon(widget.submitIcon),
+                    onTap: widget.onSubmit,
+                  ),
+                ],
+              ),
+            ],
+          ),
         ),
       ),
     );
