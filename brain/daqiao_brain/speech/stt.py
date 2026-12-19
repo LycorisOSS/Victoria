@@ -7,7 +7,10 @@ import base64
 import io
 import json
 import logging
+import math
 import os
+import re
+import struct
 import tempfile
 import threading
 import time
@@ -275,6 +278,43 @@ def _google_lang_code(language: Optional[str]) -> str:
     return raw if "-" in raw else "en-US"
 
 
+_WHISPER_HALLUCINATIONS = frozenset(
+    {
+        "thank you",
+        "thank you very much",
+        "thanks",
+        "thanks for watching",
+        "thank you for watching",
+        "amen",
+        "you",
+        "bye",
+        "bye bye",
+        "goodbye",
+        "music",
+        "applause",
+        "silence",
+        "cam on",
+        "cảm ơn",
+        "cảm ơn các bạn đã theo dõi",
+    }
+)
+
+
+def _pcm16_rms(pcm_bytes: bytes) -> float:
+    n = len(pcm_bytes) // 2
+    if n <= 0:
+        return 0.0
+    samples = struct.unpack(f"<{n}h", pcm_bytes[: n * 2])
+    mean_sq = sum(s * s for s in samples) / n
+    return math.sqrt(mean_sq)
+
+
+def _is_whisper_hallucination(text: str) -> bool:
+    norm = re.sub(r"[^\w\s]", "", (text or "").lower()).strip()
+    norm = " ".join(norm.split())
+    return not norm or norm in _WHISPER_HALLUCINATIONS
+
+
 class CloudWhisperSTTEngine(BaseSTTEngine):
     """Online Whisper STT via Groq (whisper-large-v3-turbo) or OpenAI (whisper-1)."""
 
@@ -323,6 +363,9 @@ class CloudWhisperSTTEngine(BaseSTTEngine):
     ) -> str:
         if not self.api_key or not pcm_bytes:
             return ""
+        rms = _pcm16_rms(pcm_bytes)
+        if rms < 160.0:
+            return ""
         wav_data = _to_wav_bytes(pcm_bytes, sample_rate=sample_rate)
         boundary = f"----daqiao{uuid.uuid4().hex}"
         parts: list[bytes] = []
@@ -335,7 +378,7 @@ class CloudWhisperSTTEngine(BaseSTTEngine):
             )
 
         _add_field("model", self.model)
-        _add_field("response_format", "json")
+        _add_field("response_format", "verbose_json")
         lang = (self.language or "").split("-")[0].strip().lower()
         if lang:
             _add_field("language", lang)
@@ -359,7 +402,28 @@ class CloudWhisperSTTEngine(BaseSTTEngine):
         )
         with urllib.request.urlopen(req, timeout=timeout or self.timeout) as resp:
             payload = json.loads(resp.read().decode("utf-8"))
-        return str(payload.get("text") or "").strip()
+        segments = payload.get("segments")
+        if isinstance(segments, list) and segments:
+            kept: list[str] = []
+            for seg in segments:
+                if not isinstance(seg, dict):
+                    continue
+                seg_text = str(seg.get("text") or "").strip()
+                if not seg_text:
+                    continue
+                no_speech = float(seg.get("no_speech_prob") or 0.0)
+                if no_speech >= 0.6:
+                    continue
+                if _is_whisper_hallucination(seg_text) and (
+                    no_speech >= 0.25 or rms < 500.0
+                ):
+                    continue
+                kept.append(seg_text)
+            return " ".join(kept).strip()
+        text = str(payload.get("text") or "").strip()
+        if _is_whisper_hallucination(text) and rms < 500.0:
+            return ""
+        return text
 
 
 class GoogleCloudSTTEngine(BaseSTTEngine):
