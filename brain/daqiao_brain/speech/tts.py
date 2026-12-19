@@ -533,13 +533,114 @@ class HybridTTSEngine(BaseTTSEngine):
         return self._fallback.speak(text)
 
 
+_EDGE_VOICES = {
+    "en": "en-US-AriaNeural",
+    "vi": "vi-VN-HoaiMyNeural",
+    "ja": "ja-JP-NanamiNeural",
+}
+
+
+class EdgeTTSEngine(BaseTTSEngine):
+    """Fast neural cloud TTS via Microsoft Edge TTS with ffmpeg WAV conversion."""
+
+    def __init__(self, language: str = "vi", timeout: float = 10.0):
+        self.language = language or "vi"
+        self.timeout = timeout
+
+    @property
+    def name(self) -> str:
+        return "edge_tts"
+
+    def is_available(self) -> bool:
+        try:
+            import edge_tts  # noqa: F401
+        except Exception:
+            return False
+        return shutil.which("ffmpeg") is not None
+
+    def _voice_for_language(self) -> str:
+        lang = (self.language or "en").lower()[:2]
+        return _EDGE_VOICES.get(lang, _EDGE_VOICES["en"])
+
+    def synthesize_to_bytes(self, text: str) -> Optional[bytes]:
+        cleaned = (text or "").strip()
+        if not cleaned:
+            return None
+        import asyncio
+
+        import edge_tts
+
+        voice = self._voice_for_language()
+
+        async def _fetch_mp3() -> bytes:
+            communicate = edge_tts.Communicate(cleaned, voice)
+            chunks: list[bytes] = []
+            async for chunk in communicate.stream():
+                if chunk.get("type") == "audio":
+                    data = chunk.get("data")
+                    if data:
+                        chunks.append(data)
+            return b"".join(chunks)
+
+        mp3_bytes = asyncio.run(asyncio.wait_for(_fetch_mp3(), timeout=self.timeout))
+        if not mp3_bytes:
+            return None
+
+        ffmpeg = shutil.which("ffmpeg")
+        if not ffmpeg:
+            raise RuntimeError("ffmpeg is required for EdgeTTSEngine")
+        proc = subprocess.run(
+            [
+                ffmpeg,
+                "-hide_banner",
+                "-loglevel",
+                "error",
+                "-i",
+                "pipe:0",
+                "-f",
+                "wav",
+                "-ar",
+                "24000",
+                "-ac",
+                "1",
+                "pipe:1",
+            ],
+            input=mp3_bytes,
+            capture_output=True,
+            timeout=self.timeout,
+            check=False,
+        )
+        if proc.returncode != 0 or not proc.stdout:
+            err = proc.stderr.decode("utf-8", errors="ignore").strip()
+            raise RuntimeError(f"ffmpeg decode failed: {err}")
+        return proc.stdout
+
+    def synthesize_to_file(self, text: str, output_wav_path: str) -> bool:
+        data = self.synthesize_to_bytes(text)
+        if not data:
+            return False
+        with open(output_wav_path, "wb") as f:
+            f.write(data)
+        return True
+
+    def speak(self, text: str) -> bool:
+        with tempfile.NamedTemporaryFile(suffix=".wav", delete=True) as tmp:
+            if not self.synthesize_to_file(text, tmp.name):
+                return False
+            aplay = shutil.which("aplay")
+            if not aplay:
+                return False
+            proc = subprocess.run([aplay, "-q", tmp.name], check=False)
+            return proc.returncode == 0
+
+
 def _create_local_tts_engine(
     engine_name: str = "piper",
     model_path: Optional[str] = None,
     language: str = "vi",
 ) -> BaseTTSEngine:
     engine_lower = (engine_name or "piper").lower()
-    if engine_lower in ("piper", "auto", "google"):
+    if engine_lower in ("piper", "auto", "google", "edge", "edge_tts"):
         engine = PiperTTSEngine(model_path=model_path, language=language)
         if engine.is_available():
             return engine
@@ -586,4 +687,8 @@ def create_tts_engine(
             GoogleCloudTTSEngine(google_api_key, language=language),
             local_engine,
         )
+    if mode in ("edge", "edge_tts", "auto"):
+        edge = EdgeTTSEngine(language=language)
+        if edge.is_available():
+            return HybridTTSEngine(edge, local_engine)
     return local_engine
