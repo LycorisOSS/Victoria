@@ -564,7 +564,7 @@ def clean_text_for_tts(text: str) -> str:
 class EdgeTTSEngine(BaseTTSEngine):
     """Fast neural cloud TTS via Microsoft Edge TTS with ffmpeg WAV conversion."""
 
-    def __init__(self, language: str = "vi", timeout: float = 10.0):
+    def __init__(self, language: str = "vi", timeout: float = 30.0):
         self.language = language or "vi"
         self.timeout = timeout
 
