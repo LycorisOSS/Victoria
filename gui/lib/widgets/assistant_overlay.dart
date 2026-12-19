@@ -53,6 +53,12 @@ class _AssistantOverlayHostState extends State<AssistantOverlayHost> {
     _state = widget.daemonService.currentState;
     _query = widget.daemonService.lastQuery;
     _response = widget.daemonService.lastResponse;
+    if (_query != null && _query!.trim().isNotEmpty) {
+      _messages.add(_ChatMessage(isUser: true, text: _query!.trim()));
+    }
+    if (_response != null && _response!.trim().isNotEmpty) {
+      _messages.add(_ChatMessage(isUser: false, text: _response!.trim()));
+    }
     _eventSub = widget.daemonService.events.listen(_onAssistantEvent);
   }
 
@@ -83,8 +89,7 @@ class _AssistantOverlayHostState extends State<AssistantOverlayHost> {
                 _messages.last.text != q)) {
           // Ensure the user's question precedes the reply when a fast hook
           // skips straight to speaking.
-          final alreadyLastUser =
-              _messages.length >= 2 &&
+          final alreadyLastUser = _messages.length >= 2 &&
               _messages[_messages.length - 2].isUser &&
               _messages[_messages.length - 2].text == q;
           if (!alreadyLastUser) {
@@ -96,12 +101,6 @@ class _AssistantOverlayHostState extends State<AssistantOverlayHost> {
             _messages.last.isUser ||
             _messages.last.text != r) {
           _messages.add(_ChatMessage(isUser: false, text: r));
-        }
-        final assistantTurns = _messages.where((m) => !m.isUser).length;
-        if (!_expanded &&
-            !_userCollapsedThisSession &&
-            (assistantTurns >= 2 || r.length > 140)) {
-          _expanded = true;
         }
       } else if (event.state == AssistantState.idle && !_expanded) {
         _userCollapsedThisSession = false;
@@ -376,9 +375,8 @@ class _AssistantOverlayHostState extends State<AssistantOverlayHost> {
     final isSpeaking = _state == AssistantState.speaking;
     final isThinking = _state == AssistantState.thinking;
     final globalKeyboard = VirtualKeyboardHost.maybeOf(context);
-    final keyboardShown = globalKeyboard != null
-        ? globalKeyboard.isVisible
-        : _showKeyboard;
+    final keyboardShown =
+        globalKeyboard != null ? globalKeyboard.isVisible : _showKeyboard;
 
     return Material(
       color: const Color(0xFF0F1115),
@@ -421,8 +419,8 @@ class _AssistantOverlayHostState extends State<AssistantOverlayHost> {
                         isListening
                             ? (isVi ? 'Đang nghe' : 'Listening')
                             : isThinking
-                            ? (isVi ? 'Đang nghĩ' : 'Thinking')
-                            : (isVi ? 'Đang nói' : 'Speaking'),
+                                ? (isVi ? 'Đang nghĩ' : 'Thinking')
+                                : (isVi ? 'Đang nói' : 'Speaking'),
                         style: theme.textTheme.labelSmall?.copyWith(
                           color: DaqiaoTheme.googleBlue,
                         ),
@@ -455,7 +453,7 @@ class _AssistantOverlayHostState extends State<AssistantOverlayHost> {
 
             // Message thread
             Expanded(
-              child: _messages.isEmpty && _state == AssistantState.idle
+              child: _messages.isEmpty && !isListening && !isThinking
                   ? Center(
                       child: Column(
                         mainAxisSize: MainAxisSize.min,
@@ -480,8 +478,7 @@ class _AssistantOverlayHostState extends State<AssistantOverlayHost> {
                         horizontal: 18,
                         vertical: 14,
                       ),
-                      itemCount:
-                          _messages.length +
+                      itemCount: _messages.length +
                           (isListening || isThinking ? 1 : 0),
                       itemBuilder: (context, index) {
                         if (index >= _messages.length) {
@@ -496,14 +493,14 @@ class _AssistantOverlayHostState extends State<AssistantOverlayHost> {
                                   child: Text(
                                     isListening
                                         ? ((_query != null &&
-                                                  _query!.trim().isNotEmpty)
-                                              ? _query!.trim()
-                                              : (isVi
-                                                    ? 'Đang lắng nghe...'
-                                                    : 'Listening...'))
+                                                _query!.trim().isNotEmpty)
+                                            ? _query!.trim()
+                                            : (isVi
+                                                ? 'Đang lắng nghe...'
+                                                : 'Listening...'))
                                         : (isVi
-                                              ? 'Đang suy nghĩ...'
-                                              : 'Thinking...'),
+                                            ? 'Đang suy nghĩ...'
+                                            : 'Thinking...'),
                                     style: theme.textTheme.bodyMedium?.copyWith(
                                       color: const Color(0xFFAEB7C8),
                                       fontStyle: FontStyle.italic,
@@ -633,8 +630,8 @@ class _AssistantOverlayHostState extends State<AssistantOverlayHost> {
                     tooltip: isListening
                         ? (isVi ? 'Hủy' : 'Cancel')
                         : isSpeaking
-                        ? (isVi ? 'Dừng' : 'Stop')
-                        : (isVi ? 'Nói' : 'Voice'),
+                            ? (isVi ? 'Dừng' : 'Stop')
+                            : (isVi ? 'Nói' : 'Voice'),
                     icon: Icon(
                       isListening || isSpeaking
                           ? Icons.stop_rounded
@@ -710,10 +707,10 @@ class _DaqiaoAvatar extends StatelessWidget {
   }
 
   Widget _dot(double d, Color color) => Container(
-    width: d,
-    height: d,
-    decoration: BoxDecoration(color: color, shape: BoxShape.circle),
-  );
+        width: d,
+        height: d,
+        decoration: BoxDecoration(color: color, shape: BoxShape.circle),
+      );
 }
 
 class _GoogleDotsPulse extends StatefulWidget {
