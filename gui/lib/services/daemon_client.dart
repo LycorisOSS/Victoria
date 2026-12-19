@@ -1109,6 +1109,26 @@ class DaemonService {
     }
   }
 
+  void sendTextQuery(String text) {
+    final cleaned = text.trim();
+    if (cleaned.isEmpty) return;
+    lastQuery = cleaned;
+    _updateState(AssistantState.thinking, query: cleaned);
+    if (simulate) {
+      Future.delayed(const Duration(milliseconds: 250), () {
+        if (!_disposed) {
+          simulateState(
+            AssistantState.speaking,
+            query: cleaned,
+            response: 'Simulated reply to: $cleaned',
+          );
+        }
+      });
+      return;
+    }
+    _send({'type': 'text_query', 'text': cleaned});
+  }
+
   void setTimer(int seconds) {
     if (simulate && seconds > 0) {
       timers.add(
