@@ -224,12 +224,27 @@ class SpotifyWebClient(BaseSpotifyClient):
 
     def search_track_uri(self, query: str) -> Optional[str]:
         search_res = self._request(
-            f"/search?q={urllib.parse.quote(query)}&type=track&limit=1"
+            f"/search?q={urllib.parse.quote(query)}&type=track&limit=5"
         )
         tracks = search_res.get("tracks", {}).get("items", []) if search_res else []
-        if tracks:
+        if not tracks:
+            return None
+        query_words = {w for w in query.lower().split() if len(w) > 1}
+        if not query_words:
             return tracks[0].get("uri")
-        return None
+
+        def _score(track: Dict[str, Any]) -> int:
+            name = str(track.get("name") or "").lower()
+            artists = " ".join(
+                str(a.get("name") or "").lower()
+                for a in (track.get("artists") or [])
+                if isinstance(a, dict)
+            )
+            haystack = f"{name} {artists}"
+            return sum(1 for w in query_words if w in haystack)
+
+        best = max(tracks, key=_score)
+        return best.get("uri")
 
     def get_device_id(self) -> Optional[str]:
         now = time.monotonic()
