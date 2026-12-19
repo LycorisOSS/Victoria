@@ -162,13 +162,13 @@ class SpotifyIntentParser:
                     flags=re.IGNORECASE,
                 )
                 raw_sub = re.sub(
-                    r"\b(?:songs?|tracks?|bài\s+hát|bai\s+hat)\s+(?=by\b|của\b|cua\b)",
+                    r"\b(?:songs?|tracks?|bài\s+hát|bai\s+hat)\s+(?=by\b|from\b|của\b|cua\b)",
                     " ",
                     raw_sub,
                     flags=re.IGNORECASE,
                 )
                 raw_sub = re.sub(
-                    r"\s+\b(?:by|của|cua)\b\s+",
+                    r"\s+\b(?:by|from|của|cua)\b\s+",
                     " ",
                     raw_sub,
                     flags=re.IGNORECASE,
