@@ -352,8 +352,6 @@ class WakeWordListener:
                 kwargs["wakeword_model_paths"] = [resolved]
             if "inference_framework" in params:
                 kwargs["inference_framework"] = "onnx"
-            if "vad_threshold" in params:
-                kwargs["vad_threshold"] = 0.5
             model = Model(**kwargs)
         except Exception as exc:
             raise WakeWordUnavailable(f"failed to load wake word model: {exc}") from exc
