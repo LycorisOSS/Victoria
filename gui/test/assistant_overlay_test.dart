@@ -78,52 +78,52 @@ void main() {
     },
   );
 
-  testWidgets('Expanded chat and virtual keyboard fit 480x480 without overflow',
-      (
-    tester,
-  ) async {
-    tester.view.physicalSize = const Size(480, 480);
-    tester.view.devicePixelRatio = 1.0;
-    addTearDown(tester.view.resetPhysicalSize);
+  testWidgets(
+    'Expanded chat and virtual keyboard fit 480x480 without overflow',
+    (tester) async {
+      tester.view.physicalSize = const Size(480, 480);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
 
-    final service = DaemonService(simulate: true, initialLanguage: 'en-US');
-    addTearDown(service.dispose);
+      final service = DaemonService(simulate: true, initialLanguage: 'en-US');
+      addTearDown(service.dispose);
 
-    await tester.pumpWidget(
-      MaterialApp(
-        theme: DaqiaoTheme.dark(),
-        home: AssistantOverlayHost(
-          daemonService: service,
-          child: const Scaffold(body: Center(child: Text('App'))),
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: DaqiaoTheme.dark(),
+          home: AssistantOverlayHost(
+            daemonService: service,
+            child: const Scaffold(body: Center(child: Text('App'))),
+          ),
         ),
-      ),
-    );
+      );
 
-    // Two turns trigger auto-expand into full-screen chat.
-    service.simulateState(
-      AssistantState.speaking,
-      query: 'first question',
-      response: 'first reply',
-    );
-    await tester.pump();
-    await tester.pump();
-    service.simulateState(
-      AssistantState.speaking,
-      query: 'second question',
-      response: 'second reply',
-    );
-    await tester.pump();
-    await tester.pump();
+      // Two turns trigger auto-expand into full-screen chat.
+      service.simulateState(
+        AssistantState.speaking,
+        query: 'first question',
+        response: 'first reply',
+      );
+      await tester.pump();
+      await tester.pump();
+      service.simulateState(
+        AssistantState.speaking,
+        query: 'second question',
+        response: 'second reply',
+      );
+      await tester.pump();
+      await tester.pump();
 
-    expect(find.text('Daqiao'), findsOneWidget);
-    expect(find.text('first reply'), findsOneWidget);
-    expect(find.text('second reply'), findsOneWidget);
+      expect(find.text('Daqiao'), findsOneWidget);
+      expect(find.text('first reply'), findsOneWidget);
+      expect(find.text('second reply'), findsOneWidget);
 
-    await tester.tap(find.byTooltip('Show keyboard'));
-    await tester.pump();
-    expect(find.byType(VirtualKeyboard), findsOneWidget);
-    expect(tester.takeException(), isNull);
-  });
+      await tester.tap(find.byTooltip('Show keyboard'));
+      await tester.pump();
+      expect(find.byType(VirtualKeyboard), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    },
+  );
 
   testWidgets(
     'VirtualKeyboardHost opens automatically for any TextField and fires onChanged/onSubmitted',
