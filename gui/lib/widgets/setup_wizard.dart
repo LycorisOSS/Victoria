@@ -221,9 +221,8 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
   ];
 
   static const List<
-    ({String code, String locale, String title, String subtitle})
-  >
-  _languageOptions = [
+          ({String code, String locale, String title, String subtitle})>
+      _languageOptions = [
     (
       code: 'vi',
       locale: 'vi-VN',
@@ -252,7 +251,7 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
   bool _isTestingSpeaker = false;
   Timer? _speakerTestTimer;
   final ValueNotifier<({double level, bool isVirtual, bool unavailable})>
-  _audioLevelNotifier = ValueNotifier((
+      _audioLevelNotifier = ValueNotifier((
     level: 0.0,
     isVirtual: false,
     unavailable: false,
@@ -556,9 +555,8 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
 
     if (initial) {
       final runtimeName = widget.daemonService.userName ?? '';
-      _nameController.text = runtimeName.isNotEmpty
-          ? runtimeName
-          : settings.userName;
+      _nameController.text =
+          runtimeName.isNotEmpty ? runtimeName : settings.userName;
     } else if (settings.userName.isNotEmpty) {
       _nameController.text = settings.userName;
     }
@@ -614,8 +612,7 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
   bool _hasActiveCloudCredentials() {
     switch (_selectedEngine) {
       case 'gemini':
-        final hasKey =
-            _geminiKeyController.text.trim().isNotEmpty ||
+        final hasKey = _geminiKeyController.text.trim().isNotEmpty ||
             (_savedSettings.hasGeminiApiKey && !_clearGeminiApiKey);
         return hasKey || _savedSettings.hasGoogleRefreshToken;
       case 'openai':
@@ -814,12 +811,10 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
         ram: ramSummary,
         storage: storageSummary,
         processes: procSummary,
-        audioDevices: audioList.isEmpty
-            ? const ['Default system output']
-            : audioList,
-        usbDevices: usbList.isEmpty
-            ? const ['No external USB devices']
-            : usbList,
+        audioDevices:
+            audioList.isEmpty ? const ['Default system output'] : audioList,
+        usbDevices:
+            usbList.isEmpty ? const ['No external USB devices'] : usbList,
       );
     });
   }
@@ -938,12 +933,10 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
     final nasShare = _nasShareController.text.trim();
     final nasUser = _nasUserController.text.trim();
     final nasPass = _nasPassController.text.trim();
-    final sendWebhost =
-        _webhostEnabled ||
+    final sendWebhost = _webhostEnabled ||
         (clampedWebhostPort != null &&
             clampedWebhostPort != _savedSettings.webhostPort);
-    final sendNas =
-        _nasEnabled ||
+    final sendNas = _nasEnabled ||
         (nasShare.isNotEmpty && nasShare != _savedSettings.nasShareName) ||
         (nasUser.isNotEmpty && nasUser != _savedSettings.nasUsername) ||
         nasPass.isNotEmpty;
@@ -1289,11 +1282,12 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
   }
 
   static const List<({IconData icon, String title, String subtitle})>
-  _wizardStepMeta = [
+      _wizardStepMeta = [
     (
       icon: Icons.translate_rounded,
       title: 'Welcome to Daqiao',
-      subtitle: 'Pick your language and name so the assistant knows how to greet you.',
+      subtitle:
+          'Pick your language and name so the assistant knows how to greet you.',
     ),
     (
       icon: Icons.wifi_rounded,
@@ -1308,7 +1302,8 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
     (
       icon: Icons.auto_awesome_rounded,
       title: 'Choose your AI',
-      subtitle: 'Select an AI provider and tap ? next to any key to see how to get it.',
+      subtitle:
+          'Select an AI provider and tap ? next to any key to see how to get it.',
     ),
     (
       icon: Icons.record_voice_over_rounded,
@@ -1482,15 +1477,38 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
                     onPressed: _isSaving ? null : widget.onFinish,
                     child: Text(_s('close', 'Close')),
                   ),
-                  FilledButton(
-                    onPressed: _isSaving ? null : _saveSettings,
-                    child: _isSaving
-                        ? const SizedBox(
-                            width: 16,
-                            height: 16,
-                            child: CircularProgressIndicator(strokeWidth: 2),
-                          )
-                        : Text(_s('save', 'Save')),
+                  Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      OutlinedButton.icon(
+                        onPressed: _isSaving
+                            ? null
+                            : () {
+                                if (!widget.daemonService.isConnected) {
+                                  _showNotice(
+                                    'Connect to the daemon to open the Web Portal.',
+                                  );
+                                  return;
+                                }
+                                widget.daemonService.startSetupPortal();
+                              },
+                        icon: const Icon(Icons.qr_code_2, size: 18),
+                        label: const Text('Web Portal'),
+                      ),
+                      const SizedBox(width: 10),
+                      FilledButton(
+                        onPressed: _isSaving ? null : _saveSettings,
+                        child: _isSaving
+                            ? const SizedBox(
+                                width: 16,
+                                height: 16,
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2,
+                                ),
+                              )
+                            : Text(_s('save', 'Save')),
+                      ),
+                    ],
                   ),
                 ],
               ),
@@ -1860,9 +1878,12 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
     ];
     if (!widget.daemonService.simulate &&
         !Platform.environment.containsKey('FLUTTER_TEST')) {
-      final res = await runProcessWithTimeout('aplay', [
-        '-l',
-      ], timeout: const Duration(seconds: 4));
+      final res = await runProcessWithTimeout(
+          'aplay',
+          [
+            '-l',
+          ],
+          timeout: const Duration(seconds: 4));
       if (res != null && res.exitCode == 0) {
         final seen = <String>{};
         final pattern = RegExp(r'^card\s+(\d+):\s+\S+\s+\[([^\]]+)\]');
@@ -1894,11 +1915,14 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
       }
     });
     if (widget.daemonService.simulate) return;
-    await runProcessWithTimeout('nmcli', [
-      'radio',
-      'wifi',
-      enabled ? 'on' : 'off',
-    ], timeout: const Duration(seconds: 4));
+    await runProcessWithTimeout(
+        'nmcli',
+        [
+          'radio',
+          'wifi',
+          enabled ? 'on' : 'off',
+        ],
+        timeout: const Duration(seconds: 4));
   }
 
   Future<void> _toggleBluetooth(bool enabled) async {
@@ -1910,10 +1934,13 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
       }
     });
     if (widget.daemonService.simulate) return;
-    final res = await runProcessWithTimeout('rfkill', [
-      enabled ? 'unblock' : 'block',
-      'bluetooth',
-    ], timeout: const Duration(seconds: 4));
+    final res = await runProcessWithTimeout(
+        'rfkill',
+        [
+          enabled ? 'unblock' : 'block',
+          'bluetooth',
+        ],
+        timeout: const Duration(seconds: 4));
     if (res == null) {
       if (!mounted) return;
       setState(() {
@@ -1997,20 +2024,29 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
     final found = <({String mac, String name, bool connected})>[];
     String? btErr;
     try {
-      await runProcessWithTimeout('bluetoothctl', [
-        '--timeout',
-        '4',
-        'scan',
-        'on',
-      ], timeout: const Duration(seconds: 6));
+      await runProcessWithTimeout(
+          'bluetoothctl',
+          [
+            '--timeout',
+            '4',
+            'scan',
+            'on',
+          ],
+          timeout: const Duration(seconds: 6));
       final results = await Future.wait<ProcessResult?>([
-        runProcessWithTimeout('bluetoothctl', [
-          'devices',
-        ], timeout: const Duration(seconds: 4)),
-        runProcessWithTimeout('bluetoothctl', [
-          'devices',
-          'Connected',
-        ], timeout: const Duration(seconds: 4)),
+        runProcessWithTimeout(
+            'bluetoothctl',
+            [
+              'devices',
+            ],
+            timeout: const Duration(seconds: 4)),
+        runProcessWithTimeout(
+            'bluetoothctl',
+            [
+              'devices',
+              'Connected',
+            ],
+            timeout: const Duration(seconds: 4)),
       ]);
       final res = results[0];
       final connectedRes = results[1];
@@ -2067,19 +2103,28 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
       return;
     }
     if (!currentlyConnected) {
-      await runProcessWithTimeout('bluetoothctl', [
-        'pair',
-        mac,
-      ], timeout: const Duration(seconds: 8));
-      await runProcessWithTimeout('bluetoothctl', [
-        'trust',
-        mac,
-      ], timeout: const Duration(seconds: 4));
+      await runProcessWithTimeout(
+          'bluetoothctl',
+          [
+            'pair',
+            mac,
+          ],
+          timeout: const Duration(seconds: 8));
+      await runProcessWithTimeout(
+          'bluetoothctl',
+          [
+            'trust',
+            mac,
+          ],
+          timeout: const Duration(seconds: 4));
     }
-    final res = await runProcessWithTimeout('bluetoothctl', [
-      currentlyConnected ? 'disconnect' : 'connect',
-      mac,
-    ], timeout: const Duration(seconds: 6));
+    final res = await runProcessWithTimeout(
+        'bluetoothctl',
+        [
+          currentlyConnected ? 'disconnect' : 'connect',
+          mac,
+        ],
+        timeout: const Duration(seconds: 6));
     if (res == null) {
       if (mounted) {
         setState(
@@ -2104,7 +2149,7 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
   }
 
   static const Map<String, ({String title, List<String> steps, String url})>
-  _apiKeyHelpGuides = {
+      _apiKeyHelpGuides = {
     'gemini': (
       title: 'Get a Gemini API key',
       steps: [
@@ -2278,10 +2323,10 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
                           color: pendingClear && raw.isEmpty
                               ? scheme.error
                               : (raw.isEmpty
-                                    ? scheme.onSurfaceVariant.withValues(
-                                        alpha: 0.7,
-                                      )
-                                    : scheme.onSurfaceVariant),
+                                  ? scheme.onSurfaceVariant.withValues(
+                                      alpha: 0.7,
+                                    )
+                                  : scheme.onSurfaceVariant),
                         ),
                       ),
                     ],
