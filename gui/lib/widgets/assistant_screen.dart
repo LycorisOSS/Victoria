@@ -50,8 +50,6 @@ class AssistantScreen extends StatefulWidget {
 
 class _AssistantScreenState extends State<AssistantScreen> {
   AssistantState _state = AssistantState.idle;
-  String? _query;
-  String? _response;
   bool _showDebugPanel = false;
   bool _showSetupWizard = false;
   bool _showSettings = false;
@@ -118,26 +116,9 @@ class _AssistantScreenState extends State<AssistantScreen> {
 
     _eventsSubscription = widget.daemonService.events.listen((event) {
       if (!mounted) return;
-      if (event.state == AssistantState.listening ||
-          event.state == AssistantState.speaking) {
-        if (_spotifyOpen || Navigator.of(context).canPop()) {
-          Navigator.of(context).popUntil((route) => route.isFirst);
-        }
-        if (_currentPage != 0 && _pageController.hasClients) {
-          _pageController.jumpToPage(0);
-        }
+      if (_state != event.state) {
+        setState(() => _state = event.state);
       }
-      setState(() {
-        _state = event.state;
-        _query = event.query;
-        _response = event.response;
-        if (event.state == AssistantState.listening ||
-            event.state == AssistantState.speaking) {
-          _showSetupWizard = false;
-          _showSettings = false;
-          _spotifyOpen = false;
-        }
-      });
     });
 
     _languageSubscription = widget.daemonService.languageEvents.listen((_) {
@@ -856,14 +837,7 @@ class _AssistantScreenState extends State<AssistantScreen> {
   }
 
   Widget _buildAssistantPage() {
-    final content = _state == AssistantState.idle
-        ? _buildAmbientIdleScreen()
-        : Center(
-            child: Padding(
-              padding: const EdgeInsets.all(28),
-              child: _buildCenterContent(),
-            ),
-          );
+    final content = _buildAmbientIdleScreen();
 
     final artUrl = _media.albumArtUrl ?? '';
     if (_spotifyAlbumWallpaper && _media.isPlaying && artUrl.isNotEmpty) {
@@ -893,19 +867,6 @@ class _AssistantScreenState extends State<AssistantScreen> {
           weatherService: _weatherService,
           overlayContent: content,
         );
-    }
-  }
-
-  Widget _buildCenterContent() {
-    switch (_state) {
-      case AssistantState.idle:
-        return _buildAmbientIdleScreen();
-      case AssistantState.listening:
-        return _buildListeningScreen();
-      case AssistantState.thinking:
-        return _buildThinkingScreen();
-      case AssistantState.speaking:
-        return _buildSpeakingScreen();
     }
   }
 
@@ -1073,136 +1034,6 @@ class _AssistantScreenState extends State<AssistantScreen> {
           ),
         );
       },
-    );
-  }
-
-  Widget _buildListeningScreen() {
-    final theme = Theme.of(context);
-    final scheme = theme.colorScheme;
-    final isVi = widget.daemonService.language == 'vi-VN';
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        const _ListeningWaveform(),
-        const SizedBox(height: 20),
-        _GlassPill(
-          child: Text(
-            (_query != null && _query!.trim().isNotEmpty)
-                ? '"$_query"'
-                : (isVi ? 'Đang lắng nghe...' : 'Listening...'),
-            textAlign: TextAlign.center,
-            style: theme.textTheme.titleMedium?.copyWith(
-              color: scheme.onSurface,
-              fontStyle: (_query != null && _query!.trim().isNotEmpty)
-                  ? FontStyle.italic
-                  : FontStyle.normal,
-            ),
-          ),
-        ),
-        const SizedBox(height: 14),
-        TextButton.icon(
-          onPressed: widget.daemonService.cancelListening,
-          style: TextButton.styleFrom(
-            foregroundColor: scheme.onSurface.withValues(alpha: 0.85),
-            backgroundColor: scheme.surfaceContainerHigh.withValues(
-              alpha: 0.55,
-            ),
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-          ),
-          icon: const Icon(Icons.close_rounded, size: 18),
-          label: Text(isVi ? 'Hủy' : 'Cancel'),
-        ),
-      ],
-    );
-  }
-
-  Widget _buildThinkingScreen() {
-    final theme = Theme.of(context);
-    final scheme = theme.colorScheme;
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        if (_query != null) ...[
-          _GlassPill(
-            child: Text(
-              '"$_query"',
-              textAlign: TextAlign.center,
-              style: theme.textTheme.bodyLarge?.copyWith(
-                color: scheme.onSurface.withValues(alpha: 0.9),
-                fontStyle: FontStyle.italic,
-              ),
-            ),
-          ),
-          const SizedBox(height: 18),
-        ],
-        const SizedBox(
-          width: 28,
-          height: 28,
-          child: CircularProgressIndicator(
-            strokeWidth: 3,
-            color: DaqiaoTheme.googleBlue,
-          ),
-        ),
-      ],
-    );
-  }
-
-  Widget _buildSpeakingScreen() {
-    final theme = Theme.of(context);
-    final scheme = theme.colorScheme;
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        if (_query != null) ...[
-          Text(
-            _query!,
-            textAlign: TextAlign.center,
-            style: theme.textTheme.bodySmall?.copyWith(
-              color: scheme.onSurface.withValues(alpha: 0.78),
-              shadows: const [
-                Shadow(
-                  color: Colors.black87,
-                  offset: Offset(0, 1),
-                  blurRadius: 2,
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(height: 10),
-        ],
-        Container(
-          constraints: const BoxConstraints(maxWidth: 640),
-          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
-          decoration: BoxDecoration(
-            color: scheme.surfaceContainerLowest.withValues(alpha: 0.78),
-            borderRadius: BorderRadius.circular(24),
-            border: Border.all(
-              color: scheme.outlineVariant.withValues(alpha: 0.5),
-            ),
-          ),
-          child: Text(
-            _response ?? '',
-            textAlign: TextAlign.center,
-            style: theme.textTheme.titleLarge?.copyWith(
-              color: scheme.onSurface,
-              fontWeight: FontWeight.w400,
-              height: 1.3,
-            ),
-          ),
-        ),
-        const SizedBox(height: 18),
-        FilledButton.tonalIcon(
-          onPressed: widget.daemonService.stopAudio,
-          icon: const Icon(Icons.stop_rounded, size: 18),
-          label: Text(
-            AppStrings.get(
-              widget.daemonService.language,
-              'stop',
-              fallback: 'Stop',
-            ),
-          ),
-        ),
-      ],
     );
   }
 
