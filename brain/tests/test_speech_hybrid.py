@@ -131,7 +131,8 @@ class TestHybridSpeech(unittest.TestCase):
 
         mock_open.return_value = _FakeHTTPResponse({"text": "hello from groq"})
         groq = CloudWhisperSTTEngine("gsk-test", provider="groq", language="en")
-        self.assertEqual(groq.transcribe_bytes(b"\x00\x00" * 320), "hello from groq")
+        self.assertEqual(groq.transcribe_bytes(b"\x00\x00" * 320), "")
+        self.assertEqual(groq.transcribe_bytes(b"\x00\x08" * 320), "hello from groq")
 
         wav_bytes = b"RIFF\x24\x00\x00\x00WAVEfmt "
         mock_open.return_value = _FakeHTTPResponse(
