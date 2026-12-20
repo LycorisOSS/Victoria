@@ -228,7 +228,11 @@ class AssistantEngine:
             time.sleep(self.min_llm_interval_seconds - elapsed)
         self._last_llm_time = time.monotonic()
 
-        llm_res: LLMResponse = self.router.route_request(messages, on_token=on_token)
+        llm_res: LLMResponse = (
+            self.router.route_request(messages, on_token=on_token)
+            if on_token is not None
+            else self.router.route_request(messages)
+        )
         if not excerpts and not is_followup:
             self.db.cache_answer(query_str, llm_res.content, source=llm_res.provider)
         self.db.log_turn(session_id, query_str, llm_res.content)

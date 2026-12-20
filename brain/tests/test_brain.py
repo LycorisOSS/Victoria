@@ -193,7 +193,12 @@ class TestDaqiaoBrain(unittest.TestCase):
             engine.process_query("tell me something")
 
         self.assertEqual(captured["messages"][0]["role"], "system")
-        self.assertEqual(captured["messages"][0]["content"], DEFAULT_SYSTEM_PROMPT)
+        self.assertTrue(
+            captured["messages"][0]["content"].startswith(DEFAULT_SYSTEM_PROMPT)
+        )
+        self.assertIn(
+            "Current local date and time:", captured["messages"][0]["content"]
+        )
         self.assertEqual(captured["messages"][-1]["role"], "user")
 
     def test_engine_uses_configured_system_prompt(self):
@@ -214,7 +219,12 @@ class TestDaqiaoBrain(unittest.TestCase):
             )
             engine.process_query("tell me something")
 
-        self.assertEqual(captured["messages"][0]["content"], "Answer in haiku only.")
+        self.assertTrue(
+            captured["messages"][0]["content"].startswith("Answer in haiku only.")
+        )
+        self.assertIn(
+            "Current local date and time:", captured["messages"][0]["content"]
+        )
 
     def test_openai_provider_sends_max_tokens(self):
         provider = OpenAICompatibleProvider(api_key="test_key", max_tokens=64)
