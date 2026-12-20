@@ -232,25 +232,27 @@ class SpotifyWebClient(BaseSpotifyClient):
             return None
         query_words = {w for w in query.lower().split() if len(w) > 1}
         if not query_words:
-            return tracks[0].get("uri")
+            best = tracks[0]
+        else:
 
-        def _score(track: Dict[str, Any]) -> int:
-            name = str(track.get("name") or "").lower()
-            artists = " ".join(
-                str(a.get("name") or "").lower()
-                for a in (track.get("artists") or [])
-                if isinstance(a, dict)
-            )
-            haystack = f"{name} {artists}"
-            return sum(1 for w in query_words if w in haystack)
+            def _score(track: Dict[str, Any]) -> int:
+                name = str(track.get("name") or "").lower()
+                artists = " ".join(
+                    str(a.get("name") or "").lower()
+                    for a in (track.get("artists") or [])
+                    if isinstance(a, dict)
+                )
+                haystack = f"{name} {artists}"
+                return sum(1 for w in query_words if w in haystack)
 
-        best = max(tracks, key=_score)
+            best = max(tracks, key=_score)
         artists = ", ".join(
             str(a.get("name") or "").strip()
             for a in (best.get("artists") or [])
             if isinstance(a, dict) and a.get("name")
         )
         self.last_searched_track = Track(
+            id=str(best.get("id") or best.get("uri") or ""),
             title=str(best.get("name") or "").strip(),
             artist=artists,
             album=str((best.get("album") or {}).get("name") or "").strip(),

@@ -372,6 +372,34 @@ class TestSpotifyIntegration(unittest.TestCase):
             self.assertFalse(web.play("nonexistent song xyz"))
             req.assert_not_called()
 
+    def test_web_client_search_track_uri_populates_last_searched_track(self):
+        from daqiao_brain.spotify import SpotifyWebClient
+
+        web = SpotifyWebClient(
+            client_id="cid", client_secret="csec", refresh_token="rt"
+        )
+        payload = {
+            "tracks": {
+                "items": [
+                    {
+                        "id": "trk123",
+                        "name": "Fame is a Gun",
+                        "uri": "spotify:track:trk123",
+                        "duration_ms": 195000,
+                        "artists": [{"name": "Addison Rae"}],
+                        "album": {"name": "Addison"},
+                    }
+                ]
+            }
+        }
+        with patch.object(web, "_request", return_value=payload):
+            uri = web.search_track_uri("Fame is a Gun Addison Rae")
+        self.assertEqual(uri, "spotify:track:trk123")
+        self.assertIsNotNone(web.last_searched_track)
+        self.assertEqual(web.last_searched_track.id, "trk123")
+        self.assertEqual(web.last_searched_track.title, "Fame is a Gun")
+        self.assertEqual(web.last_searched_track.artist, "Addison Rae")
+
 
 if __name__ == "__main__":
     unittest.main()
