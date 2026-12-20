@@ -436,7 +436,13 @@ class AppConfig:
         if not isinstance(wake_enabled, bool):
             wake_enabled = False
         wake_engine = str(wake_data.get("engine", "openwakeword")).strip().lower()
-        if wake_engine not in ("openwakeword", "phrase"):
+        if wake_engine not in (
+            "sherpa",
+            "sherpa_onnx",
+            "openwakeword",
+            "phrase",
+            "auto",
+        ):
             wake_engine = "openwakeword"
         wake_threshold = _safe_float(wake_data.get("threshold"), 0.5)
         if not 0.0 < wake_threshold <= 1.0:
