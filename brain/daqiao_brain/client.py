@@ -610,8 +610,8 @@ class DaemonClient:
                 self._send_message(IPCMessage("wake_monitor", {"enabled": True}))
 
     def _desired_partial_interval_frames(self) -> int:
-        # ~0.45s live updates when cloud STT is active, ~0.9s for local CPU fallback.
-        return 14 if getattr(self.stt_engine, "uses_cloud", False) else 28
+        # ~1.45s live updates to stay within cloud STT rate limits without stalling CPU.
+        return 45 if getattr(self.stt_engine, "uses_cloud", False) else 48
 
     def _on_vad_start(self) -> None:
         with self._wake_lock:
@@ -1153,6 +1153,19 @@ class DaemonClient:
             threading.Thread(
                 target=self._resume_spotify_after_assistant, daemon=True
             ).start()
+        elif msg.msg_type == "utterance_rejected":
+            with self._wake_lock:
+                if self._wake_pending:
+                    self._wake_pending = False
+                    self._wake_pending_at = 0.0
+                    self._utterance_buffer = []
+                    self._wake_partial_buf.clear()
+                    self._wake_partial_frames = 0
+                    if self._wake_timeout_timer is not None:
+                        self._wake_timeout_timer.cancel()
+                        self._wake_timeout_timer = None
+            if self._vad_listener is not None:
+                self._vad_listener.reset()
         elif msg.msg_type == "audio_frame":
             resume = False
             with self._wake_lock:
@@ -1206,7 +1219,7 @@ class DaemonClient:
                             del self._wake_partial_buf[:-384000]
                         self._wake_partial_frames += 1
                         step = (
-                            14 if getattr(self.stt_engine, "uses_cloud", False) else 32
+                            45 if getattr(self.stt_engine, "uses_cloud", False) else 48
                         )
                         if self._wake_partial_frames >= step:
                             self._wake_partial_frames = 0
