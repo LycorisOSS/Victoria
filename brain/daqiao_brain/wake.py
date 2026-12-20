@@ -441,3 +441,263 @@ class WakeWordListener:
             pass
         if self._thread is not threading.current_thread():
             self._thread.join(timeout=1.0)
+
+
+_CYRILLIC_TO_LATIN = str.maketrans(
+    {
+        "а": "a",
+        "б": "b",
+        "в": "v",
+        "г": "g",
+        "д": "d",
+        "е": "e",
+        "ё": "yo",
+        "ж": "zh",
+        "з": "z",
+        "и": "i",
+        "й": "y",
+        "к": "k",
+        "л": "l",
+        "м": "m",
+        "н": "n",
+        "о": "o",
+        "п": "p",
+        "р": "r",
+        "с": "s",
+        "т": "t",
+        "у": "u",
+        "ф": "f",
+        "х": "kh",
+        "ц": "ts",
+        "ч": "ch",
+        "ш": "sh",
+        "щ": "shch",
+        "ъ": "",
+        "ы": "y",
+        "ь": "",
+        "э": "e",
+        "ю": "yu",
+        "я": "ya",
+    }
+)
+
+
+def _romanize_wake_phrase(phrase: str) -> str:
+    """Normalize a wake phrase (including Vietnamese/Cyrillic) for BPE KWS."""
+    raw = (phrase or "").strip().lower().translate(_CYRILLIC_TO_LATIN)
+    cleaned = normalize_query(raw, strip_diacritics=True)
+    cleaned = re.sub(r"[^a-z0-9\s]", " ", cleaned)
+    return " ".join(cleaned.split()).upper()
+
+
+def _find_sherpa_model_files(directory: str) -> Optional[dict[str, str]]:
+    if not directory or not os.path.isdir(directory):
+        return None
+    entries = sorted(os.listdir(directory))
+    tokens = os.path.join(directory, "tokens.txt")
+    bpe_model = os.path.join(directory, "bpe.model")
+    if not os.path.isfile(tokens) or not os.path.isfile(bpe_model):
+        return None
+
+    def _pick(prefix: str) -> Optional[str]:
+        int8 = [f for f in entries if f.startswith(prefix) and f.endswith(".int8.onnx")]
+        if int8:
+            return os.path.join(directory, int8[0])
+        fp32 = [f for f in entries if f.startswith(prefix) and f.endswith(".onnx")]
+        if fp32:
+            return os.path.join(directory, fp32[0])
+        return None
+
+    encoder = _pick("encoder")
+    decoder = _pick("decoder")
+    joiner = _pick("joiner")
+    if not (encoder and decoder and joiner):
+        return None
+    return {
+        "dir": os.path.abspath(directory),
+        "tokens": os.path.abspath(tokens),
+        "bpe_model": os.path.abspath(bpe_model),
+        "encoder": os.path.abspath(encoder),
+        "decoder": os.path.abspath(decoder),
+        "joiner": os.path.abspath(joiner),
+    }
+
+
+def resolve_sherpa_kws_dir(
+    explicit_path: str = "",
+    search_dirs: Optional[Iterable[str]] = None,
+) -> Optional[str]:
+    """Locate a Sherpa-ONNX Zipformer KWS model directory."""
+    explicit = (explicit_path or "").strip()
+    if explicit:
+        expanded = os.path.abspath(os.path.expanduser(explicit))
+        if _find_sherpa_model_files(expanded):
+            return expanded
+
+    dirs = list(search_dirs) if search_dirs is not None else list(_WAKE_MODEL_DIRS)
+    for base in dirs:
+        if not base or not os.path.isdir(base):
+            continue
+        if _find_sherpa_model_files(base):
+            return os.path.abspath(base)
+        for entry in sorted(os.listdir(base)):
+            sub = os.path.join(base, entry)
+            if os.path.isdir(sub) and _find_sherpa_model_files(sub):
+                return os.path.abspath(sub)
+    return None
+
+
+class SherpaWakeWordListener:
+    """Open-vocabulary streaming wake word detector powered by Sherpa-ONNX KWS."""
+
+    def __init__(
+        self,
+        model_dir: str,
+        phrases: Iterable[str],
+        threshold: float = 0.25,
+        keywords_score: float = 1.5,
+        on_detect: Optional[Callable[[float], None]] = None,
+        cooldown_seconds: float = 2.5,
+    ) -> None:
+        files = _find_sherpa_model_files(model_dir)
+        if not files:
+            raise WakeWordUnavailable(
+                f"Sherpa KWS model directory invalid: {model_dir}"
+            )
+
+        try:
+            import numpy as np
+            import sentencepiece as spm
+            import sherpa_onnx
+        except Exception as exc:
+            raise WakeWordUnavailable(
+                "sherpa-onnx and sentencepiece are required for Sherpa KWS"
+            ) from exc
+
+        normalized_phrases: list[str] = []
+        for raw in phrases:
+            for part in str(raw or "").split(","):
+                norm = _romanize_wake_phrase(part)
+                if norm and norm not in normalized_phrases:
+                    normalized_phrases.append(norm)
+        if not normalized_phrases:
+            raise WakeWordUnavailable("no valid wake phrases for Sherpa KWS")
+
+        import tempfile
+
+        sp = spm.SentencePieceProcessor()
+        sp.load(files["bpe_model"])
+        kw_lines: list[str] = []
+        for phrase in normalized_phrases:
+            toks = sp.encode(phrase, out_type=str)
+            if toks:
+                label = phrase.replace(" ", "_")
+                kw_lines.append(f"{' '.join(toks)} @{label}")
+        if not kw_lines:
+            raise WakeWordUnavailable("failed to tokenize wake phrases for Sherpa KWS")
+
+        fd, kw_path = tempfile.mkstemp(prefix="daqiao_kws_", suffix=".txt")
+        try:
+            with os.fdopen(fd, "w", encoding="utf-8") as fh:
+                fh.write("\n".join(kw_lines) + "\n")
+            kws_threshold = max(0.1, min(0.8, float(threshold)))
+            spotter = sherpa_onnx.KeywordSpotter(
+                tokens=files["tokens"],
+                encoder=files["encoder"],
+                decoder=files["decoder"],
+                joiner=files["joiner"],
+                keywords_file=kw_path,
+                num_threads=2,
+                sample_rate=int(_SAMPLE_RATE),
+                keywords_score=float(keywords_score),
+                keywords_threshold=kws_threshold,
+            )
+            stream = spotter.create_stream()
+        except Exception as exc:
+            raise WakeWordUnavailable(
+                f"failed to initialize Sherpa KWS: {exc}"
+            ) from exc
+        finally:
+            try:
+                os.unlink(kw_path)
+            except OSError:
+                pass
+
+        self._np = np
+        self._spotter = spotter
+        self._stream = stream
+        self._on_detect = on_detect
+        self._cooldown_seconds = cooldown_seconds
+        self._last_detect = 0.0
+        self._queue: queue.Queue[bytes] = queue.Queue(maxsize=64)
+        self._running = True
+        self._thread = threading.Thread(
+            target=self._run,
+            name="daqiao-sherpa-wake",
+            daemon=True,
+        )
+        self._thread.start()
+        logger.info(
+            "Sherpa KWS wake listener started (%s) with phrases: %s",
+            os.path.basename(files["dir"]),
+            ", ".join(normalized_phrases),
+        )
+
+    def feed(self, pcm_bytes: bytes) -> None:
+        if not self._running or not pcm_bytes:
+            return
+        try:
+            self._queue.put_nowait(pcm_bytes)
+        except queue.Full:
+            pass
+
+    def _run(self) -> None:
+        np = self._np
+        while self._running:
+            try:
+                chunk = self._queue.get(timeout=0.5)
+            except queue.Empty:
+                continue
+            if not chunk:
+                continue
+            try:
+                samples = (
+                    np.frombuffer(chunk, dtype=np.int16).astype(np.float32) / 32768.0
+                )
+                if samples.size == 0:
+                    continue
+                self._stream.accept_waveform(_SAMPLE_RATE, samples)
+                while self._running and self._spotter.is_ready(self._stream):
+                    self._spotter.decode_stream(self._stream)
+                    keyword = (self._spotter.get_result(self._stream) or "").strip()
+                    if keyword:
+                        now = time.monotonic()
+                        self._spotter.reset_stream(self._stream)
+                        while not self._queue.empty():
+                            try:
+                                self._queue.get_nowait()
+                            except queue.Empty:
+                                break
+                        if now - self._last_detect >= self._cooldown_seconds:
+                            self._last_detect = now
+                            logger.info("Wake word detected (sherpa: %s)", keyword)
+                            if self._on_detect:
+                                try:
+                                    self._on_detect(1.0)
+                                except Exception:
+                                    logger.warning(
+                                        "Wake word callback failed", exc_info=True
+                                    )
+                        break
+            except Exception:
+                logger.warning("Sherpa wake inference failed", exc_info=True)
+                time.sleep(0.05)
+
+    def stop(self) -> None:
+        self._running = False
+        try:
+            self._queue.put_nowait(b"")
+        except queue.Full:
+            pass
+        if self._thread is not threading.current_thread():
+            self._thread.join(timeout=1.0)

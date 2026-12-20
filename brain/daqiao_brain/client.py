@@ -30,10 +30,12 @@ from .speech import BaseSTTEngine, BaseTTSEngine
 from .speech.vad import SileroVADListener, SileroVADUnavailable
 from .timers import AlarmScheduler, format_duration
 from .wake import (
+    SherpaWakeWordListener,
     WakePhraseMatcher,
     WakeWordListener,
     WakeWordUnavailable,
     enrollment_prompts_for,
+    resolve_sherpa_kws_dir,
     resolve_wake_model,
 )
 
@@ -537,8 +539,8 @@ class DaemonClient:
 
         wake = self.config.wake
         phrase = (wake.phrase or "").strip()
+        extra_aliases: list[str] = []
         if phrase:
-            extra_aliases: list[str] = []
             db = getattr(self.engine, "db", None)
             if db is not None:
                 raw_aliases = db.get_setting("wake_aliases")
@@ -552,6 +554,37 @@ class DaemonClient:
             self._phrase_matcher = WakePhraseMatcher(
                 phrase, extra_aliases=extra_aliases
             )
+
+        if (
+            wake.engine in ("sherpa", "sherpa_onnx", "auto")
+            and self.config.audio.sample_rate == 16000
+        ):
+            sherpa_dir = resolve_sherpa_kws_dir(wake.model_path)
+            if sherpa_dir:
+                sherpa_phrases: list[str] = []
+                if phrase:
+                    sherpa_phrases.append(phrase)
+                sherpa_phrases.extend(extra_aliases)
+                if not sherpa_phrases:
+                    sherpa_phrases.append("Hey Daqiao")
+                sherpa_threshold = (
+                    0.25 if wake.engine == "auto" else float(wake.threshold)
+                )
+                try:
+                    self._wake_listener = SherpaWakeWordListener(
+                        model_dir=sherpa_dir,
+                        phrases=sherpa_phrases,
+                        threshold=sherpa_threshold,
+                        on_detect=self._on_wake_word,
+                    )
+                except WakeWordUnavailable as exc:
+                    logger.warning(
+                        "Sherpa KWS unavailable (%s); falling back to openWakeWord",
+                        exc,
+                    )
+                else:
+                    self._send_message(IPCMessage("wake_monitor", {"enabled": True}))
+                    return
 
         if wake.engine in ("openwakeword", "auto"):
             resolved_model = resolve_wake_model(phrase, wake.model_path)

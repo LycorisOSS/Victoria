@@ -159,6 +159,8 @@ class FasterWhisperSTTEngine(BaseSTTEngine):
         if not self._model:
             return ""
         lang = (self.language or "").split("-")[0].strip().lower() or None
+        if lang == "auto":
+            lang = None
         with self._transcribe_lock:
             try:
                 if vad_filter is not None:
@@ -184,6 +186,8 @@ class FasterWhisperSTTEngine(BaseSTTEngine):
             return ""
         try:
             lang = (self.language or "").split("-")[0].strip().lower() or None
+            if lang == "auto":
+                lang = None
             buf = io.BytesIO()
             with wave.open(buf, "wb") as wf:
                 wf.setnchannels(1)
@@ -335,7 +339,7 @@ class CloudWhisperSTTEngine(BaseSTTEngine):
             self.model = "whisper-1"
         else:
             self.endpoint = "https://api.groq.com/openai/v1/audio/transcriptions"
-            self.model = "whisper-large-v3-turbo"
+            self.model = "whisper-large-v3"
 
     @property
     def name(self) -> str:
@@ -380,7 +384,7 @@ class CloudWhisperSTTEngine(BaseSTTEngine):
         _add_field("model", self.model)
         _add_field("response_format", "verbose_json")
         lang = (self.language or "").split("-")[0].strip().lower()
-        if lang:
+        if lang and lang != "auto":
             _add_field("language", lang)
         parts.append(
             f"--{boundary}\r\n"

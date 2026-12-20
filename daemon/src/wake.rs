@@ -42,6 +42,7 @@ pub struct WakeGate {
     capturing: bool,
     samples: Vec<i16>,
     silent_frames: usize,
+    speech_frames: usize,
     captured_frames: usize,
     continuations: usize,
     min_active_rms: f32,
@@ -57,6 +58,7 @@ impl WakeGate {
             capturing: false,
             samples: Vec::new(),
             silent_frames: 0,
+            speech_frames: 0,
             captured_frames: 0,
             continuations: 0,
             min_active_rms: f32::MAX,
@@ -80,6 +82,7 @@ impl WakeGate {
             self.samples.shrink_to(16384);
         }
         self.silent_frames = 0;
+        self.speech_frames = 0;
         self.captured_frames = 0;
         self.continuations = 0;
         self.min_active_rms = f32::MAX;
@@ -98,6 +101,7 @@ impl WakeGate {
                 }
                 self.samples.extend_from_slice(samples);
                 self.silent_frames = 0;
+                self.speech_frames = 0;
                 self.captured_frames = 1;
                 self.continuations = 0;
                 self.min_active_rms = rms;
@@ -145,17 +149,26 @@ impl WakeGate {
         };
         if rms >= effective_stop {
             self.silent_frames = 0;
+            self.speech_frames += 1;
         } else {
             self.silent_frames += 1;
         }
 
+        // Wait longer for the user to begin speaking after the wake word,
+        // then cut off immediately once speech has started and stopped.
+        let required_silence = if self.speech_frames > 0 {
+            self.config.silence_timeout_frames
+        } else {
+            self.config.silence_timeout_frames.saturating_mul(3)
+        };
         let silence_reached = self.captured_frames >= self.config.min_capture_frames
-            && self.silent_frames >= self.config.silence_timeout_frames;
+            && self.silent_frames >= required_silence;
         let max_duration_reached = self.captured_frames >= self.config.max_utterance_frames;
 
         if silence_reached {
             self.capturing = false;
             self.silent_frames = 0;
+            self.speech_frames = 0;
             self.captured_frames = 0;
             self.continuations = 0;
             self.min_active_rms = f32::MAX;

@@ -538,7 +538,38 @@ _EDGE_VOICES = {
     "en": "en-US-AriaNeural",
     "vi": "vi-VN-HoaiMyNeural",
     "ja": "ja-JP-NanamiNeural",
+    "zh": "zh-CN-XiaoxiaoNeural",
+    "ru": "ru-RU-SvetlanaNeural",
+    "ko": "ko-KR-SunHiNeural",
+    "fr": "fr-FR-DeniseNeural",
+    "de": "de-DE-KatjaNeural",
+    "es": "es-ES-ElviraNeural",
 }
+
+_VI_CHARS_RE = re.compile(
+    r"[ăâđêôơưĂÂĐÊÔƠƯáàảãạấầẩẫậắằẳẵặéèẻẽẹếềểễệíìỉĩịóòỏõọốồổỗộớờởỡợúùủũụứừửữựýỳỷỹỵ]"
+)
+_CYRILLIC_RE = re.compile(r"[\u0400-\u04FF]")
+_KANA_RE = re.compile(r"[\u3040-\u30FF]")
+_HANGUL_RE = re.compile(r"[\uAC00-\uD7AF\u1100-\u11FF]")
+_CJK_RE = re.compile(r"[\u4E00-\u9FFF]")
+
+
+def detect_tts_language(text: str, fallback: str = "en") -> str:
+    """Detect reply language from Unicode script so Edge TTS picks a native voice."""
+    sample = text or ""
+    if _KANA_RE.search(sample):
+        return "ja"
+    if _HANGUL_RE.search(sample):
+        return "ko"
+    if _CJK_RE.search(sample):
+        return "zh"
+    if _CYRILLIC_RE.search(sample):
+        return "ru"
+    if _VI_CHARS_RE.search(sample):
+        return "vi"
+    base = (fallback or "en").lower()[:2]
+    return base if base in _EDGE_VOICES else "en"
 
 
 _MD_LINK_RE = re.compile(r"\[([^\]]+)\]\([^)]+\)")
@@ -579,8 +610,8 @@ class EdgeTTSEngine(BaseTTSEngine):
             return False
         return shutil.which("ffmpeg") is not None
 
-    def _voice_for_language(self) -> str:
-        lang = (self.language or "en").lower()[:2]
+    def _voice_for_language(self, text: str = "") -> str:
+        lang = detect_tts_language(text, fallback=self.language)
         return _EDGE_VOICES.get(lang, _EDGE_VOICES["en"])
 
     def synthesize_to_bytes(self, text: str) -> Optional[bytes]:
@@ -591,7 +622,7 @@ class EdgeTTSEngine(BaseTTSEngine):
 
         import edge_tts
 
-        voice = self._voice_for_language()
+        voice = self._voice_for_language(cleaned)
 
         async def _fetch_mp3() -> bytes:
             communicate = edge_tts.Communicate(cleaned, voice)
