@@ -568,7 +568,7 @@ class DaemonClient:
                 if not sherpa_phrases:
                     sherpa_phrases.append("Hey Daqiao")
                 sherpa_threshold = (
-                    0.25 if wake.engine == "auto" else float(wake.threshold)
+                    0.45 if wake.engine == "auto" else float(wake.threshold)
                 )
                 try:
                     self._wake_listener = SherpaWakeWordListener(

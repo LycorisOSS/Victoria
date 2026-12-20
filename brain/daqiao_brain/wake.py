@@ -554,8 +554,8 @@ class SherpaWakeWordListener:
         self,
         model_dir: str,
         phrases: Iterable[str],
-        threshold: float = 0.25,
-        keywords_score: float = 1.5,
+        threshold: float = 0.45,
+        keywords_score: float = 1.0,
         on_detect: Optional[Callable[[float], None]] = None,
         cooldown_seconds: float = 2.5,
     ) -> None:
