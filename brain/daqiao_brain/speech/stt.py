@@ -598,14 +598,10 @@ class HybridSTTEngine(BaseSTTEngine):
     def transcribe_bytes_partial(
         self, pcm_bytes: bytes, sample_rate: int = 16000
     ) -> str:
+        # Never block on slow offline Whisper during live partial previews;
+        # reserve fallback for final utterances.
         cloud_text = self._try_cloud(pcm_bytes, sample_rate, timeout=1.8)
-        if cloud_text is not None:
-            return cloud_text
-        if hasattr(self._fallback, "transcribe_bytes_partial"):
-            return self._fallback.transcribe_bytes_partial(
-                pcm_bytes, sample_rate=sample_rate
-            )
-        return ""
+        return cloud_text or ""
 
 
 def create_stt_engine(
