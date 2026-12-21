@@ -34,14 +34,14 @@ extension _SpotifyPlayerExtension on _SpotifyActivityState {
                 ),
               )
             : (playlist.imageUrl != null
-                ? Image.network(
-                    playlist.imageUrl!,
-                    fit: BoxFit.cover,
-                    cacheWidth: 640,
-                    filterQuality: FilterQuality.medium,
-                    errorBuilder: (_, __, ___) => _buildFallbackArt(),
-                  )
-                : _buildFallbackArt()),
+                  ? Image.network(
+                      playlist.imageUrl!,
+                      fit: BoxFit.cover,
+                      cacheWidth: 640,
+                      filterQuality: FilterQuality.medium,
+                      errorBuilder: (_, __, ___) => _buildFallbackArt(),
+                    )
+                  : _buildFallbackArt()),
       );
     }
 
@@ -111,8 +111,9 @@ extension _SpotifyPlayerExtension on _SpotifyActivityState {
                     ),
                   ),
                   child: IconButton(
-                    tooltip:
-                        isFollowing ? 'Remove from library' : 'Save to library',
+                    tooltip: isFollowing
+                        ? 'Remove from library'
+                        : 'Save to library',
                     icon: Icon(
                       isFollowing
                           ? Icons.favorite_rounded
@@ -334,15 +335,14 @@ extension _SpotifyPlayerExtension on _SpotifyActivityState {
       bgColor,
       Colors.black,
       0.24,
-    )!
-        .withValues(alpha: 0.92);
+    )!.withValues(alpha: 0.92);
     final token = _media.accessToken ?? '';
     final trackId = _media.trackId ?? '';
     final canLike = token.isNotEmpty && trackId.isNotEmpty;
     final deviceLabel =
         (_media.deviceName != null && _media.deviceName!.isNotEmpty)
-            ? _media.deviceName!
-            : 'Devices';
+        ? _media.deviceName!
+        : 'Devices';
 
     Future<void> toggleLike() async {
       final nextLiked = !_isLiked;
@@ -604,8 +604,9 @@ extension _SpotifyPlayerExtension on _SpotifyActivityState {
                     max: 100,
                     divisions: 100,
                     label: '$currentVol%',
-                    onChangeStart:
-                        !canVolume ? null : (_) => _isDraggingVolume = true,
+                    onChangeStart: !canVolume
+                        ? null
+                        : (_) => _isDraggingVolume = true,
                     onChanged: !canVolume
                         ? null
                         : (value) => _volumeDraft.value = value.round(),
@@ -908,12 +909,7 @@ extension _SpotifyPlayerExtension on _SpotifyActivityState {
                 SizedBox(
                   width: halfWidth,
                   child: Padding(
-                    padding: EdgeInsets.fromLTRB(
-                      edgePad,
-                      edgePad,
-                      16,
-                      edgePad,
-                    ),
+                    padding: EdgeInsets.fromLTRB(edgePad, edgePad, 16, edgePad),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
@@ -1182,8 +1178,9 @@ extension _SpotifyPlayerExtension on _SpotifyActivityState {
                   borderRadius: BorderRadius.circular(10),
                   onTap: () => _playTrack(
                     track,
-                    contextUri:
-                        _queueTracks.isEmpty ? _selectedPlaylist?.uri : null,
+                    contextUri: _queueTracks.isEmpty
+                        ? _selectedPlaylist?.uri
+                        : null,
                   ),
                   child: Padding(
                     padding: const EdgeInsets.symmetric(
@@ -1309,9 +1306,9 @@ extension _SpotifyPlayerExtension on _SpotifyActivityState {
             final rowStep = minRowHeight + 6.0;
             final target =
                 (activeIdx * rowStep - posState.viewportDimension * 0.34).clamp(
-              0.0,
-              posState.maxScrollExtent,
-            );
+                  0.0,
+                  posState.maxScrollExtent,
+                );
             _lyricsScrollController.animateTo(
               target,
               duration: const Duration(milliseconds: 420),
@@ -1335,8 +1332,9 @@ extension _SpotifyPlayerExtension on _SpotifyActivityState {
                   final isActive = idx == activeIdx;
                   final distance = activeIdx >= 0 ? (idx - activeIdx).abs() : 1;
                   final inactiveOpacity = distance == 1 ? 0.52 : 0.30;
-                  final targetDy =
-                      activeIdx >= 0 && idx < activeIdx ? -3.0 : 4.0;
+                  final targetDy = activeIdx >= 0 && idx < activeIdx
+                      ? -3.0
+                      : 4.0;
                   final ts = line.timestamp;
                   return _LyricLineItem(
                     text: line.text,
