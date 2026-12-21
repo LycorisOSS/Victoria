@@ -139,11 +139,11 @@ class _SpotifyScrollBehavior extends MaterialScrollBehavior {
 
   @override
   Set<PointerDeviceKind> get dragDevices => const {
-        PointerDeviceKind.touch,
-        PointerDeviceKind.mouse,
-        PointerDeviceKind.trackpad,
-        PointerDeviceKind.stylus,
-      };
+    PointerDeviceKind.touch,
+    PointerDeviceKind.mouse,
+    PointerDeviceKind.trackpad,
+    PointerDeviceKind.stylus,
+  };
 }
 
 class _SpotifyActivityState extends State<SpotifyActivity>
@@ -231,16 +231,14 @@ class _SpotifyActivityState extends State<SpotifyActivity>
       reverseDuration: const Duration(milliseconds: 240),
       value: widget.startInPlayer ? 1.0 : 0.0,
     );
-    _playerSlide = Tween<Offset>(
-      begin: const Offset(0.0, 1.0),
-      end: Offset.zero,
-    ).animate(
-      CurvedAnimation(
-        parent: _playerAnim,
-        curve: Curves.easeOutCubic,
-        reverseCurve: Curves.easeInCubic,
-      ),
-    );
+    _playerSlide =
+        Tween<Offset>(begin: const Offset(0.0, 1.0), end: Offset.zero).animate(
+          CurvedAnimation(
+            parent: _playerAnim,
+            curve: Curves.easeOutCubic,
+            reverseCurve: Curves.easeInCubic,
+          ),
+        );
 
     _selectedPlaylist = _cachedSelectedPlaylist;
     if (_cachedQueueTracks.isNotEmpty &&
@@ -310,7 +308,8 @@ class _SpotifyActivityState extends State<SpotifyActivity>
         _optimisticPlayUntil = null;
       }
       final nextTrackId = trackId ?? _media.trackId;
-      final trackChanged = nextTrackId != null &&
+      final trackChanged =
+          nextTrackId != null &&
           nextTrackId.isNotEmpty &&
           nextTrackId != _media.trackId;
       final nextArt = (s.albumArtUrl != null && s.albumArtUrl!.isNotEmpty)
@@ -318,14 +317,16 @@ class _SpotifyActivityState extends State<SpotifyActivity>
           : _media.albumArtUrl;
       final artChanged = nextArt != _media.albumArtUrl;
       final hasTrack = s.trackName != null && s.trackName!.isNotEmpty;
-      final posFresh = s.positionUpdatedAt != null &&
+      final posFresh =
+          s.positionUpdatedAt != null &&
           s.positionUpdatedAt != _lastSoloistPositionAt;
       if (posFresh) {
         _lastSoloistPositionAt = s.positionUpdatedAt;
       }
       final currentProgress = _media.progressAt(now);
       final incomingPos = s.positionMs;
-      final bogusZeroReset = !trackChanged &&
+      final bogusZeroReset =
+          !trackChanged &&
           posFresh &&
           incomingPos != null &&
           incomingPos == 0 &&
@@ -335,8 +336,9 @@ class _SpotifyActivityState extends State<SpotifyActivity>
       final nextProgressMs = (posFresh && !bogusZeroReset)
           ? (incomingPos ?? currentProgress)
           : (trackChanged ? 0 : currentProgress);
-      final nextReceivedAt =
-          (posFresh && !bogusZeroReset) ? s.positionUpdatedAt! : now;
+      final nextReceivedAt = (posFresh && !bogusZeroReset)
+          ? s.positionUpdatedAt!
+          : now;
       setState(() {
         _media = MediaState(
           isConfigured: _media.isConfigured || s.canControl,
@@ -354,8 +356,9 @@ class _SpotifyActivityState extends State<SpotifyActivity>
           durationMs: s.durationMs ?? _media.durationMs,
           volumePercent: s.volume ?? _media.volumePercent,
           deviceId: _media.deviceId,
-          deviceName:
-              s.deviceName.isNotEmpty ? s.deviceName : _media.deviceName,
+          deviceName: s.deviceName.isNotEmpty
+              ? s.deviceName
+              : _media.deviceName,
           accessToken: _media.accessToken,
           receivedAt: nextReceivedAt,
         );
@@ -387,7 +390,8 @@ class _SpotifyActivityState extends State<SpotifyActivity>
     _mediaSubscription = widget.daemonService.mediaEvents.listen((media) {
       if (!mounted) return;
       final now = DateTime.now();
-      final tokenChanged = media.accessToken != null &&
+      final tokenChanged =
+          media.accessToken != null &&
           media.accessToken!.isNotEmpty &&
           media.accessToken != _media.accessToken;
       final soloistAuthoritative =
@@ -412,13 +416,14 @@ class _SpotifyActivityState extends State<SpotifyActivity>
               progressMs: _media.progressAt(now),
               durationMs: _media.durationMs,
               volumePercent: _media.volumePercent,
-              deviceId:
-                  media.deviceId.isNotEmpty ? media.deviceId : _media.deviceId,
+              deviceId: media.deviceId.isNotEmpty
+                  ? media.deviceId
+                  : _media.deviceId,
               deviceName: _media.deviceName,
               accessToken:
                   (media.accessToken != null && media.accessToken!.isNotEmpty)
-                      ? media.accessToken
-                      : _media.accessToken,
+                  ? media.accessToken
+                  : _media.accessToken,
               receivedAt: now,
             );
           });
@@ -461,7 +466,8 @@ class _SpotifyActivityState extends State<SpotifyActivity>
         _optimisticPlayUntil = null;
       }
 
-      final soloistHasTrack = _soloist.isConnected &&
+      final soloistHasTrack =
+          _soloist.isConnected &&
           _soloist.currentState.isActive &&
           (_soloist.currentState.isPlaying ||
               (_soloist.currentState.trackName?.isNotEmpty ?? false));
@@ -473,7 +479,8 @@ class _SpotifyActivityState extends State<SpotifyActivity>
       final trackChanged = media.trackId != _media.trackId;
       final artChanged = media.albumArtUrl != _media.albumArtUrl;
       final currentProgress = _media.progressAt(now);
-      final bogusZeroReset = !trackChanged &&
+      final bogusZeroReset =
+          !trackChanged &&
           media.isPlaying &&
           _media.isPlaying &&
           media.progressMs == 0 &&
@@ -662,7 +669,8 @@ class _SpotifyActivityState extends State<SpotifyActivity>
           _SpotifyCollection(
             id: item['id'] as String? ?? '',
             name: item['name'] as String? ?? 'Untitled',
-            owner: (item['owner'] as Map?)?['display_name'] as String? ??
+            owner:
+                (item['owner'] as Map?)?['display_name'] as String? ??
                 'Spotify',
             imageUrl: (imgUrl != null && imgUrl.isNotEmpty) ? imgUrl : null,
             uri: item['uri'] as String?,
@@ -683,7 +691,8 @@ class _SpotifyActivityState extends State<SpotifyActivity>
           _SpotifyCollection(
             id: item['id'] as String? ?? '',
             name: item['name'] as String? ?? 'Mix',
-            owner: (item['owner'] as Map?)?['display_name'] as String? ??
+            owner:
+                (item['owner'] as Map?)?['display_name'] as String? ??
                 'Spotify',
             imageUrl: (imgUrl != null && imgUrl.isNotEmpty) ? imgUrl : null,
             uri: item['uri'] as String?,
@@ -700,7 +709,7 @@ class _SpotifyActivityState extends State<SpotifyActivity>
             : null;
         final artist =
             (item['artists'] as List?)?.map((a) => a['name']).join(', ') ??
-                'Spotify';
+            'Spotify';
         trending.add(
           _SpotifyCollection(
             id: item['id'] as String? ?? '',
@@ -865,7 +874,8 @@ class _SpotifyActivityState extends State<SpotifyActivity>
         final id = item['id'] as String?;
         if (name == null || uri == null || id == null) continue;
         if (id == trackId || !seenIds.add(id)) continue;
-        final artists = (item['artists'] as List?)
+        final artists =
+            (item['artists'] as List?)
                 ?.map((a) => (a as Map<String, dynamic>)['name'] as String?)
                 .whereType<String>()
                 .join(', ') ??
@@ -933,7 +943,8 @@ class _SpotifyActivityState extends State<SpotifyActivity>
         final tracks = <_SpotifyTrack>[];
         for (final rawEntry in items) {
           if (rawEntry is! Map<String, dynamic>) continue;
-          final t = (rawEntry['item'] as Map<String, dynamic>?) ??
+          final t =
+              (rawEntry['item'] as Map<String, dynamic>?) ??
               (rawEntry['track'] as Map<String, dynamic>?);
           if (t == null) continue;
           final id = t['id'] as String? ?? '';
@@ -948,14 +959,16 @@ class _SpotifyActivityState extends State<SpotifyActivity>
               id: id,
               uri: uri,
               name: t['name'] as String? ?? 'Unknown',
-              artist: (t['artists'] as List?)
+              artist:
+                  (t['artists'] as List?)
                       ?.map((a) => (a as Map?)?['name'] as String?)
                       .whereType<String>()
                       .join(', ') ??
                   '',
               album: (t['album'] as Map?)?['name'] as String? ?? '',
-              albumArtUrl:
-                  (imgUrl != null && imgUrl.isNotEmpty) ? imgUrl : null,
+              albumArtUrl: (imgUrl != null && imgUrl.isNotEmpty)
+                  ? imgUrl
+                  : null,
               durationMs: (t['duration_ms'] as num?)?.toInt() ?? 180000,
             ),
           );
@@ -991,21 +1004,24 @@ class _SpotifyActivityState extends State<SpotifyActivity>
             id: id,
             uri: uri,
             name: rawEntry['name'] as String? ?? 'Unknown',
-            artist: (rawEntry['artists'] as List?)
+            artist:
+                (rawEntry['artists'] as List?)
                     ?.map((a) => (a as Map?)?['name'] as String?)
                     .whereType<String>()
                     .join(', ') ??
                 '',
             album: albumName,
-            albumArtUrl:
-                (albumArt != null && albumArt.isNotEmpty) ? albumArt : null,
+            albumArtUrl: (albumArt != null && albumArt.isNotEmpty)
+                ? albumArt
+                : null,
             durationMs: (rawEntry['duration_ms'] as num?)?.toInt() ?? 180000,
           ),
         );
       }
       final idx = tracks.indexWhere((t) => t.id == currentTrackId);
-      final after =
-          idx >= 0 ? tracks.skip(idx + 1).toList() : <_SpotifyTrack>[];
+      final after = idx >= 0
+          ? tracks.skip(idx + 1).toList()
+          : <_SpotifyTrack>[];
       if (after.isNotEmpty) return after;
       return tracks.where((t) => t.id != currentTrackId).toList();
     } catch (_) {
@@ -1095,13 +1111,15 @@ class _SpotifyActivityState extends State<SpotifyActivity>
               id: rawEntry['id'] as String? ?? '',
               uri: uri,
               name: rawEntry['name'] as String? ?? 'Unknown',
-              artist: (rawEntry['artists'] as List?)
+              artist:
+                  (rawEntry['artists'] as List?)
                       ?.map((a) => a['name'])
                       .join(', ') ??
                   playlist.owner,
               album: albumName,
-              albumArtUrl:
-                  (albumArt != null && albumArt.isNotEmpty) ? albumArt : null,
+              albumArtUrl: (albumArt != null && albumArt.isNotEmpty)
+                  ? albumArt
+                  : null,
               durationMs: (rawEntry['duration_ms'] as num?)?.toInt() ?? 180000,
             ),
           );
@@ -1123,10 +1141,11 @@ class _SpotifyActivityState extends State<SpotifyActivity>
               name: t['name'] as String? ?? 'Unknown',
               artist:
                   (t['artists'] as List?)?.map((a) => a['name']).join(', ') ??
-                      playlist.owner,
+                  playlist.owner,
               album: (t['album'] as Map?)?['name'] as String? ?? '',
-              albumArtUrl:
-                  (artUrl != null && artUrl.isNotEmpty) ? artUrl : null,
+              albumArtUrl: (artUrl != null && artUrl.isNotEmpty)
+                  ? artUrl
+                  : null,
               durationMs: (t['duration_ms'] as num?)?.toInt() ?? 180000,
             ),
           );
@@ -1139,7 +1158,8 @@ class _SpotifyActivityState extends State<SpotifyActivity>
           final items = rawContainer['items'] as List? ?? [];
           for (final rawEntry in items) {
             if (rawEntry is! Map<String, dynamic>) continue;
-            final t = (rawEntry['item'] as Map<String, dynamic>?) ??
+            final t =
+                (rawEntry['item'] as Map<String, dynamic>?) ??
                 (rawEntry['track'] as Map<String, dynamic>?) ??
                 (rawEntry.containsKey('uri') ? rawEntry : null);
             if (t == null) continue;
@@ -1156,10 +1176,11 @@ class _SpotifyActivityState extends State<SpotifyActivity>
                 name: t['name'] as String? ?? 'Unknown',
                 artist:
                     (t['artists'] as List?)?.map((a) => a['name']).join(', ') ??
-                        '',
+                    '',
                 album: (t['album'] as Map?)?['name'] as String? ?? '',
-                albumArtUrl:
-                    (artUrl != null && artUrl.isNotEmpty) ? artUrl : null,
+                albumArtUrl: (artUrl != null && artUrl.isNotEmpty)
+                    ? artUrl
+                    : null,
                 durationMs: (t['duration_ms'] as num?)?.toInt() ?? 180000,
               ),
             );
@@ -1181,8 +1202,8 @@ class _SpotifyActivityState extends State<SpotifyActivity>
           tracks: tracks,
         );
         List<_SpotifyCollection> cacheIn(List<_SpotifyCollection> list) => [
-              for (final p in list) p.id == loaded.id ? loaded : p,
-            ];
+          for (final p in list) p.id == loaded.id ? loaded : p,
+        ];
         _cachedSelectedPlaylist = loaded;
         setState(() {
           _selectedPlaylist = loaded;
@@ -1245,10 +1266,11 @@ class _SpotifyActivityState extends State<SpotifyActivity>
                 name: t['name'] as String? ?? 'Unknown',
                 artist:
                     (t['artists'] as List?)?.map((a) => a['name']).join(', ') ??
-                        '',
+                    '',
                 album: (t['album'] as Map?)?['name'] as String? ?? '',
-                albumArtUrl:
-                    (artUrl != null && artUrl.isNotEmpty) ? artUrl : null,
+                albumArtUrl: (artUrl != null && artUrl.isNotEmpty)
+                    ? artUrl
+                    : null,
                 durationMs: (t['duration_ms'] as num?)?.toInt() ?? 180000,
               ),
             );
@@ -1275,7 +1297,7 @@ class _SpotifyActivityState extends State<SpotifyActivity>
                 : null;
             final artist =
                 (item['artists'] as List?)?.map((a) => a['name']).join(', ') ??
-                    'Album';
+                'Album';
             results.add(
               _SpotifyCollection(
                 id: item['id'] as String? ?? '',
@@ -1299,7 +1321,8 @@ class _SpotifyActivityState extends State<SpotifyActivity>
               _SpotifyCollection(
                 id: item['id'] as String? ?? '',
                 name: item['name'] as String? ?? '',
-                owner: (item['owner'] as Map?)?['display_name'] as String? ??
+                owner:
+                    (item['owner'] as Map?)?['display_name'] as String? ??
                     'Spotify',
                 imageUrl: (imgUrl != null && imgUrl.isNotEmpty) ? imgUrl : null,
                 uri: item['uri'] as String?,
@@ -1443,8 +1466,9 @@ class _SpotifyActivityState extends State<SpotifyActivity>
     if (playlist.uri != null && playlist.uri!.isNotEmpty) {
       final token = _media.accessToken ?? '';
       _optimisticPlayUntil = DateTime.now().add(const Duration(seconds: 6));
-      final firstTrack =
-          playlist.tracks.isNotEmpty ? playlist.tracks.first : null;
+      final firstTrack = playlist.tracks.isNotEmpty
+          ? playlist.tracks.first
+          : null;
       _pendingTrackId = (firstTrack != null && firstTrack.id.isNotEmpty)
           ? firstTrack.id
           : null;
@@ -1559,10 +1583,12 @@ class _SpotifyActivityState extends State<SpotifyActivity>
                   child: IgnorePointer(
                     ignoring: !showPlaylist,
                     child: AnimatedSlide(
-                      offset:
-                          showPlaylist ? Offset.zero : const Offset(1.0, 0.0),
-                      duration:
-                          Duration(milliseconds: showPlaylist ? 260 : 220),
+                      offset: showPlaylist
+                          ? Offset.zero
+                          : const Offset(1.0, 0.0),
+                      duration: Duration(
+                        milliseconds: showPlaylist ? 260 : 220,
+                      ),
                       curve: showPlaylist
                           ? Curves.easeOutCubic
                           : Curves.easeInCubic,
@@ -1655,14 +1681,14 @@ class _SpotifyActivityState extends State<SpotifyActivity>
                           final type = dev['type'] as String? ?? 'Speaker';
                           final isActive =
                               (dev['is_active'] as bool? ?? false) ||
-                                  (id.isNotEmpty && id == _media.deviceId);
+                              (id.isNotEmpty && id == _media.deviceId);
                           return ListTile(
                             leading: Icon(
                               type == 'Smartphone'
                                   ? Icons.smartphone_rounded
                                   : type == 'Computer'
-                                      ? Icons.computer_rounded
-                                      : Icons.speaker_rounded,
+                                  ? Icons.computer_rounded
+                                  : Icons.speaker_rounded,
                               color: isActive
                                   ? scheme.primary
                                   : scheme.onSurfaceVariant,
