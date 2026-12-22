@@ -10,18 +10,18 @@ set -u
 OUTPUT_PATH="${1:-}"
 if [[ -z "$OUTPUT_PATH" ]]; then
     if [[ -d "/boot/firmware" && -w "/boot/firmware" ]]; then
-        OUTPUT_PATH="/boot/firmware/daqiao-dump.txt"
+        OUTPUT_PATH="/boot/firmware/victoria-dump.txt"
     elif [[ -d "/boot" && -w "/boot" ]]; then
-        OUTPUT_PATH="/boot/daqiao-dump.txt"
+        OUTPUT_PATH="/boot/victoria-dump.txt"
     else
-        OUTPUT_PATH="/var/log/daqiao-dump.txt"
+        OUTPUT_PATH="/var/log/victoria-dump.txt"
     fi
 fi
 
 mkdir -p "$(dirname "$OUTPUT_PATH")" 2>/dev/null || true
 
 dump_main() {
-    echo "[INFO] Daqiao appliance diagnostic dump generated at $(date -u '+%Y-%m-%dT%H:%M:%SZ')"
+    echo "[INFO] Victoria appliance diagnostic dump generated at $(date -u '+%Y-%m-%dT%H:%M:%SZ')"
     echo "[WARN] Notice: Diagnostic dump is stored on unencrypted FAT32 boot media. Secrets have been redacted."
     echo ""
 
@@ -93,7 +93,7 @@ dump_main() {
         echo ""
     fi
     echo "Flutter runtime files:"
-    ls -la /usr/local/bin/flutter-pi /usr/lib/libflutter_engine* /usr/lib/icudtl.dat /opt/daqiao/gui/build/flutter_assets 2>/dev/null || true
+    ls -la /usr/local/bin/flutter-pi /usr/lib/libflutter_engine* /usr/lib/icudtl.dat /opt/victoria/gui/build/flutter_assets 2>/dev/null || true
     echo ""
     echo "Input devices:"
     ls -la /dev/input/event* 2>/dev/null || echo "No /dev/input event nodes present"
@@ -118,31 +118,31 @@ dump_main() {
         echo ""
     fi
 
-    echo "=== Daqiao IPC socket check ==="
+    echo "=== Victoria IPC socket check ==="
     if command -v ss &>/dev/null; then
-        ss -tlpn | grep -E "48123|daqiao" || echo "Port 48123 not actively bound"
+        ss -tlpn | grep -E "48123|victoria" || echo "Port 48123 not actively bound"
     elif command -v netstat &>/dev/null; then
-        netstat -tlpn 2>/dev/null | grep -E "48123|daqiao" || echo "Port 48123 not actively bound"
+        netstat -tlpn 2>/dev/null | grep -E "48123|victoria" || echo "Port 48123 not actively bound"
     fi
     echo ""
 
     echo "=== Sanitized appliance configuration ==="
-    if [[ -f "/etc/daqiao/daqiao.toml" ]]; then
-        sed -E 's/(auth_token|api_key|client_secret|refresh_token|ha_token|password) = ".*"/\1 = "***REDACTED***"/g' /etc/daqiao/daqiao.toml
+    if [[ -f "/etc/victoria/victoria.toml" ]]; then
+        sed -E 's/(auth_token|api_key|client_secret|refresh_token|ha_token|password) = ".*"/\1 = "***REDACTED***"/g' /etc/victoria/victoria.toml
     else
-        echo "No /etc/daqiao/daqiao.toml found"
+        echo "No /etc/victoria/victoria.toml found"
     fi
     echo ""
 
     echo "=== Service status ==="
-    for svc in daqiao-audio daqiao-audio-hotplug daqiao-daemon daqiao-brain daqiao-gui daqiao-firstboot; do
+    for svc in victoria-audio victoria-audio-hotplug victoria-daemon victoria-brain victoria-gui victoria-firstboot; do
         echo "--- Status: $svc ---"
         systemctl status "$svc" --no-pager 2>&1 || true
         echo ""
     done
 
     echo "=== Service logs (last 50 lines, sanitized) ==="
-    for svc in daqiao-audio daqiao-audio-hotplug daqiao-daemon daqiao-brain daqiao-gui daqiao-firstboot; do
+    for svc in victoria-audio victoria-audio-hotplug victoria-daemon victoria-brain victoria-gui victoria-firstboot; do
         echo "--- Logs: $svc ---"
         journalctl -u "$svc" -n 50 --no-pager 2>&1 | sed -E \
             -e 's/(Bearer\s+)[A-Za-z0-9_\-\.]{8,}/\1***REDACTED***/g' \

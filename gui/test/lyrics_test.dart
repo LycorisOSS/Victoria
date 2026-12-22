@@ -4,7 +4,7 @@
 //
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:daqiao_gui/services/lyrics_service.dart';
+import 'package:victoria_gui/services/lyrics_service.dart';
 
 void main() {
   test('parseLrcLines parses synced timestamps and skips empty lines', () {

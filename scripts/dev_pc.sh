@@ -3,14 +3,14 @@
 # SPDX-FileCopyrightText: LycorisOSS
 # SPDX-License-Identifier: Apache-2.0
 #
-# Launch the full Daqiao stack (daemon + brain + GUI) on a PC for local
+# Launch the full Victoria stack (daemon + brain + GUI) on a PC for local
 # development and testing without flashing a Raspberry Pi image.
 
 set -euo pipefail
 
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 PORT=48123
-CONFIG_PATH="${REPO_ROOT}/daqiao.dev.toml"
+CONFIG_PATH="${REPO_ROOT}/victoria.dev.toml"
 GUI_ONLY=false
 REBUILD_GUI=false
 FLUTTER_BIN=""
@@ -43,7 +43,7 @@ Usage: scripts/dev_pc.sh [options]
 
 Options:
   --port <port>      IPC TCP port (default: 48123)
-  --config <path>    TOML config path (default: ./daqiao.dev.toml)
+  --config <path>    TOML config path (default: ./victoria.dev.toml)
   --gui-only         Launch GUI in standalone simulation mode without daemon/brain
   --rebuild          Force rebuild of the Linux GUI release bundle
   --flutter <path>   Path to flutter binary (auto-detected if omitted)
@@ -69,12 +69,12 @@ if [[ -z "$FLUTTER_BIN" ]]; then
 fi
 
 if [[ ! -f "$CONFIG_PATH" ]]; then
-    cp "${REPO_ROOT}/daqiao.example.toml" "$CONFIG_PATH"
+    cp "${REPO_ROOT}/victoria.example.toml" "$CONFIG_PATH"
     echo "[INFO] Created dev config at ${CONFIG_PATH}"
 fi
 
 GUI_DIR="${REPO_ROOT}/gui"
-GUI_BIN="${GUI_DIR}/build/linux/x64/release/bundle/daqiao_gui"
+GUI_BIN="${GUI_DIR}/build/linux/x64/release/bundle/victoria_gui"
 
 if [[ ! -d "${GUI_DIR}/linux" ]]; then
     echo "[INFO] Generating Linux desktop runner in gui/linux..."
@@ -98,7 +98,7 @@ BRAIN_PID=""
 SOLOIST_PID=""
 
 cleanup() {
-    echo "[INFO] Stopping Daqiao PC dev stack..."
+    echo "[INFO] Stopping Victoria PC dev stack..."
     if [[ -n "$SOLOIST_PID" ]] && kill -0 "$SOLOIST_PID" 2>/dev/null; then
         kill "$SOLOIST_PID" 2>/dev/null || true
     fi
@@ -111,20 +111,20 @@ cleanup() {
 }
 trap cleanup EXIT INT TERM
 
-GUI_ENV=(DAQIAO_DEBUG_KEYS=1)
+GUI_ENV=(VICTORIA_DEBUG_KEYS=1)
 
 if [[ "$GUI_ONLY" == true ]]; then
-    echo "[INFO] Launching GUI in standalone simulation mode (DAQIAO_SIMULATE=1)..."
-    env "${GUI_ENV[@]}" DAQIAO_SIMULATE=1 \
+    echo "[INFO] Launching GUI in standalone simulation mode (VICTORIA_SIMULATE=1)..."
+    env "${GUI_ENV[@]}" VICTORIA_SIMULATE=1 \
     "$GUI_BIN" --config "$CONFIG_PATH"
     exit 0
 fi
 
-echo "[INFO] Building daqiao-daemon..."
+echo "[INFO] Building victoria-daemon..."
 cargo build --manifest-path "${REPO_ROOT}/daemon/Cargo.toml"
-DAEMON_BIN="${REPO_ROOT}/target/debug/daqiao-daemon"
+DAEMON_BIN="${REPO_ROOT}/target/debug/victoria-daemon"
 
-echo "[INFO] Starting daqiao-daemon on 127.0.0.1:${PORT}..."
+echo "[INFO] Starting victoria-daemon on 127.0.0.1:${PORT}..."
 "$DAEMON_BIN" --config "$CONFIG_PATH" --port "$PORT" --allow-insecure &
 DAEMON_PID=$!
 
@@ -136,9 +136,9 @@ for _ in $(seq 1 30); do
     sleep 0.2
 done
 
-echo "[INFO] Starting daqiao-brain..."
+echo "[INFO] Starting victoria-brain..."
 PYTHONPATH="${REPO_ROOT}/brain" \
-python3 -m daqiao_brain.cli --config "$CONFIG_PATH" connect --port "$PORT" &
+python3 -m victoria_brain.cli --config "$CONFIG_PATH" connect --port "$PORT" &
 BRAIN_PID=$!
 
 SOLOIST_BIN="${REPO_ROOT}/target/bin/soloist"
@@ -171,12 +171,12 @@ import sys, tomllib
 with open(sys.argv[1], "rb") as f:
     sp = tomllib.load(f).get("spotify", {})
 print(sp.get("soloist_api_key", ""))
-print(sp.get("device_name", "Daqiao Speaker") or "Daqiao Speaker")
+print(sp.get("device_name", "Victoria Speaker") or "Victoria Speaker")
 PY
 )"
     SOLOIST_API_KEY="$(printf '%s\n' "$SOLOIST_META" | sed -n '1p')"
     SOLOIST_DEVICE_NAME="$(printf '%s\n' "$SOLOIST_META" | sed -n '2p')"
-    SOLOIST_DEVICE_NAME="${SOLOIST_DEVICE_NAME:-Daqiao Speaker}"
+    SOLOIST_DEVICE_NAME="${SOLOIST_DEVICE_NAME:-Victoria Speaker}"
     if [[ -n "$SOLOIST_API_KEY" ]]; then
         echo "[INFO] Starting Spotify Soloist (${SOLOIST_DEVICE_NAME})..."
         "$SOLOIST_BIN" \
@@ -191,6 +191,6 @@ PY
     fi
 fi
 
-echo "[INFO] Launching daqiao_gui (Debug keys enabled: 1-4 voice, D panel, F backdrop, 8 settings)..."
+echo "[INFO] Launching victoria_gui (Debug keys enabled: 1-4 voice, D panel, F backdrop, 8 settings)..."
 env "${GUI_ENV[@]}" \
 "$GUI_BIN" --config "$CONFIG_PATH" --host 127.0.0.1 --port "$PORT"

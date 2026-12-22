@@ -5,9 +5,9 @@
 
 import 'dart:convert';
 
-import 'package:daqiao_gui/models/assistant_state.dart';
-import 'package:daqiao_gui/services/daemon_client.dart';
-import 'package:daqiao_gui/widgets/spotify.dart';
+import 'package:victoria_gui/models/assistant_state.dart';
+import 'package:victoria_gui/services/daemon_client.dart';
+import 'package:victoria_gui/widgets/spotify.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -84,7 +84,7 @@ void main() {
         trackId: 'trk_2',
         progressMs: 30000,
         durationMs: 200000,
-        deviceName: 'Daqiao Speaker',
+        deviceName: 'Victoria Speaker',
         receivedAt: DateTime.now(),
       );
 
@@ -118,7 +118,7 @@ void main() {
         trackId: 'trk_dpi',
         progressMs: 42000,
         durationMs: 210000,
-        deviceName: 'Daqiao',
+        deviceName: 'Victoria',
         receivedAt: DateTime.now(),
       );
 

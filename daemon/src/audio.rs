@@ -301,8 +301,8 @@ pub fn parse_asound_cards_for_direction(
 }
 
 const ALSA_CONF_PATH: &str = "/etc/asound.conf";
-const ALSA_PROFILE_MARKER: &str = "daqiao_dmix";
-const ALSA_CAPTURE_PROFILE_MARKER: &str = "daqiao_dsnoop";
+const ALSA_PROFILE_MARKER: &str = "victoria_dmix";
+const ALSA_CAPTURE_PROFILE_MARKER: &str = "victoria_dsnoop";
 
 /// True when the appliance audio profile is installed, meaning `default`
 /// already routes through dmix/dsnoop and every process should use it.
@@ -419,12 +419,12 @@ mod tests {
 
     #[test]
     fn test_shared_profile_is_detected() {
-        let dir = std::env::temp_dir().join(format!("daqiao-asound-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("victoria-asound-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         let conf = dir.join("asound.conf");
-        std::fs::write(&conf, "pcm.daqiao_dmix {\n    type dmix\n}\n").unwrap();
+        std::fs::write(&conf, "pcm.victoria_dmix {\n    type dmix\n}\n").unwrap();
         assert!(shared_profile_available(conf.to_str().unwrap()));
-        std::fs::write(&conf, "pcm.daqiao_dsnoop {\n    type dsnoop\n}\n").unwrap();
+        std::fs::write(&conf, "pcm.victoria_dsnoop {\n    type dsnoop\n}\n").unwrap();
         assert!(shared_capture_profile_available(conf.to_str().unwrap()));
         assert!(!shared_playback_profile_available(conf.to_str().unwrap()));
         std::fs::write(&conf, "pcm.!default {\n    type hw\n}\n").unwrap();
@@ -434,7 +434,7 @@ mod tests {
 
     #[test]
     fn test_split_capture_and_playback_cards() {
-        let dir = std::env::temp_dir().join(format!("daqiao-cards-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("victoria-cards-{}", std::process::id()));
         std::fs::create_dir_all(dir.join("card0/pcm0p")).unwrap();
         std::fs::create_dir_all(dir.join("card1/pcm0c")).unwrap();
         let cards = r#"

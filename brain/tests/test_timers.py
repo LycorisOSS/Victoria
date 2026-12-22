@@ -8,9 +8,9 @@ import threading
 import time
 import unittest
 
-from daqiao_brain.db import AssistantDB
-from daqiao_brain.engine import AssistantEngine
-from daqiao_brain.timers import AlarmScheduler, format_duration, parse_duration
+from victoria_brain.db import AssistantDB
+from victoria_brain.engine import AssistantEngine
+from victoria_brain.timers import AlarmScheduler, format_duration, parse_duration
 
 
 class TestTimers(unittest.TestCase):
@@ -74,9 +74,9 @@ class TestTimers(unittest.TestCase):
         self.assertIn("Timer set", result.response)
 
     def test_daemon_timer_commands(self):
-        from daqiao_brain.client import DaemonClient
-        from daqiao_brain.config import AppConfig
-        from daqiao_brain.protocol import IPCMessage
+        from victoria_brain.client import DaemonClient
+        from victoria_brain.config import AppConfig
+        from victoria_brain.protocol import IPCMessage
 
         cfg = AppConfig()
         cfg.i18n.default_language = "en"
@@ -135,7 +135,7 @@ class TestTimers(unittest.TestCase):
             scheduler.stop()
 
     def test_status_and_potato_do_not_cancel_pending_timer(self):
-        from daqiao_brain.hooks.builtin import AlarmHook
+        from victoria_brain.hooks.builtin import AlarmHook
 
         self.db.add_alarm(label="tea", trigger_at=time.time() + 120)
         hook = AlarmHook(db=self.db)
@@ -145,7 +145,7 @@ class TestTimers(unittest.TestCase):
         self.assertGreaterEqual(len(self.db.get_pending_alarms()), 1)
 
     def test_reminder_phrase_sets_labeled_alarm(self):
-        from daqiao_brain.hooks.builtin import AlarmHook
+        from victoria_brain.hooks.builtin import AlarmHook
 
         hook = AlarmHook(db=self.db)
         query = "remind me to buy clothes in two hours"

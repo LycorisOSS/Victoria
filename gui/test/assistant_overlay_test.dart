@@ -3,11 +3,11 @@
 // SPDX-License-Identifier: Apache-2.0
 //
 
-import 'package:daqiao_gui/models/assistant_state.dart';
-import 'package:daqiao_gui/services/daemon_client.dart';
-import 'package:daqiao_gui/theme.dart';
-import 'package:daqiao_gui/widgets/assistant_overlay.dart';
-import 'package:daqiao_gui/widgets/virtual_keyboard.dart';
+import 'package:victoria_gui/models/assistant_state.dart';
+import 'package:victoria_gui/services/daemon_client.dart';
+import 'package:victoria_gui/theme.dart';
+import 'package:victoria_gui/widgets/assistant_overlay.dart';
+import 'package:victoria_gui/widgets/virtual_keyboard.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -25,7 +25,7 @@ void main() {
 
       await tester.pumpWidget(
         MaterialApp(
-          theme: DaqiaoTheme.dark(),
+          theme: VictoriaTheme.dark(),
           home: AssistantOverlayHost(
             daemonService: service,
             child: const Scaffold(body: Center(child: Text('Underlying App'))),
@@ -54,7 +54,7 @@ void main() {
       // Tap Expand -> full-screen dark ChatGPT-style chat opens.
       await tester.tap(find.byTooltip('Expand chat'));
       await tester.pump();
-      expect(find.text('Daqiao'), findsOneWidget);
+      expect(find.text('Victoria'), findsOneWidget);
       expect(find.byType(TextField), findsOneWidget);
 
       // Open built-in virtual keyboard, type "hi", and submit.
@@ -91,7 +91,7 @@ void main() {
 
       await tester.pumpWidget(
         MaterialApp(
-          theme: DaqiaoTheme.dark(),
+          theme: VictoriaTheme.dark(),
           home: AssistantOverlayHost(
             daemonService: service,
             child: const Scaffold(body: Center(child: Text('App'))),
@@ -115,11 +115,11 @@ void main() {
       await tester.pump();
       await tester.pump();
 
-      expect(find.text('Daqiao'), findsNothing);
+      expect(find.text('Victoria'), findsNothing);
       await tester.tap(find.byTooltip('Expand chat'));
       await tester.pump();
 
-      expect(find.text('Daqiao'), findsOneWidget);
+      expect(find.text('Victoria'), findsOneWidget);
       expect(find.text('first reply'), findsOneWidget);
       expect(find.text('second reply'), findsOneWidget);
 
@@ -144,7 +144,7 @@ void main() {
 
       await tester.pumpWidget(
         MaterialApp(
-          theme: DaqiaoTheme.dark(),
+          theme: VictoriaTheme.dark(),
           builder: (context, child) =>
               VirtualKeyboardHost(child: child ?? const SizedBox.shrink()),
           home: Scaffold(
@@ -201,7 +201,7 @@ void main() {
 
       await tester.pumpWidget(
         MaterialApp(
-          theme: DaqiaoTheme.dark(),
+          theme: VictoriaTheme.dark(),
           builder: (context, child) => Overlay(
             initialEntries: [
               OverlayEntry(
@@ -224,7 +224,7 @@ void main() {
 
       await tester.tap(find.byTooltip('Expand chat'));
       await tester.pump();
-      expect(find.text('Daqiao'), findsOneWidget);
+      expect(find.text('Victoria'), findsOneWidget);
 
       await tester.tap(find.byType(TextField));
       await tester.pump();

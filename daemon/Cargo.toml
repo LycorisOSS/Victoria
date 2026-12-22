@@ -4,10 +4,10 @@
 #
 
 [package]
-name = "daqiao-daemon"
+name = "victoria-daemon"
 version = "0.1.0"
 edition = "2021"
-description = "Audio and trigger daemon for Daqiao virtual assistant"
+description = "Audio and trigger daemon for Victoria virtual assistant"
 authors = ["Tuan Anh <tuan73176@gmail.com>"]
 
 [dependencies]

@@ -1,0 +1,18 @@
+#
+# SPDX-FileCopyrightText: LycorisOSS
+# SPDX-License-Identifier: Apache-2.0
+#
+
+[Unit]
+Description=Mount a USB volume read-only for Victoria documents
+After=local-fs.target
+
+[Service]
+Type=oneshot
+# /run is tmpfs, so the mount point must be recreated on every boot.
+RuntimeDirectory=victoria
+RuntimeDirectoryMode=0775
+RuntimeDirectoryPreserve=yes
+EnvironmentFile=-/run/victoria-usb.env
+ExecStartPre=-/bin/chgrp victoria /run/victoria
+ExecStart=/usr/local/bin/victoria-usb-mount

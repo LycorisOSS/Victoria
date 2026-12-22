@@ -8,8 +8,8 @@ import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import 'package:daqiao_gui/services/backdrop_service.dart';
-import 'package:daqiao_gui/widgets/album_wallpaper_view.dart';
+import 'package:victoria_gui/services/backdrop_service.dart';
+import 'package:victoria_gui/widgets/album_wallpaper_view.dart';
 
 void main() {
   test('parseBackdropHtml extracts googleusercontent URLs and bounds size', () {

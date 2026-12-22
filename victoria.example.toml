@@ -1,0 +1,152 @@
+#
+# SPDX-FileCopyrightText: LycorisOSS
+# SPDX-License-Identifier: Apache-2.0
+#
+
+# Victoria Configuration File
+#
+# Search locations:
+# 1. Path passed via --config <file>
+# 2. ./victoria.toml (current working directory)
+# 3. ~/.config/victoria/victoria.toml
+# 4. /etc/victoria/victoria.toml
+
+[daemon]
+host = "127.0.0.1"
+port = 48123
+auth_token = ""                # Optional shared secret token for IPC client authentication
+
+[audio]
+# ALSA capture and playback devices (use `arecord -l` and `aplay -l` to inspect)
+capture_device = "auto"        # "auto" (probes device_hints), "default", or explicit "plughw:1,0"
+playback_device = "auto"       # "auto" (probes device_hints), "default", or explicit "plughw:0,0"
+sample_rate = 16000
+channels = 1
+energy_threshold = 750.0
+silence_frames = 45
+preroll_frames = 3             # Ring buffer to preserve initial consonants/plosives
+# Priority device hints for auto-discovery (matches /proc/asound/cards)
+device_hints = ["usb-audio", "usb", "respeaker", "seeed", "jabra", "emeet", "luna"]
+
+# Advanced SoundTrigger settings
+min_speech_frames = 5          # Impulse rejection: consecutive active frames before trigger
+max_utterance_frames = 350     # Chunk length (~11s); capture continues into the next chunk
+hysteresis_ratio = 0.7         # Deactivation threshold = energy_threshold * hysteresis_ratio
+preamble_ms = 300              # Time-based audio buffer preserved before speech onset (ms)
+adaptive_noise = true          # Track ambient noise floor dynamically with exponential moving average
+max_adaptive_threshold_ratio = 4.0  # Cap on the adaptive start threshold vs energy_threshold
+
+
+[user]
+# User profile and personalization
+name = ""                      # Set your preferred name, or set dynamically via voice
+
+[brain]
+db_path = "victoria.db"
+default_provider = "gemini"    # "gemini", "openai", "groq", or "local"
+system_prompt = ""             # Empty uses the built-in concise voice prompt
+
+[providers.gemini]
+api_key = ""                   # Or set via GEMINI_API_KEY environment variable
+model = "gemini-flash-latest"
+
+[providers.openai]
+api_key = ""                   # Or set via OPENAI_API_KEY environment variable
+base_url = "https://api.openai.com/v1"
+model = "gpt-4o-mini"
+
+[providers.groq]
+api_key = ""                   # Or set via GROQ_API_KEY environment variable
+base_url = "https://api.groq.com/openai/v1"
+model = "llama-3.3-70b-versatile"
+
+[providers.ollama]
+# Local OpenAI-compatible server; qwen2.5:0.5b runs fast on a 4 GB Pi 4B
+base_url = "http://localhost:11434/v1"
+model = "qwen2.5:0.5b"
+max_tokens = 128               # Cap local replies to keep latency bounded
+
+[google]
+# Optional OAuth client for Google device-flow sign-in
+client_id = ""                     # TV and Limited Input OAuth client ID
+client_secret = ""                 # OAuth client secret
+refresh_token = ""                 # Filled by Setup > Sign in with Google
+
+[speech]
+# Speech-to-Text (STT) and Text-to-Speech (TTS) configuration
+stt_engine = "faster_whisper"  # "faster_whisper"
+stt_model_path = "base"        # Model size (tiny/base/small) or path to local CT2 model
+tts_engine = "piper"           # "piper", "espeak", or "pyttsx3"
+tts_model_path = ""            # Voice alias or path, e.g. "vi_VN-vais1000-medium"
+language = "vi"                # Speech language; independent of [i18n] default_language
+
+[gui]
+# Screen dimensions and orientation for flutter-pi DRM/KMS
+dimensions = "480,480"
+orientation = 0
+
+[display]
+# Idle screen behavior; set a timeout to 0 to disable it
+dim_after_seconds = 60             # Dim the UI after this much inactivity
+blank_after_seconds = 180          # Draw a black screen after this much inactivity
+wake_on_voice = true               # Wake on assistant activity as well as touch/keys
+display_dpi = 0                    # 0 = auto per resolution (420 at 1080p, 320 at 720p, 160 at 480p)
+display_scale = 1.00               # Display size multiplier (0.85 .. 1.45)
+font_scale = 1.00                  # Font size multiplier (0.85 .. 1.45)
+
+[wake]
+# Wake word gating: "auto"/"openwakeword" uses a matching .onnx model in
+# /opt/victoria/models/wake/ (or model_path) and falls back to "phrase" STT
+# gating automatically for custom user-renamed wake phrases.
+enabled = true
+engine = "auto"                    # "auto", "openwakeword", or "phrase"
+model_path = ""                    # Optional explicit .onnx path override
+threshold = 0.5
+phrase = "hey victoria"              # Phrase gate and wake phrase stripping
+
+[weather]
+# Optional weather location and units for the ambient display
+latitude = 21.0285
+longitude = 105.8542
+units = "metric"                   # "metric" or "imperial"
+
+[smarthome]
+# Smart home integration mode ("mqtt" is not implemented)
+provider = "homeassistant"
+ha_url = "http://localhost:8123"
+ha_token = ""                      # Home Assistant Long-Lived Access Token
+
+[spotify]
+# Spotify Connect & Web API integration (via Soloist)
+soloist_api_key = ""               # Soloist API key (configured via Setup > Spotify)
+soloist_ws_url = "ws://127.0.0.1:9455"
+device_name = "Victoria Speaker"     # Target Spotify Connect playback device
+
+[i18n]
+# Primary system language for assistant responses and UI ("vi", "en", "ja")
+default_language = "vi"
+# Custom directory for fragmented community locale JSON files (optional)
+custom_locales_dir = ""
+
+[webhost]
+# Static web hosting server + optional SFTP / Developer SSH (disabled by default)
+enabled = false
+port = 8080
+root_dir = "/srv/victoria/www"
+sftp_enabled = false
+developer_ssh_enabled = false
+ssh_public_key = ""
+
+[nas]
+# SMB/CIFS network file sharing (disabled by default)
+enabled = false
+share_name = "victoria"
+mount_path = "/srv/victoria/nas"
+read_only = false
+guest_ok = false
+username = "victoria"
+password = ""
+
+[kodi]
+# Kodi media center mode on DRM/GBM (disabled by default)
+enabled = false

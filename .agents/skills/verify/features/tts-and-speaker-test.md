@@ -1,6 +1,6 @@
 # TTS and speaker test
 
-TTS and speaker test lets a user trigger a spoken greeting from Sound or Setup settings, synthesize audio immediately through the priority TTS worker, and play it through `daqiao-daemon`.
+TTS and speaker test lets a user trigger a spoken greeting from Sound or Setup settings, synthesize audio immediately through the priority TTS worker, and play it through `victoria-daemon`.
 
 ## Sub-features
 
@@ -13,15 +13,15 @@ TTS and speaker test lets a user trigger a spoken greeting from Sound or Setup s
 - Press `Test speaker` in the Sound settings page or Setup wizard in the GUI.
 - Press `Test tone` in the Sound settings page.
 
-## Driving it with verify_daqiao
+## Driving it with verify_victoria
 
 Preconditions:
 
-- `verify_daqiao.py doctor --run-id "$RUN_ID"` exits `0`.
+- `verify_victoria.py doctor --run-id "$RUN_ID"` exits `0`.
 - `espeak-ng` (or a configured Piper voice) is installed on the host.
 
-- **Trigger speaker test.** Request a spoken greeting for `"Alex"`. Run `python3 .agents/skills/verify/scripts/verify_daqiao.py ipc --run-id "$RUN_ID" --send '{"type":"speak_test","name":"Alex","language":"en"}' --expect playback_done --timeout 10 --evidence-dir "/tmp/daqiao-verify-evidence-$RUN_ID/tts-and-speaker-test" --artifact-name speak_test`. Output shows `speak_test` forwarded and `playback_done` received within timeout.
-- **Trigger test tone.** Request the daemon tone. Run `python3 .agents/skills/verify/scripts/verify_daqiao.py ipc --run-id "$RUN_ID" --send '{"type":"play_test_tone"}' --expect test_tone_result --timeout 8 --evidence-dir "/tmp/daqiao-verify-evidence-$RUN_ID/tts-and-speaker-test" --artifact-name test_tone`. Output contains `test_tone_result`.
+- **Trigger speaker test.** Request a spoken greeting for `"Alex"`. Run `python3 .agents/skills/verify/scripts/verify_victoria.py ipc --run-id "$RUN_ID" --send '{"type":"speak_test","name":"Alex","language":"en"}' --expect playback_done --timeout 10 --evidence-dir "/tmp/victoria-verify-evidence-$RUN_ID/tts-and-speaker-test" --artifact-name speak_test`. Output shows `speak_test` forwarded and `playback_done` received within timeout.
+- **Trigger test tone.** Request the daemon tone. Run `python3 .agents/skills/verify/scripts/verify_victoria.py ipc --run-id "$RUN_ID" --send '{"type":"play_test_tone"}' --expect test_tone_result --timeout 8 --evidence-dir "/tmp/victoria-verify-evidence-$RUN_ID/tts-and-speaker-test" --artifact-name test_tone`. Output contains `test_tone_result`.
 
 ## Gotchas
 

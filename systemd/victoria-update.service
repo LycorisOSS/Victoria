@@ -1,0 +1,16 @@
+#
+# SPDX-FileCopyrightText: LycorisOSS
+# SPDX-License-Identifier: Apache-2.0
+#
+
+[Unit]
+Description=Victoria App-Layer OTA Updater
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+EnvironmentFile=-/run/victoria/ota-target.env
+ExecStart=/usr/local/bin/victoria-update
+StandardOutput=journal
+StandardError=journal

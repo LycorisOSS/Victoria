@@ -6,18 +6,18 @@
 import zipfile
 from pathlib import Path
 
-from daqiao_brain.db import AssistantDB
-from daqiao_brain.documents import (
+from victoria_brain.db import AssistantDB
+from victoria_brain.documents import (
     chunk,
     extract,
     import_directory,
     import_document,
     is_supported,
 )
-from daqiao_brain.engine import AssistantEngine
-from daqiao_brain.hooks import HookRegistry
-from daqiao_brain.hooks.documents import DocumentHook
-from daqiao_brain.llm import MultiProviderRouter, OllamaProvider
+from victoria_brain.engine import AssistantEngine
+from victoria_brain.hooks import HookRegistry
+from victoria_brain.hooks.documents import DocumentHook
+from victoria_brain.llm import MultiProviderRouter, OllamaProvider
 
 
 def write_docx(path: Path, paragraphs):
@@ -138,7 +138,7 @@ def test_engine_answers_from_document(tmp_path):
 def test_get_document_content_and_dedupe(tmp_path):
     db = AssistantDB(":memory:")
     doc_id = db.add_document(
-        "/run/daqiao/usb/guide.pdf",
+        "/run/victoria/usb/guide.pdf",
         "guide.pdf",
         [
             (0, "Page one intro.", 1),
@@ -146,8 +146,8 @@ def test_get_document_content_and_dedupe(tmp_path):
             (2, "Page two summary.", 2),
         ],
     )
-    assert db.has_document_path("/run/daqiao/usb/guide.pdf")
-    assert not db.has_document_path("/run/daqiao/usb/other.pdf")
+    assert db.has_document_path("/run/victoria/usb/guide.pdf")
+    assert not db.has_document_path("/run/victoria/usb/other.pdf")
 
     content = db.get_document_content(doc_id)
     assert content is not None
@@ -169,12 +169,12 @@ def test_get_document_content_and_dedupe(tmp_path):
 def test_hook_targets_named_document():
     db = AssistantDB(":memory:")
     db.add_document(
-        "/run/daqiao/usb/alpha.pdf",
+        "/run/victoria/usb/alpha.pdf",
         "alpha.pdf",
         [(0, "Alpha project budget is 1000.", 1)],
     )
     db.add_document(
-        "/run/daqiao/usb/beta.pdf",
+        "/run/victoria/usb/beta.pdf",
         "beta.pdf",
         [(0, "Beta project budget is 2000.", 1)],
     )
@@ -190,7 +190,7 @@ def test_document_queries_bypass_question_cache():
     db = AssistantDB(":memory:")
     db.cache_answer("what is the budget?", "Old cached answer", source="fake")
     db.add_document(
-        "/run/daqiao/usb/budget.pdf",
+        "/run/victoria/usb/budget.pdf",
         "budget.pdf",
         [(0, "The budget is 4200 dollars.", 1)],
     )

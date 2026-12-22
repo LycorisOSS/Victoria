@@ -32,7 +32,7 @@ extension _SettingsAudioVoiceExtension on _SetupWizardWidgetState {
           Text(
             _s(
               'voice_match_sub',
-              'Set your assistant wake name, then say it twice and once in a longer sentence so Daqiao learns how you pronounce it.',
+              'Set your assistant wake name, then say it twice and once in a longer sentence so Victoria learns how you pronounce it.',
             ),
             style: theme.textTheme.bodySmall?.copyWith(
               color: scheme.onSurfaceVariant,
@@ -42,7 +42,7 @@ extension _SettingsAudioVoiceExtension on _SetupWizardWidgetState {
           _buildInputField(
             controller: _wakePhraseController,
             label: _s('wake_phrase_label', 'Wake phrase (assistant name)'),
-            hint: 'hey daqiao',
+            hint: 'hey victoria',
           ),
           const SizedBox(height: 12),
           _buildSurfaceCard(
@@ -62,10 +62,10 @@ extension _SettingsAudioVoiceExtension on _SetupWizardWidgetState {
                           decoration: BoxDecoration(
                             borderRadius: BorderRadius.circular(3),
                             color: i < _enrollStep
-                                ? DaqiaoTheme.googleGreen
+                                ? VictoriaTheme.googleGreen
                                 : (_wakeEnrolling && i == _enrollStep
-                                      ? scheme.primary
-                                      : scheme.surfaceContainerHighest),
+                                    ? scheme.primary
+                                    : scheme.surfaceContainerHighest),
                           ),
                         ),
                       ),
@@ -79,7 +79,7 @@ extension _SettingsAudioVoiceExtension on _SetupWizardWidgetState {
                       const Icon(
                         Icons.check_circle_rounded,
                         size: 20,
-                        color: DaqiaoTheme.googleGreen,
+                        color: VictoriaTheme.googleGreen,
                       ),
                       const SizedBox(width: 8),
                       Text(
@@ -123,11 +123,11 @@ extension _SettingsAudioVoiceExtension on _SetupWizardWidgetState {
                   Text(
                     _enrollLearned.isNotEmpty
                         ? _s(
-                                'voice_match_learned',
-                                'Heard: "{heard}" (learned "{learned}")',
-                              )
-                              .replaceAll('{heard}', _enrollHeard)
-                              .replaceAll('{learned}', _enrollLearned)
+                            'voice_match_learned',
+                            'Heard: "{heard}" (learned "{learned}")',
+                          )
+                            .replaceAll('{heard}', _enrollHeard)
+                            .replaceAll('{learned}', _enrollLearned)
                         : _s(
                             'voice_match_heard',
                             'Heard: "{heard}"',
@@ -174,11 +174,11 @@ extension _SettingsAudioVoiceExtension on _SetupWizardWidgetState {
                         _wakeEnrolling
                             ? 'Stop'
                             : (_enrollDone
-                                  ? _s('retrain', 'Retrain')
-                                  : _s(
-                                      'start_voice_match',
-                                      'Start voice match',
-                                    )),
+                                ? _s('retrain', 'Retrain')
+                                : _s(
+                                    'start_voice_match',
+                                    'Start voice match',
+                                  )),
                       ),
                     ),
                   ],
@@ -245,7 +245,7 @@ extension _SettingsAudioVoiceExtension on _SetupWizardWidgetState {
                   Icon(
                     Icons.mic_none_rounded,
                     size: 20,
-                    color: DaqiaoTheme.googleGreen,
+                    color: VictoriaTheme.googleGreen,
                   ),
                   const SizedBox(width: 10),
                   Text(
@@ -266,8 +266,7 @@ extension _SettingsAudioVoiceExtension on _SetupWizardWidgetState {
               ),
               const SizedBox(height: 12),
               ValueListenableBuilder<
-                ({double level, bool isVirtual, bool unavailable})
-              >(
+                  ({double level, bool isVirtual, bool unavailable})>(
                 valueListenable: _audioLevelNotifier,
                 builder: (context, audio, _) {
                   return Column(
@@ -279,7 +278,7 @@ extension _SettingsAudioVoiceExtension on _SetupWizardWidgetState {
                           value: audio.level,
                           minHeight: 8,
                           backgroundColor: scheme.surfaceContainerLowest,
-                          color: DaqiaoTheme.googleGreen,
+                          color: VictoriaTheme.googleGreen,
                         ),
                       ),
                       const SizedBox(height: 8),

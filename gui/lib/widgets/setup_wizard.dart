@@ -195,7 +195,7 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
       titleKey: 'sec_about_title',
       title: 'About device',
       subtitleKey: 'sec_about_sub',
-      subtitle: 'Daqiao, OS, RAM, CPU, audio & USB',
+      subtitle: 'Victoria, OS, RAM, CPU, audio & USB',
       icon: Icons.perm_device_information_rounded,
       badgeColor: Color(0xFF4DD0E1),
     ),
@@ -213,7 +213,7 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
       titleKey: 'sec_system_update_title',
       title: 'System update',
       subtitleKey: 'sec_system_update_sub',
-      subtitle: 'Check and install Daqiao updates',
+      subtitle: 'Check and install Victoria updates',
       icon: Icons.system_update_rounded,
       badgeColor: Color(0xFF4DB6AC),
       endsGroup: true,
@@ -221,9 +221,8 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
   ];
 
   static const List<
-    ({String code, String locale, String title, String subtitle})
-  >
-  _languageOptions = [
+          ({String code, String locale, String title, String subtitle})>
+      _languageOptions = [
     (
       code: 'vi',
       locale: 'vi-VN',
@@ -252,7 +251,7 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
   bool _isTestingSpeaker = false;
   Timer? _speakerTestTimer;
   final ValueNotifier<({double level, bool isVirtual, bool unavailable})>
-  _audioLevelNotifier = ValueNotifier((
+      _audioLevelNotifier = ValueNotifier((
     level: 0.0,
     isVirtual: false,
     unavailable: false,
@@ -335,8 +334,8 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
   bool _nasEnabled = false;
   bool _nasReadOnly = false;
   bool _nasGuestOk = false;
-  final _nasShareController = TextEditingController(text: 'daqiao');
-  final _nasUserController = TextEditingController(text: 'daqiao');
+  final _nasShareController = TextEditingController(text: 'victoria');
+  final _nasUserController = TextEditingController(text: 'victoria');
   final _nasPassController = TextEditingController();
   bool _kodiEnabled = false;
   List<({String mac, String name, bool connected})> _btDevices = const [];
@@ -556,9 +555,8 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
 
     if (initial) {
       final runtimeName = widget.daemonService.userName ?? '';
-      _nameController.text = runtimeName.isNotEmpty
-          ? runtimeName
-          : settings.userName;
+      _nameController.text =
+          runtimeName.isNotEmpty ? runtimeName : settings.userName;
     } else if (settings.userName.isNotEmpty) {
       _nameController.text = settings.userName;
     }
@@ -614,8 +612,7 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
   bool _hasActiveCloudCredentials() {
     switch (_selectedEngine) {
       case 'gemini':
-        final hasKey =
-            _geminiKeyController.text.trim().isNotEmpty ||
+        final hasKey = _geminiKeyController.text.trim().isNotEmpty ||
             (_savedSettings.hasGeminiApiKey && !_clearGeminiApiKey);
         return hasKey || _savedSettings.hasGoogleRefreshToken;
       case 'openai':
@@ -635,13 +632,13 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
       setState(() {
         _loadingDeviceInfo = false;
         _deviceInfo = const _DeviceAboutInfo(
-          model: 'Daqiao Simulator',
+          model: 'Victoria Simulator',
           osVersion: 'Linux (Simulated)',
           kernel: 'Simulated',
           cpu: 'Simulated CPU',
           ram: '4.0 GB',
           storage: 'Simulated',
-          processes: 'daqiao-daemon, daqiao-brain, soloist (simulated)',
+          processes: 'victoria-daemon, victoria-brain, soloist (simulated)',
           audioDevices: ['Auto (Simulated)'],
           usbDevices: ['No external USB devices'],
         );
@@ -681,7 +678,7 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
     final cmdFutures = Future.wait<String>([
       runCmd('uname', ['-sr']),
       runCmd('df', ['-h', '/']),
-      runCmd('pgrep', ['-a', 'daqiao|soloist']),
+      runCmd('pgrep', ['-a', 'victoria|soloist']),
       runCmd('aplay', ['-l']),
       runCmd('lsusb', []),
     ]);
@@ -778,8 +775,8 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
 
     final procOut = cmdResults[2];
     final procs = <String>[];
-    if (procOut.contains('daqiao-daemon')) procs.add('daqiao-daemon');
-    if (procOut.contains('daqiao-brain')) procs.add('daqiao-brain');
+    if (procOut.contains('victoria-daemon')) procs.add('victoria-daemon');
+    if (procOut.contains('victoria-brain')) procs.add('victoria-brain');
     if (procOut.contains('soloist')) procs.add('soloist');
     final procSummary = procs.isEmpty ? 'None detected' : procs.join(', ');
 
@@ -814,12 +811,10 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
         ram: ramSummary,
         storage: storageSummary,
         processes: procSummary,
-        audioDevices: audioList.isEmpty
-            ? const ['Default system output']
-            : audioList,
-        usbDevices: usbList.isEmpty
-            ? const ['No external USB devices']
-            : usbList,
+        audioDevices:
+            audioList.isEmpty ? const ['Default system output'] : audioList,
+        usbDevices:
+            usbList.isEmpty ? const ['No external USB devices'] : usbList,
       );
     });
   }
@@ -938,12 +933,10 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
     final nasShare = _nasShareController.text.trim();
     final nasUser = _nasUserController.text.trim();
     final nasPass = _nasPassController.text.trim();
-    final sendWebhost =
-        _webhostEnabled ||
+    final sendWebhost = _webhostEnabled ||
         (clampedWebhostPort != null &&
             clampedWebhostPort != _savedSettings.webhostPort);
-    final sendNas =
-        _nasEnabled ||
+    final sendNas = _nasEnabled ||
         (nasShare.isNotEmpty && nasShare != _savedSettings.nasShareName) ||
         (nasUser.isNotEmpty && nasUser != _savedSettings.nasUsername) ||
         nasPass.isNotEmpty;
@@ -1081,17 +1074,17 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
       setState(() {
         _isScanningWifi = false;
         _wifiError = false;
-        _connectedWifiSsid = 'Daqiao-Home';
+        _connectedWifiSsid = 'Victoria-Home';
         _wifiNetworks = const [
           WifiNetwork(
-            ssid: 'Daqiao-Home',
+            ssid: 'Victoria-Home',
             signal: 88,
             security: 'WPA2',
             inUse: true,
           ),
           WifiNetwork(ssid: 'Guest-WiFi', signal: 62, security: 'WPA2'),
         ];
-        _wifiStatus = 'Connected to Daqiao-Home';
+        _wifiStatus = 'Connected to Victoria-Home';
       });
       return;
     }
@@ -1289,11 +1282,12 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
   }
 
   static const List<({IconData icon, String title, String subtitle})>
-  _wizardStepMeta = [
+      _wizardStepMeta = [
     (
       icon: Icons.translate_rounded,
-      title: 'Welcome to Daqiao',
-      subtitle: 'Pick your language and name so the assistant knows how to greet you.',
+      title: 'Welcome to Victoria',
+      subtitle:
+          'Pick your language and name so the assistant knows how to greet you.',
     ),
     (
       icon: Icons.wifi_rounded,
@@ -1308,12 +1302,13 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
     (
       icon: Icons.auto_awesome_rounded,
       title: 'Choose your AI',
-      subtitle: 'Select an AI provider and tap ? next to any key to see how to get it.',
+      subtitle:
+          'Select an AI provider and tap ? next to any key to see how to get it.',
     ),
     (
       icon: Icons.record_voice_over_rounded,
       title: 'Teach your voice',
-      subtitle: 'Set your wake phrase and teach Daqiao how you pronounce it.',
+      subtitle: 'Set your wake phrase and teach Victoria how you pronounce it.',
     ),
     (
       icon: Icons.hub_rounded,
@@ -1324,12 +1319,12 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
     (
       icon: Icons.wallpaper_rounded,
       title: 'Ambient backdrop',
-      subtitle: 'Choose what appears on screen while Daqiao is idle.',
+      subtitle: 'Choose what appears on screen while Victoria is idle.',
     ),
     (
       icon: Icons.check_circle_rounded,
       title: 'You’re all set',
-      subtitle: 'Review your setup and start talking to Daqiao.',
+      subtitle: 'Review your setup and start talking to Victoria.',
     ),
   ];
 
@@ -1365,7 +1360,7 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
                     _buildBrandDots(),
                   ],
                 ),
-                const SizedBox(height: 20),
+                const SizedBox(height: 14),
                 Text(
                   'Step ${_currentStep + 1} of $_totalSteps',
                   style: theme.textTheme.labelMedium?.copyWith(
@@ -1381,7 +1376,7 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
                     height: 1.15,
                   ),
                 ),
-                const SizedBox(height: 10),
+                const SizedBox(height: 8),
                 Text(
                   meta.subtitle,
                   style: theme.textTheme.bodyMedium?.copyWith(
@@ -1389,7 +1384,7 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
                     height: 1.4,
                   ),
                 ),
-                const SizedBox(height: 20),
+                const SizedBox(height: 14),
                 ClipRRect(
                   borderRadius: BorderRadius.circular(4),
                   child: LinearProgressIndicator(
@@ -1837,14 +1832,14 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
   Widget _buildBrandDots() {
     return Row(
       mainAxisSize: MainAxisSize.min,
-      children: List.generate(DaqiaoTheme.googleColors.length, (index) {
+      children: List.generate(VictoriaTheme.googleColors.length, (index) {
         return Container(
           margin: const EdgeInsets.only(left: 4),
           width: 6,
           height: 6,
           decoration: BoxDecoration(
             shape: BoxShape.circle,
-            color: DaqiaoTheme.googleColors[index],
+            color: VictoriaTheme.googleColors[index],
           ),
         );
       }),
@@ -1883,9 +1878,12 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
     ];
     if (!widget.daemonService.simulate &&
         !Platform.environment.containsKey('FLUTTER_TEST')) {
-      final res = await runProcessWithTimeout('aplay', [
-        '-l',
-      ], timeout: const Duration(seconds: 4));
+      final res = await runProcessWithTimeout(
+          'aplay',
+          [
+            '-l',
+          ],
+          timeout: const Duration(seconds: 4));
       if (res != null && res.exitCode == 0) {
         final seen = <String>{};
         final pattern = RegExp(r'^card\s+(\d+):\s+\S+\s+\[([^\]]+)\]');
@@ -1917,11 +1915,14 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
       }
     });
     if (widget.daemonService.simulate) return;
-    await runProcessWithTimeout('nmcli', [
-      'radio',
-      'wifi',
-      enabled ? 'on' : 'off',
-    ], timeout: const Duration(seconds: 4));
+    await runProcessWithTimeout(
+        'nmcli',
+        [
+          'radio',
+          'wifi',
+          enabled ? 'on' : 'off',
+        ],
+        timeout: const Duration(seconds: 4));
   }
 
   Future<void> _toggleBluetooth(bool enabled) async {
@@ -1933,10 +1934,13 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
       }
     });
     if (widget.daemonService.simulate) return;
-    final res = await runProcessWithTimeout('rfkill', [
-      enabled ? 'unblock' : 'block',
-      'bluetooth',
-    ], timeout: const Duration(seconds: 4));
+    final res = await runProcessWithTimeout(
+        'rfkill',
+        [
+          enabled ? 'unblock' : 'block',
+          'bluetooth',
+        ],
+        timeout: const Duration(seconds: 4));
     if (res == null) {
       if (!mounted) return;
       setState(() {
@@ -2020,20 +2024,29 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
     final found = <({String mac, String name, bool connected})>[];
     String? btErr;
     try {
-      await runProcessWithTimeout('bluetoothctl', [
-        '--timeout',
-        '4',
-        'scan',
-        'on',
-      ], timeout: const Duration(seconds: 6));
+      await runProcessWithTimeout(
+          'bluetoothctl',
+          [
+            '--timeout',
+            '4',
+            'scan',
+            'on',
+          ],
+          timeout: const Duration(seconds: 6));
       final results = await Future.wait<ProcessResult?>([
-        runProcessWithTimeout('bluetoothctl', [
-          'devices',
-        ], timeout: const Duration(seconds: 4)),
-        runProcessWithTimeout('bluetoothctl', [
-          'devices',
-          'Connected',
-        ], timeout: const Duration(seconds: 4)),
+        runProcessWithTimeout(
+            'bluetoothctl',
+            [
+              'devices',
+            ],
+            timeout: const Duration(seconds: 4)),
+        runProcessWithTimeout(
+            'bluetoothctl',
+            [
+              'devices',
+              'Connected',
+            ],
+            timeout: const Duration(seconds: 4)),
       ]);
       final res = results[0];
       final connectedRes = results[1];
@@ -2090,19 +2103,28 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
       return;
     }
     if (!currentlyConnected) {
-      await runProcessWithTimeout('bluetoothctl', [
-        'pair',
-        mac,
-      ], timeout: const Duration(seconds: 8));
-      await runProcessWithTimeout('bluetoothctl', [
-        'trust',
-        mac,
-      ], timeout: const Duration(seconds: 4));
+      await runProcessWithTimeout(
+          'bluetoothctl',
+          [
+            'pair',
+            mac,
+          ],
+          timeout: const Duration(seconds: 8));
+      await runProcessWithTimeout(
+          'bluetoothctl',
+          [
+            'trust',
+            mac,
+          ],
+          timeout: const Duration(seconds: 4));
     }
-    final res = await runProcessWithTimeout('bluetoothctl', [
-      currentlyConnected ? 'disconnect' : 'connect',
-      mac,
-    ], timeout: const Duration(seconds: 6));
+    final res = await runProcessWithTimeout(
+        'bluetoothctl',
+        [
+          currentlyConnected ? 'disconnect' : 'connect',
+          mac,
+        ],
+        timeout: const Duration(seconds: 6));
     if (res == null) {
       if (mounted) {
         setState(
@@ -2127,7 +2149,7 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
   }
 
   static const Map<String, ({String title, List<String> steps, String url})>
-  _apiKeyHelpGuides = {
+      _apiKeyHelpGuides = {
     'gemini': (
       title: 'Get a Gemini API key',
       steps: [
@@ -2178,7 +2200,7 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
       steps: [
         '1. Open your Home Assistant web UI and tap your profile.',
         '2. Scroll to Security -> Long-Lived Access Tokens.',
-        '3. Click Create Token, name it Daqiao, and paste the token here.',
+        '3. Click Create Token, name it Victoria, and paste the token here.',
       ],
       url: 'http://localhost:8123/profile/security',
     ),
@@ -2301,10 +2323,10 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
                           color: pendingClear && raw.isEmpty
                               ? scheme.error
                               : (raw.isEmpty
-                                    ? scheme.onSurfaceVariant.withValues(
-                                        alpha: 0.7,
-                                      )
-                                    : scheme.onSurfaceVariant),
+                                  ? scheme.onSurfaceVariant.withValues(
+                                      alpha: 0.7,
+                                    )
+                                  : scheme.onSurfaceVariant),
                         ),
                       ),
                     ],

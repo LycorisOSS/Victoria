@@ -7,8 +7,8 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from daqiao_brain.config import AppConfig, WebHostConfig
-from daqiao_brain.webhost import WebHostManager, validate_ssh_public_key
+from victoria_brain.config import AppConfig, WebHostConfig
+from victoria_brain.webhost import WebHostManager, validate_ssh_public_key
 
 
 class TestWebHost(unittest.TestCase):
@@ -18,7 +18,7 @@ class TestWebHost(unittest.TestCase):
         self.assertFalse(cfg.webhost.sftp_enabled)
         self.assertFalse(cfg.webhost.developer_ssh_enabled)
         self.assertEqual(cfg.webhost.port, 8080)
-        self.assertEqual(cfg.webhost.root_dir, "/srv/daqiao/www")
+        self.assertEqual(cfg.webhost.root_dir, "/srv/victoria/www")
 
     def test_apply_update_and_toml_roundtrip(self):
         cfg = AppConfig()
@@ -32,7 +32,7 @@ class TestWebHost(unittest.TestCase):
             }
         )
         with tempfile.TemporaryDirectory() as tmp:
-            path = Path(tmp) / "daqiao.toml"
+            path = Path(tmp) / "victoria.toml"
             cfg.save(path)
             reloaded = AppConfig.from_file(path)
 
@@ -56,8 +56,8 @@ class TestWebHost(unittest.TestCase):
             base = Path(tmp)
             mgr = WebHostManager(
                 nginx_conf_path=base / "webhost-nginx.conf",
-                sshd_dropin_path=base / "99-daqiao-webhost.conf",
-                webhost_keys_path=base / "daqiao_webhost_keys",
+                sshd_dropin_path=base / "99-victoria-webhost.conf",
+                webhost_keys_path=base / "victoria_webhost_keys",
                 dev_keys_path=base / "dev_authorized_keys",
             )
             cfg = WebHostConfig(
@@ -74,7 +74,7 @@ class TestWebHost(unittest.TestCase):
             self.assertIn("listen 8085 default_server;", nginx_text)
             self.assertIn(f"root {base / 'www' / 'html'};", nginx_text)
 
-            sshd_text = (base / "99-daqiao-webhost.conf").read_text(encoding="utf-8")
+            sshd_text = (base / "99-victoria-webhost.conf").read_text(encoding="utf-8")
             self.assertIn("Match User webhost", sshd_text)
             self.assertIn("ForceCommand internal-sftp", sshd_text)
             self.assertIn(f"ChrootDirectory {base / 'www'}", sshd_text)
@@ -85,8 +85,8 @@ class TestWebHost(unittest.TestCase):
             # Disabling SFTP removes the sshd drop-in and webhost keys.
             cfg.sftp_enabled = False
             mgr.apply(cfg, run_systemctl=False)
-            self.assertFalse((base / "99-daqiao-webhost.conf").exists())
-            self.assertFalse((base / "daqiao_webhost_keys").exists())
+            self.assertFalse((base / "99-victoria-webhost.conf").exists())
+            self.assertFalse((base / "victoria_webhost_keys").exists())
 
     def test_systemctl_failure_raises_runtime_error(self):
         from unittest.mock import MagicMock, patch
@@ -94,4 +94,4 @@ class TestWebHost(unittest.TestCase):
         fake_proc = MagicMock(returncode=1, stderr="unit failed", stdout="")
         with patch("subprocess.run", return_value=fake_proc):
             with self.assertRaises(RuntimeError):
-                WebHostManager._systemctl("restart", "daqiao-webhost.service")
+                WebHostManager._systemctl("restart", "victoria-webhost.service")

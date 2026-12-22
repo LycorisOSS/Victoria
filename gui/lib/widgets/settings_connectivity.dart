@@ -67,8 +67,7 @@ extension _SettingsConnectivityExtension on _SetupWizardWidgetState {
                 itemCount: _wifiNetworks.length,
                 itemBuilder: (context, index) {
                   final network = _wifiNetworks[index];
-                  final connected =
-                      network.inUse ||
+                  final connected = network.inUse ||
                       (_connectedWifiSsid != null &&
                           _connectedWifiSsid == network.ssid);
                   final selected = _selectedWifi?.ssid == network.ssid;
@@ -137,27 +136,27 @@ extension _SettingsConnectivityExtension on _SetupWizardWidgetState {
                                       network.ssid,
                                       maxLines: 1,
                                       overflow: TextOverflow.ellipsis,
-                                      style: theme.textTheme.titleSmall
-                                          ?.copyWith(
-                                            color: highlighted
-                                                ? scheme.onSecondaryContainer
-                                                : scheme.onSurface,
-                                            fontWeight: FontWeight.w600,
-                                          ),
+                                      style:
+                                          theme.textTheme.titleSmall?.copyWith(
+                                        color: highlighted
+                                            ? scheme.onSecondaryContainer
+                                            : scheme.onSurface,
+                                        fontWeight: FontWeight.w600,
+                                      ),
                                     ),
                                     Text(
                                       connected
                                           ? 'Connected • ${network.isOpen ? 'Open' : 'Secured'}'
                                           : (network.isOpen
-                                                ? 'Open'
-                                                : 'Secured'),
-                                      style: theme.textTheme.bodySmall
-                                          ?.copyWith(
-                                            color: highlighted
-                                                ? scheme.onSecondaryContainer
-                                                      .withValues(alpha: 0.78)
-                                                : scheme.onSurfaceVariant,
-                                          ),
+                                              ? 'Open'
+                                              : 'Secured'),
+                                      style:
+                                          theme.textTheme.bodySmall?.copyWith(
+                                        color: highlighted
+                                            ? scheme.onSecondaryContainer
+                                                .withValues(alpha: 0.78)
+                                            : scheme.onSurfaceVariant,
+                                      ),
                                     ),
                                   ],
                                 ),
@@ -221,9 +220,8 @@ extension _SettingsConnectivityExtension on _SetupWizardWidgetState {
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
                       style: theme.textTheme.bodySmall?.copyWith(
-                        color: _wifiError
-                            ? scheme.error
-                            : scheme.onSurfaceVariant,
+                        color:
+                            _wifiError ? scheme.error : scheme.onSurfaceVariant,
                       ),
                     ),
                   ],
@@ -413,8 +411,8 @@ extension _SettingsConnectivityExtension on _SetupWizardWidgetState {
               FilledButton.tonalIcon(
                 onPressed:
                     (_airplaneMode || !_bluetoothEnabled || _isScanningBt)
-                    ? null
-                    : _scanBluetooth,
+                        ? null
+                        : _scanBluetooth,
                 icon: _isScanningBt
                     ? const SizedBox(
                         width: 14,
@@ -461,112 +459,112 @@ extension _SettingsConnectivityExtension on _SetupWizardWidgetState {
                     ),
                   )
                 : _btDevices.isEmpty
-                ? Container(
-                    decoration: BoxDecoration(
-                      color: scheme.surfaceContainer,
-                      borderRadius: BorderRadius.circular(20),
-                    ),
-                    child: Center(
-                      child: Text(
-                        _isScanningBt
-                            ? 'Scanning Bluetooth devices...'
-                            : (_btError ?? 'No Bluetooth devices found'),
-                        style: theme.textTheme.bodyMedium?.copyWith(
-                          color: _btError != null
-                              ? scheme.error
-                              : scheme.onSurfaceVariant,
+                    ? Container(
+                        decoration: BoxDecoration(
+                          color: scheme.surfaceContainer,
+                          borderRadius: BorderRadius.circular(20),
                         ),
-                      ),
-                    ),
-                  )
-                : ListView.builder(
-                    physics: const BouncingScrollPhysics(
-                      parent: AlwaysScrollableScrollPhysics(),
-                    ),
-                    itemCount: _btDevices.length,
-                    itemBuilder: (context, idx) {
-                      final dev = _btDevices[idx];
-                      final radius = BorderRadius.only(
-                        topLeft: Radius.circular(idx == 0 ? 20 : 6),
-                        topRight: Radius.circular(idx == 0 ? 20 : 6),
-                        bottomLeft: Radius.circular(
-                          idx == _btDevices.length - 1 ? 20 : 6,
-                        ),
-                        bottomRight: Radius.circular(
-                          idx == _btDevices.length - 1 ? 20 : 6,
-                        ),
-                      );
-                      return Padding(
-                        padding: EdgeInsets.only(
-                          bottom: idx == _btDevices.length - 1 ? 0 : 2,
-                        ),
-                        child: Material(
-                          color: dev.connected
-                              ? scheme.secondaryContainer
-                              : scheme.surfaceContainer,
-                          borderRadius: radius,
-                          clipBehavior: Clip.antiAlias,
-                          child: InkWell(
-                            onTap: () =>
-                                _toggleBtConnect(dev.mac, dev.connected),
-                            child: Padding(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 18,
-                                vertical: 14,
-                              ),
-                              child: Row(
-                                children: [
-                                  Icon(
-                                    dev.connected
-                                        ? Icons.bluetooth_connected_rounded
-                                        : Icons.bluetooth_rounded,
-                                    color: dev.connected
-                                        ? scheme.onSecondaryContainer
-                                        : scheme.onSurfaceVariant,
-                                  ),
-                                  const SizedBox(width: 14),
-                                  Expanded(
-                                    child: Column(
-                                      crossAxisAlignment:
-                                          CrossAxisAlignment.start,
-                                      children: [
-                                        Text(
-                                          dev.name,
-                                          style: theme.textTheme.titleSmall
-                                              ?.copyWith(
-                                                color: dev.connected
-                                                    ? scheme
-                                                          .onSecondaryContainer
-                                                    : scheme.onSurface,
-                                                fontWeight: FontWeight.w600,
-                                              ),
-                                        ),
-                                        Text(
-                                          dev.connected
-                                              ? 'Connected • ${dev.mac}'
-                                              : dev.mac,
-                                          style: theme.textTheme.bodySmall
-                                              ?.copyWith(
-                                                color: dev.connected
-                                                    ? scheme
-                                                          .onSecondaryContainer
-                                                          .withValues(
-                                                            alpha: 0.78,
-                                                          )
-                                                    : scheme.onSurfaceVariant,
-                                              ),
-                                        ),
-                                      ],
-                                    ),
-                                  ),
-                                ],
-                              ),
+                        child: Center(
+                          child: Text(
+                            _isScanningBt
+                                ? 'Scanning Bluetooth devices...'
+                                : (_btError ?? 'No Bluetooth devices found'),
+                            style: theme.textTheme.bodyMedium?.copyWith(
+                              color: _btError != null
+                                  ? scheme.error
+                                  : scheme.onSurfaceVariant,
                             ),
                           ),
                         ),
-                      );
-                    },
-                  ),
+                      )
+                    : ListView.builder(
+                        physics: const BouncingScrollPhysics(
+                          parent: AlwaysScrollableScrollPhysics(),
+                        ),
+                        itemCount: _btDevices.length,
+                        itemBuilder: (context, idx) {
+                          final dev = _btDevices[idx];
+                          final radius = BorderRadius.only(
+                            topLeft: Radius.circular(idx == 0 ? 20 : 6),
+                            topRight: Radius.circular(idx == 0 ? 20 : 6),
+                            bottomLeft: Radius.circular(
+                              idx == _btDevices.length - 1 ? 20 : 6,
+                            ),
+                            bottomRight: Radius.circular(
+                              idx == _btDevices.length - 1 ? 20 : 6,
+                            ),
+                          );
+                          return Padding(
+                            padding: EdgeInsets.only(
+                              bottom: idx == _btDevices.length - 1 ? 0 : 2,
+                            ),
+                            child: Material(
+                              color: dev.connected
+                                  ? scheme.secondaryContainer
+                                  : scheme.surfaceContainer,
+                              borderRadius: radius,
+                              clipBehavior: Clip.antiAlias,
+                              child: InkWell(
+                                onTap: () =>
+                                    _toggleBtConnect(dev.mac, dev.connected),
+                                child: Padding(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 18,
+                                    vertical: 14,
+                                  ),
+                                  child: Row(
+                                    children: [
+                                      Icon(
+                                        dev.connected
+                                            ? Icons.bluetooth_connected_rounded
+                                            : Icons.bluetooth_rounded,
+                                        color: dev.connected
+                                            ? scheme.onSecondaryContainer
+                                            : scheme.onSurfaceVariant,
+                                      ),
+                                      const SizedBox(width: 14),
+                                      Expanded(
+                                        child: Column(
+                                          crossAxisAlignment:
+                                              CrossAxisAlignment.start,
+                                          children: [
+                                            Text(
+                                              dev.name,
+                                              style: theme.textTheme.titleSmall
+                                                  ?.copyWith(
+                                                color: dev.connected
+                                                    ? scheme
+                                                        .onSecondaryContainer
+                                                    : scheme.onSurface,
+                                                fontWeight: FontWeight.w600,
+                                              ),
+                                            ),
+                                            Text(
+                                              dev.connected
+                                                  ? 'Connected • ${dev.mac}'
+                                                  : dev.mac,
+                                              style: theme.textTheme.bodySmall
+                                                  ?.copyWith(
+                                                color: dev.connected
+                                                    ? scheme
+                                                        .onSecondaryContainer
+                                                        .withValues(
+                                                        alpha: 0.78,
+                                                      )
+                                                    : scheme.onSurfaceVariant,
+                                              ),
+                                            ),
+                                          ],
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ),
+                            ),
+                          );
+                        },
+                      ),
           ),
         ],
       );
@@ -642,14 +640,14 @@ extension _SettingsConnectivityExtension on _SetupWizardWidgetState {
           subtitle: _airplaneMode
               ? _s('disabled_by_airplane', 'Disabled by Airplane mode')
               : (_wifiEnabled
-                    ? (_connectedWifiSsid != null
-                          ? 'Connected • $_connectedWifiSsid'
-                          : (_selectedWifi?.ssid ??
-                                _s(
-                                  'on_tap_configure',
-                                  'On • Tap to configure',
-                                )))
-                    : _s('state_off', 'Off')),
+                  ? (_connectedWifiSsid != null
+                      ? 'Connected • $_connectedWifiSsid'
+                      : (_selectedWifi?.ssid ??
+                          _s(
+                            'on_tap_configure',
+                            'On • Tap to configure',
+                          )))
+                  : _s('state_off', 'Off')),
           value: _wifiEnabled && !_airplaneMode,
           onChanged: _airplaneMode ? null : _toggleWifi,
           onTapTitle: () {
@@ -672,8 +670,8 @@ extension _SettingsConnectivityExtension on _SetupWizardWidgetState {
           subtitle: _airplaneMode
               ? _s('disabled_by_airplane', 'Disabled by Airplane mode')
               : (_bluetoothEnabled
-                    ? _s('on_tap_manage', 'On • Tap to manage devices')
-                    : _s('state_off', 'Off')),
+                  ? _s('on_tap_manage', 'On • Tap to manage devices')
+                  : _s('state_off', 'Off')),
           value: _bluetoothEnabled && !_airplaneMode,
           onChanged: _airplaneMode ? null : _toggleBluetooth,
           onTapTitle: () {

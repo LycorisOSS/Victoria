@@ -15,14 +15,14 @@ SPDX-License-Identifier: Apache-2.0
 Copy the example configuration to customize audio devices, ports, or models:
 
 ```bash
-cp daqiao.example.toml daqiao.toml
+cp victoria.example.toml victoria.toml
 ```
 
-Both the daemon and the brain look for `daqiao.toml` in:
+Both the daemon and the brain look for `victoria.toml` in:
 1. `--config <path>`
-2. `./daqiao.toml`
-3. `~/.config/daqiao/daqiao.toml`
-4. `/etc/daqiao/daqiao.toml`
+2. `./victoria.toml`
+3. `~/.config/victoria/victoria.toml`
+4. `/etc/victoria/victoria.toml`
 5. Built-in defaults (zero-config)
 
 The GUI Setup screen (`8` or `W`) reads the current values from this file and
@@ -38,7 +38,7 @@ Works natively on Linux and macOS:
 
 ```bash
 cargo build --release
-cargo run -p daqiao-daemon -- --port 48123
+cargo run -p victoria-daemon -- --port 48123
 ```
 
 ## 4. Run the assistant brain (Python)
@@ -60,8 +60,8 @@ pip install -e 'brain[speech]'
 pip install piper-tts
 ```
 
-Models are resolved from the bundle first (`/opt/daqiao/models` for whisper,
-`/opt/daqiao/models/piper` for voices, then the matching `models/` directories
+Models are resolved from the bundle first (`/opt/victoria/models` for whisper,
+`/opt/victoria/models/piper` for voices, then the matching `models/` directories
 next to the repo) and downloaded to the Hugging Face cache only when nothing
 local matches. `stt_model_path = "base"` in `[speech]` accepts any
 faster-whisper size name or a local CTranslate2 directory. `tts_model_path`
@@ -72,14 +72,14 @@ file beside its `.onnx.json` config.
 pinned by SHA-256:
 
 ```bash
-scripts/speech_bundle.sh ~/.cache/daqiao-build/speech vi
+scripts/speech_bundle.sh ~/.cache/victoria-build/speech vi
 ```
 
 It writes `wheels-aarch64/`, `models/faster-whisper-tiny/`,
 `models/faster-whisper-base/`, `models/piper/` (Vietnamese and English voices,
 Japanese when the language is `ja`) and `bin/soloist`. Pass the directory to
 the image builder with `--speech-bundle`; the build falls back to
-`$DAQIAO_CACHE_DIR/speech`.
+`$VICTORIA_CACHE_DIR/speech`.
 
 espeak-ng is the last-resort TTS engine and only needs `espeak-ng` on `PATH`
 (`tts_engine = "espeak"`).
@@ -95,12 +95,12 @@ builds an aarch64 llama.cpp server and downloads the model, whose checksum is
 read from the Hugging Face API:
 
 ```bash
-scripts/llm_bundle.sh ~/.cache/daqiao-build/llm
+scripts/llm_bundle.sh ~/.cache/victoria-build/llm
 ```
 
 Pass the directory to the image builder with `--llm-bundle`; the build falls
-back to `$DAQIAO_CACHE_DIR/llm`. The image then starts
-`daqiao-llm.service` on port 11434 and sets `default_provider = "local"`.
+back to `$VICTORIA_CACHE_DIR/llm`. The image then starts
+`victoria-llm.service` on port 11434 and sets `default_provider = "local"`.
 Building the server requires `cmake`, `git`, `python3` and
 `g++-aarch64-linux-gnu`; set `LLAMA_CPP_REF` to pin a release tag, or pass
 `--server <path>` to use a prebuilt aarch64 binary instead.
@@ -143,22 +143,22 @@ pip install -e brain
 Once installed, use the CLI directly:
 - Interactive REPL:
   ```bash
-  daqiao-brain repl
+  victoria-brain repl
   ```
 - Connect to the daemon:
   ```bash
-  daqiao-brain connect --port 48123
+  victoria-brain connect --port 48123
   ```
 - Test offline speech (faster-whisper & piper):
   ```bash
-  daqiao-brain voice --say "Xin chào, tôi là trợ lý ảo Daqiao."
-  daqiao-brain voice --wav input.wav
+  victoria-brain voice --say "Xin chào, tôi là trợ lý ảo Victoria."
+  victoria-brain voice --wav input.wav
   ```
 
 ### Alternative (without installing package)
 
 ```bash
-PYTHONPATH=brain python3 -m daqiao_brain.cli repl
+PYTHONPATH=brain python3 -m victoria_brain.cli repl
 ```
 
 
@@ -178,7 +178,7 @@ PYTHONPATH=brain python3 -m daqiao_brain.cli repl
 
 The GUI provides an OLED dark interface with an animated 4-color glowing border.
 
-The weather chip uses `[weather]` in `daqiao.toml`: `latitude`, `longitude`, and
+The weather chip uses `[weather]` in `victoria.toml`: `latitude`, `longitude`, and
 `units = "metric"` or `"imperial"`. Without real data the chip is hidden.
 
 The idle screen uses `[display]`: `dim_after_seconds`, `blank_after_seconds`,
@@ -217,13 +217,13 @@ flutter-pi --release build/flutter_assets
 
 ## 7. Smart Home Integration
 
-Daqiao supports multi-language (Vietnamese & English) smart home voice commands:
+Victoria supports multi-language (Vietnamese & English) smart home voice commands:
 - **Lights**: `"Bật đèn phòng khách"`, `"Turn off bedroom light"`
 - **Climate / AC**: `"Bật điều hòa"`, `"Set AC to 24 degrees"`
 - **Security**: `"Khóa cửa chính"`, `"Unlock front door"`
 - **Sensors**: `"Nhiệt độ hiện tại là bao nhiêu"`, `"What is the temperature?"`
 
-Configure in `daqiao.toml` under `[smarthome]` with provider `"homeassistant"`. The MQTT provider is not implemented yet. Home Assistant device state changes are pushed live over the WebSocket API when the provider is configured.
+Configure in `victoria.toml` under `[smarthome]` with provider `"homeassistant"`. The MQTT provider is not implemented yet. Home Assistant device state changes are pushed live over the WebSocket API when the provider is configured.
 
 The touch UI toggles the exact Home Assistant entity behind each tile. Lights
 also have a brightness slider, available from the tune button or a long press.
@@ -240,12 +240,12 @@ Control music playback through voice:
 
 For headless Spotify Connect streaming outputting to your connected speaker:
 ```bash
-soloist --device-name "Daqiao Speaker" --api-key "spak_your_key" \
+soloist --device-name "Victoria Speaker" --api-key "spak_your_key" \
     --ws 127.0.0.1:9455 --initial-volume 75
 ```
 
 `systemd/soloist.service` runs this on the appliance (reading
-`SOLOIST_API_KEY` from `/etc/default/soloist`) and advertises "Daqiao Speaker"
+`SOLOIST_API_KEY` from `/etc/default/soloist`) and advertises "Victoria Speaker"
 over Spotify Connect, so any phone on the same network can pick it as the
 playback target while the GUI and brain control it via its local WebSocket API.
 The image ships the `soloist` binary from the speech bundle
@@ -263,7 +263,7 @@ To sign in with PKCE:
 3. Select **Sign in with Spotify**, open the displayed link on another device, and
    approve access.
 4. Paste the full URL from the browser address bar into the callback field and
-   select **Finish**. The refresh token is saved to `daqiao.toml` automatically.
+   select **Finish**. The refresh token is saved to `victoria.toml` automatically.
 
 A refresh token obtained elsewhere can also be set manually in `[spotify]`.
 
@@ -283,16 +283,16 @@ end an announcement early.
 
 ## 10. Wake word
 
-Wake word gating requires "Hey Daqiao" before a spoken command is processed.
-Configure it in `daqiao.toml`:
+Wake word gating requires "Hey Victoria" before a spoken command is processed.
+Configure it in `victoria.toml`:
 
 ```toml
 [wake]
 enabled = true
 engine = "openwakeword"
-model_path = "/var/lib/daqiao/models/hey_daqiao.onnx"
+model_path = "/var/lib/victoria/models/hey_victoria.onnx"
 threshold = 0.5
-phrase = "hey daqiao"
+phrase = "hey victoria"
 ```
 
 Install the optional engine and its shared models:
@@ -301,7 +301,7 @@ pip install -e 'brain[wake]'
 python -m openwakeword.utils.download_models
 ```
 
-openWakeWord does not ship a "Hey Daqiao" model. Train a custom model with the
+openWakeWord does not ship a "Hey Victoria" model. Train a custom model with the
 official custom model notebook (https://github.com/dscripka/openWakeWord), then
 point `model_path` at the resulting ONNX file. The wake engine only runs with
 16 kHz audio.
@@ -315,23 +315,23 @@ utterance in this mode. Non-matching utterances are discarded with
 
 ## 11. Modular Speaker & Audio Hardware Configuration
 
-Daqiao supports generic USB audio devices, conference speakerphones (eMeet Luna, Jabra Speak, Anker PowerConf), and Raspberry Pi microphone HATs (Seeed ReSpeaker):
+Victoria supports generic USB audio devices, conference speakerphones (eMeet Luna, Jabra Speak, Anker PowerConf), and Raspberry Pi microphone HATs (Seeed ReSpeaker):
 1. Connect your audio device via USB or GPIO header.
 2. Verify the card is detected:
    ```bash
    arecord -l
    aplay -l
    ```
-3. Set `capture_device = "auto"` and `playback_device = "auto"` in `daqiao.toml`. The daemon inspects `/proc/asound/cards` against priority hints (`device_hints = ["usb-audio", "usb", "respeaker", "seeed", "jabra", "emeet", "luna"]`) and binds the matching card as `plughw:<card>,0`. `plughw` lets ALSA resample and remix, so devices that only run at 48 kHz stereo (most USB speakerphones, including the eMeet Luna) work with the daemon's 16 kHz mono pipeline without extra configuration.
+3. Set `capture_device = "auto"` and `playback_device = "auto"` in `victoria.toml`. The daemon inspects `/proc/asound/cards` against priority hints (`device_hints = ["usb-audio", "usb", "respeaker", "seeed", "jabra", "emeet", "luna"]`) and binds the matching card as `plughw:<card>,0`. `plughw` lets ALSA resample and remix, so devices that only run at 48 kHz stereo (most USB speakerphones, including the eMeet Luna) work with the daemon's 16 kHz mono pipeline without extra configuration.
 
-`daqiao-audio-setup` runs at boot and writes `/etc/asound.conf` with a `dmix`
+`victoria-audio-setup` runs at boot and writes `/etc/asound.conf` with a `dmix`
 playback path and a `dsnoop` capture path. Every daemon, brain and soloist
 process then shares the device as `default`, so speech and music can play at
 the same time without a busy device. Auto mode prefers a single card with both
 capture and playback (the USB speakerphone case); if none exists it pairs the
 best capture card with the best playback card.
 
-Split hardware is configured explicitly in `daqiao.toml`:
+Split hardware is configured explicitly in `victoria.toml`:
 
 ```toml
 [audio]
@@ -345,13 +345,13 @@ separate USB microphone is the simpler option. `docs/asound.example.conf` is a
 hand-written reference for the same routing.
 
 The image also watches for sound-card add/remove events. After boot, a udev
-rule starts `daqiao-audio-hotplug.service`, which reruns the setup and
-restarts `daqiao-daemon` and `soloist`; the brain and GUI reconnect on their
+rule starts `victoria-audio-hotplug.service`, which reruns the setup and
+restarts `victoria-daemon` and `soloist`; the brain and GUI reconnect on their
 own. To force a re-detect manually:
 
 ```bash
-sudo daqiao-audio-setup --force
-sudo systemctl restart daqiao-daemon daqiao-brain soloist
+sudo victoria-audio-setup --force
+sudo systemctl restart victoria-daemon victoria-brain soloist
 ```
 
 At boot the script keeps the existing profile when no card is present; during
@@ -367,26 +367,26 @@ python3 scripts/benchmark_pipeline.py
 
 ## 13. Production systemd Deployment
 
-To run Daqiao automatically on Raspberry Pi boot:
+To run Victoria automatically on Raspberry Pi boot:
 ```bash
 sudo cp systemd/*.service /etc/systemd/system/
 sudo systemctl daemon-reload
-sudo systemctl enable --now daqiao-audio daqiao-daemon daqiao-brain daqiao-gui soloist
+sudo systemctl enable --now victoria-audio victoria-daemon victoria-brain victoria-gui soloist
 ```
 
-The units start in dependency order: `daqiao-audio.service` writes the ALSA
-profile, `daqiao-daemon.service` opens the microphone and speaker,
-`daqiao-brain.service` connects to the daemon socket, and `daqiao-gui.service`
+The units start in dependency order: `victoria-audio.service` writes the ALSA
+profile, `victoria-daemon.service` opens the microphone and speaker,
+`victoria-brain.service` connects to the daemon socket, and `victoria-gui.service`
 paints the framebuffer. `soloist.service` joins once ALSA is ready.
-`daqiao-llm.service` is enabled by the image builder when the LLM bundle is
+`victoria-llm.service` is enabled by the image builder when the LLM bundle is
 present and stays on 127.0.0.1:11434. If you deploy the bundle outside the
-image, enable that unit manually. `daqiao-audio-hotplug.service` is started by
+image, enable that unit manually. `victoria-audio-hotplug.service` is started by
 a udev rule when a sound card appears or disappears; do not enable it directly.
 
 Check the speech stack after boot:
 
 ```bash
-journalctl -u daqiao-brain -b --no-pager | grep -E '\[INFO\]|\[ERROR\]'
+journalctl -u victoria-brain -b --no-pager | grep -E '\[INFO\]|\[ERROR\]'
 ```
 
 A healthy start reports the STT engine, the TTS voice it resolved, and whether
@@ -397,17 +397,17 @@ the wake gate runs on openWakeWord or the phrase fallback.
 On a host with Docker or root access:
 
 ```bash
-scripts/speech_bundle.sh ~/.cache/daqiao-build/speech vi
-scripts/llm_bundle.sh ~/.cache/daqiao-build/llm
+scripts/speech_bundle.sh ~/.cache/victoria-build/speech vi
+scripts/llm_bundle.sh ~/.cache/victoria-build/llm
 sudo ./scripts/build_image.sh \
     --flutter-assets gui/build/flutter_assets \
-    --speech-bundle ~/.cache/daqiao-build/speech \
-    --llm-bundle ~/.cache/daqiao-build/llm \
+    --speech-bundle ~/.cache/victoria-build/speech \
+    --llm-bundle ~/.cache/victoria-build/llm \
     --lang vi --wifi-ssid "MyNetwork" --wifi-pass "secret" \
-    --output daqiao-pi4b-arm64.img.xz
+    --output victoria-pi4b-arm64.img.xz
 ```
 
-The image installs the offline wheels into `/opt/daqiao/venv` on first boot, so
+The image installs the offline wheels into `/opt/victoria/venv` on first boot, so
 the device speaks, listens and answers without network access. The full list of
 flags is in `scripts/build_image.sh --help`.
 
@@ -416,9 +416,9 @@ images with `scripts/split_release_image.sh` into numbered parts and uploads a
 README beside them. Rejoin and verify before flashing:
 
 ```bash
-cat daqiao-pi4b-arm64.img.xz.[0-9][0-9][0-9] > daqiao-pi4b-arm64.img.xz
-sha256sum -c daqiao-pi4b-arm64.img.xz.sha256
-xz -dc daqiao-pi4b-arm64.img.xz | sudo dd of=/dev/sdX bs=4M status=progress
+cat victoria-pi4b-arm64.img.xz.[0-9][0-9][0-9] > victoria-pi4b-arm64.img.xz
+sha256sum -c victoria-pi4b-arm64.img.xz.sha256
+xz -dc victoria-pi4b-arm64.img.xz | sudo dd of=/dev/sdX bs=4M status=progress
 ```
 
 The checksum covers the joined image, not the individual parts.

@@ -71,7 +71,7 @@ class MediaState {
     this.isConfigured = false,
     this.isPlaying = false,
     this.title = 'No Media Playing',
-    this.artist = 'Daqiao Assistant',
+    this.artist = 'Victoria Assistant',
     this.album = '',
     this.albumArtUrl,
     this.trackId,
@@ -104,9 +104,8 @@ class MediaState {
       title: track?['title'] as String? ?? 'No Media Playing',
       artist: track?['artist'] as String? ?? 'Spotify',
       album: track?['album'] as String? ?? '',
-      albumArtUrl: (rawArtUrl != null && rawArtUrl.isNotEmpty)
-          ? rawArtUrl
-          : null,
+      albumArtUrl:
+          (rawArtUrl != null && rawArtUrl.isNotEmpty) ? rawArtUrl : null,
       trackId: track?['id'] as String?,
       progressMs: (json['progress_ms'] as num?)?.toInt() ?? 0,
       durationMs: (track?['duration_ms'] as num?)?.toInt() ?? 180000,

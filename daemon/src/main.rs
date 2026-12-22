@@ -26,10 +26,10 @@ use trigger::{SoundTrigger, SoundTriggerConfig};
 use wake::{WakeGate, WakeGateConfig, WakeGateEvent};
 
 #[derive(Parser, Debug)]
-#[command(name = "daqiao-daemon")]
-#[command(about = "Audio Capture and Wake-word Daemon for Daqiao Assistant")]
+#[command(name = "victoria-daemon")]
+#[command(about = "Audio Capture and Wake-word Daemon for Victoria Assistant")]
 struct Cli {
-    #[arg(short = 'c', long, help = "Path to daqiao.toml configuration file")]
+    #[arg(short = 'c', long, help = "Path to victoria.toml configuration file")]
     config: Option<PathBuf>,
 
     #[arg(long, help = "Host address to bind")]
@@ -82,7 +82,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
             fn geteuid() -> u32;
         }
         if unsafe { geteuid() == 0 } && !cli.allow_root {
-            eprintln!("[ERROR] Refusing to run as root for security reasons. Run as user 'daqiao' or pass --allow-root.");
+            eprintln!("[ERROR] Refusing to run as root for security reasons. Run as user 'victoria' or pass --allow-root.");
             std::process::exit(1);
         }
     }
@@ -96,14 +96,14 @@ async fn main() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
     let auth_token = cli
         .auth_token
         .or(server_cfg.auth_token)
-        .or_else(|| std::env::var("DAQIAO_AUTH_TOKEN").ok())
+        .or_else(|| std::env::var("VICTORIA_AUTH_TOKEN").ok())
         .filter(|t| !t.trim().is_empty());
 
     let addr: SocketAddr = format!("{host}:{port}").parse()?;
 
     if !addr.ip().is_loopback() && auth_token.is_none() {
         if !cli.allow_insecure {
-            eprintln!("[ERROR] Refusing to bind IPC server to {host} without authentication. Set auth_token in daqiao.toml, pass --auth-token, or pass --allow-insecure.");
+            eprintln!("[ERROR] Refusing to bind IPC server to {host} without authentication. Set auth_token in victoria.toml, pass --auth-token, or pass --allow-insecure.");
             std::process::exit(1);
         } else {
             eprintln!(
@@ -535,7 +535,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
 
     let usb_event_tx = event_tx.clone();
     tokio::spawn(async move {
-        let state_path = std::path::PathBuf::from("/run/daqiao/usb-state.json");
+        let state_path = std::path::PathBuf::from("/run/victoria/usb-state.json");
         let mut last_raw = String::new();
         let mut was_mounted = false;
         let mut usb_interval = tokio::time::interval(Duration::from_secs(1));

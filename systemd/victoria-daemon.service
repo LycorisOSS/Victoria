@@ -1,0 +1,31 @@
+#
+# SPDX-FileCopyrightText: LycorisOSS
+# SPDX-License-Identifier: Apache-2.0
+#
+
+[Unit]
+Description=Victoria Audio Trigger & ALSA IPC Daemon
+After=sound.target network.target victoria-audio.service
+Wants=sound.target victoria-audio.service
+StartLimitIntervalSec=60
+StartLimitBurst=5
+
+[Service]
+Type=simple
+User=victoria
+Group=victoria
+NoNewPrivileges=true
+ProtectSystem=full
+ProtectHome=false
+RestrictSUIDSGID=true
+Nice=-5
+OOMScoreAdjust=-200
+MemoryMax=128M
+ExecStart=/usr/local/bin/victoria-daemon --config /etc/victoria/victoria.toml
+Restart=always
+RestartSec=3
+StandardOutput=journal
+StandardError=journal
+
+[Install]
+WantedBy=multi-user.target

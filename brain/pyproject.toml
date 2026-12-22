@@ -8,9 +8,9 @@ requires = ["setuptools>=61.0"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "daqiao-brain"
+name = "victoria-brain"
 version = "0.1.0"
-description = "Multi-provider AI brain, SQLite question cache, and hook engine for Daqiao"
+description = "Multi-provider AI brain, SQLite question cache, and hook engine for Victoria"
 readme = "README.md"
 requires-python = ">=3.10"
 dependencies = [
@@ -34,4 +34,4 @@ dev = [
 
 
 [project.scripts]
-daqiao-brain = "daqiao_brain.cli:main"
+victoria-brain = "victoria_brain.cli:main"

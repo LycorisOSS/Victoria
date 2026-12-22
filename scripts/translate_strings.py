@@ -4,7 +4,7 @@
 # SPDX-License-Identifier: Apache-2.0
 #
 
-"""Translate missing Daqiao localization keys using GitHub Models."""
+"""Translate missing Victoria localization keys using GitHub Models."""
 
 from __future__ import annotations
 
@@ -19,7 +19,7 @@ from pathlib import Path
 from typing import Any
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
-LOCALES_DIR = REPO_ROOT / "brain" / "daqiao_brain" / "i18n" / "locales"
+LOCALES_DIR = REPO_ROOT / "brain" / "victoria_brain" / "i18n" / "locales"
 STRINGS_DIR = REPO_ROOT / "gui" / "assets" / "strings"
 PUBSPEC_PATH = REPO_ROOT / "gui" / "pubspec.yaml"
 
@@ -128,7 +128,7 @@ def translate_batch(
         f"Translate the following UI/assistant strings from English to {target_lang_name}. "
         "Return ONLY a valid JSON object mapping each key to its translated string. "
         "Preserve all {placeholders}, escape sequences like \\n, and brand names "
-        "(Daqiao, Spotify, Soloist, Home Assistant, Kodi, Google, GUI, Piper, Whisper) verbatim."
+        "(Victoria, Spotify, Soloist, Home Assistant, Kodi, Google, GUI, Piper, Whisper) verbatim."
     )
     payload = {
         "model": model,
@@ -163,7 +163,7 @@ def translate_batch(
 
 def main() -> int:
     parser = argparse.ArgumentParser(
-        description="Translate missing Daqiao i18n strings"
+        description="Translate missing Victoria i18n strings"
     )
     parser.add_argument(
         "--dry-run", action="store_true", help="Report missing keys only"

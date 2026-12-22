@@ -9,9 +9,9 @@
 
 set -u
 
-if ! /usr/local/bin/daqiao-audio-setup --hotplug; then
+if ! /usr/local/bin/victoria-audio-setup --hotplug; then
     echo "[WARN] Audio profile update failed; leaving audio services untouched." >&2
     exit 0
 fi
 
-systemctl try-restart daqiao-pulse.service daqiao-daemon.service soloist.service
+systemctl try-restart victoria-pulse.service victoria-daemon.service soloist.service

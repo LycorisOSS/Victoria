@@ -1,6 +1,6 @@
 ---
 name: playback-arbitration
-description: Formally check Daqiao audio playback preemption, generation tracking, and Spotify pause/resume state transitions. Use when editing playback_task/playback_gen/is_playing in daemon/src/server.rs or wake/TTS/Spotify pause/resume in brain/daqiao_brain/client.py.
+description: Formally check Victoria audio playback preemption, generation tracking, and Spotify pause/resume state transitions. Use when editing playback_task/playback_gen/is_playing in daemon/src/server.rs or wake/TTS/Spotify pause/resume in brain/victoria_brain/client.py.
 ---
 
 # Playback arbitration model check
@@ -11,9 +11,9 @@ Exhaustively checks all reachable interleavings of `PlayAudio`, `PlayTestTone`, 
 
 - **Covered code:**
   - `daemon/src/server.rs`: `BrainCommand::PlayAudio`, `BrainCommand::PlayTestTone`, `BrainCommand::StopAudio`, `playback_gen`, `playback_task`, `is_playing`, and `DaemonEvent::PlaybackDone`.
-  - `brain/daqiao_brain/client.py`: `_on_wake_word`, `_handle_voice_query` (wake prompt and follow-up window), `_process_and_reply` (Spotify-backed reply suppression), `_pause_spotify_for_assistant`, `_resume_spotify_after_assistant`, `audio_frame` (`_wake_pending` timeout and follow-up expiry), `playback_done`, and `utterance_audio` (continuation buffering, transcribed, rejected).
+  - `brain/victoria_brain/client.py`: `_on_wake_word`, `_handle_voice_query` (wake prompt and follow-up window), `_process_and_reply` (Spotify-backed reply suppression), `_pause_spotify_for_assistant`, `_resume_spotify_after_assistant`, `audio_frame` (`_wake_pending` timeout and follow-up expiry), `playback_done`, and `utterance_audio` (continuation buffering, transcribed, rejected).
 - **Last confirmed in sync at commit:** `1b9b0f3`
-- **Action for future agents:** Check `git log <sync>..HEAD -- daemon/src/server.rs brain/daqiao_brain/client.py` first. If any covered function changed, update `check_model.py` to match the new code before moving the sync commit forward.
+- **Action for future agents:** Check `git log <sync>..HEAD -- daemon/src/server.rs brain/victoria_brain/client.py` first. If any covered function changed, update `check_model.py` to match the new code before moving the sync commit forward.
 
 ## Tool choice and bounds
 
@@ -24,7 +24,7 @@ Exhaustively checks all reachable interleavings of `PlayAudio`, `PlayTestTone`, 
 
 1. **`InvSingleAplay`:** At most one `aplay` process is active at any time.
 2. **`InvIsPlayingConsistent`:** `is_playing` is `True` only when the current `playback_gen` is actively running.
-3. **`InvSpotifyResumesWhenDone`:** If Daqiao paused Spotify for wake or TTS, Spotify is never left paused once wake capture, follow-up, and playback finish without a user Spotify command. A reply that streams music (`source == "spotify"` or metadata key `playback`) is the user Spotify command, so the pause is held.
+3. **`InvSpotifyResumesWhenDone`:** If Victoria paused Spotify for wake or TTS, Spotify is never left paused once wake capture, follow-up, and playback finish without a user Spotify command. A reply that streams music (`source == "spotify"` or metadata key `playback`) is the user Spotify command, so the pause is held.
 
 ## How to run
 
@@ -36,6 +36,6 @@ Exit code `0` means all invariants held across every reachable state within boun
 
 ## Telling a real bug from modeling drift
 
-- Open the file and line named by the counterexample step in `daemon/src/server.rs` or `brain/daqiao_brain/client.py`.
+- Open the file and line named by the counterexample step in `daemon/src/server.rs` or `brain/victoria_brain/client.py`.
 - If the real code performs that exact transition, it is a real bug; report the counterexample steps without weakening the invariant.
 - If the real code forbids that transition (for example, after a fix), update `step()` in `check_model.py` and update the sync commit above.

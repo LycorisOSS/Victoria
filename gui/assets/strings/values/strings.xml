@@ -27,7 +27,7 @@
     <string name="sec_backdrop_title">Backdrop</string>
     <string name="sec_backdrop_sub">Ambient home screen style</string>
     <string name="sec_about_title">About device</string>
-    <string name="sec_about_sub">Daqiao, OS, RAM, CPU, audio &amp; USB</string>
+    <string name="sec_about_sub">Victoria, OS, RAM, CPU, audio &amp; USB</string>
 
     <string name="choose_language">Choose assistant language</string>
     <string name="choose_language_sub">Sets the speech recognition and voice model.</string>
@@ -78,7 +78,7 @@
     <string name="openai_api_key">OpenAI API Key</string>
     <string name="groq_api_key">Groq API Key</string>
 
-    <string name="voice_match_sub">Set your assistant wake name, then say it twice and once in a longer sentence so Daqiao learns how you pronounce it.</string>
+    <string name="voice_match_sub">Set your assistant wake name, then say it twice and once in a longer sentence so Victoria learns how you pronounce it.</string>
     <string name="wake_phrase_label">Wake phrase (assistant name)</string>
     <string name="start_voice_match">Start voice match</string>
     <string name="retrain">Retrain</string>
@@ -96,7 +96,7 @@
     <string name="import_usb">Import from USB</string>
     <string name="import_usb_sub">Import PDF, DOCX, or text files from a USB drive</string>
 
-    <string name="backdrop_sub">Choose the ambient screen shown while Daqiao is idle.</string>
+    <string name="backdrop_sub">Choose the ambient screen shown while Victoria is idle.</string>
     <string name="froggy_weather">Froggy weather</string>
     <string name="froggy_weather_sub">Animated weather frog landscape</string>
     <string name="google_backdrop">Google Backdrop</string>
@@ -105,7 +105,7 @@
     <string name="minimal_dark_sub">Clean OLED gradient with clock and status pills</string>
 
     <string name="configure_spotify">Configure Spotify</string>
-    <string name="daqiao_status">Daqiao status</string>
+    <string name="victoria_status">Victoria status</string>
     <string name="running_processes">Running processes</string>
     <string name="spotify_integration">Spotify integration</string>
     <string name="device_model">Device model</string>
@@ -183,18 +183,18 @@
     <string name="documents_none">No documents imported yet. Plug in a USB drive to import PDF, DOCX, or text files.</string>
     <string name="documents_pages">{count} pages</string>
     <string name="webhost_title">Web Hosting</string>
-    <string name="webhost_subtitle">Host static files from /srv/daqiao/www/html (disabled by default)</string>
+    <string name="webhost_subtitle">Host static files from /srv/victoria/www/html (disabled by default)</string>
     <string name="webhost_enable">Enable web server</string>
     <string name="webhost_sftp_enable">SFTP deploy (chrooted webhost)</string>
-    <string name="webhost_sftp_sub">Allow sftp/rsync to /srv/daqiao/www without shell access</string>
-    <string name="webhost_dev_ssh_enable">Developer SSH (daqiao shell)</string>
+    <string name="webhost_sftp_sub">Allow sftp/rsync to /srv/victoria/www without shell access</string>
+    <string name="webhost_dev_ssh_enable">Developer SSH (victoria shell)</string>
     <string name="webhost_dev_ssh_sub">Key-only SSH shell access for custom apps</string>
     <string name="webhost_port">Port</string>
     <string name="webhost_ssh_key">SSH public key</string>
     <string name="apply_btn">Apply</string>
     <string name="setup_via_phone">Phone Setup</string>
     <string name="nas_title">Network Storage (NAS)</string>
-    <string name="nas_subtitle">Share /srv/daqiao/nas over SMB/CIFS (disabled by default)</string>
+    <string name="nas_subtitle">Share /srv/victoria/nas over SMB/CIFS (disabled by default)</string>
     <string name="nas_enable">Enable SMB file sharing</string>
     <string name="nas_read_only">Read-only share</string>
     <string name="nas_guest_ok">Allow guest access</string>

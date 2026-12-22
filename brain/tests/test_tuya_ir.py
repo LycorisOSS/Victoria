@@ -7,9 +7,9 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from daqiao_brain.config import AppConfig
-from daqiao_brain.db import AssistantDB
-from daqiao_brain.smarthome import (
+from victoria_brain.config import AppConfig
+from victoria_brain.db import AssistantDB
+from victoria_brain.smarthome import (
     SmartHomeIntentParser,
     SmartHomeManager,
     TuyaIRClient,
@@ -72,7 +72,7 @@ class TestTuyaIR(unittest.TestCase):
                 codes_path=base / "tuya_ir_codes.json",
                 driver_factory=lambda *_: driver,
             )
-            db = AssistantDB(db_path=str(base / "daqiao.db"))
+            db = AssistantDB(db_path=str(base / "victoria.db"))
             mgr = SmartHomeManager(client=reloaded, db=db)
 
             parser = SmartHomeIntentParser()
@@ -111,7 +111,7 @@ class TestTuyaIR(unittest.TestCase):
             }
         )
         with tempfile.TemporaryDirectory() as tmp:
-            path = Path(tmp) / "daqiao.toml"
+            path = Path(tmp) / "victoria.toml"
             cfg.save(path)
             loaded = AppConfig.from_file(path)
         self.assertEqual(loaded.smarthome.provider, "tuya_ir")
@@ -121,7 +121,7 @@ class TestTuyaIR(unittest.TestCase):
         self.assertAlmostEqual(loaded.smarthome.tuya_version, 3.4)
 
     def test_setup_portal_renders_tuya_ir_section(self):
-        from daqiao_brain.setup_portal import render_portal_html
+        from victoria_brain.setup_portal import render_portal_html
 
         page = render_portal_html(
             {
@@ -148,12 +148,12 @@ class TestTuyaIR(unittest.TestCase):
         self.assertIn("Bedroom AC", page)
 
     def test_portal_tuya_ir_delete_removes_db_row(self):
-        from daqiao_brain.client import DaemonClient
-        from daqiao_brain.engine import AssistantEngine
+        from victoria_brain.client import DaemonClient
+        from victoria_brain.engine import AssistantEngine
 
         with tempfile.TemporaryDirectory() as tmp:
             base = Path(tmp)
-            db = AssistantDB(db_path=str(base / "daqiao.db"))
+            db = AssistantDB(db_path=str(base / "victoria.db"))
             driver = _FakeIRDriver("IR_CODE_FAN_ON")
             client = TuyaIRClient(
                 device_id="bf123",

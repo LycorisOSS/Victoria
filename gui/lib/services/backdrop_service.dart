@@ -38,9 +38,9 @@ String backdropModeToString(BackdropMode mode) {
 File _backdropPrefFile() {
   final home = Platform.environment['HOME'] ?? '';
   if (home.isNotEmpty) {
-    return File('$home/.config/daqiao/backdrop.json');
+    return File('$home/.config/victoria/backdrop.json');
   }
-  return File('/tmp/.daqiao_backdrop.json');
+  return File('/tmp/.victoria_backdrop.json');
 }
 
 BackdropMode loadBackdropMode() {
@@ -117,9 +117,8 @@ class BackdropService {
 
   Future<List<BackdropPhoto>> fetchPhotos() async {
     try {
-      final request = await _httpClient
-          .getUrl(Uri.parse(feedUrl))
-          .timeout(_timeout);
+      final request =
+          await _httpClient.getUrl(Uri.parse(feedUrl)).timeout(_timeout);
       request.headers.set(
         HttpHeaders.userAgentHeader,
         'Mozilla/5.0 (X11; Linux aarch64) AppleWebKit/537.36',
@@ -130,10 +129,8 @@ class BackdropService {
         debugPrint('[WARN] Backdrop HTTP ${response.statusCode}');
         return const [];
       }
-      final html = await response
-          .transform(utf8.decoder)
-          .join()
-          .timeout(_timeout);
+      final html =
+          await response.transform(utf8.decoder).join().timeout(_timeout);
       final photos = await Isolate.run(() => parseBackdropHtml(html));
       debugPrint('[INFO] Backdrop fetched ${photos.length} photos');
       return photos;

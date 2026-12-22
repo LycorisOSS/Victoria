@@ -181,9 +181,9 @@ impl DaemonConfig {
         }
 
         let candidates = [
-            PathBuf::from("daqiao.toml"),
-            dirs_fallback().join("daqiao/daqiao.toml"),
-            PathBuf::from("/etc/daqiao/daqiao.toml"),
+            PathBuf::from("victoria.toml"),
+            dirs_fallback().join("victoria/victoria.toml"),
+            PathBuf::from("/etc/victoria/victoria.toml"),
         ];
 
         for candidate in candidates {

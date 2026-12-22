@@ -5,7 +5,7 @@
 #
 
 """
-Standalone Web GUI Demo Server for Daqiao Smart Assistant.
+Standalone Web GUI Demo Server for Victoria Smart Assistant.
 Provides a browser-based OLED interface accessible at http://localhost:8080
 with live state sync to the Assistant Engine, Smart Home, and Spotify modules.
 """
@@ -20,9 +20,9 @@ import sys
 # Ensure brain module is importable
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "brain"))
 
-from daqiao_brain.cli import build_engine
-from daqiao_brain.config import AppConfig
-from daqiao_brain.i18n import detect_language, get_i18n, t
+from victoria_brain.cli import build_engine
+from victoria_brain.config import AppConfig
+from victoria_brain.i18n import detect_language, get_i18n, t
 
 # Load application configuration and build engine
 config = AppConfig.find_and_load()
@@ -36,7 +36,7 @@ HTML_PAGE = """<!DOCTYPE html>
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Daqiao Assistant - OLED Preview</title>
+  <title>Victoria Assistant - OLED Preview</title>
   <style>
     :root {
       --bg: #000000;
@@ -511,8 +511,8 @@ HTML_PAGE = """<!DOCTYPE html>
           <div class="dot yellow"></div>
           <div class="dot green"></div>
         </div>
-        <div class="query-text" id="query-disp">"Xin chào, tôi là trợ lý ảo Daqiao."</div>
-        <div class="response-text" id="resp-disp">Daqiao Assistant sẵn sàng hỗ trợ.</div>
+        <div class="query-text" id="query-disp">"Xin chào, tôi là trợ lý ảo Victoria."</div>
+        <div class="response-text" id="resp-disp">Victoria Assistant sẵn sàng hỗ trợ.</div>
       </div>
 
       <!-- Tab 1: Smart Home Dashboard -->
@@ -699,7 +699,7 @@ HTML_PAGE = """<!DOCTYPE html>
           grid.innerHTML = `
             <div class="unconfigured-card" style="grid-column: 1 / -1;">
               <div class="unconf-title">${i18n.smarthome_unconfigured_title || 'SMART HOME NOT CONFIGURED'}</div>
-              <div class="unconf-desc">${i18n.smarthome_unconfigured_desc || 'Home Assistant or MQTT is not connected. Configure credentials in daqiao.toml to sync and control devices.'}</div>
+              <div class="unconf-desc">${i18n.smarthome_unconfigured_desc || 'Home Assistant or MQTT is not connected. Configure credentials in victoria.toml to sync and control devices.'}</div>
               <div class="unconf-code">[smarthome] provider = "homeassistant"</div>
             </div>
           `;
@@ -734,7 +734,7 @@ HTML_PAGE = """<!DOCTYPE html>
           spCont.innerHTML = `
             <div class="unconfigured-card">
               <div class="unconf-title">${i18n.spotify_unconfigured_title || 'SPOTIFY NOT CONFIGURED'}</div>
-              <div class="unconf-desc">${i18n.spotify_unconfigured_desc || 'Spotify credentials not set. Please add client_id and client_secret to daqiao.toml to play music.'}</div>
+              <div class="unconf-desc">${i18n.spotify_unconfigured_desc || 'Spotify credentials not set. Please add client_id and client_secret to victoria.toml to play music.'}</div>
               <div class="unconf-code">[spotify] client_id = "..."</div>
             </div>
           `;
@@ -924,7 +924,7 @@ def start_server(host: str = "0.0.0.0", port: int = 8080):
 
 
 if __name__ == "__main__":
-    parser = argparse.ArgumentParser(description="Daqiao Web Demo Server")
+    parser = argparse.ArgumentParser(description="Victoria Web Demo Server")
     parser.add_argument("--host", default="0.0.0.0", help="Host address to bind")
     parser.add_argument(
         "--port",

@@ -9,18 +9,18 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import 'package:daqiao_gui/models/assistant_state.dart';
-import 'package:daqiao_gui/models/weather_data.dart';
-import 'package:daqiao_gui/services/daemon_client.dart';
-import 'package:daqiao_gui/services/daemon_config.dart';
-import 'package:daqiao_gui/services/display_scale.dart';
-import 'package:daqiao_gui/services/froggy_catalog.dart';
-import 'package:daqiao_gui/services/lyrics_service.dart';
-import 'package:daqiao_gui/widgets/assistant_screen.dart';
-import 'package:daqiao_gui/widgets/document_viewer.dart';
-import 'package:daqiao_gui/widgets/setup_wizard.dart';
-import 'package:daqiao_gui/widgets/smarthome_grid.dart';
-import 'package:daqiao_gui/widgets/spotify.dart';
+import 'package:victoria_gui/models/assistant_state.dart';
+import 'package:victoria_gui/models/weather_data.dart';
+import 'package:victoria_gui/services/daemon_client.dart';
+import 'package:victoria_gui/services/daemon_config.dart';
+import 'package:victoria_gui/services/display_scale.dart';
+import 'package:victoria_gui/services/froggy_catalog.dart';
+import 'package:victoria_gui/services/lyrics_service.dart';
+import 'package:victoria_gui/widgets/assistant_screen.dart';
+import 'package:victoria_gui/widgets/document_viewer.dart';
+import 'package:victoria_gui/widgets/setup_wizard.dart';
+import 'package:victoria_gui/widgets/smarthome_grid.dart';
+import 'package:victoria_gui/widgets/spotify.dart';
 
 void main() {
   testWidgets('SetupWizardWidget navigates through steps', (
@@ -407,7 +407,7 @@ void main() {
       jsonEncode({
         'type': 'assistant_response',
         'query': 'what time is it',
-        'response': 'Say "hey daqiao" first, then your question.',
+        'response': 'Say "hey victoria" first, then your question.',
         'source': 'wake_gate',
         'latency_ms': 0.0,
       }),
@@ -416,7 +416,7 @@ void main() {
 
     // A real answer would show as speaking; the hint must not.
     expect(states, [AssistantState.idle]);
-    expect(service.lastResponse, contains('hey daqiao'));
+    expect(service.lastResponse, contains('hey victoria'));
 
     sub.cancel();
     service.dispose();
@@ -449,15 +449,15 @@ void main() {
       '[display]',
       'dim_after_seconds = 30',
       '[wake]',
-      'phrase = "ok daqiao"',
+      'phrase = "ok victoria"',
     ]);
 
-    expect(settings.wakePhrase, 'ok daqiao');
+    expect(settings.wakePhrase, 'ok victoria');
     expect(settings.dimAfterSeconds, 30);
   });
 
   test('Display config keeps the default wake phrase', () {
-    expect(parseDisplayConfigLines(const []).wakePhrase, 'hey daqiao');
+    expect(parseDisplayConfigLines(const []).wakePhrase, 'hey victoria');
   });
 
   test('Display config keeps defaults for invalid values', () {
@@ -699,7 +699,7 @@ void main() {
     expect(svc.currentState, AssistantState.idle);
 
     svc.onMessage(
-      '{"type":"assistant_response","query":"hey daqiao","response":"Listening.","source":"wake_prompt"}',
+      '{"type":"assistant_response","query":"hey victoria","response":"Listening.","source":"wake_prompt"}',
     );
     expect(svc.currentState, AssistantState.listening);
     svc.dispose();

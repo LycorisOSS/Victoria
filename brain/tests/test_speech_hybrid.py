@@ -8,8 +8,8 @@ import json
 import unittest
 from unittest.mock import MagicMock, patch
 
-from daqiao_brain.config import AppConfig
-from daqiao_brain.speech import (
+from victoria_brain.config import AppConfig
+from victoria_brain.speech import (
     BaseSTTEngine,
     BaseTTSEngine,
     CloudWhisperSTTEngine,
@@ -124,10 +124,10 @@ class TestHybridSpeech(unittest.TestCase):
     @patch("urllib.request.urlopen")
     def test_google_cloud_stt_and_tts_and_groq_whisper(self, mock_open: MagicMock):
         mock_open.return_value = _FakeHTTPResponse(
-            {"results": [{"alternatives": [{"transcript": "xin chao daqiao"}]}]}
+            {"results": [{"alternatives": [{"transcript": "xin chao victoria"}]}]}
         )
         gstt = GoogleCloudSTTEngine("test-key", language="vi")
-        self.assertEqual(gstt.transcribe_bytes(b"\x00\x00" * 320), "xin chao daqiao")
+        self.assertEqual(gstt.transcribe_bytes(b"\x00\x00" * 320), "xin chao victoria")
 
         mock_open.return_value = _FakeHTTPResponse({"text": "hello from groq"})
         groq = CloudWhisperSTTEngine("gsk-test", provider="groq", language="en")
@@ -159,7 +159,7 @@ class TestHybridSpeech(unittest.TestCase):
         self.assertIn('google_cloud_api_key = "AIza-demo-key"', toml_text)
 
     def test_setup_portal_renders_voice_and_speech_section(self):
-        from daqiao_brain.setup_portal import render_portal_html
+        from victoria_brain.setup_portal import render_portal_html
 
         page = render_portal_html(
             {

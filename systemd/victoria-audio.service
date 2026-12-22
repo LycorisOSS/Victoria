@@ -1,0 +1,21 @@
+#
+# SPDX-FileCopyrightText: LycorisOSS
+# SPDX-License-Identifier: Apache-2.0
+#
+
+[Unit]
+Description=Victoria shared ALSA profile (dmix playback, dsnoop capture)
+After=sound.target local-fs.target
+Before=victoria-daemon.service victoria-brain.service soloist.service
+Wants=sound.target
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/local/bin/victoria-audio-setup
+ExecStartPost=/bin/touch /run/victoria-audio-ready
+StandardOutput=journal
+StandardError=journal
+
+[Install]
+WantedBy=multi-user.target

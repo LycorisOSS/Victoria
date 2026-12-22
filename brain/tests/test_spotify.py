@@ -9,12 +9,12 @@ import types
 import unittest
 from unittest.mock import MagicMock, patch
 
-from daqiao_brain.cli import build_engine
-from daqiao_brain.config import AppConfig, SpotifyConfig
-from daqiao_brain.db import AssistantDB
-from daqiao_brain.engine import AssistantEngine
-from daqiao_brain.llm import MultiProviderRouter, OllamaProvider
-from daqiao_brain.spotify import (
+from victoria_brain.cli import build_engine
+from victoria_brain.config import AppConfig, SpotifyConfig
+from victoria_brain.db import AssistantDB
+from victoria_brain.engine import AssistantEngine
+from victoria_brain.llm import MultiProviderRouter, OllamaProvider
+from victoria_brain.spotify import (
     SoloistClient,
     SpotifyHook,
     SpotifyIntentParser,
@@ -26,7 +26,7 @@ class TestSpotifyIntegration(unittest.TestCase):
     def setUp(self):
         self.client = SoloistClient(
             ws_url="ws://127.0.0.1:9455",
-            device_name="Daqiao Speaker",
+            device_name="Victoria Speaker",
         )
         self.parser = SpotifyIntentParser()
         self.hook = SpotifyHook(client=self.client)
@@ -126,7 +126,7 @@ class TestSpotifyIntegration(unittest.TestCase):
             self.assertEqual(state.current_track.id, "123")
             self.assertEqual(state.progress_ms, 32000)
             self.assertEqual(state.volume_percent, 55)
-            self.assertEqual(state.device_name, "Daqiao Speaker")
+            self.assertEqual(state.device_name, "Victoria Speaker")
 
     def test_send_command_skips_initial_auth_state_for_get_state(self):
         fake_ws = MagicMock()
@@ -193,7 +193,7 @@ class TestSpotifyIntegration(unittest.TestCase):
         self.assertIn("not configured", res_en.response)
 
     def test_malformed_playback_state_and_edge_cases(self):
-        from daqiao_brain.spotify import SpotifyHook, SpotifyIntentParser
+        from victoria_brain.spotify import SpotifyHook, SpotifyIntentParser
 
         payload = {
             "type": "playback_state",
@@ -262,7 +262,7 @@ class TestSpotifyIntegration(unittest.TestCase):
         self.assertIsInstance(eng_unconf.spotify_client, UnconfiguredSpotifyClient)
 
     def test_soloist_falls_back_to_web_client_when_inactive(self):
-        from daqiao_brain.spotify.models import PlaybackState, Track
+        from victoria_brain.spotify.models import PlaybackState, Track
 
         web = MagicMock()
         web.is_configured = True
@@ -327,7 +327,7 @@ class TestSpotifyIntegration(unittest.TestCase):
         self.assertGreaterEqual(s2.progress_ms, 62000)
 
     def test_soloist_play_query_fails_cleanly_without_web_client(self):
-        from daqiao_brain.spotify import SpotifyHook
+        from victoria_brain.spotify import SpotifyHook
 
         with patch.object(self.client, "_send_command", return_value=None):
             self.assertFalse(self.client.play("Sunset Blvd"))
@@ -353,14 +353,14 @@ class TestSpotifyIntegration(unittest.TestCase):
         web.pause.assert_called_once()
 
     def test_parser_avoids_substring_false_positives(self):
-        from daqiao_brain.spotify import SpotifyIntentParser
+        from victoria_brain.spotify import SpotifyIntentParser
 
         parser = SpotifyIntentParser()
         self.assertIsNone(parser.parse("who is the best basketball player"))
         self.assertIsNone(parser.parse("ask the skipper about the boat"))
 
     def test_web_client_play_returns_false_when_query_not_found(self):
-        from daqiao_brain.spotify import SpotifyWebClient
+        from victoria_brain.spotify import SpotifyWebClient
 
         web = SpotifyWebClient(
             client_id="cid", client_secret="csec", refresh_token="rt"
@@ -373,7 +373,7 @@ class TestSpotifyIntegration(unittest.TestCase):
             req.assert_not_called()
 
     def test_web_client_search_track_uri_populates_last_searched_track(self):
-        from daqiao_brain.spotify import SpotifyWebClient
+        from victoria_brain.spotify import SpotifyWebClient
 
         web = SpotifyWebClient(
             client_id="cid", client_secret="csec", refresh_token="rt"

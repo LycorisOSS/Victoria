@@ -14,7 +14,7 @@ set -euo pipefail
 
 IMAGE="${1:?usage: split_release_image.sh <image> [max-bytes]}"
 MAX_BYTES="${2:-2000000000}"
-PART_SIZE="${DAQIAO_SPLIT_PART_SIZE:-1500M}"
+PART_SIZE="${VICTORIA_SPLIT_PART_SIZE:-1500M}"
 
 if [[ ! -f "$IMAGE" ]]; then
     echo "[ERROR] Image not found: $IMAGE" >&2

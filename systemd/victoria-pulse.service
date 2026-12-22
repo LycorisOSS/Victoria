@@ -1,0 +1,26 @@
+#
+# SPDX-FileCopyrightText: LycorisOSS
+# SPDX-License-Identifier: Apache-2.0
+#
+
+[Unit]
+Description=PulseAudio Bridge to Victoria ALSA dmix
+After=sound.target victoria-audio.service
+Wants=victoria-audio.service
+StartLimitIntervalSec=60
+StartLimitBurst=5
+
+[Service]
+Type=simple
+User=victoria
+Group=victoria
+RuntimeDirectory=victoria-pulse
+Environment=HOME=/home/victoria
+MemoryMax=96M
+ExecCondition=/bin/grep -qE '^SOLOIST_API_KEY=.+' /etc/default/soloist
+ExecStart=/usr/bin/pulseaudio --daemonize=no --disallow-exit --exit-idle-time=-1 -n -F /etc/victoria/pulse.pa
+Restart=on-failure
+RestartSec=3
+
+[Install]
+WantedBy=multi-user.target

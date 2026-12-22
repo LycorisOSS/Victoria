@@ -47,8 +47,7 @@ extension _SpotifyBrowseExtension on _SpotifyActivityState {
                     ),
                     const SizedBox(height: 20),
                     FilledButton.icon(
-                      onPressed:
-                          widget.onConfigure ??
+                      onPressed: widget.onConfigure ??
                           () => Navigator.of(context).pop(),
                       style: FilledButton.styleFrom(
                         backgroundColor: _spotifyGreen,
@@ -141,9 +140,8 @@ extension _SpotifyBrowseExtension on _SpotifyActivityState {
             child: IconButton(
               icon: Icon(
                 Icons.music_note_rounded,
-                color: _hasActiveTrack
-                    ? _spotifyGreen
-                    : scheme.onSurfaceVariant,
+                color:
+                    _hasActiveTrack ? _spotifyGreen : scheme.onSurfaceVariant,
               ),
               iconSize: 30,
               tooltip: _s('spotify_now_playing', 'Now Playing'),
@@ -271,7 +269,7 @@ extension _SpotifyBrowseExtension on _SpotifyActivityState {
         token.isEmpty && _media.isConfigured && soloistState.isConnected;
     final deviceName = soloistState.deviceName.isNotEmpty
         ? soloistState.deviceName
-        : (_media.deviceName ?? 'Daqiao Speaker');
+        : (_media.deviceName ?? 'Victoria Speaker');
 
     final String title;
     final String subtitle;
@@ -280,7 +278,7 @@ extension _SpotifyBrowseExtension on _SpotifyActivityState {
       subtitle = 'Check your Spotify account and try again.';
     } else if (soloistReady && soloistState.loggedIn) {
       title = 'Connected to $deviceName';
-      subtitle = 'Start playback from your Spotify app or ask Daqiao.';
+      subtitle = 'Start playback from your Spotify app or ask Victoria.';
     } else if (soloistReady) {
       title = 'Waiting for Spotify Connect';
       subtitle =
@@ -486,16 +484,16 @@ extension _SpotifyBrowseExtension on _SpotifyActivityState {
                                   ),
                                 )
                               : (item.imageUrl != null
-                                    ? Image.network(
-                                        item.imageUrl!,
-                                        fit: BoxFit.cover,
-                                        cacheWidth: 256,
-                                        gaplessPlayback: true,
-                                        filterQuality: FilterQuality.low,
-                                        errorBuilder: (_, __, ___) =>
-                                            _buildFallbackArt(),
-                                      )
-                                    : _buildFallbackArt()),
+                                  ? Image.network(
+                                      item.imageUrl!,
+                                      fit: BoxFit.cover,
+                                      cacheWidth: 256,
+                                      gaplessPlayback: true,
+                                      filterQuality: FilterQuality.low,
+                                      errorBuilder: (_, __, ___) =>
+                                          _buildFallbackArt(),
+                                    )
+                                  : _buildFallbackArt()),
                         ),
                       ),
                       const SizedBox(height: 8),
@@ -535,18 +533,18 @@ extension _SpotifyBrowseExtension on _SpotifyActivityState {
     final playlistsToDisplay = _searchResults.isNotEmpty
         ? _searchResults
         : (query.isEmpty
-              ? _activePlaylists
-              : _activePlaylists
-                    .where(
-                      (p) =>
-                          p.name.toLowerCase().contains(query) ||
-                          p.tracks.any(
-                            (t) =>
-                                t.name.toLowerCase().contains(query) ||
-                                t.artist.toLowerCase().contains(query),
-                          ),
-                    )
-                    .toList());
+            ? _activePlaylists
+            : _activePlaylists
+                .where(
+                  (p) =>
+                      p.name.toLowerCase().contains(query) ||
+                      p.tracks.any(
+                        (t) =>
+                            t.name.toLowerCase().contains(query) ||
+                            t.artist.toLowerCase().contains(query),
+                      ),
+                )
+                .toList());
     const quickTags = ['Pop', 'Chill', 'Hip-Hop', 'Indie', 'Workout'];
 
     final theme = Theme.of(context);
@@ -687,8 +685,7 @@ extension _SpotifyBrowseExtension on _SpotifyActivityState {
                     itemCount: playlistsToDisplay.length,
                     itemBuilder: (context, index) {
                       final item = playlistsToDisplay[index];
-                      final subtitle =
-                          item.tracks.isNotEmpty &&
+                      final subtitle = item.tracks.isNotEmpty &&
                               item.id.startsWith('search-')
                           ? item.tracks.first.artist
                           : item.owner;
@@ -734,16 +731,15 @@ extension _SpotifyBrowseExtension on _SpotifyActivityState {
                                           ),
                                         )
                                       : (item.imageUrl != null
-                                            ? Image.network(
-                                                item.imageUrl!,
-                                                fit: BoxFit.cover,
-                                                cacheWidth: 160,
-                                                filterQuality:
-                                                    FilterQuality.low,
-                                                errorBuilder: (_, __, ___) =>
-                                                    _buildFallbackArt(),
-                                              )
-                                            : _buildFallbackArt()),
+                                          ? Image.network(
+                                              item.imageUrl!,
+                                              fit: BoxFit.cover,
+                                              cacheWidth: 160,
+                                              filterQuality: FilterQuality.low,
+                                              errorBuilder: (_, __, ___) =>
+                                                  _buildFallbackArt(),
+                                            )
+                                          : _buildFallbackArt()),
                                 ),
                               ),
                               const SizedBox(width: 14),
@@ -817,14 +813,14 @@ extension _SpotifyBrowseExtension on _SpotifyActivityState {
               child: playlist.isLikedSongs
                   ? const Icon(Icons.favorite, color: Colors.white, size: 28)
                   : (playlist.imageUrl != null
-                        ? Image.network(
-                            playlist.imageUrl!,
-                            fit: BoxFit.cover,
-                            cacheWidth: 112,
-                            filterQuality: FilterQuality.low,
-                            errorBuilder: (_, __, ___) => _buildFallbackArt(),
-                          )
-                        : _buildFallbackArt()),
+                      ? Image.network(
+                          playlist.imageUrl!,
+                          fit: BoxFit.cover,
+                          cacheWidth: 112,
+                          filterQuality: FilterQuality.low,
+                          errorBuilder: (_, __, ___) => _buildFallbackArt(),
+                        )
+                      : _buildFallbackArt()),
             ),
           ),
           title: Text(

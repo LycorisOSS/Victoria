@@ -10,7 +10,7 @@ on:
     branches:
       - master
     paths:
-      - 'brain/daqiao_brain/i18n/locales/*.json'
+      - 'brain/victoria_brain/i18n/locales/*.json'
       - gui/assets/strings/values/strings.xml
   workflow_dispatch:
 

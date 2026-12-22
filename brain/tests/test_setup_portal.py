@@ -8,7 +8,7 @@ import socket
 import unittest
 import urllib.request
 
-from daqiao_brain.setup_portal import SetupPortalServer, render_portal_html
+from victoria_brain.setup_portal import SetupPortalServer, render_portal_html
 
 
 class TestSetupPortal(unittest.TestCase):
@@ -22,7 +22,7 @@ class TestSetupPortal(unittest.TestCase):
                 "has_ha_token": False,
             }
         )
-        self.assertIn("Daqiao Phone Setup", page)
+        self.assertIn("Victoria Phone Setup", page)
         self.assertIn("Alexa", page)
         self.assertIn("[Configured]", page)
         self.assertIn("Not set", page)
@@ -46,7 +46,7 @@ class TestSetupPortal(unittest.TestCase):
 
             with urllib.request.urlopen(f"http://127.0.0.1:{port}/", timeout=3) as r:
                 self.assertEqual(r.status, 200)
-                self.assertIn("Daqiao Phone Setup", r.read().decode("utf-8"))
+                self.assertIn("Victoria Phone Setup", r.read().decode("utf-8"))
 
             save_req = urllib.request.Request(
                 f"http://127.0.0.1:{port}/api/save",
@@ -118,10 +118,10 @@ class TestSetupPortal(unittest.TestCase):
         from pathlib import Path
         from unittest.mock import MagicMock, patch
 
-        from daqiao_brain.client import DaemonClient
-        from daqiao_brain.config import AppConfig
-        from daqiao_brain.engine import AssistantEngine
-        from daqiao_brain.setup_portal import SetupPortalServer
+        from victoria_brain.client import DaemonClient
+        from victoria_brain.config import AppConfig
+        from victoria_brain.engine import AssistantEngine
+        from victoria_brain.setup_portal import SetupPortalServer
 
         cfg = AppConfig()
         cfg.apply_update(
@@ -138,7 +138,7 @@ class TestSetupPortal(unittest.TestCase):
         self.assertFalse(cfg.kodi.enabled)
 
         with tempfile.TemporaryDirectory() as td:
-            toml_path = Path(td) / "daqiao.toml"
+            toml_path = Path(td) / "victoria.toml"
             cfg.save(toml_path)
             before_size = toml_path.stat().st_size
             self.assertGreater(before_size, 0)
@@ -199,9 +199,9 @@ class TestSetupPortal(unittest.TestCase):
         import http.client
         from unittest.mock import MagicMock
 
-        from daqiao_brain.client import DaemonClient
-        from daqiao_brain.config import AppConfig
-        from daqiao_brain.engine import AssistantEngine
+        from victoria_brain.client import DaemonClient
+        from victoria_brain.config import AppConfig
+        from victoria_brain.engine import AssistantEngine
 
         stopped = []
         saved = []
@@ -237,7 +237,7 @@ class TestSetupPortal(unittest.TestCase):
                 body=json.dumps({"user_name": "Good"}),
                 headers={
                     "Content-Type": "application/json",
-                    "X-Daqiao-Token": "secret-tok",
+                    "X-Victoria-Token": "secret-tok",
                 },
             )
             self.assertEqual(conn.getresponse().status, 200)
@@ -291,7 +291,7 @@ class TestSetupPortal(unittest.TestCase):
             self.assertTrue(state)
 
             with patch(
-                "daqiao_brain.setup_portal.exchange_spotify_code",
+                "victoria_brain.setup_portal.exchange_spotify_code",
                 return_value={"refresh_token": "rt-ok"},
             ):
                 conn = http.client.HTTPConnection("127.0.0.1", portal.port, timeout=3)

@@ -23,8 +23,8 @@ target/
 .venv/
 env/
 venv/
-daqiao.toml
-daqiao.dev.toml
+victoria.toml
+victoria.dev.toml
 
 # Flutter
 .dart_tool/

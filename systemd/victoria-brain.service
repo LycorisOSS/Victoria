@@ -1,0 +1,36 @@
+#
+# SPDX-FileCopyrightText: LycorisOSS
+# SPDX-License-Identifier: Apache-2.0
+#
+
+[Unit]
+Description=Victoria Assistant Brain Engine (STT, TTS, LLM, Smart Home)
+After=network-online.target victoria-daemon.service
+Wants=network-online.target victoria-daemon.service
+StartLimitIntervalSec=60
+StartLimitBurst=5
+
+[Service]
+Type=simple
+User=victoria
+Group=victoria
+WorkingDirectory=/opt/victoria
+Environment=PYTHONUNBUFFERED=1
+Environment=HOME=/home/victoria
+Environment=PATH=/opt/victoria/venv/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+NoNewPrivileges=true
+ProtectSystem=full
+ReadWritePaths=/etc/victoria -/etc/samba -/etc/ssh -/etc/default -/run/victoria
+ProtectHome=false
+RestrictSUIDSGID=true
+MemoryHigh=512M
+MemoryMax=768M
+OOMScoreAdjust=100
+ExecStart=/usr/local/bin/victoria-brain --config /etc/victoria/victoria.toml connect
+Restart=always
+RestartSec=3
+StandardOutput=journal
+StandardError=journal
+
+[Install]
+WantedBy=multi-user.target

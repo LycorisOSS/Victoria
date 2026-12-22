@@ -111,19 +111,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "1d07550c9036bf2ae0c684c4297d503f838287c83c53686d05370d0e139ae570"
 
 [[package]]
-name = "daqiao-daemon"
-version = "0.1.0"
-dependencies = [
- "base64",
- "clap",
- "serde",
- "serde_json",
- "tokio",
- "tokio-test",
- "toml",
-]
-
-[[package]]
 name = "equivalent"
 version = "1.0.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -411,6 +398,19 @@ name = "utf8parse"
 version = "0.2.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "06abde3611657adf66d383f00b093d7faecc7fa57071cce2578660c9f1010821"
+
+[[package]]
+name = "victoria-daemon"
+version = "0.1.0"
+dependencies = [
+ "base64",
+ "clap",
+ "serde",
+ "serde_json",
+ "tokio",
+ "tokio-test",
+ "toml",
+]
 
 [[package]]
 name = "wasi"
