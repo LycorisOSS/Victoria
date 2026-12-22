@@ -1073,7 +1073,7 @@ mod tests {
         let usb = DaemonEvent::UsbStorageChanged {
             mounted: true,
             device: "/dev/sda1".to_string(),
-            mount_point: "/run/daqiao/usb".to_string(),
+            mount_point: "/run/victoria/usb".to_string(),
             doc_count: 2,
             audio_count: 5,
         };

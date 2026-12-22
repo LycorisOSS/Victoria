@@ -3,7 +3,7 @@
 # SPDX-FileCopyrightText: LycorisOSS
 # SPDX-License-Identifier: Apache-2.0
 #
-"""Repository guardrails for Daqiao."""
+"""Repository guardrails for Victoria."""
 
 from __future__ import annotations
 

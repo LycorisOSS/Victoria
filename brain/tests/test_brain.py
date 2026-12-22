@@ -11,19 +11,19 @@ import unittest
 from pathlib import Path
 from unittest.mock import MagicMock, patch
 
-from daqiao_brain.config import AppConfig
-from daqiao_brain.db import AssistantDB, normalize_query, strip_accents
-from daqiao_brain.engine import DEFAULT_SYSTEM_PROMPT, AssistantEngine
-from daqiao_brain.llm import (
+from victoria_brain.config import AppConfig
+from victoria_brain.db import AssistantDB, normalize_query, strip_accents
+from victoria_brain.engine import DEFAULT_SYSTEM_PROMPT, AssistantEngine
+from victoria_brain.llm import (
     LLMResponse,
     MultiProviderRouter,
     OllamaProvider,
     OpenAICompatibleProvider,
 )
-from daqiao_brain.protocol import IPCMessage
+from victoria_brain.protocol import IPCMessage
 
 
-class TestDaqiaoBrain(unittest.TestCase):
+class TestVictoriaBrain(unittest.TestCase):
     def setUp(self):
         self.tmp_dir = tempfile.TemporaryDirectory()
         self.db_path = os.path.join(self.tmp_dir.name, "test.db")
@@ -45,10 +45,10 @@ class TestDaqiaoBrain(unittest.TestCase):
 
     def test_db_caching(self):
         self.assertIsNone(self.db.get_cached_answer("what is your name"))
-        self.db.cache_answer("what is your name", "My name is Daqiao", source="test")
+        self.db.cache_answer("what is your name", "My name is Victoria", source="test")
         hit = self.db.get_cached_answer("what is your name?")
         self.assertIsNotNone(hit)
-        self.assertEqual(hit.answer, "My name is Daqiao")
+        self.assertEqual(hit.answer, "My name is Victoria")
         self.assertEqual(hit.hit_count, 1)
 
     def test_db_fuzzy_and_accent_caching(self):
@@ -121,7 +121,7 @@ class TestDaqiaoBrain(unittest.TestCase):
         self.assertEqual(cfg.audio.playback_device, "auto")
         self.assertIn("respeaker", cfg.audio.device_hints)
         self.assertIn("usb-audio", cfg.audio.device_hints)
-        self.assertEqual(cfg.brain.db_path, "daqiao.db")
+        self.assertEqual(cfg.brain.db_path, "victoria.db")
 
         toml_data = {
             "daemon": {"port": 12345},
@@ -169,14 +169,14 @@ class TestDaqiaoBrain(unittest.TestCase):
     def test_config_save_escapes_special_characters(self):
         cfg = AppConfig()
         cfg.user.name = 'Alex "The Builder"\\o/'
-        cfg.wake.phrase = "hey daqiao\nnext line"
+        cfg.wake.phrase = "hey victoria\nnext line"
 
         path = Path(self.tmp_dir.name) / "escaped.toml"
         cfg.save(path)
         loaded = AppConfig.from_file(path)
 
         self.assertEqual(loaded.user.name, 'Alex "The Builder"\\o/')
-        self.assertEqual(loaded.wake.phrase, "hey daqiao\nnext line")
+        self.assertEqual(loaded.wake.phrase, "hey victoria\nnext line")
 
     def test_engine_sends_default_system_prompt(self):
         provider = OpenAICompatibleProvider(api_key="test_key")
@@ -242,7 +242,7 @@ class TestDaqiaoBrain(unittest.TestCase):
         self.assertEqual(payload["max_tokens"], 64)
 
     def test_query_failure_returns_error_response(self):
-        from daqiao_brain.client import DaemonClient
+        from victoria_brain.client import DaemonClient
 
         engine = AssistantEngine(db=self.db)
         client = DaemonClient(engine=engine, config=AppConfig())
@@ -387,14 +387,14 @@ class TestDaqiaoBrain(unittest.TestCase):
         self.assertIn('soloist_api_key = "spak_test"', toml_str)
 
     def test_auth_google_device_flow(self):
-        from daqiao_brain.auth import initiate_google_device_flow
+        from victoria_brain.auth import initiate_google_device_flow
 
         res = initiate_google_device_flow(client_id="")
         self.assertFalse(res["success"])
         self.assertIn("No Google Client ID", res["error"])
 
     def test_weather_config_round_trip(self):
-        from daqiao_brain.config import AppConfig
+        from victoria_brain.config import AppConfig
 
         cfg = AppConfig.from_dict(
             {
@@ -411,7 +411,7 @@ class TestDaqiaoBrain(unittest.TestCase):
         self.assertIn("[weather]", cfg.to_toml())
 
     def test_gemini_oauth_uses_bearer_token(self):
-        from daqiao_brain.llm import GeminiProvider
+        from victoria_brain.llm import GeminiProvider
 
         provider = GeminiProvider(access_token="oauth-token")
         response = {"candidates": [{"content": {"parts": [{"text": "hello"}]}}]}
@@ -429,7 +429,7 @@ class TestDaqiaoBrain(unittest.TestCase):
         self.assertEqual(result.content, "hello")
 
     def test_google_oauth_config_round_trip(self):
-        from daqiao_brain.config import AppConfig
+        from victoria_brain.config import AppConfig
 
         cfg = AppConfig.from_dict(
             {
@@ -457,14 +457,14 @@ class TestDaqiaoBrain(unittest.TestCase):
         self.assertEqual(cfg.google.client_secret, "new-secret")
 
     def test_wake_config_round_trip(self):
-        from daqiao_brain.config import AppConfig
+        from victoria_brain.config import AppConfig
 
         cfg = AppConfig.from_dict(
             {
                 "wake": {
                     "enabled": True,
                     "engine": "phrase",
-                    "model_path": "/models/hey_daqiao.onnx",
+                    "model_path": "/models/hey_victoria.onnx",
                     "threshold": 0.7,
                     "phrase": "chào đại kiều",
                 }
@@ -472,7 +472,7 @@ class TestDaqiaoBrain(unittest.TestCase):
         )
         self.assertTrue(cfg.wake.enabled)
         self.assertEqual(cfg.wake.engine, "phrase")
-        self.assertEqual(cfg.wake.model_path, "/models/hey_daqiao.onnx")
+        self.assertEqual(cfg.wake.model_path, "/models/hey_victoria.onnx")
         self.assertAlmostEqual(cfg.wake.threshold, 0.7)
         self.assertEqual(cfg.wake.phrase, "chào đại kiều")
         toml = cfg.to_toml()
@@ -496,7 +496,7 @@ class TestDaqiaoBrain(unittest.TestCase):
         self.assertEqual(invalid.wake.phrase, "")
 
     def test_speak_test_says_the_greeting(self):
-        from daqiao_brain.client import DaemonClient
+        from victoria_brain.client import DaemonClient
 
         cfg = AppConfig()
         cfg.i18n.default_language = "en"
@@ -525,7 +525,7 @@ class TestDaqiaoBrain(unittest.TestCase):
         client._handle_message(IPCMessage("speak_test", {"name": "Alex"}))
 
     def test_local_llm_service_follows_the_provider(self):
-        from daqiao_brain.client import DaemonClient
+        from victoria_brain.client import DaemonClient
 
         cfg = AppConfig()
         cfg.brain.default_provider = "gemini"
@@ -547,7 +547,7 @@ class TestDaqiaoBrain(unittest.TestCase):
                     "systemctl",
                     "--no-block",
                     "start",
-                    "daqiao-llm.service",
+                    "victoria-llm.service",
                 ],
             )
 
@@ -555,7 +555,7 @@ class TestDaqiaoBrain(unittest.TestCase):
             client._sync_local_llm("local")
             self.assertEqual(
                 run.call_args.args[0],
-                ["systemctl", "--no-block", "stop", "daqiao-llm.service"],
+                ["systemctl", "--no-block", "stop", "victoria-llm.service"],
             )
 
             # Falls back to sudo -n if polkit systemctl fails, and logs on failure.
@@ -570,17 +570,17 @@ class TestDaqiaoBrain(unittest.TestCase):
                     "systemctl",
                     "--no-block",
                     "start",
-                    "daqiao-llm.service",
+                    "victoria-llm.service",
                 ],
             )
 
     def test_daemon_client_wake_phrase_gate(self):
-        from daqiao_brain.client import DaemonClient
+        from victoria_brain.client import DaemonClient
 
         cfg = AppConfig()
         cfg.wake.enabled = True
         cfg.wake.engine = "phrase"
-        cfg.wake.phrase = "hey daqiao"
+        cfg.wake.phrase = "hey victoria"
         engine = AssistantEngine(db=self.db)
         client = DaemonClient(engine=engine, config=cfg)
         sent = []
@@ -595,7 +595,7 @@ class TestDaqiaoBrain(unittest.TestCase):
         # The gate must answer, not vanish, so the user can tell it heard them.
         self.assertEqual(sent[-1].msg_type, "assistant_response")
         self.assertEqual(sent[-1].payload["source"], "wake_gate")
-        self.assertIn("hey daqiao", sent[-1].payload["response"])
+        self.assertIn("hey victoria", sent[-1].payload["response"])
 
         # Idle chatter without a wake phrase must not trigger unprompted TTS.
         client.tts_engine = MagicMock()
@@ -606,7 +606,7 @@ class TestDaqiaoBrain(unittest.TestCase):
         client._handle_message(
             IPCMessage(
                 "utterance_transcribed",
-                {"text": "hey daqiao what time is it"},
+                {"text": "hey victoria what time is it"},
             )
         )
         client._process_and_reply.assert_called_once_with("what time is it")
@@ -618,7 +618,7 @@ class TestDaqiaoBrain(unittest.TestCase):
         client.stop()
 
     def test_rejected_utterance_resumes_spotify(self):
-        from daqiao_brain.client import DaemonClient
+        from victoria_brain.client import DaemonClient
 
         spotify = MagicMock()
         spotify.get_playback_state.return_value = MagicMock(is_playing=True)
@@ -647,7 +647,7 @@ class TestDaqiaoBrain(unittest.TestCase):
         client.stop()
 
     def test_followup_expiry_resumes_spotify(self):
-        from daqiao_brain.client import DaemonClient
+        from victoria_brain.client import DaemonClient
 
         spotify = MagicMock()
         spotify.get_playback_state.return_value = MagicMock(is_playing=True)
@@ -668,7 +668,7 @@ class TestDaqiaoBrain(unittest.TestCase):
         client.stop()
 
     def test_provider_order_follows_configured_default(self):
-        from daqiao_brain.cli import build_providers_for_engine
+        from victoria_brain.cli import build_providers_for_engine
 
         cfg = AppConfig()
         cfg.providers.gemini.api_key = "gemini-key"
@@ -693,7 +693,7 @@ class TestDaqiaoBrain(unittest.TestCase):
         self.assertEqual(router.providers[0].name, "openai")
 
     def test_display_config_round_trip(self):
-        from daqiao_brain.config import AppConfig
+        from victoria_brain.config import AppConfig
 
         cfg = AppConfig.from_dict(
             {
@@ -730,10 +730,10 @@ class TestDaqiaoBrain(unittest.TestCase):
         self.assertEqual(cfg.display.blank_after_seconds, 600)
 
     def test_daemon_client_config_update_message(self):
-        from daqiao_brain.client import DaemonClient
+        from victoria_brain.client import DaemonClient
 
         cfg = AppConfig()
-        cfg.loaded_path = os.path.join(self.tmp_dir.name, "daqiao.toml")
+        cfg.loaded_path = os.path.join(self.tmp_dir.name, "victoria.toml")
         engine = AssistantEngine(db=self.db)
         client = DaemonClient(engine=engine, config=cfg)
         msg = IPCMessage(
@@ -754,14 +754,14 @@ class TestDaqiaoBrain(unittest.TestCase):
     def test_optimize_runtime_gc(self):
         import gc
 
-        from daqiao_brain.cli import optimize_runtime_gc
+        from victoria_brain.cli import optimize_runtime_gc
 
         optimize_runtime_gc()
         self.assertEqual(gc.get_threshold()[0], 50000)
 
     def test_config_save_file_permissions(self):
         cfg = AppConfig()
-        dest = Path(self.tmp_dir.name) / "secure" / "daqiao.toml"
+        dest = Path(self.tmp_dir.name) / "secure" / "victoria.toml"
         saved = cfg.save(dest)
         mode = oct(saved.stat().st_mode & 0o777)
         self.assertEqual(mode, "0o600")
@@ -775,7 +775,7 @@ class TestDaqiaoBrain(unittest.TestCase):
         self.assertEqual(mode, "0o600")
 
     def test_engine_llm_rate_limiting(self):
-        from daqiao_brain.llm import BaseLLMProvider, LLMResponse
+        from victoria_brain.llm import BaseLLMProvider, LLMResponse
 
         class MockSlowProvider(BaseLLMProvider):
             @property
@@ -801,7 +801,7 @@ class TestDaqiaoBrain(unittest.TestCase):
     def test_daemon_client_max_line_length(self):
         import io
 
-        from daqiao_brain.client import DaemonClient
+        from victoria_brain.client import DaemonClient
 
         engine = AssistantEngine(db=self.db)
         client = DaemonClient(engine=engine)
@@ -816,7 +816,7 @@ class TestDaqiaoBrain(unittest.TestCase):
         # Stream read should terminate safely without unhandled exception
 
     def test_tts_plays_through_daemon_when_connected(self):
-        from daqiao_brain.client import DaemonClient
+        from victoria_brain.client import DaemonClient
 
         tts = MagicMock()
         tts.synthesize_to_bytes.return_value = b"RIFF0000WAVE"
@@ -834,7 +834,7 @@ class TestDaqiaoBrain(unittest.TestCase):
         self.assertEqual(sent[0].payload["format"], "wav")
 
     def test_tts_speaks_locally_without_daemon(self):
-        from daqiao_brain.client import DaemonClient
+        from victoria_brain.client import DaemonClient
 
         tts = MagicMock()
         tts.synthesize_to_bytes.return_value = b"RIFF0000WAVE"
@@ -847,21 +847,25 @@ class TestDaqiaoBrain(unittest.TestCase):
         tts.speak.assert_called_once_with("hello")
 
     def test_cli_subcommand_config_argument(self):
-        from daqiao_brain.cli import build_parser
+        from victoria_brain.cli import build_parser
 
         parser = build_parser()
         # Test --config before subcommand
-        args1 = parser.parse_args(["--config", "/etc/daqiao/daqiao.toml", "connect"])
-        self.assertEqual(args1.config, "/etc/daqiao/daqiao.toml")
+        args1 = parser.parse_args(
+            ["--config", "/etc/victoria/victoria.toml", "connect"]
+        )
+        self.assertEqual(args1.config, "/etc/victoria/victoria.toml")
         self.assertEqual(args1.command, "connect")
 
         # Test --config after subcommand (as passed by systemd unit)
-        args2 = parser.parse_args(["connect", "--config", "/etc/daqiao/daqiao.toml"])
-        self.assertEqual(args2.config, "/etc/daqiao/daqiao.toml")
+        args2 = parser.parse_args(
+            ["connect", "--config", "/etc/victoria/victoria.toml"]
+        )
+        self.assertEqual(args2.config, "/etc/victoria/victoria.toml")
         self.assertEqual(args2.command, "connect")
 
     def test_hook_registry_reregister_preserves_order(self):
-        from daqiao_brain.hooks.base import BaseHook, HookRegistry, HookResult
+        from victoria_brain.hooks.base import BaseHook, HookRegistry, HookResult
 
         class _DummyHook(BaseHook):
             def __init__(self, hook_name: str) -> None:
@@ -914,7 +918,7 @@ class TestDaqiaoBrain(unittest.TestCase):
         self.assertEqual(devices["climate.ac"]["attributes"]["temperature"], 24)
 
     def test_suppress_spotify_resume_clears_when_not_paused(self):
-        from daqiao_brain.client import DaemonClient
+        from victoria_brain.client import DaemonClient
 
         spotify = MagicMock()
         spotify.get_playback_state.return_value = MagicMock(is_playing=True)
@@ -939,10 +943,10 @@ class TestDaqiaoBrain(unittest.TestCase):
         import tempfile
         from pathlib import Path
 
-        from daqiao_brain.config import AppConfig
+        from victoria_brain.config import AppConfig
 
         with tempfile.TemporaryDirectory() as td:
-            cfg_path = Path(td) / "daqiao.toml"
+            cfg_path = Path(td) / "victoria.toml"
             cfg = AppConfig()
             cfg.apply_update(
                 {
@@ -974,7 +978,7 @@ class TestDaqiaoBrain(unittest.TestCase):
         self.assertEqual(expired, [])
 
     def test_start_listening_cancels_inflight_tts_synthesis(self):
-        from daqiao_brain.client import DaemonClient
+        from victoria_brain.client import DaemonClient
 
         db = AssistantDB(":memory:")
         engine = AssistantEngine(db=db, router=MultiProviderRouter([OllamaProvider()]))
@@ -1021,7 +1025,7 @@ class TestDaqiaoBrain(unittest.TestCase):
 
         from datetime import datetime
 
-        from daqiao_brain.timers import parse_clock_time
+        from victoria_brain.timers import parse_clock_time
 
         fixed_now = datetime(2026, 12, 18, 10, 0, 0).timestamp()
         self.assertEqual(

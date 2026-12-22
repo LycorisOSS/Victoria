@@ -109,16 +109,16 @@ class DisplayScaleConfig {
 
   @override
   int get hashCode => Object.hash(
-    displayDpi,
-    displayScale.toStringAsFixed(2),
-    fontScale.toStringAsFixed(2),
-  );
+        displayDpi,
+        displayScale.toStringAsFixed(2),
+        fontScale.toStringAsFixed(2),
+      );
 }
 
 String? _displayScaleFilePath() {
   final home = Platform.environment['HOME'] ?? '';
   if (home.isEmpty) return null;
-  return '$home/.config/daqiao/.display-scale';
+  return '$home/.config/victoria/.display-scale';
 }
 
 DisplayScaleConfig loadDisplayScaleConfig({DisplaySettings? fallback}) {

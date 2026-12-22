@@ -5,7 +5,7 @@
 
 import unittest
 
-from daqiao_brain.i18n import I18nManager, detect_language
+from victoria_brain.i18n import I18nManager, detect_language
 
 
 class TestI18n(unittest.TestCase):
@@ -78,7 +78,7 @@ class TestI18n(unittest.TestCase):
         self.assertEqual(self.i18n.t("timers.fired", lang="vi-VN"), "Đã hết giờ!")
 
     def test_config_i18n_parsing(self):
-        from daqiao_brain.config import AppConfig
+        from victoria_brain.config import AppConfig
 
         # Test default
         cfg = AppConfig.from_dict({})
@@ -105,7 +105,7 @@ class TestI18n(unittest.TestCase):
             )
 
     def test_detect_language_uses_word_boundaries(self):
-        from daqiao_brain.i18n.manager import detect_language
+        from victoria_brain.i18n.manager import detect_language
 
         self.assertEqual(
             detect_language("Good morning, check battery status in the garden"),

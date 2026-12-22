@@ -33,7 +33,7 @@ Future<void> main(List<String> args) async {
   int? portOverride;
   String? authTokenOverride;
   String? configPath;
-  bool simulateMode = Platform.environment['DAQIAO_SIMULATE'] == '1';
+  bool simulateMode = Platform.environment['VICTORIA_SIMULATE'] == '1';
 
   for (int i = 0; i < args.length; i++) {
     if (args[i] == '--host' && i + 1 < args.length) {
@@ -66,8 +66,8 @@ Future<void> main(List<String> args) async {
   }
   daemonService.start();
 
-  if (Platform.environment['DAQIAO_DEBUG_KEYS'] == '1' ||
-      Platform.environment['DAQIAO_PERF_LOG'] == '1') {
+  if (Platform.environment['VICTORIA_DEBUG_KEYS'] == '1' ||
+      Platform.environment['VICTORIA_PERF_LOG'] == '1') {
     SchedulerBinding.instance.addTimingsCallback((timings) {
       for (final t in timings) {
         final totalMs = t.totalSpan.inMilliseconds;
@@ -82,25 +82,25 @@ Future<void> main(List<String> args) async {
   }
 
   runApp(
-    DaqiaoApp(daemonService: daemonService, displaySettings: displaySettings),
+    VictoriaApp(daemonService: daemonService, displaySettings: displaySettings),
   );
 }
 
-class DaqiaoApp extends StatefulWidget {
+class VictoriaApp extends StatefulWidget {
   final DaemonService daemonService;
   final DisplaySettings displaySettings;
 
-  const DaqiaoApp({
+  const VictoriaApp({
     super.key,
     required this.daemonService,
     this.displaySettings = const DisplaySettings(),
   });
 
   @override
-  State<DaqiaoApp> createState() => _DaqiaoAppState();
+  State<VictoriaApp> createState() => _VictoriaAppState();
 }
 
-class _DaqiaoAppState extends State<DaqiaoApp> {
+class _VictoriaAppState extends State<VictoriaApp> {
   late final ValueNotifier<DisplayScaleConfig> _displayScaleNotifier;
   late final ValueNotifier<DisplaySettings> _displaySettingsNotifier;
 
@@ -129,9 +129,9 @@ class _DaqiaoAppState extends State<DaqiaoApp> {
       child: DisplayScaleScope(
         notifier: _displayScaleNotifier,
         child: MaterialApp(
-          title: 'Daqiao Assistant',
+          title: 'Victoria Assistant',
           debugShowCheckedModeBanner: false,
-          theme: DaqiaoTheme.dark(),
+          theme: VictoriaTheme.dark(),
           builder: (context, child) => ValueListenableBuilder<DisplaySettings>(
             valueListenable: _displaySettingsNotifier,
             builder: (context, displaySettings, _) => IdleScreenGuard(
@@ -223,8 +223,8 @@ class IdleScreenGuard extends StatefulWidget {
 
   static void registerActivityOf(BuildContext context, {bool wake = false}) {
     context.getInheritedWidgetOfExactType<_IdleScreenScope>()?.registerActivity(
-      wake: wake,
-    );
+          wake: wake,
+        );
   }
 
   @override
@@ -247,8 +247,7 @@ class _IdleScreenGuardState extends State<IdleScreenGuard> {
     _eventsSubscription = widget.daemonService.events.listen((event) {
       if (!mounted) return;
       _registerActivity(
-        wake:
-            widget.displaySettings.wakeOnVoice &&
+        wake: widget.displaySettings.wakeOnVoice &&
             event.state != AssistantState.idle,
       );
     });

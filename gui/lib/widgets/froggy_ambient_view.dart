@@ -176,8 +176,8 @@ class _FroggyAmbientViewState extends State<FroggyAmbientView>
     );
 
     final animName = assets.availableAnimations.isNotEmpty
-        ? assets.availableAnimations[_animationIndex %
-              assets.availableAnimations.length]
+        ? assets.availableAnimations[
+            _animationIndex % assets.availableAnimations.length]
         : 'Hero-Action';
 
     final dimFactor = _calculateNightDimFactor(now, dayPart);

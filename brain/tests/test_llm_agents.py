@@ -11,21 +11,21 @@ import unittest
 from pathlib import Path
 from unittest.mock import MagicMock, patch
 
-from daqiao_brain.cli import (
+from victoria_brain.cli import (
     build_providers_for_engine,
     is_local_ollama_url,
     reload_engine_providers,
 )
-from daqiao_brain.client import DaemonClient
-from daqiao_brain.config import (
+from victoria_brain.client import DaemonClient
+from victoria_brain.config import (
     DEFAULT_GEMINI_MODEL,
     AppConfig,
     normalize_provider_name,
 )
-from daqiao_brain.db import AssistantDB
-from daqiao_brain.engine import AssistantEngine
-from daqiao_brain.llm import GeminiProvider, OllamaProvider, OpenAICompatibleProvider
-from daqiao_brain.setup_portal import render_portal_html
+from victoria_brain.db import AssistantDB
+from victoria_brain.engine import AssistantEngine
+from victoria_brain.llm import GeminiProvider, OllamaProvider, OpenAICompatibleProvider
+from victoria_brain.setup_portal import render_portal_html
 
 
 def _mock_urlopen_response(payload: dict) -> MagicMock:
@@ -118,7 +118,7 @@ class TestLLMAgentsAndConfig(unittest.TestCase):
         )
         self.assertEqual(router.providers[1].api_key, "lan-secret")
 
-        # Switching to remote LAN Ollama must NOT start local daqiao-llm.service,
+        # Switching to remote LAN Ollama must NOT start local victoria-llm.service,
         # and switching from localhost Ollama to remote LAN Ollama must STOP it.
         engine = AssistantEngine(db=self.db)
         client = DaemonClient(engine=engine, config=cfg)
@@ -132,7 +132,7 @@ class TestLLMAgentsAndConfig(unittest.TestCase):
             client._sync_local_llm("local", "http://localhost:11434/v1")
             self.assertEqual(
                 mock_run.call_args.args[0],
-                ["systemctl", "--no-block", "stop", "daqiao-llm.service"],
+                ["systemctl", "--no-block", "stop", "victoria-llm.service"],
             )
 
     def test_gemini_system_instruction_and_blocked_response_guard(self):
@@ -189,7 +189,7 @@ class TestLLMAgentsAndConfig(unittest.TestCase):
         cfg.google.client_secret = "csecret"
         cfg.google.refresh_token = "rtok"
 
-        with patch("daqiao_brain.cli.refresh_google_access_token", return_value=None):
+        with patch("victoria_brain.cli.refresh_google_access_token", return_value=None):
             router, _, _ = build_providers_for_engine(cfg)
 
         self.assertEqual(len(router.providers), 1)
@@ -199,7 +199,7 @@ class TestLLMAgentsAndConfig(unittest.TestCase):
         # Network recovers later: first generate() refreshes lazily.
         with (
             patch(
-                "daqiao_brain.cli.refresh_google_access_token",
+                "victoria_brain.cli.refresh_google_access_token",
                 return_value="fresh-token",
             ),
             patch(
@@ -236,7 +236,7 @@ class TestLLMAgentsAndConfig(unittest.TestCase):
 
     def test_config_validation_and_atomic_rollback_on_save_error(self):
         cfg = AppConfig()
-        cfg.loaded_path = str(Path(self.tmp_dir.name) / "daqiao.toml")
+        cfg.loaded_path = str(Path(self.tmp_dir.name) / "victoria.toml")
         cfg.brain.default_provider = "gemini"
         cfg.providers.gemini.api_key = "keep-key"
         engine = AssistantEngine(db=self.db)
@@ -269,7 +269,7 @@ class TestLLMAgentsAndConfig(unittest.TestCase):
 
     def test_hot_reload_system_prompt_and_answer_cache_invalidation(self):
         cfg = AppConfig()
-        cfg.loaded_path = str(Path(self.tmp_dir.name) / "daqiao.toml")
+        cfg.loaded_path = str(Path(self.tmp_dir.name) / "victoria.toml")
         engine = AssistantEngine(db=self.db)
         client = DaemonClient(engine=engine, config=cfg)
 
@@ -294,7 +294,7 @@ class TestLLMAgentsAndConfig(unittest.TestCase):
 
     def test_google_oauth_env_fallback_switches_to_gemini_and_cancels_old_poller(self):
         cfg = AppConfig()
-        cfg.loaded_path = str(Path(self.tmp_dir.name) / "daqiao.toml")
+        cfg.loaded_path = str(Path(self.tmp_dir.name) / "victoria.toml")
         cfg.brain.default_provider = "local"
         cfg.providers.gemini.api_key = "stale-key"
         engine = AssistantEngine(db=self.db)
@@ -314,7 +314,7 @@ class TestLLMAgentsAndConfig(unittest.TestCase):
                 clear=False,
             ),
             patch(
-                "daqiao_brain.auth.initiate_google_device_flow",
+                "victoria_brain.auth.initiate_google_device_flow",
                 return_value={
                     "success": True,
                     "user_code": "ABCD-1234",
@@ -323,7 +323,9 @@ class TestLLMAgentsAndConfig(unittest.TestCase):
                     "interval": 1,
                 },
             ),
-            patch("daqiao_brain.auth.poll_google_device_token", side_effect=fake_poll),
+            patch(
+                "victoria_brain.auth.poll_google_device_token", side_effect=fake_poll
+            ),
             patch(
                 "subprocess.run", return_value=MagicMock(returncode=0, stderr=b"")
             ) as mock_run,
@@ -347,7 +349,7 @@ class TestLLMAgentsAndConfig(unittest.TestCase):
             self.assertEqual(cfg.providers.gemini.api_key, "")
             self.assertEqual(
                 mock_run.call_args.args[0],
-                ["systemctl", "--no-block", "stop", "daqiao-llm.service"],
+                ["systemctl", "--no-block", "stop", "victoria-llm.service"],
             )
 
     def test_portal_snapshot_and_html_include_new_llm_fields(self):

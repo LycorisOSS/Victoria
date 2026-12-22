@@ -45,9 +45,9 @@ extension _SettingsEngineIntegrationsExtension on _SetupWizardWidgetState {
               pendingClear: _clearGeminiApiKey,
               onClear: _savedSettings.hasGeminiApiKey && !_clearGeminiApiKey
                   ? () => _updateUi(() {
-                      _geminiKeyController.clear();
-                      _clearGeminiApiKey = true;
-                    })
+                        _geminiKeyController.clear();
+                        _clearGeminiApiKey = true;
+                      })
                   : null,
               onChanged: (value) {
                 if (value.trim().isNotEmpty && _clearGeminiApiKey) {
@@ -70,7 +70,7 @@ extension _SettingsEngineIntegrationsExtension on _SetupWizardWidgetState {
                       : Icons.link_off_rounded,
                   size: 16,
                   color: _savedSettings.hasGoogleRefreshToken
-                      ? DaqiaoTheme.googleGreen
+                      ? VictoriaTheme.googleGreen
                       : scheme.onSurfaceVariant,
                 ),
                 const SizedBox(width: 6),
@@ -84,7 +84,7 @@ extension _SettingsEngineIntegrationsExtension on _SetupWizardWidgetState {
                           ),
                     style: theme.textTheme.labelSmall?.copyWith(
                       color: _savedSettings.hasGoogleRefreshToken
-                          ? DaqiaoTheme.googleGreen
+                          ? VictoriaTheme.googleGreen
                           : scheme.onSurfaceVariant,
                       fontWeight: FontWeight.w600,
                     ),
@@ -149,9 +149,9 @@ extension _SettingsEngineIntegrationsExtension on _SetupWizardWidgetState {
               pendingClear: _clearOllamaApiKey,
               onClear: _savedSettings.hasOllamaApiKey && !_clearOllamaApiKey
                   ? () => _updateUi(() {
-                      _ollamaApiKeyController.clear();
-                      _clearOllamaApiKey = true;
-                    })
+                        _ollamaApiKeyController.clear();
+                        _clearOllamaApiKey = true;
+                      })
                   : null,
               onChanged: (value) {
                 if (value.trim().isNotEmpty && _clearOllamaApiKey) {
@@ -171,9 +171,9 @@ extension _SettingsEngineIntegrationsExtension on _SetupWizardWidgetState {
               pendingClear: _clearOpenAiApiKey,
               onClear: _savedSettings.hasOpenAiApiKey && !_clearOpenAiApiKey
                   ? () => _updateUi(() {
-                      _openaiKeyController.clear();
-                      _clearOpenAiApiKey = true;
-                    })
+                        _openaiKeyController.clear();
+                        _clearOpenAiApiKey = true;
+                      })
                   : null,
               onChanged: (value) {
                 if (value.trim().isNotEmpty && _clearOpenAiApiKey) {
@@ -205,9 +205,9 @@ extension _SettingsEngineIntegrationsExtension on _SetupWizardWidgetState {
               pendingClear: _clearGroqApiKey,
               onClear: _savedSettings.hasGroqApiKey && !_clearGroqApiKey
                   ? () => _updateUi(() {
-                      _groqKeyController.clear();
-                      _clearGroqApiKey = true;
-                    })
+                        _groqKeyController.clear();
+                        _clearGroqApiKey = true;
+                      })
                   : null,
               onChanged: (value) {
                 if (value.trim().isNotEmpty && _clearGroqApiKey) {
@@ -223,7 +223,7 @@ extension _SettingsEngineIntegrationsExtension on _SetupWizardWidgetState {
             ),
           ] else ...[
             Text(
-              '${_selectedEngine.toUpperCase()} is configured in daqiao.toml. '
+              '${_selectedEngine.toUpperCase()} is configured in victoria.toml. '
               'Edit the file to change its key or model.',
               style: theme.textTheme.bodySmall?.copyWith(
                 color: scheme.onSurfaceVariant,
@@ -596,16 +596,14 @@ extension _SettingsEngineIntegrationsExtension on _SetupWizardWidgetState {
   List<Widget> _buildSpotifyGroup(ThemeData theme, ColorScheme scheme) {
     final isDownloading = _soloistDownloadState == 'downloading';
     final isInstalled = _soloistDownloadState == 'installed';
-    final hasConfiguredSpotify =
-        !_spotifyResetPending &&
+    final hasConfiguredSpotify = !_spotifyResetPending &&
         (_savedSettings.hasSpotifySoloistApiKey ||
             _savedSettings.hasSpotifyWebApi ||
             widget.daemonService.currentMedia.isConfigured);
     String downloadSubtitle;
     if (isDownloading) {
-      final pctText = _soloistDownloadProgress > 0
-          ? '$_soloistDownloadProgress%'
-          : '...';
+      final pctText =
+          _soloistDownloadProgress > 0 ? '$_soloistDownloadProgress%' : '...';
       final rateText = _soloistDownloadSpeedBps > 0
           ? ' • ${_formatDownloadRate(_soloistDownloadSpeedBps)}'
           : '';
@@ -652,7 +650,7 @@ extension _SettingsEngineIntegrationsExtension on _SetupWizardWidgetState {
                       : Icons.download_rounded,
                   size: 20,
                   color: isInstalled
-                      ? DaqiaoTheme.googleGreen
+                      ? VictoriaTheme.googleGreen
                       : scheme.onSurfaceVariant,
                 ),
                 const SizedBox(width: 14),
@@ -712,7 +710,7 @@ extension _SettingsEngineIntegrationsExtension on _SetupWizardWidgetState {
           secondary: Icon(
             Icons.album_outlined,
             size: 20,
-            color: DaqiaoTheme.googleGreen,
+            color: VictoriaTheme.googleGreen,
           ),
           title: Text(_s('spotify_album_wallpaper', 'Album art wallpaper')),
           subtitle: Text(
@@ -726,9 +724,8 @@ extension _SettingsEngineIntegrationsExtension on _SetupWizardWidgetState {
       const SizedBox(height: 2),
       Material(
         color: scheme.surfaceContainer,
-        borderRadius: hasConfiguredSpotify
-            ? _groupMidRadius
-            : _groupBottomRadius,
+        borderRadius:
+            hasConfiguredSpotify ? _groupMidRadius : _groupBottomRadius,
         clipBehavior: Clip.antiAlias,
         child: InkWell(
           onTap: () {
@@ -745,7 +742,7 @@ extension _SettingsEngineIntegrationsExtension on _SetupWizardWidgetState {
                 Icon(
                   Icons.qr_code_2_rounded,
                   size: 20,
-                  color: DaqiaoTheme.googleGreen,
+                  color: VictoriaTheme.googleGreen,
                 ),
                 const SizedBox(width: 14),
                 Expanded(
@@ -868,7 +865,7 @@ extension _SettingsEngineIntegrationsExtension on _SetupWizardWidgetState {
           subtitle: Text(
             _s(
               'webhost_subtitle',
-              'Host static files from /srv/daqiao/www/html (disabled by default)',
+              'Host static files from /srv/victoria/www/html (disabled by default)',
             ),
           ),
         ),
@@ -896,7 +893,7 @@ extension _SettingsEngineIntegrationsExtension on _SetupWizardWidgetState {
           subtitle: Text(
             _s(
               'webhost_sftp_sub',
-              'Allow sftp/rsync to /srv/daqiao/www without shell access',
+              'Allow sftp/rsync to /srv/victoria/www without shell access',
             ),
           ),
         ),
@@ -919,7 +916,7 @@ extension _SettingsEngineIntegrationsExtension on _SetupWizardWidgetState {
             color: scheme.onSurfaceVariant,
           ),
           title: Text(
-            _s('webhost_dev_ssh_enable', 'Developer SSH (daqiao shell)'),
+            _s('webhost_dev_ssh_enable', 'Developer SSH (victoria shell)'),
           ),
           subtitle: Text(
             _s(
@@ -1075,7 +1072,7 @@ extension _SettingsEngineIntegrationsExtension on _SetupWizardWidgetState {
           subtitle: Text(
             _s(
               'nas_subtitle',
-              'Share /srv/daqiao/nas over SMB/CIFS (disabled by default)',
+              'Share /srv/victoria/nas over SMB/CIFS (disabled by default)',
             ),
           ),
         ),
@@ -1125,7 +1122,7 @@ extension _SettingsEngineIntegrationsExtension on _SetupWizardWidgetState {
         _buildInputField(
           controller: _nasShareController,
           label: _s('nas_share_name', 'Share name'),
-          hint: 'daqiao',
+          hint: 'victoria',
           borderRadius: _groupMidRadius,
         ),
         if (!_nasGuestOk) ...[
@@ -1133,7 +1130,7 @@ extension _SettingsEngineIntegrationsExtension on _SetupWizardWidgetState {
           _buildInputField(
             controller: _nasUserController,
             label: _s('nas_username', 'Username'),
-            hint: 'daqiao',
+            hint: 'victoria',
             borderRadius: _groupMidRadius,
           ),
           const SizedBox(height: 2),
@@ -1389,7 +1386,7 @@ extension _SettingsEngineIntegrationsExtension on _SetupWizardWidgetState {
           menuRow(
             id: 'spotify',
             icon: Icons.music_note_outlined,
-            iconColor: DaqiaoTheme.googleGreen,
+            iconColor: VictoriaTheme.googleGreen,
             title: _s('spotify', 'Spotify'),
             subtitle: _s(
               'integration_spotify_sub',

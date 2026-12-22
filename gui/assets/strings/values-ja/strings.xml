@@ -27,7 +27,7 @@
     <string name="sec_backdrop_title">背景</string>
     <string name="sec_backdrop_sub">待機画面のスタイル</string>
     <string name="sec_about_title">デバイス情報</string>
-    <string name="sec_about_sub">Daqiao、OS、RAM、CPU、オーディオ、USB</string>
+    <string name="sec_about_sub">Victoria、OS、RAM、CPU、オーディオ、USB</string>
 
     <string name="choose_language">アシスタントの言語</string>
     <string name="choose_language_sub">音声認識と画面表示に使用します。</string>
@@ -78,7 +78,7 @@
     <string name="openai_api_key">OpenAI API キー</string>
     <string name="groq_api_key">Groq API キー</string>
 
-    <string name="voice_match_sub">呼びかけ名を設定し、3回発声して Daqiao に声を覚えさせます。</string>
+    <string name="voice_match_sub">呼びかけ名を設定し、3回発声して Victoria に声を覚えさせます。</string>
     <string name="wake_phrase_label">呼びかけ名</string>
     <string name="start_voice_match">音声学習を始める</string>
     <string name="retrain">やり直す</string>
@@ -105,7 +105,7 @@
     <string name="minimal_dark_sub">時計付きのシンプルな黒背景</string>
 
     <string name="configure_spotify">Spotify を設定</string>
-    <string name="daqiao_status">Daqiao</string>
+    <string name="victoria_status">Victoria</string>
     <string name="running_processes">実行中のサービス</string>
     <string name="spotify_integration">Spotify</string>
     <string name="device_model">デバイス</string>
@@ -183,18 +183,18 @@
     <string name="documents_none">ドキュメントはまだありません。USB ドライブを接続して PDF、DOCX、またはテキストを取り込んでください。</string>
     <string name="documents_pages">{count} ページ</string>
     <string name="webhost_title">Web ホスティング</string>
-    <string name="webhost_subtitle">/srv/daqiao/www/html の静的サイトを配信（既定で無効）</string>
+    <string name="webhost_subtitle">/srv/victoria/www/html の静的サイトを配信（既定で無効）</string>
     <string name="webhost_enable">Web サーバーを有効にする</string>
     <string name="webhost_sftp_enable">SFTP デプロイ (chroot webhost)</string>
-    <string name="webhost_sftp_sub">シェルなしで /srv/daqiao/www への sftp/rsync を許可</string>
-    <string name="webhost_dev_ssh_enable">開発者 SSH (daqiao シェル)</string>
+    <string name="webhost_sftp_sub">シェルなしで /srv/victoria/www への sftp/rsync を許可</string>
+    <string name="webhost_dev_ssh_enable">開発者 SSH (victoria シェル)</string>
     <string name="webhost_dev_ssh_sub">カスタムアプリ向けの鍵認証 SSH シェル</string>
     <string name="webhost_port">ポート</string>
     <string name="webhost_ssh_key">SSH 公開鍵</string>
     <string name="apply_btn">適用</string>
     <string name="setup_via_phone">スマホで設定</string>
     <string name="nas_title">ネットワーク共有 (NAS)</string>
-    <string name="nas_subtitle">/srv/daqiao/nas を SMB/CIFS で共有（既定で無効）</string>
+    <string name="nas_subtitle">/srv/victoria/nas を SMB/CIFS で共有（既定で無効）</string>
     <string name="nas_enable">SMB ファイル共有を有効にする</string>
     <string name="nas_read_only">読み取り専用</string>
     <string name="nas_guest_ok">ゲストアクセスを許可</string>

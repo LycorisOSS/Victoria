@@ -1,0 +1,15 @@
+#
+# SPDX-FileCopyrightText: LycorisOSS
+# SPDX-License-Identifier: Apache-2.0
+#
+
+[Unit]
+Description=Victoria NAS Samba Configuration Sync
+After=local-fs.target network.target
+
+[Service]
+Type=oneshot
+ExecStart=/opt/victoria/venv/bin/python3 -m victoria_brain.nas /etc/victoria/victoria.toml
+
+[Install]
+WantedBy=multi-user.target

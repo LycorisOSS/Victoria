@@ -249,12 +249,12 @@ class DaemonService {
       isConfigured: true,
       isPlaying: false,
       title: 'Midnight Rain (Lo-Fi)',
-      artist: 'Daqiao Radio',
+      artist: 'Victoria Radio',
       album: 'Pi 4B Sessions',
       durationMs: 210000,
       progressMs: 42000,
       volumePercent: 75,
-      deviceName: 'Daqiao Speaker',
+      deviceName: 'Victoria Speaker',
       receivedAt: DateTime.now(),
     );
     _deviceController.add(List.from(devices));
@@ -535,9 +535,10 @@ class DaemonService {
                   ? 'v0.1.0-sim'
                   : currentOta.currentVersion,
               latestVersion: 'v0.2.0',
-              releaseNotes: 'Improved voice trigger stability, faster responses, and Display size settings.',
+              releaseNotes:
+                  'Improved voice trigger stability, faster responses, and Display size settings.',
               assetSizeBytes: 18 * 1024 * 1024,
-              message: 'Daqiao v0.2.0 is ready to install.',
+              message: 'Victoria v0.2.0 is ready to install.',
             ),
           );
         }
@@ -551,8 +552,8 @@ class DaemonService {
     final targetTag = (tag != null && tag.trim().isNotEmpty)
         ? tag.trim()
         : (currentOta.latestVersion.isNotEmpty
-              ? currentOta.latestVersion
-              : 'latest');
+            ? currentOta.latestVersion
+            : 'latest');
     if (simulate) {
       _emitOta(
         OtaUpdateState(
@@ -561,7 +562,7 @@ class DaemonService {
           latestVersion: targetTag,
           releaseNotes: currentOta.releaseNotes,
           assetSizeBytes: currentOta.assetSizeBytes,
-          message: 'Installing Daqiao $targetTag (simulated)...',
+          message: 'Installing Victoria $targetTag (simulated)...',
         ),
       );
       Timer(const Duration(milliseconds: 400), () {
@@ -602,9 +603,8 @@ class DaemonService {
 
   void startSetupPortal({String? page}) {
     final suffix = (page != null && page.isNotEmpty) ? page : '';
-    final simPort = suffix == 'spotify'
-        ? 13337
-        : (suffix == 'webhost' ? 13336 : 8888);
+    final simPort =
+        suffix == 'spotify' ? 13337 : (suffix == 'webhost' ? 13336 : 8888);
     if (simulate) {
       _setupPortalController.add({
         'active': true,
@@ -629,7 +629,7 @@ class DaemonService {
   void startWakeEnroll(String phrase) {
     if (simulate) {
       _simEnrollTimer?.cancel();
-      final clean = phrase.trim().isEmpty ? 'Hey Daqiao' : phrase.trim();
+      final clean = phrase.trim().isEmpty ? 'Hey Victoria' : phrase.trim();
       final prompts = <String>[
         clean,
         clean,
@@ -722,7 +722,7 @@ class DaemonService {
       // Register client with daemon
       final hello = jsonEncode({
         'type': 'client_hello',
-        'client': 'daqiao-flutter-gui',
+        'client': 'victoria-flutter-gui',
         if (authToken != null && authToken!.isNotEmpty) 'auth_token': authToken,
       });
       socket.writeln(hello);

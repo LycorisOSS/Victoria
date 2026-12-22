@@ -1,0 +1,25 @@
+#
+# SPDX-FileCopyrightText: LycorisOSS
+# SPDX-License-Identifier: Apache-2.0
+#
+
+[Unit]
+Description=Victoria Kodi Media Center (DRM/GBM)
+After=victoria-audio.service network.target
+
+[Service]
+Type=simple
+User=victoria
+TTYPath=/dev/tty1
+TTYReset=yes
+TTYVHangup=yes
+StandardInput=tty
+StandardOutput=journal
+StandardError=journal
+ExecStartPre=-+/bin/systemctl stop victoria-gui.service
+ExecStart=/usr/bin/kodi-standalone
+ExecStopPost=-+/bin/systemctl --no-block start victoria-gui.service
+Restart=no
+
+[Install]
+WantedBy=multi-user.target

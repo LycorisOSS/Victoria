@@ -79,7 +79,7 @@ class _SystemUpdateViewState extends State<SystemUpdateView> {
         headline = 'Update available';
         subtitle = _ota.message.isNotEmpty
             ? _ota.message
-            : 'Daqiao ${_ota.latestVersion} is ready to install.';
+            : 'Victoria ${_ota.latestVersion} is ready to install.';
         break;
       case OtaUpdatePhase.installing:
         accent = scheme.primary;
@@ -91,12 +91,12 @@ class _SystemUpdateViewState extends State<SystemUpdateView> {
         break;
       case OtaUpdatePhase.upToDate:
       case OtaUpdatePhase.installed:
-        accent = DaqiaoTheme.googleGreen;
+        accent = VictoriaTheme.googleGreen;
         heroIcon = Icons.check_circle_outline_rounded;
         headline = 'Your device is up to date';
         subtitle = _ota.message.isNotEmpty
             ? _ota.message
-            : 'You are running the latest Daqiao release.';
+            : 'You are running the latest Victoria release.';
         break;
       case OtaUpdatePhase.error:
         accent = scheme.error;
@@ -111,13 +111,12 @@ class _SystemUpdateViewState extends State<SystemUpdateView> {
         heroIcon = Icons.system_update_rounded;
         headline = 'System update';
         subtitle =
-            'Check for new Daqiao releases without reflashing your SD card.';
+            'Check for new Victoria releases without reflashing your SD card.';
         break;
     }
 
-    final installedLabel = _ota.currentVersion.isNotEmpty
-        ? _ota.currentVersion
-        : 'Installed';
+    final installedLabel =
+        _ota.currentVersion.isNotEmpty ? _ota.currentVersion : 'Installed';
     final sizeLabel = _formatBytes(_ota.assetSizeBytes);
 
     return ListView(
@@ -218,7 +217,7 @@ class _SystemUpdateViewState extends State<SystemUpdateView> {
                 ),
                 const SizedBox(height: 10),
                 Text(
-                  'Verifying SHA-256 checksum and updating services. Daqiao will restart automatically — your config, database, and models stay intact.',
+                  'Verifying SHA-256 checksum and updating services. Victoria will restart automatically — your config, database, and models stay intact.',
                   style: theme.textTheme.labelSmall?.copyWith(
                     color: scheme.onSurfaceVariant,
                   ),
@@ -267,8 +266,8 @@ class _SystemUpdateViewState extends State<SystemUpdateView> {
                 onPressed: _ota.isBusy
                     ? null
                     : () => widget.daemonService.installOtaUpdate(
-                        tag: _ota.latestVersion,
-                      ),
+                          tag: _ota.latestVersion,
+                        ),
                 icon: const Icon(Icons.download_rounded, size: 18),
                 label: const Text('Download and install'),
               ),
@@ -327,9 +326,8 @@ class _MetaPill extends StatelessWidget {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
     final fg = highlight ? scheme.onPrimaryContainer : scheme.onSurfaceVariant;
-    final bg = highlight
-        ? scheme.primaryContainer
-        : scheme.surfaceContainerHigh;
+    final bg =
+        highlight ? scheme.primaryContainer : scheme.surfaceContainerHigh;
 
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),

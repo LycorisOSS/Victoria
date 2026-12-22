@@ -97,7 +97,7 @@ class LyricsService {
     final uri = Uri.https('lrclib.net', '/api/get', params);
     try {
       final req = await _httpClient.getUrl(uri).timeout(_timeout);
-      req.headers.set(HttpHeaders.userAgentHeader, 'Daqiao/1.0');
+      req.headers.set(HttpHeaders.userAgentHeader, 'Victoria/1.0');
       final resp = await req.close().timeout(_timeout);
       if (resp.statusCode != 200) {
         await resp.drain<void>();

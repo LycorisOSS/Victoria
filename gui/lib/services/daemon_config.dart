@@ -101,10 +101,10 @@ class AssistantSettings {
     this.webhostDeveloperSshEnabled = false,
     this.webhostSshPublicKey = '',
     this.nasEnabled = false,
-    this.nasShareName = 'daqiao',
+    this.nasShareName = 'victoria',
     this.nasReadOnly = false,
     this.nasGuestOk = false,
-    this.nasUsername = 'daqiao',
+    this.nasUsername = 'victoria',
     this.nasPassword = '',
     this.kodiEnabled = false,
     this.audioPlaybackDevice = 'auto',
@@ -152,7 +152,7 @@ class DisplaySettings {
     this.dimAfterSeconds = 60,
     this.blankAfterSeconds = 180,
     this.wakeOnVoice = true,
-    this.wakePhrase = 'hey daqiao',
+    this.wakePhrase = 'hey victoria',
     this.displayDpi = 0,
     this.displayScale = 1.0,
     this.fontScale = 1.0,
@@ -200,9 +200,9 @@ List<String>? _readConfigLines({String? configPath}) {
       : activeConfigPath;
   final candidates = <String>[
     if (effectivePath != null && effectivePath.isNotEmpty) effectivePath,
-    'daqiao.toml',
-    if (home.isNotEmpty) '$home/.config/daqiao/daqiao.toml',
-    '/etc/daqiao/daqiao.toml',
+    'victoria.toml',
+    if (home.isNotEmpty) '$home/.config/victoria/victoria.toml',
+    '/etc/victoria/victoria.toml',
   ];
 
   for (final path in candidates) {
@@ -237,7 +237,7 @@ class SetupState {
   static String? _markerPath() {
     final home = Platform.environment['HOME'] ?? '';
     if (home.isEmpty) return null;
-    return '$home/.config/daqiao/$_fileName';
+    return '$home/.config/victoria/$_fileName';
   }
 
   static bool isComplete() {
@@ -313,10 +313,10 @@ AssistantSettings parseAssistantConfigLines(List<String> lines) {
   var webhostDeveloperSshEnabled = false;
   var webhostSshPublicKey = '';
   var nasEnabled = false;
-  var nasShareName = 'daqiao';
+  var nasShareName = 'victoria';
   var nasReadOnly = false;
   var nasGuestOk = false;
-  var nasUsername = 'daqiao';
+  var nasUsername = 'victoria';
   var nasPassword = '';
   var kodiEnabled = false;
   var audioPlaybackDevice = 'auto';
@@ -500,7 +500,7 @@ DisplaySettings parseDisplayConfigLines(List<String> lines) {
   var dimAfterSeconds = 60;
   var blankAfterSeconds = 180;
   var wakeOnVoice = true;
-  var wakePhrase = 'hey daqiao';
+  var wakePhrase = 'hey victoria';
   var displayDpi = 0;
   var displayScale = 1.0;
   var fontScale = 1.0;
@@ -664,11 +664,8 @@ String _normalizeLlmProvider(String raw) {
 String _parseTomlSection(String line) {
   final end = line.indexOf(']');
   if (end <= 0) return line;
-  final inner = line
-      .substring(1, end)
-      .split('.')
-      .map((part) => part.trim())
-      .join('.');
+  final inner =
+      line.substring(1, end).split('.').map((part) => part.trim()).join('.');
   return '[$inner]';
 }
 

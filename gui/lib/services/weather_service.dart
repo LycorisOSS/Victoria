@@ -32,8 +32,7 @@ class WeatherService {
 
   factory WeatherService.fromConfig() {
     final settings = loadWeatherSettings();
-    final isDefaultCoords =
-        (settings.latitude - 21.0285).abs() < 0.001 &&
+    final isDefaultCoords = (settings.latitude - 21.0285).abs() < 0.001 &&
         (settings.longitude - 105.8542).abs() < 0.001;
     return WeatherService(
       latitude: settings.latitude,
@@ -101,19 +100,19 @@ class WeatherService {
           'latitude': lat.toStringAsFixed(4),
           'longitude': lon.toStringAsFixed(4),
           'current': 'weather_code,temperature_2m',
-          'daily': 'weather_code,temperature_2m_max,temperature_2m_min,sunrise,sunset',
+          'daily':
+              'weather_code,temperature_2m_max,temperature_2m_min,sunrise,sunset',
           'timezone': 'auto',
           'forecast_days': '1',
           'temperature_unit': units == 'imperial' ? 'fahrenheit' : 'celsius',
         },
       );
 
-      final request = await _httpClient
-          .getUrl(uri)
-          .timeout(const Duration(seconds: 10));
+      final request =
+          await _httpClient.getUrl(uri).timeout(const Duration(seconds: 10));
       final response = await request.close().timeout(
-        const Duration(seconds: 10),
-      );
+            const Duration(seconds: 10),
+          );
 
       if (response.statusCode != 200) {
         await response.drain<void>();

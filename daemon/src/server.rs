@@ -384,7 +384,7 @@ impl IpcServer {
                                 BrainCommand::ClientHello { client, auth_token: client_token } => {
                                     if client_token.as_deref() == auth_token.as_deref() {
                                         authenticated = true;
-                                        is_brain = client == "daqiao-brain";
+                                        is_brain = client == "victoria-brain";
                                         rx_events = Some(tx_events.subscribe());
                                         if is_brain {
                                             rx_audio_frames = Some(tx_audio_frames.subscribe());
@@ -413,7 +413,7 @@ impl IpcServer {
                         } else {
                             match cmd {
                                 BrainCommand::ClientHello { client, .. } => {
-                                    is_brain = client == "daqiao-brain";
+                                    is_brain = client == "victoria-brain";
                                     if is_brain && rx_audio_frames.is_none() {
                                         rx_audio_frames = Some(tx_audio_frames.subscribe());
                                     } else if !is_brain {

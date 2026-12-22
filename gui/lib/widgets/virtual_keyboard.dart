@@ -52,9 +52,8 @@ class _VirtualKeyboardState extends State<VirtualKeyboard> {
   void _insert(String text) {
     final c = widget.controller;
     final val = c.value;
-    final start = val.selection.start >= 0
-        ? val.selection.start
-        : val.text.length;
+    final start =
+        val.selection.start >= 0 ? val.selection.start : val.text.length;
     final end = val.selection.end >= 0 ? val.selection.end : val.text.length;
     final nextText = val.text.replaceRange(start, end, text);
     _applyValue(
@@ -72,9 +71,8 @@ class _VirtualKeyboardState extends State<VirtualKeyboard> {
     final c = widget.controller;
     final val = c.value;
     if (val.text.isEmpty) return;
-    final start = val.selection.start >= 0
-        ? val.selection.start
-        : val.text.length;
+    final start =
+        val.selection.start >= 0 ? val.selection.start : val.text.length;
     final end = val.selection.end >= 0 ? val.selection.end : val.text.length;
     if (start != end) {
       _applyValue(

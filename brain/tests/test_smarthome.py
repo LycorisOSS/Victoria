@@ -8,10 +8,10 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-from daqiao_brain.db import AssistantDB
-from daqiao_brain.engine import AssistantEngine
-from daqiao_brain.llm import MultiProviderRouter, OllamaProvider
-from daqiao_brain.smarthome import (
+from victoria_brain.db import AssistantDB
+from victoria_brain.engine import AssistantEngine
+from victoria_brain.llm import MultiProviderRouter, OllamaProvider
+from victoria_brain.smarthome import (
     HomeAssistantClient,
     SmartHomeIntentParser,
     SmartHomeManager,
@@ -186,8 +186,8 @@ class TestSmartHome(unittest.TestCase):
         self.assertEqual(events[0]["action"], "turn_on")
 
     def test_direct_device_command_targets_exact_entity(self):
-        from daqiao_brain.client import DaemonClient
-        from daqiao_brain.protocol import IPCMessage
+        from victoria_brain.client import DaemonClient
+        from victoria_brain.protocol import IPCMessage
 
         self.ha_state_map["switch.office_plug"] = "off"
         engine = AssistantEngine(db=self.db, smarthome_manager=self.manager)
@@ -208,8 +208,8 @@ class TestSmartHome(unittest.TestCase):
         client.stop()
 
     def test_direct_brightness_command(self):
-        from daqiao_brain.client import DaemonClient
-        from daqiao_brain.protocol import IPCMessage
+        from victoria_brain.client import DaemonClient
+        from victoria_brain.protocol import IPCMessage
 
         self.ha_state_map["light.kitchen"] = "on"
         engine = AssistantEngine(db=self.db, smarthome_manager=self.manager)
@@ -287,9 +287,9 @@ class TestSmartHome(unittest.TestCase):
         self.assertIn("not configured", res_en.response)
 
     def test_smarthome_hardening_nulls_boundaries_and_lock_query(self):
-        from daqiao_brain.smarthome.client import Device
-        from daqiao_brain.smarthome.live import HomeAssistantLiveClient
-        from daqiao_brain.smarthome.parser import SmartHomeIntent
+        from victoria_brain.smarthome.client import Device
+        from victoria_brain.smarthome.live import HomeAssistantLiveClient
+        from victoria_brain.smarthome.parser import SmartHomeIntent
 
         self.assertIsNone(self.parser.parse("Turn off the machine"))
         self.assertIsNone(self.parser.parse("Status of the garden"))
@@ -330,7 +330,7 @@ class TestSmartHome(unittest.TestCase):
             self.assertIn("Locked", reply)
 
     def test_failed_action_returns_error_message_and_cover_uses_cover_services(self):
-        from daqiao_brain.smarthome.parser import SmartHomeIntent
+        from victoria_brain.smarthome.parser import SmartHomeIntent
 
         with patch.object(self.client, "_request", return_value=None):
             ok, reply = self.manager.execute_intent(

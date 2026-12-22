@@ -3,7 +3,7 @@
 # SPDX-License-Identifier: Apache-2.0
 #
 
-name: Build Daqiao appliance image
+name: Build Victoria appliance image
 
 on:
   workflow_dispatch:
@@ -24,7 +24,7 @@ on:
       hostname:
         description: 'Appliance hostname'
         required: false
-        default: 'daqiao'
+        default: 'victoria'
       wifi_ssid:
         description: 'Pre-configured Wi-Fi SSID'
         required: false
@@ -36,7 +36,7 @@ on:
         required: false
         default: 'VN'
       password:
-        description: 'Custom password for daqiao user'
+        description: 'Custom password for victoria user'
         required: false
       ssh_key:
         description: 'SSH public key string (e.g. ssh-ed25519 ...)'
@@ -176,10 +176,10 @@ jobs:
       - name: Cache appliance downloads
         uses: actions/cache@v4
         with:
-          path: ~/.cache/daqiao-build
-          key: daqiao-downloads-${{ runner.os }}-${{ inputs.llama_cpp_ref || 'latest' }}-${{ hashFiles('scripts/build_image.sh', 'scripts/speech_bundle.sh', 'scripts/llm_bundle.sh') }}
+          path: ~/.cache/victoria-build
+          key: victoria-downloads-${{ runner.os }}-${{ inputs.llama_cpp_ref || 'latest' }}-${{ hashFiles('scripts/build_image.sh', 'scripts/speech_bundle.sh', 'scripts/llm_bundle.sh') }}
           restore-keys: |
-            daqiao-downloads-${{ runner.os }}-
+            victoria-downloads-${{ runner.os }}-
 
       - name: Cache Rust build
         uses: actions/cache@v4
@@ -188,9 +188,9 @@ jobs:
             ~/.cargo/registry
             ~/.cargo/git
             target
-          key: daqiao-rust-${{ runner.os }}-${{ hashFiles('Cargo.lock') }}
+          key: victoria-rust-${{ runner.os }}-${{ hashFiles('Cargo.lock') }}
           restore-keys: |
-            daqiao-rust-${{ runner.os }}-
+            victoria-rust-${{ runner.os }}-
 
       - name: Free runner disk space
         run: |
@@ -240,7 +240,7 @@ jobs:
         with:
           targets: aarch64-unknown-linux-gnu
 
-      - name: Compile daqiao-daemon for aarch64
+      - name: Compile victoria-daemon for aarch64
         run: |
           CARGO_TARGET_AARCH64_UNKNOWN_LINUX_GNU_LINKER=aarch64-linux-gnu-gcc \
           cargo build --locked --release --target aarch64-unknown-linux-gnu --manifest-path daemon/Cargo.toml
@@ -300,16 +300,16 @@ jobs:
 
       - name: Fetch offline speech bundle
         run: |
-          export DAQIAO_CACHE_DIR="${HOME}/.cache/daqiao-build"
-          ./scripts/speech_bundle.sh "${DAQIAO_CACHE_DIR}/speech" "${{ inputs.default_language || 'vi' }}"
+          export VICTORIA_CACHE_DIR="${HOME}/.cache/victoria-build"
+          ./scripts/speech_bundle.sh "${VICTORIA_CACHE_DIR}/speech" "${{ inputs.default_language || 'vi' }}"
 
       - name: Fetch offline LLM bundle
         if: ${{ github.event_name == 'push' || inputs.enable_llm }}
         env:
           LLAMA_CPP_REF: ${{ inputs.llama_cpp_ref }}
         run: |
-          export DAQIAO_CACHE_DIR="${HOME}/.cache/daqiao-build"
-          ./scripts/llm_bundle.sh "${DAQIAO_CACHE_DIR}/llm"
+          export VICTORIA_CACHE_DIR="${HOME}/.cache/victoria-build"
+          ./scripts/llm_bundle.sh "${VICTORIA_CACHE_DIR}/llm"
 
       - name: Build appliance disk image
         env:
@@ -328,20 +328,20 @@ jobs:
           INPUT_SPOTIFY_DEVICE_NAME: ${{ inputs.spotify_device_name }}
         run: |
           mkdir -p dist
-          export DAQIAO_CACHE_DIR="${HOME}/.cache/daqiao-build"
-          export DAQIAO_FLUTTER_VERSION="$(flutter --version --machine 2>/dev/null | python3 -c 'import json, sys; print(json.load(sys.stdin).get("frameworkVersion", ""))')"
-          export DAQIAO_FLUTTER_ENGINE="$(tr -d '[:space:]' < "${FLUTTER_ROOT}/bin/internal/engine.version")"
-          rm -rf "${DAQIAO_CACHE_DIR}/flutter-engine-aarch64"
+          export VICTORIA_CACHE_DIR="${HOME}/.cache/victoria-build"
+          export VICTORIA_FLUTTER_VERSION="$(flutter --version --machine 2>/dev/null | python3 -c 'import json, sys; print(json.load(sys.stdin).get("frameworkVersion", ""))')"
+          export VICTORIA_FLUTTER_ENGINE="$(tr -d '[:space:]' < "${FLUTTER_ROOT}/bin/internal/engine.version")"
+          rm -rf "${VICTORIA_CACHE_DIR}/flutter-engine-aarch64"
           BUILD_ARGS=(
             --image "${INPUT_IMAGE_URL:-https://downloads.raspberrypi.com/raspios_lite_arm64_latest}"
-            --daemon-bin target/aarch64-unknown-linux-gnu/release/daqiao-daemon
+            --daemon-bin target/aarch64-unknown-linux-gnu/release/victoria-daemon
             --flutter-assets gui/build/flutter_assets
             --flutter-pi-bin bin-aarch64/flutter-pi
             --lang "${INPUT_DEFAULT_LANGUAGE:-vi}"
-            --hostname "${INPUT_HOSTNAME:-daqiao}"
+            --hostname "${INPUT_HOSTNAME:-victoria}"
             --expand "${INPUT_EXPAND_MB:-5500}"
-            --speech-bundle "${DAQIAO_CACHE_DIR}/speech"
-            --output dist/daqiao-pi4b-arm64.img.xz
+            --speech-bundle "${VICTORIA_CACHE_DIR}/speech"
+            --output dist/victoria-pi4b-arm64.img.xz
           )
 
           if [ -f gui/build/flutter_engine/icudtl.dat ]; then
@@ -349,7 +349,7 @@ jobs:
           fi
 
           if [ "${INPUT_ENABLE_LLM:-}" != "false" ]; then
-            BUILD_ARGS+=(--llm-bundle "${DAQIAO_CACHE_DIR}/llm")
+            BUILD_ARGS+=(--llm-bundle "${VICTORIA_CACHE_DIR}/llm")
           fi
 
           if [ -n "${INPUT_WIFI_SSID:-}" ]; then
@@ -376,26 +376,26 @@ jobs:
           SPOTIFY_DEVICE_NAME="${INPUT_SPOTIFY_DEVICE_NAME:-}"
           export SPOTIFY_SOLOIST_API_KEY SPOTIFY_DEVICE_NAME
 
-          sudo --preserve-env=DAQIAO_CACHE_DIR,DAQIAO_FLUTTER_VERSION,DAQIAO_FLUTTER_ENGINE,SPOTIFY_SOLOIST_API_KEY,SPOTIFY_DEVICE_NAME ./scripts/build_image.sh "${BUILD_ARGS[@]}"
+          sudo --preserve-env=VICTORIA_CACHE_DIR,VICTORIA_FLUTTER_VERSION,VICTORIA_FLUTTER_ENGINE,SPOTIFY_SOLOIST_API_KEY,SPOTIFY_DEVICE_NAME ./scripts/build_image.sh "${BUILD_ARGS[@]}"
 
-          if compgen -G "${DAQIAO_CACHE_DIR}/debs/*.deb" > /dev/null; then
-            echo "[INFO] Packaging ARM64 deb bundle into dist/daqiao-debs-arm64.tar.xz..."
-            sudo tar -cJf dist/daqiao-debs-arm64.tar.xz -C "${DAQIAO_CACHE_DIR}/debs" .
-            sudo chown "$(id -u):$(id -g)" dist/daqiao-debs-arm64.tar.xz
+          if compgen -G "${VICTORIA_CACHE_DIR}/debs/*.deb" > /dev/null; then
+            echo "[INFO] Packaging ARM64 deb bundle into dist/victoria-debs-arm64.tar.xz..."
+            sudo tar -cJf dist/victoria-debs-arm64.tar.xz -C "${VICTORIA_CACHE_DIR}/debs" .
+            sudo chown "$(id -u):$(id -g)" dist/victoria-debs-arm64.tar.xz
           fi
 
       - name: Prepare release image assets
         run: |
-          ./scripts/split_release_image.sh dist/daqiao-pi4b-arm64.img.xz
+          ./scripts/split_release_image.sh dist/victoria-pi4b-arm64.img.xz
           ls -lh dist
 
       - name: Package app-layer OTA bundle
         run: |
           OTA_STAGE="$(mktemp -d)"
           mkdir -p "${OTA_STAGE}/bin" "${OTA_STAGE}/brain" "${OTA_STAGE}/gui/build" "${OTA_STAGE}/scripts" "${OTA_STAGE}/systemd"
-          cp target/aarch64-unknown-linux-gnu/release/daqiao-daemon "${OTA_STAGE}/bin/"
-          if [ -f target/aarch64-unknown-linux-gnu/release/daqiao-splash ]; then
-            cp target/aarch64-unknown-linux-gnu/release/daqiao-splash "${OTA_STAGE}/bin/"
+          cp target/aarch64-unknown-linux-gnu/release/victoria-daemon "${OTA_STAGE}/bin/"
+          if [ -f target/aarch64-unknown-linux-gnu/release/victoria-splash ]; then
+            cp target/aarch64-unknown-linux-gnu/release/victoria-splash "${OTA_STAGE}/bin/"
           fi
           cp bin-aarch64/flutter-pi "${OTA_STAGE}/bin/"
           if [ -d gui/build/flutter_engine ]; then
@@ -405,14 +405,14 @@ jobs:
               cp -a gui/build/flutter_engine/icudtl.dat "${OTA_STAGE}/lib/"
             fi
           fi
-          cp -a brain/daqiao_brain brain/pyproject.toml "${OTA_STAGE}/brain/"
+          cp -a brain/victoria_brain brain/pyproject.toml "${OTA_STAGE}/brain/"
           cp -a gui/build/flutter_assets "${OTA_STAGE}/gui/build/"
           cp -a scripts/*.sh "${OTA_STAGE}/scripts/"
           cp -a systemd/*.service "${OTA_STAGE}/systemd/"
           OTA_VER="${{ startsWith(github.ref, 'refs/tags/') && github.ref_name || inputs.release_tag || format('appliance-{0}', github.run_number) }}"
           printf '{"version":"%s","commit":"%s"}\n' "${OTA_VER}" "${{ github.sha }}" > "${OTA_STAGE}/manifest.json"
-          tar -cJf dist/daqiao-ota-arm64.tar.xz -C "${OTA_STAGE}" .
-          (cd dist && sha256sum daqiao-ota-arm64.tar.xz > daqiao-ota-arm64.tar.xz.sha256)
+          tar -cJf dist/victoria-ota-arm64.tar.xz -C "${OTA_STAGE}" .
+          (cd dist && sha256sum victoria-ota-arm64.tar.xz > victoria-ota-arm64.tar.xz.sha256)
           rm -rf "${OTA_STAGE}"
 
       - name: Publish to GitHub release

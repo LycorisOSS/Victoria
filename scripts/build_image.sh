@@ -3,7 +3,7 @@
 # SPDX-FileCopyrightText: LycorisOSS
 # SPDX-License-Identifier: Apache-2.0
 #
-# Turnkey Appliance Image Builder for Daqiao Smart Assistant on Raspberry Pi 4B.
+# Turnkey Appliance Image Builder for Victoria Smart Assistant on Raspberry Pi 4B.
 # Injects cross-compiled daemon, brain code, systemd services, and configuration
 # into an official Raspberry Pi OS Lite (64-bit) image.
 #
@@ -13,12 +13,12 @@ set -euo pipefail
 # Default configuration parameters
 DEFAULT_IMAGE_URL="https://downloads.raspberrypi.com/raspios_lite_arm64_latest"
 BASE_IMAGE=""
-OUTPUT_FILE="daqiao-pi4b-arm64.img.xz"
+OUTPUT_FILE="victoria-pi4b-arm64.img.xz"
 DAEMON_BIN=""
 FLUTTER_ASSETS=""
 FLUTTER_PI_BIN=""
 FLUTTER_ENGINE_DIR=""
-APPLIANCE_HOSTNAME="daqiao"
+APPLIANCE_HOSTNAME="victoria"
 DEFAULT_LANG="vi"
 WIFI_SSID=""
 WIFI_PASS=""
@@ -32,13 +32,13 @@ SPEECH_BUNDLE_DIR=""
 LLM_BUNDLE_DIR=""
 SPOTIFY_SOLOIST_API_KEY="${SPOTIFY_SOLOIST_API_KEY:-}"
 SPOTIFY_DEVICE_NAME="${SPOTIFY_DEVICE_NAME:-}"
-CACHE_DIR="${DAQIAO_CACHE_DIR:-${HOME}/.cache/daqiao-build}"
+CACHE_DIR="${VICTORIA_CACHE_DIR:-${HOME}/.cache/victoria-build}"
 WORK_DIR=""
 LOOP_DEV=""
 
 print_usage() {
     cat << EOF
-Daqiao Smart Assistant - Raspberry Pi 4B Appliance Image Builder
+Victoria Smart Assistant - Raspberry Pi 4B Appliance Image Builder
 
 Usage:
   sudo ./scripts/build_image.sh [options]
@@ -48,8 +48,8 @@ Options:
                           (Default: $DEFAULT_IMAGE_URL)
   --output <path>         Output path for generated image (.img or .img.xz)
                           (Default: $OUTPUT_FILE)
-  --daemon-bin <path>     Path to precompiled aarch64 daqiao-daemon binary
-                          (Default: checks target/aarch64-unknown-linux-gnu/release/daqiao-daemon)
+  --daemon-bin <path>     Path to precompiled aarch64 victoria-daemon binary
+                          (Default: checks target/aarch64-unknown-linux-gnu/release/victoria-daemon)
   --flutter-assets <dir>  Path to precompiled Flutter assets bundle
                           (Default: checks gui/build/flutter_assets)
   --flutter-pi-bin <path> Path to precompiled aarch64 flutter-pi binary
@@ -60,8 +60,8 @@ Options:
   --wifi-ssid <ssid>      Pre-configure Wi-Fi network SSID (optional)
   --wifi-pass <password>  Pre-configure Wi-Fi network password (optional)
   --wifi-country <code>   Wi-Fi regulatory country code (Default: $WIFI_COUNTRY)
-  --password <password>   Set custom password for daqiao user (optional)
-  --ssh-key <path>        Path to SSH public key for daqiao user (optional)
+  --password <password>   Set custom password for victoria user (optional)
+  --ssh-key <path>        Path to SSH public key for victoria user (optional)
   --enable-ssh            Enable SSH service (Default: disabled)
   --extra-debs <dir>      Directory with pre-downloaded .deb packages to bundle
   --speech-bundle <dir>   Offline speech stack cache from scripts/speech_bundle.sh
@@ -192,11 +192,11 @@ done
 # Fallback daemon binary discovery
 if [[ -z "$DAEMON_BIN" ]]; then
     CANDIDATES=(
-        "${REPO_ROOT}/target/aarch64-unknown-linux-musl/release/daqiao-daemon"
-        "${REPO_ROOT}/target/aarch64-unknown-linux-gnu/release/daqiao-daemon"
-        "${REPO_ROOT}/daemon/target/aarch64-unknown-linux-musl/release/daqiao-daemon"
-        "${REPO_ROOT}/daemon/target/aarch64-unknown-linux-gnu/release/daqiao-daemon"
-        "${REPO_ROOT}/target/release/daqiao-daemon"
+        "${REPO_ROOT}/target/aarch64-unknown-linux-musl/release/victoria-daemon"
+        "${REPO_ROOT}/target/aarch64-unknown-linux-gnu/release/victoria-daemon"
+        "${REPO_ROOT}/daemon/target/aarch64-unknown-linux-musl/release/victoria-daemon"
+        "${REPO_ROOT}/daemon/target/aarch64-unknown-linux-gnu/release/victoria-daemon"
+        "${REPO_ROOT}/target/release/victoria-daemon"
     )
     for c in "${CANDIDATES[@]}"; do
         if [[ -f "$c" ]]; then
@@ -208,26 +208,26 @@ if [[ -z "$DAEMON_BIN" ]]; then
     # Attempt cross-compilation if toolchain exists on host
     if [[ -z "$DAEMON_BIN" ]] && command -v cargo &>/dev/null; then
         if command -v aarch64-linux-gnu-gcc &>/dev/null; then
-            echo "[INFO] Attempting to cross-compile daqiao-daemon for aarch64-unknown-linux-gnu..."
+            echo "[INFO] Attempting to cross-compile victoria-daemon for aarch64-unknown-linux-gnu..."
             if CARGO_TARGET_AARCH64_UNKNOWN_LINUX_GNU_LINKER=aarch64-linux-gnu-gcc \
                 cargo build --locked --release --target aarch64-unknown-linux-gnu --manifest-path "${REPO_ROOT}/daemon/Cargo.toml" 2>/dev/null; then
-                DAEMON_BIN="${REPO_ROOT}/target/aarch64-unknown-linux-gnu/release/daqiao-daemon"
+                DAEMON_BIN="${REPO_ROOT}/target/aarch64-unknown-linux-gnu/release/victoria-daemon"
             fi
         fi
         if [[ -z "$DAEMON_BIN" ]]; then
             echo "[INFO] Attempting static cross-compilation for aarch64-unknown-linux-musl via rust-lld..."
             if RUSTFLAGS="-C link-self-contained=yes -C linker=rust-lld" \
                 cargo build --locked --release --target aarch64-unknown-linux-musl --manifest-path "${REPO_ROOT}/daemon/Cargo.toml" 2>/dev/null; then
-                DAEMON_BIN="${REPO_ROOT}/target/aarch64-unknown-linux-musl/release/daqiao-daemon"
+                DAEMON_BIN="${REPO_ROOT}/target/aarch64-unknown-linux-musl/release/victoria-daemon"
             fi
         fi
     fi
 fi
 
 if [[ -n "$DAEMON_BIN" && -f "$DAEMON_BIN" ]]; then
-    echo "[INFO] Using daqiao-daemon binary: $DAEMON_BIN"
+    echo "[INFO] Using victoria-daemon binary: $DAEMON_BIN"
 else
-    echo "[WARN] No precompiled daqiao-daemon binary found. Daemon will need compilation on device." >&2
+    echo "[WARN] No precompiled victoria-daemon binary found. Daemon will need compilation on device." >&2
 fi
 
 # Fallback discovery for flutter assets
@@ -295,14 +295,14 @@ if [[ -n "$FLUTTER_PI_BIN" && -f "$FLUTTER_PI_BIN" ]]; then
 fi
 
 # Fallback discovery for flutter engine binaries (libflutter_engine.so and icudtl.dat)
-FLUTTER_VERSION="${DAQIAO_FLUTTER_VERSION:-}"
+FLUTTER_VERSION="${VICTORIA_FLUTTER_VERSION:-}"
 if [[ -z "$FLUTTER_VERSION" && -n "${FLUTTER_ROOT:-}" && -f "${FLUTTER_ROOT}/version" ]]; then
     FLUTTER_VERSION="$(tr -d '[:space:]' < "${FLUTTER_ROOT}/version")"
 fi
 if [[ -z "$FLUTTER_VERSION" ]] && command -v flutter >/dev/null 2>&1; then
     FLUTTER_VERSION="$(flutter --version 2>/dev/null | head -n 1 | awk '{print $2}')"
 fi
-FLUTTER_ENGINE="${DAQIAO_FLUTTER_ENGINE:-}"
+FLUTTER_ENGINE="${VICTORIA_FLUTTER_ENGINE:-}"
 if [[ -z "$FLUTTER_ENGINE" && -n "${FLUTTER_ROOT:-}" && -f "${FLUTTER_ROOT}/bin/internal/engine.version" ]]; then
     FLUTTER_ENGINE="$(tr -d '[:space:]' < "${FLUTTER_ROOT}/bin/internal/engine.version")"
 fi
@@ -482,7 +482,7 @@ else
 fi
 
 # Step 2: Prepare working raw image
-WORK_DIR=$(mktemp -d /tmp/daqiao-build.XXXXXX)
+WORK_DIR=$(mktemp -d /tmp/victoria-build.XXXXXX)
 WORK_IMG="${WORK_DIR}/appliance.img"
 
 echo "[INFO] Extracting raw image to working space..."
@@ -528,36 +528,36 @@ else
 fi
 mount "$BOOT_PART" "$BOOT_MNT"
 
-# Step 5: Inject Daqiao components
-echo "[INFO] Injecting Daqiao Assistant components..."
+# Step 5: Inject Victoria components
+echo "[INFO] Injecting Victoria Assistant components..."
 
 # 1. Daemon binary & service launcher scripts
 mkdir -p "${ROOT_MNT}/usr/local/bin"
 if [[ -n "$DAEMON_BIN" && -f "$DAEMON_BIN" ]]; then
-    cp "$DAEMON_BIN" "${ROOT_MNT}/usr/local/bin/daqiao-daemon"
-    chmod 755 "${ROOT_MNT}/usr/local/bin/daqiao-daemon"
-    SPLASH_BIN="$(dirname "$DAEMON_BIN")/daqiao-splash"
+    cp "$DAEMON_BIN" "${ROOT_MNT}/usr/local/bin/victoria-daemon"
+    chmod 755 "${ROOT_MNT}/usr/local/bin/victoria-daemon"
+    SPLASH_BIN="$(dirname "$DAEMON_BIN")/victoria-splash"
     if [[ -f "$SPLASH_BIN" ]]; then
-        cp "$SPLASH_BIN" "${ROOT_MNT}/usr/local/bin/daqiao-splash"
-        chmod 755 "${ROOT_MNT}/usr/local/bin/daqiao-splash"
+        cp "$SPLASH_BIN" "${ROOT_MNT}/usr/local/bin/victoria-splash"
+        chmod 755 "${ROOT_MNT}/usr/local/bin/victoria-splash"
     fi
 fi
 
 # 1b. Python Brain service launcher (works immediately with system Python, upgrades to venv once ready)
-cat << 'EOF' > "${ROOT_MNT}/usr/local/bin/daqiao-brain"
+cat << 'EOF' > "${ROOT_MNT}/usr/local/bin/victoria-brain"
 #!/usr/bin/env bash
 set -e
-if [ -x "/opt/daqiao/venv/bin/daqiao-brain" ]; then
-    exec /opt/daqiao/venv/bin/daqiao-brain "$@"
-elif [ -x "/opt/daqiao/venv/bin/python" ]; then
-    export PYTHONPATH="/opt/daqiao/brain:${PYTHONPATH:-}"
-    exec /opt/daqiao/venv/bin/python -m daqiao_brain.cli "$@"
+if [ -x "/opt/victoria/venv/bin/victoria-brain" ]; then
+    exec /opt/victoria/venv/bin/victoria-brain "$@"
+elif [ -x "/opt/victoria/venv/bin/python" ]; then
+    export PYTHONPATH="/opt/victoria/brain:${PYTHONPATH:-}"
+    exec /opt/victoria/venv/bin/python -m victoria_brain.cli "$@"
 else
-    export PYTHONPATH="/opt/daqiao/brain:${PYTHONPATH:-}"
-    exec /usr/bin/python3 -m daqiao_brain.cli "$@"
+    export PYTHONPATH="/opt/victoria/brain:${PYTHONPATH:-}"
+    exec /usr/bin/python3 -m victoria_brain.cli "$@"
 fi
 EOF
-chmod 755 "${ROOT_MNT}/usr/local/bin/daqiao-brain"
+chmod 755 "${ROOT_MNT}/usr/local/bin/victoria-brain"
 
 # 1c. flutter-pi binary and Flutter engine runtime libraries
 if [[ -n "$FLUTTER_PI_BIN" && -f "$FLUTTER_PI_BIN" ]]; then
@@ -583,13 +583,13 @@ if [[ -n "$FLUTTER_ENGINE_DIR" && -d "$FLUTTER_ENGINE_DIR" ]]; then
 fi
 
 # 1d. GUI service launcher (graceful DRM/KMS check + remote wireless observatory debugging)
-cat << 'EOF' > "${ROOT_MNT}/usr/local/bin/daqiao-gui"
+cat << 'EOF' > "${ROOT_MNT}/usr/local/bin/victoria-gui"
 #!/usr/bin/env bash
 if [ ! -x "/usr/local/bin/flutter-pi" ]; then
     echo "[WARN] flutter-pi not found at /usr/local/bin/flutter-pi. Running headless." >&2
     exit 0
 fi
-BUNDLE_DIR="/opt/daqiao/gui/build/flutter_assets"
+BUNDLE_DIR="/opt/victoria/gui/build/flutter_assets"
 if [ ! -d "$BUNDLE_DIR" ]; then
     echo "[WARN] Flutter assets not found at $BUNDLE_DIR. Running headless." >&2
     exit 0
@@ -615,9 +615,9 @@ if [ ! -f "/usr/lib/icudtl.dat" ] && [ ! -f "/usr/share/flutter/icudtl.dat" ] &&
 fi
 
 # Source optional GUI display configuration overrides (e.g. rotation, videomode)
-if [ -f "/etc/default/daqiao-gui" ]; then
+if [ -f "/etc/default/victoria-gui" ]; then
     # shellcheck disable=SC1091
-    source "/etc/default/daqiao-gui"
+    source "/etc/default/victoria-gui"
 fi
 
 # In flutter-pi CLI syntax: flutter-pi [flutter-pi options] <bundle path> [flutter engine options]
@@ -625,108 +625,108 @@ PI_OPTS=()
 if [ -f "${BUNDLE_DIR}/app.so" ]; then
     PI_OPTS+=(--release)
 fi
-if [ -n "${DAQIAO_GUI_ROTATION:-}" ]; then
-    PI_OPTS+=(-r "$DAQIAO_GUI_ROTATION")
+if [ -n "${VICTORIA_GUI_ROTATION:-}" ]; then
+    PI_OPTS+=(-r "$VICTORIA_GUI_ROTATION")
 fi
-if [ -n "${DAQIAO_GUI_VIDEOMODE:-}" ]; then
-    PI_OPTS+=(--videomode "$DAQIAO_GUI_VIDEOMODE")
+if [ -n "${VICTORIA_GUI_VIDEOMODE:-}" ]; then
+    PI_OPTS+=(--videomode "$VICTORIA_GUI_VIDEOMODE")
 fi
-if [ -n "${DAQIAO_GUI_DIMENSIONS:-}" ]; then
-    PI_OPTS+=(-d "$DAQIAO_GUI_DIMENSIONS")
+if [ -n "${VICTORIA_GUI_DIMENSIONS:-}" ]; then
+    PI_OPTS+=(-d "$VICTORIA_GUI_DIMENSIONS")
 fi
 
 ENGINE_OPTS=()
-if [[ "${DAQIAO_OBSERVATORY:-1}" == "1" ]] && [ ! -f "${BUNDLE_DIR}/app.so" ]; then
+if [[ "${VICTORIA_OBSERVATORY:-1}" == "1" ]] && [ ! -f "${BUNDLE_DIR}/app.so" ]; then
     ENGINE_OPTS=(--observatory-host=0.0.0.0 --observatory-port=50300)
 fi
 
 exec /usr/local/bin/flutter-pi "${PI_OPTS[@]}" "$BUNDLE_DIR" "${ENGINE_OPTS[@]}" "$@"
 EOF
-chmod 755 "${ROOT_MNT}/usr/local/bin/daqiao-gui"
+chmod 755 "${ROOT_MNT}/usr/local/bin/victoria-gui"
 
 # 1e. Diagnostic log dumper utility
 if [[ -f "${REPO_ROOT}/scripts/dump_logs.sh" ]]; then
-    cp "${REPO_ROOT}/scripts/dump_logs.sh" "${ROOT_MNT}/usr/local/bin/daqiao-dump"
-    chmod 755 "${ROOT_MNT}/usr/local/bin/daqiao-dump"
+    cp "${REPO_ROOT}/scripts/dump_logs.sh" "${ROOT_MNT}/usr/local/bin/victoria-dump"
+    chmod 755 "${ROOT_MNT}/usr/local/bin/victoria-dump"
 fi
 
 # 1f. Shared ALSA profile so speech, music, and the daemon can share one card
 if [[ -f "${REPO_ROOT}/scripts/audio_setup.sh" ]]; then
-    cp "${REPO_ROOT}/scripts/audio_setup.sh" "${ROOT_MNT}/usr/local/bin/daqiao-audio-setup"
-    chmod 755 "${ROOT_MNT}/usr/local/bin/daqiao-audio-setup"
+    cp "${REPO_ROOT}/scripts/audio_setup.sh" "${ROOT_MNT}/usr/local/bin/victoria-audio-setup"
+    chmod 755 "${ROOT_MNT}/usr/local/bin/victoria-audio-setup"
 fi
 if [[ -f "${REPO_ROOT}/scripts/audio_hotplug.sh" ]]; then
-    cp "${REPO_ROOT}/scripts/audio_hotplug.sh" "${ROOT_MNT}/usr/local/bin/daqiao-audio-hotplug"
-    chmod 755 "${ROOT_MNT}/usr/local/bin/daqiao-audio-hotplug"
+    cp "${REPO_ROOT}/scripts/audio_hotplug.sh" "${ROOT_MNT}/usr/local/bin/victoria-audio-hotplug"
+    chmod 755 "${ROOT_MNT}/usr/local/bin/victoria-audio-hotplug"
 fi
 if [[ -f "${REPO_ROOT}/scripts/usb_mount.sh" ]]; then
-    cp "${REPO_ROOT}/scripts/usb_mount.sh" "${ROOT_MNT}/usr/local/bin/daqiao-usb-mount"
-    chmod 755 "${ROOT_MNT}/usr/local/bin/daqiao-usb-mount"
+    cp "${REPO_ROOT}/scripts/usb_mount.sh" "${ROOT_MNT}/usr/local/bin/victoria-usb-mount"
+    chmod 755 "${ROOT_MNT}/usr/local/bin/victoria-usb-mount"
 fi
-if [[ -f "${REPO_ROOT}/scripts/daqiao_update.sh" ]]; then
-    cp "${REPO_ROOT}/scripts/daqiao_update.sh" "${ROOT_MNT}/usr/local/bin/daqiao-update"
-    chmod 755 "${ROOT_MNT}/usr/local/bin/daqiao-update"
+if [[ -f "${REPO_ROOT}/scripts/victoria_update.sh" ]]; then
+    cp "${REPO_ROOT}/scripts/victoria_update.sh" "${ROOT_MNT}/usr/local/bin/victoria-update"
+    chmod 755 "${ROOT_MNT}/usr/local/bin/victoria-update"
 fi
-mkdir -p "${ROOT_MNT}/run/daqiao/usb"
+mkdir -p "${ROOT_MNT}/run/victoria/usb"
 
 # 2. Brain codebase, GUI assets, and scripts
-mkdir -p "${ROOT_MNT}/opt/daqiao"
-cp -r "${REPO_ROOT}/brain" "${ROOT_MNT}/opt/daqiao/"
-cp -r "${REPO_ROOT}/scripts" "${ROOT_MNT}/opt/daqiao/"
+mkdir -p "${ROOT_MNT}/opt/victoria"
+cp -r "${REPO_ROOT}/brain" "${ROOT_MNT}/opt/victoria/"
+cp -r "${REPO_ROOT}/scripts" "${ROOT_MNT}/opt/victoria/"
 if [[ -d "${REPO_ROOT}/gui" ]]; then
-    cp -r "${REPO_ROOT}/gui" "${ROOT_MNT}/opt/daqiao/"
+    cp -r "${REPO_ROOT}/gui" "${ROOT_MNT}/opt/victoria/"
 fi
 if [[ -n "$FLUTTER_ASSETS" && -d "$FLUTTER_ASSETS" ]]; then
-    mkdir -p "${ROOT_MNT}/opt/daqiao/gui/build/flutter_assets"
-    cp -r "$FLUTTER_ASSETS"/* "${ROOT_MNT}/opt/daqiao/gui/build/flutter_assets/"
+    mkdir -p "${ROOT_MNT}/opt/victoria/gui/build/flutter_assets"
+    cp -r "$FLUTTER_ASSETS"/* "${ROOT_MNT}/opt/victoria/gui/build/flutter_assets/"
     if [[ -f "$(dirname "$FLUTTER_ASSETS")/app.so" ]]; then
-        cp "$(dirname "$FLUTTER_ASSETS")/app.so" "${ROOT_MNT}/opt/daqiao/gui/build/flutter_assets/app.so"
+        cp "$(dirname "$FLUTTER_ASSETS")/app.so" "${ROOT_MNT}/opt/victoria/gui/build/flutter_assets/app.so"
     elif [[ -f "${REPO_ROOT}/gui/build/flutter_assets/app.so" ]]; then
-        cp "${REPO_ROOT}/gui/build/flutter_assets/app.so" "${ROOT_MNT}/opt/daqiao/gui/build/flutter_assets/app.so"
+        cp "${REPO_ROOT}/gui/build/flutter_assets/app.so" "${ROOT_MNT}/opt/victoria/gui/build/flutter_assets/app.so"
     fi
     if [[ -f "${ROOT_MNT}/usr/lib/icudtl.dat" ]]; then
-        cp "${ROOT_MNT}/usr/lib/icudtl.dat" "${ROOT_MNT}/opt/daqiao/gui/build/flutter_assets/icudtl.dat"
+        cp "${ROOT_MNT}/usr/lib/icudtl.dat" "${ROOT_MNT}/opt/victoria/gui/build/flutter_assets/icudtl.dat"
     fi
 fi
-mkdir -p "${ROOT_MNT}/opt/daqiao/models"
+mkdir -p "${ROOT_MNT}/opt/victoria/models"
 
 # 2b. Offline speech stack: aarch64 wheels, whisper/Piper models, soloist
-mkdir -p "${ROOT_MNT}/opt/daqiao/speech/wheels" "${ROOT_MNT}/opt/daqiao/models"
+mkdir -p "${ROOT_MNT}/opt/victoria/speech/wheels" "${ROOT_MNT}/opt/victoria/models"
 if [[ -n "$SPEECH_BUNDLE_DIR" ]]; then
     if compgen -G "${SPEECH_BUNDLE_DIR}/wheels-aarch64/*.whl" > /dev/null; then
-        cp "${SPEECH_BUNDLE_DIR}/wheels-aarch64/"*.whl "${ROOT_MNT}/opt/daqiao/speech/wheels/"
+        cp "${SPEECH_BUNDLE_DIR}/wheels-aarch64/"*.whl "${ROOT_MNT}/opt/victoria/speech/wheels/"
     fi
     if [[ -d "${SPEECH_BUNDLE_DIR}/models" ]]; then
-        cp -r "${SPEECH_BUNDLE_DIR}/models/." "${ROOT_MNT}/opt/daqiao/models/"
+        cp -r "${SPEECH_BUNDLE_DIR}/models/." "${ROOT_MNT}/opt/victoria/models/"
     fi
     if [[ -x "${SPEECH_BUNDLE_DIR}/bin/soloist" ]]; then
         cp "${SPEECH_BUNDLE_DIR}/bin/soloist" "${ROOT_MNT}/usr/local/bin/soloist"
         chmod 755 "${ROOT_MNT}/usr/local/bin/soloist"
     fi
-    echo "[INFO] Bundled $(find "${ROOT_MNT}/opt/daqiao/speech/wheels" -name '*.whl' | wc -l) speech wheels"
+    echo "[INFO] Bundled $(find "${ROOT_MNT}/opt/victoria/speech/wheels" -name '*.whl' | wc -l) speech wheels"
 fi
 
 # 2c. Offline LLM: llama.cpp server and GGUF model
 if [[ -n "$LLM_BUNDLE_DIR" ]]; then
-    mkdir -p "${ROOT_MNT}/opt/daqiao/llm/bin" "${ROOT_MNT}/opt/daqiao/llm/lib" \
-        "${ROOT_MNT}/opt/daqiao/models/llm"
-    cp "${LLM_BUNDLE_DIR}/bin/llama-server" "${ROOT_MNT}/opt/daqiao/llm/bin/llama-server"
-    chmod 755 "${ROOT_MNT}/opt/daqiao/llm/bin/llama-server"
+    mkdir -p "${ROOT_MNT}/opt/victoria/llm/bin" "${ROOT_MNT}/opt/victoria/llm/lib" \
+        "${ROOT_MNT}/opt/victoria/models/llm"
+    cp "${LLM_BUNDLE_DIR}/bin/llama-server" "${ROOT_MNT}/opt/victoria/llm/bin/llama-server"
+    chmod 755 "${ROOT_MNT}/opt/victoria/llm/bin/llama-server"
     if compgen -G "${LLM_BUNDLE_DIR}/lib/*.so*" > /dev/null; then
-        cp -a "${LLM_BUNDLE_DIR}/lib/." "${ROOT_MNT}/opt/daqiao/llm/lib/"
+        cp -a "${LLM_BUNDLE_DIR}/lib/." "${ROOT_MNT}/opt/victoria/llm/lib/"
     fi
     if [[ -d "${LLM_BUNDLE_DIR}/licenses" ]]; then
-        mkdir -p "${ROOT_MNT}/opt/daqiao/llm/licenses"
-        cp -a "${LLM_BUNDLE_DIR}/licenses/." "${ROOT_MNT}/opt/daqiao/llm/licenses/"
+        mkdir -p "${ROOT_MNT}/opt/victoria/llm/licenses"
+        cp -a "${LLM_BUNDLE_DIR}/licenses/." "${ROOT_MNT}/opt/victoria/llm/licenses/"
     fi
-    cp "${LLM_BUNDLE_DIR}/models/"*.gguf "${ROOT_MNT}/opt/daqiao/models/llm/"
-    echo "[INFO] Bundled local LLM ($(du -sh "${ROOT_MNT}/opt/daqiao/models/llm" | cut -f1))"
+    cp "${LLM_BUNDLE_DIR}/models/"*.gguf "${ROOT_MNT}/opt/victoria/models/llm/"
+    echo "[INFO] Bundled local LLM ($(du -sh "${ROOT_MNT}/opt/victoria/models/llm" | cut -f1))"
 fi
 
-# 3. Appliance configuration (/etc/daqiao/daqiao.toml)
-mkdir -p "${ROOT_MNT}/etc/daqiao"
-CONFIG_DEST="${ROOT_MNT}/etc/daqiao/daqiao.toml"
-cp "${REPO_ROOT}/daqiao.example.toml" "$CONFIG_DEST"
+# 3. Appliance configuration (/etc/victoria/victoria.toml)
+mkdir -p "${ROOT_MNT}/etc/victoria"
+CONFIG_DEST="${ROOT_MNT}/etc/victoria/victoria.toml"
+cp "${REPO_ROOT}/victoria.example.toml" "$CONFIG_DEST"
 
 # Update language in config
 sed -i "s/language = \"vi\"/language = \"${DEFAULT_LANG}\"/g" "$CONFIG_DEST"
@@ -738,12 +738,12 @@ if [[ -n "$LLM_BUNDLE_DIR" ]]; then
     sed -i 's#base_url = "http://localhost:11434/v1"#base_url = "http://127.0.0.1:11434/v1"#' "$CONFIG_DEST"
 fi
 
-# Leave auth_token = "" so daqiao-firstboot generates a unique per-device token.
+# Leave auth_token = "" so victoria-firstboot generates a unique per-device token.
 
 # Inject build-time Spotify Soloist configuration if provided
 mkdir -p "${ROOT_MNT}/etc/default"
 {
-    printf 'SOLOIST_DEVICE_NAME=%s\n' "${SPOTIFY_DEVICE_NAME:-Daqiao Speaker}"
+    printf 'SOLOIST_DEVICE_NAME=%s\n' "${SPOTIFY_DEVICE_NAME:-Victoria Speaker}"
     if [[ -n "$SPOTIFY_SOLOIST_API_KEY" ]]; then
         printf 'SOLOIST_API_KEY=%s\n' "$SPOTIFY_SOLOIST_API_KEY"
     fi
@@ -807,90 +807,90 @@ with open(path, "w", encoding="utf-8") as f:
 PY
 fi
 
-# Keep /etc/daqiao traversable by webhost for webhost-nginx.conf while
-# restricting daqiao.toml secrets to 0600.
-chmod 755 "${ROOT_MNT}/etc/daqiao"
+# Keep /etc/victoria traversable by webhost for webhost-nginx.conf while
+# restricting victoria.toml secrets to 0600.
+chmod 755 "${ROOT_MNT}/etc/victoria"
 chmod 600 "$CONFIG_DEST"
 
 # 4. Provision dedicated unprivileged appliance user
-echo "[INFO] Provisioning dedicated 'daqiao' system user..."
+echo "[INFO] Provisioning dedicated 'victoria' system user..."
 if [[ -n "$APPLIANCE_PASS" ]]; then
     USER_HASH=$(openssl passwd -6 "$APPLIANCE_PASS")
 else
-    # Default appliance password is 'daqiao'
-    USER_HASH='$6$daqiao$QMZUEEgg4A3J33TfB7gJuC4KxKfbEo2UhLFyHq7/EIeSWqrs/4XVohfjK8iIbDbXxknniTfnx94ImtvAJwF3D.'
+    # Default appliance password is 'victoria'
+    USER_HASH='$6$victoria$QMZUEEgg4A3J33TfB7gJuC4KxKfbEo2UhLFyHq7/EIeSWqrs/4XVohfjK8iIbDbXxknniTfnx94ImtvAJwF3D.'
 fi
 
 existing_user="$(awk -F: '$3 == 1000 { print $1; exit }' "${ROOT_MNT}/etc/passwd")"
-if [[ -n "$existing_user" && "$existing_user" != "daqiao" ]]; then
-    echo "[INFO] Renaming uid 1000 user '${existing_user}' to 'daqiao'..."
-    sed -i "s/^${existing_user}:/daqiao:/" "${ROOT_MNT}/etc/passwd" "${ROOT_MNT}/etc/shadow"
-    sed -i "s/\\b${existing_user}\\b/daqiao/g" "${ROOT_MNT}/etc/group"
-    sed -i "s|^daqiao:\\([^:]*\\):\\([^:]*\\):\\([^:]*\\):\\([^:]*\\):[^:]*:|daqiao:\\1:\\2:\\3:\\4:/home/daqiao:|" "${ROOT_MNT}/etc/passwd"
-    if [[ -d "${ROOT_MNT}/home/${existing_user}" && ! -e "${ROOT_MNT}/home/daqiao" ]]; then
-        mv "${ROOT_MNT}/home/${existing_user}" "${ROOT_MNT}/home/daqiao"
+if [[ -n "$existing_user" && "$existing_user" != "victoria" ]]; then
+    echo "[INFO] Renaming uid 1000 user '${existing_user}' to 'victoria'..."
+    sed -i "s/^${existing_user}:/victoria:/" "${ROOT_MNT}/etc/passwd" "${ROOT_MNT}/etc/shadow"
+    sed -i "s/\\b${existing_user}\\b/victoria/g" "${ROOT_MNT}/etc/group"
+    sed -i "s|^victoria:\\([^:]*\\):\\([^:]*\\):\\([^:]*\\):\\([^:]*\\):[^:]*:|victoria:\\1:\\2:\\3:\\4:/home/victoria:|" "${ROOT_MNT}/etc/passwd"
+    if [[ -d "${ROOT_MNT}/home/${existing_user}" && ! -e "${ROOT_MNT}/home/victoria" ]]; then
+        mv "${ROOT_MNT}/home/${existing_user}" "${ROOT_MNT}/home/victoria"
     fi
 fi
 
-if ! grep -q "^daqiao:" "${ROOT_MNT}/etc/passwd"; then
-    echo "daqiao:x:1000:1000:Daqiao Appliance User:/home/daqiao:/bin/bash" >> "${ROOT_MNT}/etc/passwd"
-    echo "daqiao:x:1000:" >> "${ROOT_MNT}/etc/group"
-    echo "daqiao:${USER_HASH}:19000:0:99999:7:::" >> "${ROOT_MNT}/etc/shadow"
+if ! grep -q "^victoria:" "${ROOT_MNT}/etc/passwd"; then
+    echo "victoria:x:1000:1000:Victoria Appliance User:/home/victoria:/bin/bash" >> "${ROOT_MNT}/etc/passwd"
+    echo "victoria:x:1000:" >> "${ROOT_MNT}/etc/group"
+    echo "victoria:${USER_HASH}:19000:0:99999:7:::" >> "${ROOT_MNT}/etc/shadow"
 else
-    sed -i "s|^daqiao:[^:]*:|daqiao:${USER_HASH}:|" "${ROOT_MNT}/etc/shadow"
+    sed -i "s|^victoria:[^:]*:|victoria:${USER_HASH}:|" "${ROOT_MNT}/etc/shadow"
 fi
 for grp in sudo audio video render input gpio dialout tty netdev; do
-    if grep -q "^${grp}:" "${ROOT_MNT}/etc/group" && ! grep -Eq "^${grp}:.*\\bdaqiao\\b" "${ROOT_MNT}/etc/group"; then
-        sed -i "s/^${grp}:.*/&,daqiao/" "${ROOT_MNT}/etc/group"
-        sed -i "s/:,daqiao/:daqiao/" "${ROOT_MNT}/etc/group"
+    if grep -q "^${grp}:" "${ROOT_MNT}/etc/group" && ! grep -Eq "^${grp}:.*\\bvictoria\\b" "${ROOT_MNT}/etc/group"; then
+        sed -i "s/^${grp}:.*/&,victoria/" "${ROOT_MNT}/etc/group"
+        sed -i "s/:,victoria/:victoria/" "${ROOT_MNT}/etc/group"
     fi
 done
 
 # A renamed uid 1000 account keeps its original login shell, which on newer
 # base images is nologin and makes sshd refuse every session.
-sed -i "s|^daqiao:\([^:]*\):\([^:]*\):\([^:]*\):\([^:]*\):[^:]*:[^:]*$|daqiao:\1:\2:\3:\4:/home/daqiao:/bin/bash|" "${ROOT_MNT}/etc/passwd"
-mkdir -p "${ROOT_MNT}/home/daqiao/.config/daqiao"
-chown -R 1000:1000 "${ROOT_MNT}/home/daqiao" "${ROOT_MNT}/opt/daqiao" "${ROOT_MNT}/etc/daqiao"
-chmod 755 "${ROOT_MNT}/etc/daqiao"
+sed -i "s|^victoria:\([^:]*\):\([^:]*\):\([^:]*\):\([^:]*\):[^:]*:[^:]*$|victoria:\1:\2:\3:\4:/home/victoria:/bin/bash|" "${ROOT_MNT}/etc/passwd"
+mkdir -p "${ROOT_MNT}/home/victoria/.config/victoria"
+chown -R 1000:1000 "${ROOT_MNT}/home/victoria" "${ROOT_MNT}/opt/victoria" "${ROOT_MNT}/etc/victoria"
+chmod 755 "${ROOT_MNT}/etc/victoria"
 chmod 600 "$CONFIG_DEST"
-chmod 700 "${ROOT_MNT}/home/daqiao/.config/daqiao"
+chmod 700 "${ROOT_MNT}/home/victoria/.config/victoria"
 
-# Pre-create SSH drop-in files owned by daqiao so WebHostManager can update SFTP keys under NoNewPrivileges
+# Pre-create SSH drop-in files owned by victoria so WebHostManager can update SFTP keys under NoNewPrivileges
 mkdir -p "${ROOT_MNT}/etc/ssh/sshd_config.d"
-touch "${ROOT_MNT}/etc/ssh/daqiao_webhost_keys" "${ROOT_MNT}/etc/ssh/sshd_config.d/99-daqiao-webhost.conf"
-chown 1000:1000 "${ROOT_MNT}/etc/ssh/daqiao_webhost_keys" "${ROOT_MNT}/etc/ssh/sshd_config.d/99-daqiao-webhost.conf"
-chmod 644 "${ROOT_MNT}/etc/ssh/daqiao_webhost_keys" "${ROOT_MNT}/etc/ssh/sshd_config.d/99-daqiao-webhost.conf"
+touch "${ROOT_MNT}/etc/ssh/victoria_webhost_keys" "${ROOT_MNT}/etc/ssh/sshd_config.d/99-victoria-webhost.conf"
+chown 1000:1000 "${ROOT_MNT}/etc/ssh/victoria_webhost_keys" "${ROOT_MNT}/etc/ssh/sshd_config.d/99-victoria-webhost.conf"
+chmod 644 "${ROOT_MNT}/etc/ssh/victoria_webhost_keys" "${ROOT_MNT}/etc/ssh/sshd_config.d/99-victoria-webhost.conf"
 
-# Configure passwordless sudo for daqiao user for seamless debugging
+# Configure passwordless sudo for victoria user for seamless debugging
 mkdir -p "${ROOT_MNT}/etc/sudoers.d"
-echo "daqiao ALL=(ALL) NOPASSWD: ALL" > "${ROOT_MNT}/etc/sudoers.d/010_daqiao-nopasswd"
-chmod 440 "${ROOT_MNT}/etc/sudoers.d/010_daqiao-nopasswd"
+echo "victoria ALL=(ALL) NOPASSWD: ALL" > "${ROOT_MNT}/etc/sudoers.d/010_victoria-nopasswd"
+chmod 440 "${ROOT_MNT}/etc/sudoers.d/010_victoria-nopasswd"
 
 # Allow the appliance UI to manage Wi-Fi without escalating privileges
 mkdir -p "${ROOT_MNT}/etc/polkit-1/rules.d"
-cat << 'EOF' > "${ROOT_MNT}/etc/polkit-1/rules.d/50-daqiao-network.rules"
+cat << 'EOF' > "${ROOT_MNT}/etc/polkit-1/rules.d/50-victoria-network.rules"
 polkit.addRule(function(action, subject) {
     if (action.id.indexOf("org.freedesktop.NetworkManager.") === 0 &&
-        subject.user === "daqiao") {
+        subject.user === "victoria") {
         return polkit.Result.YES;
     }
 });
 EOF
-chmod 644 "${ROOT_MNT}/etc/polkit-1/rules.d/50-daqiao-network.rules"
+chmod 644 "${ROOT_MNT}/etc/polkit-1/rules.d/50-victoria-network.rules"
 
-# Allow daqiao-brain to start/stop/restart appliance service units under NoNewPrivileges=true
-cat << 'EOF' > "${ROOT_MNT}/etc/polkit-1/rules.d/50-daqiao-systemd.rules"
+# Allow victoria-brain to start/stop/restart appliance service units under NoNewPrivileges=true
+cat << 'EOF' > "${ROOT_MNT}/etc/polkit-1/rules.d/50-victoria-systemd.rules"
 polkit.addRule(function(action, subject) {
     if (action.id === "org.freedesktop.systemd1.manage-units" &&
-        subject.user === "daqiao") {
+        subject.user === "victoria") {
         var unit = action.lookup("unit");
-        if (unit === "daqiao-kodi.service" ||
-            unit === "daqiao-webhost.service" ||
+        if (unit === "victoria-kodi.service" ||
+            unit === "victoria-webhost.service" ||
             unit === "soloist.service" ||
-            unit === "daqiao-audio-hotplug.service" ||
-            unit === "daqiao-llm.service" ||
-            unit === "daqiao-update.service" ||
-            unit === "daqiao-nas-sync.service" ||
+            unit === "victoria-audio-hotplug.service" ||
+            unit === "victoria-llm.service" ||
+            unit === "victoria-update.service" ||
+            unit === "victoria-nas-sync.service" ||
             unit === "ssh.service" ||
             unit === "smbd.service" ||
             unit === "nmbd.service") {
@@ -899,82 +899,82 @@ polkit.addRule(function(action, subject) {
     }
 });
 EOF
-chmod 644 "${ROOT_MNT}/etc/polkit-1/rules.d/50-daqiao-systemd.rules"
+chmod 644 "${ROOT_MNT}/etc/polkit-1/rules.d/50-victoria-systemd.rules"
 
 # Mask getty on tty1 so systemd never claims tty1 or terminates the GUI kiosk service
 ln -sf /dev/null "${ROOT_MNT}/etc/systemd/system/getty@tty1.service"
 
 # Silence kernel printk and systemd status lines on tty1 during boot and service switches,
 # while persisting kernel and service logs to disk.
-mkdir -p "${ROOT_MNT}/etc/sysctl.d" "${ROOT_MNT}/etc/systemd/system.conf.d" "${ROOT_MNT}/etc/systemd/journald.conf.d" "${ROOT_MNT}/var/log/daqiao"
-cat << 'EOF' > "${ROOT_MNT}/etc/sysctl.d/99-daqiao-quiet.conf"
+mkdir -p "${ROOT_MNT}/etc/sysctl.d" "${ROOT_MNT}/etc/systemd/system.conf.d" "${ROOT_MNT}/etc/systemd/journald.conf.d" "${ROOT_MNT}/var/log/victoria"
+cat << 'EOF' > "${ROOT_MNT}/etc/sysctl.d/99-victoria-quiet.conf"
 kernel.printk = 0 4 1 7
 EOF
-cat << 'EOF' > "${ROOT_MNT}/etc/systemd/system.conf.d/99-daqiao-quiet.conf"
+cat << 'EOF' > "${ROOT_MNT}/etc/systemd/system.conf.d/99-victoria-quiet.conf"
 [Manager]
 ShowStatus=no
 EOF
-cat << 'EOF' > "${ROOT_MNT}/etc/systemd/journald.conf.d/99-daqiao.conf"
+cat << 'EOF' > "${ROOT_MNT}/etc/systemd/journald.conf.d/99-victoria.conf"
 [Journal]
 Storage=persistent
 SystemMaxUse=128M
 ForwardToConsole=no
 EOF
 
-cat << 'EOF' > "${ROOT_MNT}/etc/systemd/system/daqiao-bootlog.service"
+cat << 'EOF' > "${ROOT_MNT}/etc/systemd/system/victoria-bootlog.service"
 [Unit]
-Description=Daqiao Boot Log Archiver
+Description=Victoria Boot Log Archiver
 After=multi-user.target
 
 [Service]
 Type=oneshot
-ExecStart=/bin/sh -c 'mkdir -p /var/log/daqiao && dmesg -T > /var/log/daqiao/dmesg.log 2>/dev/null || dmesg > /var/log/daqiao/dmesg.log; journalctl -b --no-pager > /var/log/daqiao/boot.log 2>/dev/null || true'
+ExecStart=/bin/sh -c 'mkdir -p /var/log/victoria && dmesg -T > /var/log/victoria/dmesg.log 2>/dev/null || dmesg > /var/log/victoria/dmesg.log; journalctl -b --no-pager > /var/log/victoria/boot.log 2>/dev/null || true'
 RemainAfterExit=yes
 
 [Install]
 WantedBy=multi-user.target
 EOF
-ln -sf /etc/systemd/system/daqiao-bootlog.service "${ROOT_MNT}/etc/systemd/system/multi-user.target.wants/daqiao-bootlog.service"
+ln -sf /etc/systemd/system/victoria-bootlog.service "${ROOT_MNT}/etc/systemd/system/multi-user.target.wants/victoria-bootlog.service"
 
-# Configure automatic console login for daqiao user on tty2 (virtual console)
+# Configure automatic console login for victoria user on tty2 (virtual console)
 mkdir -p "${ROOT_MNT}/etc/systemd/system/getty@tty2.service.d"
 cat << 'EOF' > "${ROOT_MNT}/etc/systemd/system/getty@tty2.service.d/autologin.conf"
 [Service]
 ExecStart=
-ExecStart=-/sbin/agetty --autologin daqiao --noclear %I $TERM
+ExecStart=-/sbin/agetty --autologin victoria --noclear %I $TERM
 EOF
 chmod 644 "${ROOT_MNT}/etc/systemd/system/getty@tty2.service.d/autologin.conf"
 
 # Optional SSH authorized keys installation
 if [[ -n "$SSH_KEY_PATH" && -f "$SSH_KEY_PATH" ]]; then
-    echo "[INFO] Installing authorized SSH key for daqiao user..."
-    mkdir -p "${ROOT_MNT}/home/daqiao/.ssh"
-    cp "$SSH_KEY_PATH" "${ROOT_MNT}/home/daqiao/.ssh/authorized_keys"
-    chmod 700 "${ROOT_MNT}/home/daqiao/.ssh"
-    chmod 600 "${ROOT_MNT}/home/daqiao/.ssh/authorized_keys"
-    chown -R 1000:1000 "${ROOT_MNT}/home/daqiao/.ssh"
+    echo "[INFO] Installing authorized SSH key for victoria user..."
+    mkdir -p "${ROOT_MNT}/home/victoria/.ssh"
+    cp "$SSH_KEY_PATH" "${ROOT_MNT}/home/victoria/.ssh/authorized_keys"
+    chmod 700 "${ROOT_MNT}/home/victoria/.ssh"
+    chmod 600 "${ROOT_MNT}/home/victoria/.ssh/authorized_keys"
+    chown -R 1000:1000 "${ROOT_MNT}/home/victoria/.ssh"
 fi
 
 # Udev rules for unprivileged hardware access
 mkdir -p "${ROOT_MNT}/etc/udev/rules.d"
-cat << 'EOF' > "${ROOT_MNT}/etc/udev/rules.d/99-daqiao-hardware.rules"
+cat << 'EOF' > "${ROOT_MNT}/etc/udev/rules.d/99-victoria-hardware.rules"
 KERNEL=="event*", SUBSYSTEM=="input", MODE="0660", GROUP="input"
 KERNEL=="card*", SUBSYSTEM=="drm", MODE="0660", GROUP="video"
 KERNEL=="renderD*", SUBSYSTEM=="drm", MODE="0660", GROUP="render"
 KERNEL=="tty[0-9]*", MODE="0660", GROUP="tty"
 SUBSYSTEM=="sound", MODE="0660", GROUP="audio"
-SUBSYSTEM=="sound", ACTION=="add|remove", KERNEL=="card[0-9]*", TEST=="/run/daqiao-audio-ready", TAG+="systemd", ENV{SYSTEMD_WANTS}+="daqiao-audio-hotplug.service"
-SUBSYSTEM=="block", ACTION=="add|remove", ENV{ID_BUS}=="usb", ENV{DEVTYPE}=="partition", RUN+="/usr/local/bin/daqiao-usb-mount --request"
+SUBSYSTEM=="sound", ACTION=="add|remove", KERNEL=="card[0-9]*", TEST=="/run/victoria-audio-ready", TAG+="systemd", ENV{SYSTEMD_WANTS}+="victoria-audio-hotplug.service"
+SUBSYSTEM=="block", ACTION=="add|remove", ENV{ID_BUS}=="usb", ENV{DEVTYPE}=="partition", RUN+="/usr/local/bin/victoria-usb-mount --request"
 EOF
 
 # 4b. Inject and unpack bundled offline deb packages if available
 if [[ -n "$EXTRA_DEBS_DIR" && -d "$EXTRA_DEBS_DIR" ]]; then
     echo "[INFO] Injecting offline deb packages from: $EXTRA_DEBS_DIR"
-    mkdir -p "${ROOT_MNT}/opt/daqiao/packages"
+    mkdir -p "${ROOT_MNT}/opt/victoria/packages"
     for deb in "$EXTRA_DEBS_DIR"/*.deb; do
         if [[ -f "$deb" ]]; then
             dpkg -x "$deb" "${ROOT_MNT}" 2>/dev/null || true
-            cp "$deb" "${ROOT_MNT}/opt/daqiao/packages/"
+            cp "$deb" "${ROOT_MNT}/opt/victoria/packages/"
         fi
     done
 fi
@@ -1062,7 +1062,7 @@ if [[ "$can_run_arm64" == "true" ]]; then
         exit 1
     fi
 
-    # Disable global user pulseaudio units so only daqiao-pulse.service runs.
+    # Disable global user pulseaudio units so only victoria-pulse.service runs.
     rm -f "${ROOT_MNT}/etc/systemd/user/default.target.wants/pulseaudio.service" \
           "${ROOT_MNT}/etc/systemd/user/sockets.target.wants/pulseaudio.socket"
 
@@ -1071,15 +1071,15 @@ if [[ "$can_run_arm64" == "true" ]]; then
     cp "${ROOT_MNT}/var/cache/apt/archives/"*.deb "${CACHE_DIR}/debs/" 2>/dev/null || true
 
     DEBIAN_FRONTEND=noninteractive chroot "${ROOT_MNT}" ldconfig 2>/dev/null || true
-    chroot "${ROOT_MNT}" /bin/sh -c 'id webhost >/dev/null 2>&1 || useradd --system --no-create-home --home-dir /srv/daqiao/www --shell /usr/sbin/nologin webhost'
-    mkdir -p "${ROOT_MNT}/srv/daqiao/www/html"
-    chown root:root "${ROOT_MNT}/srv/daqiao/www"
-    chmod 755 "${ROOT_MNT}/srv/daqiao/www"
-    chroot "${ROOT_MNT}" chown -R webhost:webhost /srv/daqiao/www/html
-    mkdir -p "${ROOT_MNT}/srv/daqiao/nas"
-    chroot "${ROOT_MNT}" chown -R 1000:1000 /srv/daqiao/nas
-    if [[ -f "${ROOT_MNT}/etc/samba/smb.conf" ]] && ! grep -q "daqiao-shares.conf" "${ROOT_MNT}/etc/samba/smb.conf"; then
-        printf '\ninclude = /etc/samba/daqiao-shares.conf\n' >> "${ROOT_MNT}/etc/samba/smb.conf"
+    chroot "${ROOT_MNT}" /bin/sh -c 'id webhost >/dev/null 2>&1 || useradd --system --no-create-home --home-dir /srv/victoria/www --shell /usr/sbin/nologin webhost'
+    mkdir -p "${ROOT_MNT}/srv/victoria/www/html"
+    chown root:root "${ROOT_MNT}/srv/victoria/www"
+    chmod 755 "${ROOT_MNT}/srv/victoria/www"
+    chroot "${ROOT_MNT}" chown -R webhost:webhost /srv/victoria/www/html
+    mkdir -p "${ROOT_MNT}/srv/victoria/nas"
+    chroot "${ROOT_MNT}" chown -R 1000:1000 /srv/victoria/nas
+    if [[ -f "${ROOT_MNT}/etc/samba/smb.conf" ]] && ! grep -q "victoria-shares.conf" "${ROOT_MNT}/etc/samba/smb.conf"; then
+        printf '\ninclude = /etc/samba/victoria-shares.conf\n' >> "${ROOT_MNT}/etc/samba/smb.conf"
     fi
     chroot "${ROOT_MNT}" systemctl disable smbd nmbd nginx 2>/dev/null || true
 
@@ -1101,43 +1101,43 @@ mkdir -p "${ROOT_MNT}/etc/systemd/system/multi-user.target.wants"
 if [[ -d "${REPO_ROOT}/systemd" ]]; then
     cp "${REPO_ROOT}/systemd/"*.service "${ROOT_MNT}/etc/systemd/system/"
     if [[ -f "${REPO_ROOT}/systemd/pulse.pa" ]]; then
-        cp "${REPO_ROOT}/systemd/pulse.pa" "${ROOT_MNT}/etc/daqiao/pulse.pa"
-        chmod 644 "${ROOT_MNT}/etc/daqiao/pulse.pa"
+        cp "${REPO_ROOT}/systemd/pulse.pa" "${ROOT_MNT}/etc/victoria/pulse.pa"
+        chmod 644 "${ROOT_MNT}/etc/victoria/pulse.pa"
     fi
-    ln -sf /etc/systemd/system/daqiao-splash.service "${ROOT_MNT}/etc/systemd/system/multi-user.target.wants/daqiao-splash.service"
-    ln -sf /etc/systemd/system/daqiao-audio.service "${ROOT_MNT}/etc/systemd/system/multi-user.target.wants/daqiao-audio.service"
-    ln -sf /etc/systemd/system/daqiao-pulse.service "${ROOT_MNT}/etc/systemd/system/multi-user.target.wants/daqiao-pulse.service"
-    ln -sf /etc/systemd/system/daqiao-daemon.service "${ROOT_MNT}/etc/systemd/system/multi-user.target.wants/daqiao-daemon.service"
-    ln -sf /etc/systemd/system/daqiao-brain.service "${ROOT_MNT}/etc/systemd/system/multi-user.target.wants/daqiao-brain.service"
-    ln -sf /etc/systemd/system/daqiao-gui.service "${ROOT_MNT}/etc/systemd/system/multi-user.target.wants/daqiao-gui.service"
+    ln -sf /etc/systemd/system/victoria-splash.service "${ROOT_MNT}/etc/systemd/system/multi-user.target.wants/victoria-splash.service"
+    ln -sf /etc/systemd/system/victoria-audio.service "${ROOT_MNT}/etc/systemd/system/multi-user.target.wants/victoria-audio.service"
+    ln -sf /etc/systemd/system/victoria-pulse.service "${ROOT_MNT}/etc/systemd/system/multi-user.target.wants/victoria-pulse.service"
+    ln -sf /etc/systemd/system/victoria-daemon.service "${ROOT_MNT}/etc/systemd/system/multi-user.target.wants/victoria-daemon.service"
+    ln -sf /etc/systemd/system/victoria-brain.service "${ROOT_MNT}/etc/systemd/system/multi-user.target.wants/victoria-brain.service"
+    ln -sf /etc/systemd/system/victoria-gui.service "${ROOT_MNT}/etc/systemd/system/multi-user.target.wants/victoria-gui.service"
     ln -sf /etc/systemd/system/soloist.service "${ROOT_MNT}/etc/systemd/system/multi-user.target.wants/soloist.service"
-    ln -sf /etc/systemd/system/daqiao-nas-sync.service "${ROOT_MNT}/etc/systemd/system/multi-user.target.wants/daqiao-nas-sync.service"
+    ln -sf /etc/systemd/system/victoria-nas-sync.service "${ROOT_MNT}/etc/systemd/system/multi-user.target.wants/victoria-nas-sync.service"
     if [[ -n "$LLM_BUNDLE_DIR" ]]; then
-        ln -sf /etc/systemd/system/daqiao-llm.service "${ROOT_MNT}/etc/systemd/system/multi-user.target.wants/daqiao-llm.service"
+        ln -sf /etc/systemd/system/victoria-llm.service "${ROOT_MNT}/etc/systemd/system/multi-user.target.wants/victoria-llm.service"
     fi
 fi
 
 # 5b. The USB audio hot-plug path is required for the appliance image.
 for path in \
-    usr/local/bin/daqiao-audio-setup \
-    usr/local/bin/daqiao-audio-hotplug \
-    etc/systemd/system/daqiao-audio-hotplug.service; do
+    usr/local/bin/victoria-audio-setup \
+    usr/local/bin/victoria-audio-hotplug \
+    etc/systemd/system/victoria-audio-hotplug.service; do
     if [[ ! -e "${ROOT_MNT}/${path}" ]]; then
         echo "[ERROR] Missing ${path} in the appliance image." >&2
         exit 1
     fi
 done
-if ! grep -q "daqiao-audio-hotplug" "${ROOT_MNT}/etc/udev/rules.d/99-daqiao-hardware.rules"; then
+if ! grep -q "victoria-audio-hotplug" "${ROOT_MNT}/etc/udev/rules.d/99-victoria-hardware.rules"; then
     echo "[ERROR] Missing the audio hot-plug udev rule." >&2
     exit 1
 fi
 
 # 6. First-boot automated initialization service
-FIRSTBOOT_SCRIPT="${ROOT_MNT}/opt/daqiao/firstboot_setup.sh"
+FIRSTBOOT_SCRIPT="${ROOT_MNT}/opt/victoria/firstboot_setup.sh"
 cat << 'EOF' > "$FIRSTBOOT_SCRIPT"
 #!/usr/bin/env bash
 set +e
-echo "[INFO] Running Daqiao first-boot initialization..."
+echo "[INFO] Running Victoria first-boot initialization..."
 # Bring the radio up before the offline package work below, which takes minutes
 # on a Pi 4 and used to hold Wi-Fi back until it finished.
 rfkill unblock wifi 2>/dev/null || true
@@ -1155,30 +1155,30 @@ if command -v nmcli 1>/dev/null 2>&1; then
         sleep 2
     done
 fi
-if [ ! -d "/opt/daqiao/venv" ]; then
-    python3 -m venv /opt/daqiao/venv 2>/dev/null || true
+if [ ! -d "/opt/victoria/venv" ]; then
+    python3 -m venv /opt/victoria/venv 2>/dev/null || true
 fi
-if [ -x "/opt/daqiao/venv/bin/pip" ]; then
-    echo "[INFO] Installing offline speech stack into /opt/daqiao/venv"
-    if compgen -G "/opt/daqiao/speech/wheels/*.whl" > /dev/null; then
+if [ -x "/opt/victoria/venv/bin/pip" ]; then
+    echo "[INFO] Installing offline speech stack into /opt/victoria/venv"
+    if compgen -G "/opt/victoria/speech/wheels/*.whl" > /dev/null; then
         WHEEL_ARGS=()
-        for wheel in /opt/daqiao/speech/wheels/*.whl; do
+        for wheel in /opt/victoria/speech/wheels/*.whl; do
             WHEEL_ARGS+=("$wheel")
         done
-        /opt/daqiao/venv/bin/pip install --no-index --no-deps "${WHEEL_ARGS[@]}" 2>/dev/null || \
+        /opt/victoria/venv/bin/pip install --no-index --no-deps "${WHEEL_ARGS[@]}" 2>/dev/null || \
             echo "[WARN] Some offline wheels failed to install; speech engines may be incomplete."
     else
         echo "[WARN] No offline wheels bundled; installing brain without speech extras."
     fi
-    if [ -f "/opt/daqiao/brain/pyproject.toml" ]; then
-        /opt/daqiao/venv/bin/pip install --no-index --no-build-isolation \
-            --find-links /opt/daqiao/speech/wheels \
-            -e /opt/daqiao/brain/ 2>/dev/null || true
+    if [ -f "/opt/victoria/brain/pyproject.toml" ]; then
+        /opt/victoria/venv/bin/pip install --no-index --no-build-isolation \
+            --find-links /opt/victoria/speech/wheels \
+            -e /opt/victoria/brain/ 2>/dev/null || true
     fi
 fi
-if ls /opt/daqiao/packages/*.deb 1> /dev/null 2>&1; then
+if ls /opt/victoria/packages/*.deb 1> /dev/null 2>&1; then
     echo "[INFO] Installing bundled offline deb packages..."
-    dpkg -i --force-depends /opt/daqiao/packages/*.deb 2>/dev/null || true
+    dpkg -i --force-depends /opt/victoria/packages/*.deb 2>/dev/null || true
     ldconfig 2>/dev/null || true
 fi
 
@@ -1190,35 +1190,35 @@ if ! ldconfig -p 2>/dev/null | grep -q "libEGL.so.1"; then
         libgstreamer1.0-0 libgstreamer-plugins-base1.0-0 libinput10 libxkbcommon0 \
         libgudev-1.0-0 fontconfig alsa-utils 2>/dev/null || true
 fi
-if grep -q 'auth_token = ""' /etc/daqiao/daqiao.toml 2>/dev/null; then
+if grep -q 'auth_token = ""' /etc/victoria/victoria.toml 2>/dev/null; then
     NEW_IPC_TOKEN=$(openssl rand -hex 16 2>/dev/null || tr -dc 'a-f0-9' < /dev/urandom | head -c 32)
-    sed -i "s/auth_token = \"\"/auth_token = \"${NEW_IPC_TOKEN}\"/g" /etc/daqiao/daqiao.toml
+    sed -i "s/auth_token = \"\"/auth_token = \"${NEW_IPC_TOKEN}\"/g" /etc/victoria/victoria.toml
 fi
 timedatectl set-timezone Asia/Ho_Chi_Minh 2>/dev/null || true
 systemctl restart systemd-timesyncd 2>/dev/null || true
-if [ -x "/usr/local/bin/daqiao-audio-setup" ]; then
-    /usr/local/bin/daqiao-audio-setup --force || true
+if [ -x "/usr/local/bin/victoria-audio-setup" ]; then
+    /usr/local/bin/victoria-audio-setup --force || true
 fi
-touch /run/daqiao-audio-ready 2>/dev/null || true
-systemctl restart daqiao-pulse.service daqiao-daemon.service daqiao-brain.service soloist.service 2>/dev/null || true
-if [ -x "/usr/local/bin/daqiao-dump" ]; then
-    /usr/local/bin/daqiao-dump 2>/dev/null || true
+touch /run/victoria-audio-ready 2>/dev/null || true
+systemctl restart victoria-pulse.service victoria-daemon.service victoria-brain.service soloist.service 2>/dev/null || true
+if [ -x "/usr/local/bin/victoria-dump" ]; then
+    /usr/local/bin/victoria-dump 2>/dev/null || true
 fi
-systemctl disable daqiao-firstboot.service 2>/dev/null || true
+systemctl disable victoria-firstboot.service 2>/dev/null || true
 echo "[INFO] First-boot service initialization complete."
 EOF
 chmod 755 "$FIRSTBOOT_SCRIPT"
 
-FIRSTBOOT_UNIT="${ROOT_MNT}/etc/systemd/system/daqiao-firstboot.service"
+FIRSTBOOT_UNIT="${ROOT_MNT}/etc/systemd/system/victoria-firstboot.service"
 cat << 'EOF' > "$FIRSTBOOT_UNIT"
 [Unit]
-Description=Daqiao Assistant First Boot Initializer
+Description=Victoria Assistant First Boot Initializer
 After=network.target NetworkManager.service
 Wants=NetworkManager.service
 
 [Service]
 Type=oneshot
-ExecStart=/opt/daqiao/firstboot_setup.sh
+ExecStart=/opt/victoria/firstboot_setup.sh
 RemainAfterExit=yes
 StandardOutput=journal
 StandardError=journal
@@ -1226,7 +1226,7 @@ StandardError=journal
 [Install]
 WantedBy=multi-user.target
 EOF
-ln -sf /etc/systemd/system/daqiao-firstboot.service "${ROOT_MNT}/etc/systemd/system/multi-user.target.wants/daqiao-firstboot.service"
+ln -sf /etc/systemd/system/victoria-firstboot.service "${ROOT_MNT}/etc/systemd/system/multi-user.target.wants/victoria-firstboot.service"
 
 # Step 7: Pre-configure headless networking & host settings
 echo "[INFO] Configuring headless networking and hostname..."
@@ -1237,7 +1237,7 @@ if [[ "$ENABLE_SSH" == true ]]; then
     touch "${BOOT_MNT}/ssh.txt"
 fi
 
-# The daqiao user is provisioned in the rootfs; mask the OS first-run user
+# The victoria user is provisioned in the rootfs; mask the OS first-run user
 # service and remove seeded credentials so it cannot conflict on boot.
 rm -f "${BOOT_MNT}/userconf.txt" "${BOOT_MNT}/userconf"
 ln -sf /dev/null "${ROOT_MNT}/etc/systemd/system/userconfig.service"

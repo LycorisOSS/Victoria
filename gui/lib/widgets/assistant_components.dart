@@ -120,13 +120,13 @@ class _TimerPillState extends State<_TimerPill> {
     return RepaintBoundary(
       child: _GlassPill(
         icon: Icons.timer_outlined,
-        iconColor: DaqiaoTheme.googleYellow,
+        iconColor: VictoriaTheme.googleYellow,
         onTap: widget.onTap,
         child: Text(
           '${_formatRemaining(remaining)}$extra',
           style: Theme.of(context).textTheme.labelMedium?.copyWith(
-            color: Theme.of(context).colorScheme.onSurface
-                .withValues(alpha: 0.92),
+            color:
+                Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.92),
             fontWeight: FontWeight.w600,
             letterSpacing: 0.4,
             fontFeatures: const [ui.FontFeature.tabularFigures()],
@@ -226,7 +226,7 @@ class _TimerSheetState extends State<_TimerSheet> {
                       contentPadding: EdgeInsets.zero,
                       leading: const Icon(
                         Icons.timer_outlined,
-                        color: DaqiaoTheme.googleYellow,
+                        color: VictoriaTheme.googleYellow,
                       ),
                       title: Text(timer.label),
                       trailing: Row(
@@ -441,7 +441,7 @@ class _WaveformPainter extends CustomPainter {
     final progress = animation.value;
     final rect = Offset.zero & size;
 
-    final colors = DaqiaoTheme.googleColors;
+    final colors = VictoriaTheme.googleColors;
     final glowShader = LinearGradient(
       colors: [for (final color in colors) color.withValues(alpha: 0.14)],
       stops: const [0.0, 0.34, 0.66, 1.0],
@@ -513,8 +513,8 @@ class _ConnectionPill extends StatelessWidget {
                 decoration: BoxDecoration(
                   shape: BoxShape.circle,
                   color: connected
-                      ? DaqiaoTheme.googleGreen
-                      : DaqiaoTheme.googleYellow,
+                      ? VictoriaTheme.googleGreen
+                      : VictoriaTheme.googleYellow,
                 ),
               ),
               const SizedBox(width: 8),

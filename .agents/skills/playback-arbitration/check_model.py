@@ -4,7 +4,7 @@
 # SPDX-License-Identifier: Apache-2.0
 #
 
-"""Bounded explicit-state model checker for Daqiao playback arbitration."""
+"""Bounded explicit-state model checker for Victoria playback arbitration."""
 
 from __future__ import annotations
 
@@ -50,7 +50,7 @@ def initial_states() -> list[State]:
 def step(s: State) -> list[tuple[str, State]]:
     transitions: list[tuple[str, State]] = []
 
-    # 1. brain/daqiao_brain/client.py: _enqueue_tts reply reaching
+    # 1. brain/victoria_brain/client.py: _enqueue_tts reply reaching
     # daemon/src/server.rs PlayAudio. The daemon aborts and awaits the prior
     # task (kill_on_drop) before spawning, and _synthesize_and_play pauses
     # Spotify first.
@@ -133,7 +133,7 @@ def step(s: State) -> list[tuple[str, State]]:
                 )
             )
 
-    # 5. brain/daqiao_brain/client.py: _on_wake_word
+    # 5. brain/victoria_brain/client.py: _on_wake_word
     if not s.wake_pending:
         transitions.append(
             (
@@ -151,7 +151,7 @@ def step(s: State) -> list[tuple[str, State]]:
             )
         )
 
-    # 6. brain/daqiao_brain/client.py: wake_pending timeout (>15s in audio_frame)
+    # 6. brain/victoria_brain/client.py: wake_pending timeout (>15s in audio_frame)
     if s.wake_pending:
         can_resume = (
             not s.followup_active
@@ -180,7 +180,7 @@ def step(s: State) -> list[tuple[str, State]]:
             )
         )
 
-    # 7. brain/daqiao_brain/client.py: playback_done handled
+    # 7. brain/victoria_brain/client.py: playback_done handled
     if s.pending_playback_done > 0:
         can_resume = (
             not s.wake_pending
@@ -206,7 +206,7 @@ def step(s: State) -> list[tuple[str, State]]:
             )
         )
 
-    # 8. brain/daqiao_brain/client.py: utterance_audio, final chunk transcribed
+    # 8. brain/victoria_brain/client.py: utterance_audio, final chunk transcribed
     # during wake capture. `wake_triggered` was read from `_wake_pending`, so
     # _handle_voice_query pauses Spotify and queues a spoken reply.
     if s.wake_pending:
@@ -224,7 +224,7 @@ def step(s: State) -> list[tuple[str, State]]:
             )
         )
 
-    # 8b. brain/daqiao_brain/client.py: _handle_voice_query when the wake phrase
+    # 8b. brain/victoria_brain/client.py: _handle_voice_query when the wake phrase
     # was said alone. It pauses Spotify, speaks a "Listening." ack, and opens a
     # 10 s follow-up window instead of replying to a command.
     if s.wake_pending and not s.followup_active:
@@ -243,7 +243,7 @@ def step(s: State) -> list[tuple[str, State]]:
             )
         )
 
-    # 9. brain/daqiao_brain/client.py: the follow-up window expires with no
+    # 9. brain/victoria_brain/client.py: the follow-up window expires with no
     # command, and the scheduled resume runs.
     if s.followup_active:
         transitions.append(
@@ -264,7 +264,7 @@ def step(s: State) -> list[tuple[str, State]]:
             )
         )
 
-    # 10. brain/daqiao_brain/client.py: a command arrives inside the follow-up
+    # 10. brain/victoria_brain/client.py: a command arrives inside the follow-up
     # window; it counts as wake-triggered, so Spotify stays paused for the reply.
     if s.followup_active:
         transitions.append(
@@ -281,7 +281,7 @@ def step(s: State) -> list[tuple[str, State]]:
             )
         )
 
-    # 11. brain/daqiao_brain/client.py: utterance_audio, final chunk transcribed
+    # 11. brain/victoria_brain/client.py: utterance_audio, final chunk transcribed
     # without a wake trigger (energy trigger or follow-up). No Spotify pause,
     # but a reply is queued.
     if not s.wake_pending and not s.followup_active:
@@ -289,7 +289,7 @@ def step(s: State) -> list[tuple[str, State]]:
             ("UtteranceTranscribedNoWake", replace(s, reply_pending=True))
         )
 
-    # 12. brain/daqiao_brain/client.py: _process_and_reply for a Spotify-backed
+    # 12. brain/victoria_brain/client.py: _process_and_reply for a Spotify-backed
     # answer (source == "spotify" or metadata has "playback") keeps the assistant
     # from resuming Spotify, because the user asked for music.
     if s.reply_pending:
@@ -300,7 +300,7 @@ def step(s: State) -> list[tuple[str, State]]:
             )
         )
 
-    # 13. brain/daqiao_brain/client.py: utterance_audio, final chunk with no
+    # 13. brain/victoria_brain/client.py: utterance_audio, final chunk with no
     # speech. _wake_pending is cleared so capture is not gated for 15 s, and the
     # rejection resumes Spotify.
     if s.wake_pending:
@@ -322,7 +322,7 @@ def step(s: State) -> list[tuple[str, State]]:
             )
         )
 
-    # 14. brain/daqiao_brain/client.py: utterance_audio rejected without a wake
+    # 14. brain/victoria_brain/client.py: utterance_audio rejected without a wake
     # trigger; this branch calls _resume_spotify_after_assistant directly.
     if not s.wake_pending:
         transitions.append(

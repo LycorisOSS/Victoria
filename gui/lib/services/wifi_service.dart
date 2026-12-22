@@ -183,8 +183,7 @@ class WifiService {
     // the scan cache and fails with "802-11-wireless-security.key-mgmt:
     // property is missing" when it cannot. Build the profile explicitly.
     final upper = security.toUpperCase();
-    final wpa3Only =
-        (upper.contains('WPA3') || upper.contains('SAE')) &&
+    final wpa3Only = (upper.contains('WPA3') || upper.contains('SAE')) &&
         !upper.contains('WPA2');
     final keyMgmt = wpa3Only ? 'sae' : 'wpa-psk';
 

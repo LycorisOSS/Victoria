@@ -6,9 +6,9 @@
 import 'dart:async';
 import 'dart:io';
 
-import 'package:daqiao_gui/services/daemon_client.dart';
-import 'package:daqiao_gui/services/daemon_config.dart';
-import 'package:daqiao_gui/widgets/setup_wizard.dart';
+import 'package:victoria_gui/services/daemon_client.dart';
+import 'package:victoria_gui/services/daemon_config.dart';
+import 'package:victoria_gui/widgets/setup_wizard.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -27,7 +27,9 @@ void main() {
     expect(spacedUpper.llmProvider, 'local');
   });
 
-  test('Assistant config parses geminiModel, openaiBaseUrl, ollamaApiKey, spaced headers, and unicode escapes', () {
+  test(
+      'Assistant config parses geminiModel, openaiBaseUrl, ollamaApiKey, spaced headers, and unicode escapes',
+      () {
     final defaults = parseAssistantConfigLines(const []);
     expect(defaults.geminiModel, 'gemini-flash-latest');
     expect(defaults.openaiBaseUrl, 'https://api.openai.com/v1');
@@ -59,7 +61,9 @@ void main() {
     expect(parsed.hasOllamaApiKey, isTrue);
   });
 
-  test('buildConfigUpdatePayload serializes new keys and distinguishes empty string from null', () {
+  test(
+      'buildConfigUpdatePayload serializes new keys and distinguishes empty string from null',
+      () {
     final payload = DaemonService.buildConfigUpdatePayload(
       llmProvider: 'local',
       geminiApiKey: '',
@@ -84,8 +88,8 @@ void main() {
   testWidgets(
     'AI Engine settings renders Gemini model, OpenAI base URL, Google OAuth status, and Clear action without overflow at 800x480 and 480x320',
     (WidgetTester tester) async {
-      final tmpDir = Directory.systemTemp.createTempSync('daqiao_gui_test_');
-      final configFile = File('${tmpDir.path}/daqiao.toml');
+      final tmpDir = Directory.systemTemp.createTempSync('victoria_gui_test_');
+      final configFile = File('${tmpDir.path}/victoria.toml');
       configFile.writeAsStringSync('''
 [user]
 name = "Alex"
@@ -189,8 +193,8 @@ api_key = "lan-key"
   testWidgets(
     'Clear key sends empty string on save and Google OAuth aborts on timeout',
     (WidgetTester tester) async {
-      final tmpDir = Directory.systemTemp.createTempSync('daqiao_gui_clear_');
-      final configFile = File('${tmpDir.path}/daqiao.toml');
+      final tmpDir = Directory.systemTemp.createTempSync('victoria_gui_clear_');
+      final configFile = File('${tmpDir.path}/victoria.toml');
       configFile.writeAsStringSync('''
 [user]
 name = "Alex"

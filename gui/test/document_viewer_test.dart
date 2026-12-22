@@ -3,8 +3,8 @@
 // SPDX-License-Identifier: Apache-2.0
 //
 
-import 'package:daqiao_gui/services/daemon_client.dart';
-import 'package:daqiao_gui/widgets/document_viewer.dart';
+import 'package:victoria_gui/services/daemon_client.dart';
+import 'package:victoria_gui/widgets/document_viewer.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -13,7 +13,7 @@ void main() {
     final usb = UsbStorageState.fromJson({
       'mounted': true,
       'device': '/dev/sda1',
-      'mount_point': '/run/daqiao/usb',
+      'mount_point': '/run/victoria/usb',
       'doc_count': 3,
       'audio_count': 4,
     });
@@ -27,7 +27,7 @@ void main() {
     final content = DocumentContent.fromJson({
       'id': 1,
       'title': 'manual.pdf',
-      'source_path': '/run/daqiao/usb/manual.pdf',
+      'source_path': '/run/victoria/usb/manual.pdf',
       'pages': [
         {'page': 1, 'text': 'First page'},
         {'page': 2, 'text': 'Second page'},

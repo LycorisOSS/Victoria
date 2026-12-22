@@ -9,25 +9,25 @@ import time
 import unittest
 from pathlib import Path
 
-from daqiao_brain.client import DaemonClient
-from daqiao_brain.db import AssistantDB
-from daqiao_brain.engine import AssistantEngine
-from daqiao_brain.hooks import HookRegistry, TimeHook
-from daqiao_brain.llm import MultiProviderRouter, OllamaProvider
+from victoria_brain.client import DaemonClient
+from victoria_brain.db import AssistantDB
+from victoria_brain.engine import AssistantEngine
+from victoria_brain.hooks import HookRegistry, TimeHook
+from victoria_brain.llm import MultiProviderRouter, OllamaProvider
 
 
 class TestEndToEndIntegration(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         repo_root = Path(__file__).resolve().parents[2]
-        cls.daemon_bin = str(repo_root / "target" / "debug" / "daqiao-daemon")
+        cls.daemon_bin = str(repo_root / "target" / "debug" / "victoria-daemon")
 
         cargo_bin = Path.home() / ".cargo" / "bin"
         env = os.environ.copy()
         env["PATH"] = f"{cargo_bin}{os.pathsep}{env.get('PATH', '')}"
 
         res = subprocess.run(
-            ["cargo", "build", "--bin", "daqiao-daemon"],
+            ["cargo", "build", "--bin", "victoria-daemon"],
             cwd=str(repo_root),
             env=env,
             capture_output=True,

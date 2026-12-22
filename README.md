@@ -1,8 +1,8 @@
-# Daqiao
+# Victoria
 
 ## Supported platforms
 
-Daqiao is designed to run across multiple device and operating-system environments.
+Victoria is designed to run across multiple device and operating-system environments.
 
 The reference device is a Raspberry Pi 4B in kiosk mode: a Rust audio daemon
 talks to ALSA, a Python brain handles speech, the LLM providers and smart home
@@ -57,7 +57,7 @@ All generated code MUST comply with the following standards:
 
 ### Attribution
 
-When AI tools contribute to Daqiao development, proper attribution helps track the evolving role
+When AI tools contribute to Victoria development, proper attribution helps track the evolving role
 of AI in the development process. Contributions MUST include an `Assisted-by` tag in the following
 format:
 

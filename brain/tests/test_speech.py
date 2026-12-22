@@ -11,8 +11,8 @@ import wave
 from pathlib import Path
 from unittest import mock
 
-from daqiao_brain.speech.stt import FasterWhisperSTTEngine, create_stt_engine
-from daqiao_brain.speech.tts import (
+from victoria_brain.speech.stt import FasterWhisperSTTEngine, create_stt_engine
+from victoria_brain.speech.tts import (
     ESpeakTTSEngine,
     PiperTTSEngine,
     Pyttsx3TTSEngine,

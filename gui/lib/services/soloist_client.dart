@@ -28,7 +28,7 @@ class SoloistState {
     this.isConnected = false,
     this.loggedIn = false,
     this.isActive = false,
-    this.deviceName = 'Daqiao Speaker',
+    this.deviceName = 'Victoria Speaker',
     this.status = 'idle',
     this.volume,
     this.positionMs,
@@ -75,13 +75,11 @@ class SoloistState {
       durationMs: durationMs ?? this.durationMs,
       trackUri: trackUri ?? this.trackUri,
       trackName: replaceTrackMeta ? trackName : (trackName ?? this.trackName),
-      artistName: replaceTrackMeta
-          ? artistName
-          : (artistName ?? this.artistName),
+      artistName:
+          replaceTrackMeta ? artistName : (artistName ?? this.artistName),
       albumName: replaceTrackMeta ? albumName : (albumName ?? this.albumName),
-      albumArtUrl: replaceTrackMeta
-          ? albumArtUrl
-          : (albumArtUrl ?? this.albumArtUrl),
+      albumArtUrl:
+          replaceTrackMeta ? albumArtUrl : (albumArtUrl ?? this.albumArtUrl),
       contextUri: contextUri ?? this.contextUri,
     );
   }
@@ -215,8 +213,7 @@ class SoloistClient {
             final parsed = _parseItem(item);
             final hadPreviousTrack =
                 _state.trackUri != null && _state.trackUri!.isNotEmpty;
-            final isTransition =
-                hadPreviousTrack &&
+            final isTransition = hadPreviousTrack &&
                 parsed.uri != null &&
                 parsed.uri != _state.trackUri;
             _updateState(
@@ -241,15 +238,13 @@ class SoloistClient {
           final item = data['item'];
           final parsed = item is Map<String, dynamic> ? _parseItem(item) : null;
           final ctx = data['context'];
-          final ctxUri = ctx is Map<String, dynamic>
-              ? ctx['uri'] as String?
-              : null;
+          final ctxUri =
+              ctx is Map<String, dynamic> ? ctx['uri'] as String? : null;
           final pos = data['position'];
           final hasPos =
               pos is Map<String, dynamic> && pos['position_ms'] is num;
-          final positionMs = hasPos
-              ? (pos['position_ms'] as num).round()
-              : _state.positionMs;
+          final positionMs =
+              hasPos ? (pos['position_ms'] as num).round() : _state.positionMs;
           final vol = data['volume'];
           _updateState(
             _state.copyWith(
@@ -281,8 +276,7 @@ class SoloistClient {
     String? artist,
     String? album,
     String? artUrl,
-  })
-  _parseItem(Map<String, dynamic> item) {
+  }) _parseItem(Map<String, dynamic> item) {
     final trackUri = item['uri'] as String?;
     final dec = item['decorations'];
     if (dec is! Map<String, dynamic>) {
@@ -311,9 +305,8 @@ class SoloistClient {
           final ent = c['entity'];
           final cDec = ent is Map<String, dynamic> ? ent['decorations'] : null;
           final cId = cDec is Map<String, dynamic> ? cDec['identity'] : null;
-          final name = cId is Map<String, dynamic>
-              ? cId['name'] as String?
-              : null;
+          final name =
+              cId is Map<String, dynamic> ? cId['name'] as String? : null;
           if (name != null && name.isNotEmpty) names.add(name);
         }
       }
@@ -324,9 +317,8 @@ class SoloistClient {
     final pEnt = parent is Map<String, dynamic> ? parent['entity'] : null;
     final pDec = pEnt is Map<String, dynamic> ? pEnt['decorations'] : null;
     final pId = pDec is Map<String, dynamic> ? pDec['identity'] : null;
-    final albumName = pId is Map<String, dynamic>
-        ? pId['name'] as String?
-        : null;
+    final albumName =
+        pId is Map<String, dynamic> ? pId['name'] as String? : null;
 
     String? artUrl;
     final vis = dec['visual_identity'];
@@ -344,8 +336,7 @@ class SoloistClient {
           }
         }
       }
-      artUrl =
-          bySize['large'] ??
+      artUrl = bySize['large'] ??
           bySize['xlarge'] ??
           bySize['default'] ??
           bySize['small'] ??

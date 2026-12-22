@@ -7,13 +7,13 @@ import struct
 import unittest
 from unittest.mock import MagicMock, patch
 
-from daqiao_brain.client import DaemonClient
-from daqiao_brain.config import AppConfig, AudioConfig, WakeConfig
-from daqiao_brain.db import AssistantDB
-from daqiao_brain.engine import AssistantEngine
-from daqiao_brain.llm import MultiProviderRouter, OllamaProvider
-from daqiao_brain.protocol import IPCMessage
-from daqiao_brain.speech.vad import SpeechSegmenter
+from victoria_brain.client import DaemonClient
+from victoria_brain.config import AppConfig, AudioConfig, WakeConfig
+from victoria_brain.db import AssistantDB
+from victoria_brain.engine import AssistantEngine
+from victoria_brain.llm import MultiProviderRouter, OllamaProvider
+from victoria_brain.protocol import IPCMessage
+from victoria_brain.speech.vad import SpeechSegmenter
 
 
 def _pcm_frame(sample: int = 100) -> bytes:
@@ -69,7 +69,7 @@ class TestSileroVAD(unittest.TestCase):
         stt.transcribe_bytes.return_value = "open spotify"
         cfg = AppConfig(
             audio=AudioConfig(sample_rate=16000),
-            wake=WakeConfig(enabled=True, engine="phrase", phrase="hey daqiao"),
+            wake=WakeConfig(enabled=True, engine="phrase", phrase="hey victoria"),
         )
         client = DaemonClient(engine=engine, config=cfg, stt_engine=stt)
         sent = []
@@ -105,7 +105,7 @@ class TestSileroVAD(unittest.TestCase):
         import sys
         import types
 
-        from daqiao_brain.speech.vad import SileroVADModelWrapper
+        from victoria_brain.speech.vad import SileroVADModelWrapper
 
         class FakeArr:
             def __init__(self, shape, data=None):

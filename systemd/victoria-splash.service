@@ -1,0 +1,22 @@
+#
+# SPDX-FileCopyrightText: LycorisOSS
+# SPDX-License-Identifier: Apache-2.0
+#
+
+[Unit]
+Description=Victoria Boot Splash Animation
+DefaultDependencies=no
+After=systemd-udev-settle.service local-fs.target
+Before=victoria-gui.service
+ConditionPathExists=/dev/fb0
+
+[Service]
+Type=simple
+Nice=10
+ExecStart=/usr/local/bin/victoria-splash
+StandardOutput=journal
+StandardError=journal
+TimeoutStopSec=2
+
+[Install]
+WantedBy=multi-user.target

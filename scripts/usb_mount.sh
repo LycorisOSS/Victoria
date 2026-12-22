@@ -8,10 +8,10 @@
 
 set -u
 
-MOUNT_POINT=/run/daqiao/usb
-NAS_MOUNT_POINT=/srv/daqiao/nas
-ENV_FILE=/run/daqiao-usb.env
-STATE_FILE=/run/daqiao/usb-state.json
+MOUNT_POINT=/run/victoria/usb
+NAS_MOUNT_POINT=/srv/victoria/nas
+ENV_FILE=/run/victoria-usb.env
+STATE_FILE=/run/victoria/usb-state.json
 
 write_state() {
     local mounted="$1"
@@ -22,7 +22,7 @@ write_state() {
         docs=$(find "$MOUNT_POINT" -maxdepth 4 -type f \( -iname '*.pdf' -o -iname '*.docx' -o -iname '*.txt' -o -iname '*.md' \) 2>/dev/null | wc -l)
         audio=$(find "$MOUNT_POINT" -maxdepth 4 -type f \( -iname '*.mp3' -o -iname '*.wav' -o -iname '*.flac' -o -iname '*.ogg' -o -iname '*.m4a' \) 2>/dev/null | wc -l)
     fi
-    mkdir -p /run/daqiao
+    mkdir -p /run/victoria
     printf '{"mounted":%s,"device":"%s","mount_point":"%s","doc_count":%d,"audio_count":%d}\n' \
         "$mounted" "$dev" "$MOUNT_POINT" "$docs" "$audio" > "${STATE_FILE}.tmp"
     mv "${STATE_FILE}.tmp" "$STATE_FILE"
@@ -31,7 +31,7 @@ write_state() {
 # udev cannot pass the device name to a systemd unit, so record it first.
 if [[ "${1:-}" == "--request" ]]; then
     printf 'DEVNAME=%s\nACTION=%s\n' "${DEVNAME:-}" "${ACTION:-add}" > "$ENV_FILE"
-    systemctl --no-block restart daqiao-usb-mount.service
+    systemctl --no-block restart victoria-usb-mount.service
     exit 0
 fi
 

@@ -27,7 +27,7 @@
     <string name="sec_backdrop_title">Hình nền</string>
     <string name="sec_backdrop_sub">Màn hình chờ</string>
     <string name="sec_about_title">Thông tin thiết bị</string>
-    <string name="sec_about_sub">Daqiao, hệ điều hành, RAM, CPU, âm thanh &amp; USB</string>
+    <string name="sec_about_sub">Victoria, hệ điều hành, RAM, CPU, âm thanh &amp; USB</string>
 
     <string name="choose_language">Ngôn ngữ trợ lý</string>
     <string name="choose_language_sub">Dùng cho nhận diện giọng nói và giao diện.</string>
@@ -78,7 +78,7 @@
     <string name="openai_api_key">OpenAI API Key</string>
     <string name="groq_api_key">Groq API Key</string>
 
-    <string name="voice_match_sub">Đặt tên gọi trợ lý, rồi đọc lại 3 lần để Daqiao quen giọng của bạn.</string>
+    <string name="voice_match_sub">Đặt tên gọi trợ lý, rồi đọc lại 3 lần để Victoria quen giọng của bạn.</string>
     <string name="wake_phrase_label">Tên gọi trợ lý</string>
     <string name="start_voice_match">Bắt đầu học giọng</string>
     <string name="retrain">Học lại</string>
@@ -105,7 +105,7 @@
     <string name="minimal_dark_sub">Nền tối OLED gọn gàng với đồng hồ</string>
 
     <string name="configure_spotify">Thiết lập Spotify</string>
-    <string name="daqiao_status">Daqiao</string>
+    <string name="victoria_status">Victoria</string>
     <string name="running_processes">Dịch vụ đang chạy</string>
     <string name="spotify_integration">Spotify</string>
     <string name="device_model">Thiết bị</string>
@@ -183,18 +183,18 @@
     <string name="documents_none">Chưa có tài liệu nào. Cắm ổ USB để nhập tệp PDF, DOCX hoặc văn bản.</string>
     <string name="documents_pages">{count} trang</string>
     <string name="webhost_title">Lưu trữ Web</string>
-    <string name="webhost_subtitle">Phục vụ tệp tĩnh từ /srv/daqiao/www/html (tắt mặc định)</string>
+    <string name="webhost_subtitle">Phục vụ tệp tĩnh từ /srv/victoria/www/html (tắt mặc định)</string>
     <string name="webhost_enable">Bật máy chủ web</string>
     <string name="webhost_sftp_enable">Triển khai SFTP (webhost chroot)</string>
-    <string name="webhost_sftp_sub">Cho phép sftp/rsync vào /srv/daqiao/www không cần shell</string>
-    <string name="webhost_dev_ssh_enable">SSH nhà phát triển (shell daqiao)</string>
+    <string name="webhost_sftp_sub">Cho phép sftp/rsync vào /srv/victoria/www không cần shell</string>
+    <string name="webhost_dev_ssh_enable">SSH nhà phát triển (shell victoria)</string>
     <string name="webhost_dev_ssh_sub">Truy cập SSH chỉ bằng khóa cho ứng dụng tùy chỉnh</string>
     <string name="webhost_port">Cổng</string>
     <string name="webhost_ssh_key">Khóa công khai SSH</string>
     <string name="apply_btn">Áp dụng</string>
     <string name="setup_via_phone">Cài đặt qua điện thoại</string>
     <string name="nas_title">Lưu trữ mạng (NAS)</string>
-    <string name="nas_subtitle">Chia sẻ /srv/daqiao/nas qua SMB/CIFS (tắt mặc định)</string>
+    <string name="nas_subtitle">Chia sẻ /srv/victoria/nas qua SMB/CIFS (tắt mặc định)</string>
     <string name="nas_enable">Bật chia sẻ tệp SMB</string>
     <string name="nas_read_only">Chỉ đọc</string>
     <string name="nas_guest_ok">Cho phép truy cập khách</string>

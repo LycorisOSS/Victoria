@@ -1,0 +1,70 @@
+{
+  "language": "Japanese",
+  "smarthome": {
+    "not_configured": "スマートホームが設定されていません。victoria.tomlでHome AssistantまたはMQTTを設定してください。",
+    "device_not_found": "該当するデバイスが見つかりませんでした。",
+    "action_failed": "{name}の操作に失敗しました。",
+    "turned_on": "{name}をオンにしました。",
+    "turned_off": "{name}をオフにしました。",
+    "locked": "{name}を施錠しました。",
+    "unlocked": "{name}を解錠しました。",
+    "set_temperature": "{name}の温度を{temp}°Cに設定しました。",
+    "temp_status": "{name}の現在の温度は{temp}°Cです。"
+  },
+  "spotify": {
+    "not_configured": "Spotifyが設定されていません。victoria.tomlで認証情報を設定してください。",
+    "now_playing": "Spotifyで{artist}の{title}を再生しています。",
+    "now_playing_generic": "Spotifyで音楽を再生しています。",
+    "paused": "音楽を一時停止しました。",
+    "resumed": "{title}の再生を再開します。",
+    "resumed_generic": "再生を再開します。",
+    "skipped": "{artist}の{title}にスキップしました。",
+    "skipped_previous": "前の曲{artist}の{title}を再生します。",
+    "volume_set": "Spotifyの音量を{volume}%に設定しました。",
+    "query_playing": "現在再生中の曲は{artist}の{title}です。",
+    "query_no_playback": "現在再生中の曲はありません。"
+  },
+  "timers": {
+    "set": "{duration}のタイマーを設定しました。",
+    "none": "実行中のタイマーはありません。",
+    "list": "実行中のタイマー: {items}。",
+    "list_item": "{label}: 残り{remaining}",
+    "remaining_one": "タイマーは残り{duration}です。",
+    "remaining_many": "{count}件のタイマーがあります。次は残り{duration}です。",
+    "cancelled": "{count}件のタイマーをキャンセルしました。",
+    "cancel_none": "キャンセルするタイマーはありません。",
+    "ask_duration": "時間を指定してください。例: 5分のタイマー。",
+    "fired": "時間です！"
+  },
+  "time": {
+    "current_time": "現在の時刻は{time}です。",
+    "current_date": "今日は{year}年{month}月{day}日（{day_name}）です。"
+  },
+  "system": {
+    "info": "{system} ({machine}), ノード {node} で稼働中です。"
+  },
+  "errors": {
+    "llm_unavailable": "言語モデルに接続できませんでした。ローカルサーバーまたはネットワークを確認してください。",
+    "wake_phrase_required": "先に「{phrase}」と言ってから、質問してください。"
+  },
+  "greeting": {
+    "welcome": "こんにちは、Victoriaスマートアシスタントです。",
+    "setup_welcome": "こんにちは{name}さん、ホームアシスタントシステムへようこそ。"
+  },
+  "gui": {
+    "tab_assistant": "アシスタント",
+    "tab_home": "ホーム",
+    "tab_spotify": "Spotify",
+    "status_ready": "オンライン",
+    "status_listening": "聞き取り中",
+    "status_speaking": "応答中",
+    "hint_prompt": "質問や指示を入力してください...",
+    "btn_listen": "音声",
+    "btn_send": "送信",
+    "smarthome_unconfigured_title": "スマートホーム未設定",
+    "smarthome_unconfigured_desc": "Home AssistantまたはMQTTが接続されていません。デバイスの同期と制御を行うにはvictoria.tomlを設定してください。",
+    "spotify_unconfigured_title": "SPOTIFY未設定",
+    "spotify_unconfigured_desc": "Spotifyの認証情報が設定されていません。音楽を再生するにはvictoria.tomlにclient_idとclient_secretを設定してください。",
+    "no_music": "再生停止中"
+  }
+}

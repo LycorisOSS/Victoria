@@ -1,0 +1,38 @@
+#
+# SPDX-FileCopyrightText: LycorisOSS
+# SPDX-License-Identifier: Apache-2.0
+#
+
+[Unit]
+Description=Victoria OLED Assistant GUI (flutter-pi DRM/KMS)
+# Ordering only: firstboot is disabled after it runs, so on later boots this
+# line is a no-op and the GUI starts immediately.
+After=victoria-daemon.service victoria-brain.service victoria-firstboot.service
+Wants=victoria-daemon.service
+StartLimitIntervalSec=60
+StartLimitBurst=5
+
+[Service]
+Type=simple
+User=victoria
+Group=victoria
+WorkingDirectory=/opt/victoria/gui
+Environment=HOME=/home/victoria
+TTYPath=/dev/tty1
+TTYReset=yes
+NoNewPrivileges=true
+RestrictSUIDSGID=true
+MemoryHigh=384M
+MemoryMax=512M
+OOMScoreAdjust=0
+ExecStartPre=-+/bin/systemctl stop victoria-splash.service
+ExecStart=/usr/local/bin/victoria-gui
+# The launcher exits 0 when there is no DRM card or engine library; restarting
+# on that spins every 2 seconds forever and floods the journal.
+Restart=on-failure
+RestartSec=2
+StandardOutput=journal
+StandardError=journal
+
+[Install]
+WantedBy=multi-user.target

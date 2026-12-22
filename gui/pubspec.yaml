@@ -3,8 +3,8 @@
 # SPDX-License-Identifier: Apache-2.0
 #
 
-name: daqiao_gui
-description: "OLED assistant interface for Daqiao"
+name: victoria_gui
+description: "OLED assistant interface for Victoria"
 publish_to: "none"
 version: 0.1.0
 

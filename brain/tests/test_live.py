@@ -5,7 +5,7 @@
 
 import unittest
 
-from daqiao_brain.smarthome.live import (
+from victoria_brain.smarthome.live import (
     HomeAssistantLiveClient,
     build_websocket_url,
     device_payload,

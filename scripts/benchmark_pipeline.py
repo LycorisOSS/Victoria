@@ -5,7 +5,7 @@
 #
 
 """
-End-to-end pipeline latency and throughput benchmark for Daqiao Smart Assistant.
+End-to-end pipeline latency and throughput benchmark for Victoria Smart Assistant.
 Measures latency breakdown across DB cache, intent parsing, hooks, and synthesis.
 """
 
@@ -17,12 +17,12 @@ import time
 # Ensure brain module is importable
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "brain"))
 
-from daqiao_brain.db import AssistantDB
-from daqiao_brain.engine import AssistantEngine
-from daqiao_brain.llm import MultiProviderRouter, OllamaProvider
-from daqiao_brain.smarthome import SmartHomeManager, UnconfiguredSmartHomeClient
-from daqiao_brain.speech import create_stt_engine, create_tts_engine
-from daqiao_brain.spotify import UnconfiguredSpotifyClient
+from victoria_brain.db import AssistantDB
+from victoria_brain.engine import AssistantEngine
+from victoria_brain.llm import MultiProviderRouter, OllamaProvider
+from victoria_brain.smarthome import SmartHomeManager, UnconfiguredSmartHomeClient
+from victoria_brain.speech import create_stt_engine, create_tts_engine
+from victoria_brain.spotify import UnconfiguredSpotifyClient
 
 
 def run_benchmark():

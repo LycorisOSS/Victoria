@@ -8,7 +8,7 @@ import unittest
 from pathlib import Path
 from unittest.mock import MagicMock
 
-from daqiao_brain.hooks.usb_media import UsbMediaHook, UsbMediaPlayer
+from victoria_brain.hooks.usb_media import UsbMediaHook, UsbMediaPlayer
 
 
 class TestUsbMedia(unittest.TestCase):

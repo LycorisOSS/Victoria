@@ -230,9 +230,8 @@ class _WifiPickerSheetState extends State<WifiPickerSheet> {
                     child: Text(
                       _status!,
                       style: theme.textTheme.bodySmall?.copyWith(
-                        color: _isError
-                            ? scheme.error
-                            : scheme.onSurfaceVariant,
+                        color:
+                            _isError ? scheme.error : scheme.onSurfaceVariant,
                       ),
                     ),
                   ),

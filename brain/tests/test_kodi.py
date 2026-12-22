@@ -6,8 +6,8 @@
 import unittest
 from unittest.mock import patch
 
-from daqiao_brain.config import AppConfig
-from daqiao_brain.hooks.kodi import KodiHook, control_kodi
+from victoria_brain.config import AppConfig
+from victoria_brain.hooks.kodi import KodiHook, control_kodi
 
 
 class TestKodi(unittest.TestCase):
@@ -27,7 +27,7 @@ class TestKodi(unittest.TestCase):
         self.assertFalse(hook.can_handle("what time is it"))
 
         with patch(
-            "daqiao_brain.hooks.kodi.control_kodi",
+            "victoria_brain.hooks.kodi.control_kodi",
             return_value=(True, "Launching Kodi."),
         ) as mock_ctrl:
             res = hook.execute("launch kodi", {})
@@ -37,12 +37,12 @@ class TestKodi(unittest.TestCase):
             mock_ctrl.assert_called_once_with("launch")
 
         with patch(
-            "daqiao_brain.hooks.kodi.control_kodi",
-            return_value=(True, "Returning to Daqiao."),
+            "victoria_brain.hooks.kodi.control_kodi",
+            return_value=(True, "Returning to Victoria."),
         ) as mock_ctrl:
             res = hook.execute("close kodi", {})
             self.assertTrue(res.handled)
-            self.assertEqual(res.response, "Returning to Daqiao.")
+            self.assertEqual(res.response, "Returning to Victoria.")
             mock_ctrl.assert_called_once_with("exit")
 
     def test_control_kodi_rejects_unknown_action(self):

@@ -1,0 +1,40 @@
+#
+# SPDX-FileCopyrightText: LycorisOSS
+# SPDX-License-Identifier: Apache-2.0
+#
+
+[Unit]
+Description=Victoria Local LLM Server (llama.cpp)
+After=network.target
+Before=victoria-brain.service
+ConditionPathExists=/opt/victoria/llm/bin/llama-server
+StartLimitIntervalSec=60
+StartLimitBurst=5
+
+[Service]
+Type=simple
+User=victoria
+Group=victoria
+WorkingDirectory=/opt/victoria
+Environment=HOME=/home/victoria
+Environment=LD_LIBRARY_PATH=/opt/victoria/llm/lib
+# The server holds roughly 650 MB resident, and the default provider is a
+# cloud one, so leave it down unless the config asks for it.
+ExecCondition=/bin/grep -qE '^default_provider = "local"([[:space:]]*(#.*)?)?$' /etc/victoria/victoria.toml
+ExecStart=/opt/victoria/llm/bin/llama-server -m /opt/victoria/models/llm/qwen2.5-0.5b-instruct-q4_k_m.gguf --alias qwen2.5:0.5b --host 127.0.0.1 --port 11434 --parallel 1 --ctx-size 1024 --threads 3 --n-predict 96
+Nice=0
+CPUQuota=320%
+MemoryHigh=900M
+MemoryMax=1200M
+OOMScoreAdjust=500
+Restart=always
+RestartSec=5
+NoNewPrivileges=true
+ProtectSystem=full
+ProtectHome=false
+RestrictSUIDSGID=true
+StandardOutput=journal
+StandardError=journal
+
+[Install]
+WantedBy=multi-user.target
