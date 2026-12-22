@@ -66,13 +66,15 @@ class _SmartHomeGridWidgetState extends State<SmartHomeGridWidget> {
     final hour = DateTime.now().hour;
     final language = widget.daemonService.language;
     final base = switch (language) {
-      'vi-VN' => hour < 12
-          ? 'Chào buổi sáng'
-          : (hour < 18 ? 'Chào buổi chiều' : 'Chào buổi tối'),
+      'vi-VN' =>
+        hour < 12
+            ? 'Chào buổi sáng'
+            : (hour < 18 ? 'Chào buổi chiều' : 'Chào buổi tối'),
       'ja-JP' => hour < 12 ? 'おはようございます' : (hour < 18 ? 'こんにちは' : 'こんばんは'),
-      _ => hour < 12
-          ? 'Good morning'
-          : (hour < 18 ? 'Good afternoon' : 'Good evening'),
+      _ =>
+        hour < 12
+            ? 'Good morning'
+            : (hour < 18 ? 'Good afternoon' : 'Good evening'),
     };
     final name = widget.daemonService.userName;
     return name != null && name.isNotEmpty ? '$base, $name' : base;
@@ -118,10 +120,11 @@ class _SmartHomeGridWidgetState extends State<SmartHomeGridWidget> {
 
   String _statusFor(SmartHomeDeviceState device) {
     if (device.deviceType == 'sensor') {
-      final unit = (device.attributes['unit_of_measurement'] ??
-              device.attributes['unit'] ??
-              '°C')
-          .toString();
+      final unit =
+          (device.attributes['unit_of_measurement'] ??
+                  device.attributes['unit'] ??
+                  '°C')
+              .toString();
       return '${device.state}$unit';
     }
     if (device.deviceType == 'lock') {
@@ -346,11 +349,11 @@ class _SmartHomeGridWidgetState extends State<SmartHomeGridWidget> {
                     physics: const BouncingScrollPhysics(),
                     gridDelegate:
                         const SliverGridDelegateWithMaxCrossAxisExtent(
-                      maxCrossAxisExtent: 240,
-                      crossAxisSpacing: 12,
-                      mainAxisSpacing: 12,
-                      mainAxisExtent: 128,
-                    ),
+                          maxCrossAxisExtent: 240,
+                          crossAxisSpacing: 12,
+                          mainAxisSpacing: 12,
+                          mainAxisExtent: 128,
+                        ),
                     itemCount: devices.length,
                     itemBuilder: (context, index) {
                       final device = devices[index];
@@ -368,7 +371,7 @@ class _SmartHomeGridWidgetState extends State<SmartHomeGridWidget> {
                         onTap: device.deviceType == 'sensor'
                             ? null
                             : () =>
-                                widget.daemonService.toggleDevice(device.id),
+                                  widget.daemonService.toggleDevice(device.id),
                         onOpenControls: device.deviceType == 'light'
                             ? () => _openLightControls(device)
                             : null,
@@ -455,7 +458,8 @@ class _DeviceTile extends StatelessWidget {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
     final isSensor = device.deviceType == 'sensor';
-    final highlighted = isSensor ||
+    final highlighted =
+        isSensor ||
         (device.deviceType == 'lock' ? device.state == 'locked' : device.isOn);
     Color background;
     Color foreground;
@@ -463,21 +467,25 @@ class _DeviceTile extends StatelessWidget {
       background = scheme.tertiaryContainer;
       foreground = scheme.onTertiaryContainer;
     } else if (device.deviceType == 'light') {
-      background =
-          highlighted ? scheme.tertiaryContainer : scheme.surfaceContainerHigh;
+      background = highlighted
+          ? scheme.tertiaryContainer
+          : scheme.surfaceContainerHigh;
       foreground = highlighted ? scheme.onTertiaryContainer : scheme.onSurface;
     } else if (device.deviceType == 'climate') {
-      background =
-          highlighted ? scheme.secondaryContainer : scheme.surfaceContainerHigh;
+      background = highlighted
+          ? scheme.secondaryContainer
+          : scheme.surfaceContainerHigh;
       foreground = highlighted ? scheme.onSecondaryContainer : scheme.onSurface;
     } else if (device.deviceType == 'lock') {
       final locked = device.state == 'locked';
-      background =
-          locked ? scheme.primaryContainer : scheme.surfaceContainerHigh;
+      background = locked
+          ? scheme.primaryContainer
+          : scheme.surfaceContainerHigh;
       foreground = locked ? scheme.onPrimaryContainer : scheme.onSurface;
     } else {
-      background =
-          highlighted ? scheme.primaryContainer : scheme.surfaceContainerHigh;
+      background = highlighted
+          ? scheme.primaryContainer
+          : scheme.surfaceContainerHigh;
       foreground = highlighted ? scheme.onPrimaryContainer : scheme.onSurface;
     }
     final secondary = highlighted

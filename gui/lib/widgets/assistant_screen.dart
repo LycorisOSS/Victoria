@@ -139,7 +139,8 @@ class _AssistantScreenState extends State<AssistantScreen> {
     });
     _mediaSubscription = widget.daemonService.mediaEvents.listen((media) {
       if (!mounted) return;
-      final changed = media.isConfigured != _media.isConfigured ||
+      final changed =
+          media.isConfigured != _media.isConfigured ||
           media.isPlaying != _media.isPlaying ||
           media.deviceId != _media.deviceId ||
           media.volumePercent != _media.volumePercent ||
@@ -306,19 +307,19 @@ class _AssistantScreenState extends State<AssistantScreen> {
           reverseTransitionDuration: const Duration(milliseconds: 220),
           pageBuilder: (context, animation, secondaryAnimation) =>
               _MetroAppLaunchWrapper(
-            backgroundColor: Colors.black,
-            logo: CustomPaint(painter: _SpotifyLogoPainter()),
-            child: SpotifyActivity(
-              daemonService: widget.daemonService,
-              startInPlayer: startInPlayer || widget.daemonService.simulate,
-              onConfigure: () {
-                Navigator.of(context).pop();
-                if (mounted) {
-                  _openSettingsActivity();
-                }
-              },
-            ),
-          ),
+                backgroundColor: Colors.black,
+                logo: CustomPaint(painter: _SpotifyLogoPainter()),
+                child: SpotifyActivity(
+                  daemonService: widget.daemonService,
+                  startInPlayer: startInPlayer || widget.daemonService.simulate,
+                  onConfigure: () {
+                    Navigator.of(context).pop();
+                    if (mounted) {
+                      _openSettingsActivity();
+                    }
+                  },
+                ),
+              ),
           transitionsBuilder: (context, animation, secondaryAnimation, child) {
             return FadeTransition(
               opacity: CurvedAnimation(
@@ -347,23 +348,23 @@ class _AssistantScreenState extends State<AssistantScreen> {
           reverseTransitionDuration: const Duration(milliseconds: 220),
           pageBuilder: (routeCtx, animation, secondaryAnimation) =>
               _MetroAppLaunchWrapper(
-            backgroundColor: bg,
-            logo: CustomPaint(
-              painter: _SettingsGearPainter(color: scheme.onSurface),
-            ),
-            child: Scaffold(
-              backgroundColor: bg,
-              body: SafeArea(
-                child: SetupWizardWidget(
-                  daemonService: widget.daemonService,
-                  settingsMode: true,
-                  onFinish: () {
-                    Navigator.of(routeCtx).pop();
-                  },
+                backgroundColor: bg,
+                logo: CustomPaint(
+                  painter: _SettingsGearPainter(color: scheme.onSurface),
+                ),
+                child: Scaffold(
+                  backgroundColor: bg,
+                  body: SafeArea(
+                    child: SetupWizardWidget(
+                      daemonService: widget.daemonService,
+                      settingsMode: true,
+                      onFinish: () {
+                        Navigator.of(routeCtx).pop();
+                      },
+                    ),
+                  ),
                 ),
               ),
-            ),
-          ),
           transitionsBuilder: (context, animation, secondaryAnimation, child) {
             return FadeTransition(
               opacity: CurvedAnimation(
@@ -632,8 +633,9 @@ class _AssistantScreenState extends State<AssistantScreen> {
         _s('usb_audio_count', '{count} audio', {'count': '${usb.audioCount}'}),
       );
     }
-    final detail =
-        parts.isEmpty ? _s('usb_ready', 'USB drive ready') : parts.join(' • ');
+    final detail = parts.isEmpty
+        ? _s('usb_ready', 'USB drive ready')
+        : parts.join(' • ');
 
     return Positioned(
       top: 18,
@@ -907,9 +909,7 @@ class _AssistantScreenState extends State<AssistantScreen> {
                                   _weatherService.cityName != null
                                       ? '${_outdoorWeather!.temperatureC.round()}${_weatherService.temperatureUnit} · ${_weatherService.cityName}'
                                       : '${_outdoorWeather!.temperatureC.round()}${_weatherService.temperatureUnit} · ${_outdoorWeather!.description}',
-                                  style: Theme.of(context)
-                                      .textTheme
-                                      .labelMedium
+                                  style: Theme.of(context).textTheme.labelMedium
                                       ?.copyWith(
                                         color: Theme.of(context)
                                             .colorScheme
@@ -1007,7 +1007,8 @@ class _AssistantScreenState extends State<AssistantScreen> {
           if (device.deviceType != 'sensor') continue;
           fallbackSensor ??= device;
           final deviceClass = device.attributes['device_class'];
-          final unit = device.attributes['unit_of_measurement'] ??
+          final unit =
+              device.attributes['unit_of_measurement'] ??
               device.attributes['unit'];
           if (deviceClass == 'temperature' || unit == '°C') {
             sensor = device;
@@ -1016,21 +1017,20 @@ class _AssistantScreenState extends State<AssistantScreen> {
         }
         sensor ??= fallbackSensor;
         if (sensor == null) return const SizedBox.shrink();
-        final unit = (sensor.attributes['unit_of_measurement'] ??
-                sensor.attributes['unit'] ??
-                '°C')
-            .toString();
+        final unit =
+            (sensor.attributes['unit_of_measurement'] ??
+                    sensor.attributes['unit'] ??
+                    '°C')
+                .toString();
         return _GlassPill(
           icon: Icons.thermostat_rounded,
           iconColor: VictoriaTheme.googleGreen,
           child: Text(
             '${sensor.state}$unit · ${sensor.room}',
             style: Theme.of(context).textTheme.labelMedium?.copyWith(
-                  color: Theme.of(context)
-                      .colorScheme
-                      .onSurface
-                      .withValues(alpha: 0.9),
-                ),
+              color: Theme.of(context).colorScheme.onSurface
+                  .withValues(alpha: 0.9),
+            ),
           ),
         );
       },
@@ -1052,9 +1052,7 @@ class _AssistantScreenState extends State<AssistantScreen> {
             children: [
               Text(
                 'Debug',
-                style: Theme.of(context)
-                    .textTheme
-                    .labelLarge
+                style: Theme.of(context).textTheme.labelLarge
                     ?.copyWith(fontWeight: FontWeight.w600),
               ),
               const SizedBox(width: 10),
@@ -1180,16 +1178,17 @@ class _MetroAppLaunchWrapperState extends State<_MetroAppLaunchWrapper>
   @override
   void initState() {
     super.initState();
-    _controller = AnimationController(
-      vsync: this,
-      duration: const Duration(milliseconds: 1650),
-    )..addStatusListener((status) {
-        if (status == AnimationStatus.completed &&
-            !widget.holdOpen &&
-            mounted) {
-          setState(() => _splashGone = true);
-        }
-      });
+    _controller =
+        AnimationController(
+          vsync: this,
+          duration: const Duration(milliseconds: 1650),
+        )..addStatusListener((status) {
+          if (status == AnimationStatus.completed &&
+              !widget.holdOpen &&
+              mounted) {
+            setState(() => _splashGone = true);
+          }
+        });
     if (widget.holdOpen) {
       _controller.animateTo(0.5);
     } else {

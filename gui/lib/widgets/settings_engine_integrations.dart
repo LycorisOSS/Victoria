@@ -45,9 +45,9 @@ extension _SettingsEngineIntegrationsExtension on _SetupWizardWidgetState {
               pendingClear: _clearGeminiApiKey,
               onClear: _savedSettings.hasGeminiApiKey && !_clearGeminiApiKey
                   ? () => _updateUi(() {
-                        _geminiKeyController.clear();
-                        _clearGeminiApiKey = true;
-                      })
+                      _geminiKeyController.clear();
+                      _clearGeminiApiKey = true;
+                    })
                   : null,
               onChanged: (value) {
                 if (value.trim().isNotEmpty && _clearGeminiApiKey) {
@@ -149,9 +149,9 @@ extension _SettingsEngineIntegrationsExtension on _SetupWizardWidgetState {
               pendingClear: _clearOllamaApiKey,
               onClear: _savedSettings.hasOllamaApiKey && !_clearOllamaApiKey
                   ? () => _updateUi(() {
-                        _ollamaApiKeyController.clear();
-                        _clearOllamaApiKey = true;
-                      })
+                      _ollamaApiKeyController.clear();
+                      _clearOllamaApiKey = true;
+                    })
                   : null,
               onChanged: (value) {
                 if (value.trim().isNotEmpty && _clearOllamaApiKey) {
@@ -171,9 +171,9 @@ extension _SettingsEngineIntegrationsExtension on _SetupWizardWidgetState {
               pendingClear: _clearOpenAiApiKey,
               onClear: _savedSettings.hasOpenAiApiKey && !_clearOpenAiApiKey
                   ? () => _updateUi(() {
-                        _openaiKeyController.clear();
-                        _clearOpenAiApiKey = true;
-                      })
+                      _openaiKeyController.clear();
+                      _clearOpenAiApiKey = true;
+                    })
                   : null,
               onChanged: (value) {
                 if (value.trim().isNotEmpty && _clearOpenAiApiKey) {
@@ -205,9 +205,9 @@ extension _SettingsEngineIntegrationsExtension on _SetupWizardWidgetState {
               pendingClear: _clearGroqApiKey,
               onClear: _savedSettings.hasGroqApiKey && !_clearGroqApiKey
                   ? () => _updateUi(() {
-                        _groqKeyController.clear();
-                        _clearGroqApiKey = true;
-                      })
+                      _groqKeyController.clear();
+                      _clearGroqApiKey = true;
+                    })
                   : null,
               onChanged: (value) {
                 if (value.trim().isNotEmpty && _clearGroqApiKey) {
@@ -596,14 +596,16 @@ extension _SettingsEngineIntegrationsExtension on _SetupWizardWidgetState {
   List<Widget> _buildSpotifyGroup(ThemeData theme, ColorScheme scheme) {
     final isDownloading = _soloistDownloadState == 'downloading';
     final isInstalled = _soloistDownloadState == 'installed';
-    final hasConfiguredSpotify = !_spotifyResetPending &&
+    final hasConfiguredSpotify =
+        !_spotifyResetPending &&
         (_savedSettings.hasSpotifySoloistApiKey ||
             _savedSettings.hasSpotifyWebApi ||
             widget.daemonService.currentMedia.isConfigured);
     String downloadSubtitle;
     if (isDownloading) {
-      final pctText =
-          _soloistDownloadProgress > 0 ? '$_soloistDownloadProgress%' : '...';
+      final pctText = _soloistDownloadProgress > 0
+          ? '$_soloistDownloadProgress%'
+          : '...';
       final rateText = _soloistDownloadSpeedBps > 0
           ? ' • ${_formatDownloadRate(_soloistDownloadSpeedBps)}'
           : '';
@@ -724,8 +726,9 @@ extension _SettingsEngineIntegrationsExtension on _SetupWizardWidgetState {
       const SizedBox(height: 2),
       Material(
         color: scheme.surfaceContainer,
-        borderRadius:
-            hasConfiguredSpotify ? _groupMidRadius : _groupBottomRadius,
+        borderRadius: hasConfiguredSpotify
+            ? _groupMidRadius
+            : _groupBottomRadius,
         clipBehavior: Clip.antiAlias,
         child: InkWell(
           onTap: () {

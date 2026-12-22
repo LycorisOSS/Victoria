@@ -47,11 +47,13 @@ class _SpotifyHomeWidgetState extends State<SpotifyHomeWidget> {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
     final configured = _media.isConfigured;
-    final hasActiveTrack = configured &&
+    final hasActiveTrack =
+        configured &&
         _media.title != 'No Media Playing' &&
         _media.title.isNotEmpty;
-    final title =
-        !configured ? 'Spotify' : (hasActiveTrack ? _media.title : 'Spotify');
+    final title = !configured
+        ? 'Spotify'
+        : (hasActiveTrack ? _media.title : 'Spotify');
     final subtitle = !configured
         ? 'Tap to configure'
         : (hasActiveTrack ? _media.artist : 'Tap to browse');
@@ -83,7 +85,8 @@ class _SpotifyHomeWidgetState extends State<SpotifyHomeWidget> {
                   width: 36,
                   height: 36,
                   color: scheme.surfaceContainerHighest,
-                  child: _media.albumArtUrl != null &&
+                  child:
+                      _media.albumArtUrl != null &&
                           _media.albumArtUrl!.isNotEmpty
                       ? Image.network(
                           _media.albumArtUrl!,

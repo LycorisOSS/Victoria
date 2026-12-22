@@ -223,8 +223,8 @@ class IdleScreenGuard extends StatefulWidget {
 
   static void registerActivityOf(BuildContext context, {bool wake = false}) {
     context.getInheritedWidgetOfExactType<_IdleScreenScope>()?.registerActivity(
-          wake: wake,
-        );
+      wake: wake,
+    );
   }
 
   @override
@@ -247,7 +247,8 @@ class _IdleScreenGuardState extends State<IdleScreenGuard> {
     _eventsSubscription = widget.daemonService.events.listen((event) {
       if (!mounted) return;
       _registerActivity(
-        wake: widget.displaySettings.wakeOnVoice &&
+        wake:
+            widget.displaySettings.wakeOnVoice &&
             event.state != AssistantState.idle,
       );
     });

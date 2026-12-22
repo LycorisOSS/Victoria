@@ -109,10 +109,10 @@ class DisplayScaleConfig {
 
   @override
   int get hashCode => Object.hash(
-        displayDpi,
-        displayScale.toStringAsFixed(2),
-        fontScale.toStringAsFixed(2),
-      );
+    displayDpi,
+    displayScale.toStringAsFixed(2),
+    fontScale.toStringAsFixed(2),
+  );
 }
 
 String? _displayScaleFilePath() {
