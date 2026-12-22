@@ -64,8 +64,8 @@ extension _SettingsAudioVoiceExtension on _SetupWizardWidgetState {
                             color: i < _enrollStep
                                 ? VictoriaTheme.googleGreen
                                 : (_wakeEnrolling && i == _enrollStep
-                                    ? scheme.primary
-                                    : scheme.surfaceContainerHighest),
+                                      ? scheme.primary
+                                      : scheme.surfaceContainerHighest),
                           ),
                         ),
                       ),
@@ -123,11 +123,11 @@ extension _SettingsAudioVoiceExtension on _SetupWizardWidgetState {
                   Text(
                     _enrollLearned.isNotEmpty
                         ? _s(
-                            'voice_match_learned',
-                            'Heard: "{heard}" (learned "{learned}")',
-                          )
-                            .replaceAll('{heard}', _enrollHeard)
-                            .replaceAll('{learned}', _enrollLearned)
+                                'voice_match_learned',
+                                'Heard: "{heard}" (learned "{learned}")',
+                              )
+                              .replaceAll('{heard}', _enrollHeard)
+                              .replaceAll('{learned}', _enrollLearned)
                         : _s(
                             'voice_match_heard',
                             'Heard: "{heard}"',
@@ -174,11 +174,11 @@ extension _SettingsAudioVoiceExtension on _SetupWizardWidgetState {
                         _wakeEnrolling
                             ? 'Stop'
                             : (_enrollDone
-                                ? _s('retrain', 'Retrain')
-                                : _s(
-                                    'start_voice_match',
-                                    'Start voice match',
-                                  )),
+                                  ? _s('retrain', 'Retrain')
+                                  : _s(
+                                      'start_voice_match',
+                                      'Start voice match',
+                                    )),
                       ),
                     ),
                   ],
@@ -266,7 +266,8 @@ extension _SettingsAudioVoiceExtension on _SetupWizardWidgetState {
               ),
               const SizedBox(height: 12),
               ValueListenableBuilder<
-                  ({double level, bool isVirtual, bool unavailable})>(
+                ({double level, bool isVirtual, bool unavailable})
+              >(
                 valueListenable: _audioLevelNotifier,
                 builder: (context, audio, _) {
                   return Column(

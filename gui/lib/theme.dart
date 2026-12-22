@@ -79,31 +79,32 @@ class VictoriaTheme {
   }
 
   static ThemeData dark() {
-    final scheme = ColorScheme.fromSeed(
-      seedColor: googleBlue,
-      brightness: Brightness.dark,
-    ).copyWith(
-      primary: const Color(0xFFA8C7FA),
-      onPrimary: const Color(0xFF062E6F),
-      primaryContainer: const Color(0xFF174EA6),
-      onPrimaryContainer: const Color(0xFFD3E3FD),
-      secondary: const Color(0xFFB6C7E5),
-      onSecondary: const Color(0xFF1B2B44),
-      secondaryContainer: const Color(0xFF2C3A4F),
-      onSecondaryContainer: const Color(0xFFD6E3F7),
-      tertiary: const Color(0xFFF2CC8F),
-      onTertiary: const Color(0xFF432C00),
-      tertiaryContainer: const Color(0xFF5E4300),
-      onTertiaryContainer: const Color(0xFFFFE1A8),
-      surface: const Color(0xFF0B0D10),
-      surfaceContainerLowest: const Color(0xFF050608),
-      surfaceContainerLow: const Color(0xFF111318),
-      surfaceContainer: const Color(0xFF171A1F),
-      surfaceContainerHigh: const Color(0xFF1E2127),
-      surfaceContainerHighest: const Color(0xFF262A31),
-      outline: const Color(0xFF8E9199),
-      outlineVariant: const Color(0xFF3A3E46),
-    );
+    final scheme =
+        ColorScheme.fromSeed(
+          seedColor: googleBlue,
+          brightness: Brightness.dark,
+        ).copyWith(
+          primary: const Color(0xFFA8C7FA),
+          onPrimary: const Color(0xFF062E6F),
+          primaryContainer: const Color(0xFF174EA6),
+          onPrimaryContainer: const Color(0xFFD3E3FD),
+          secondary: const Color(0xFFB6C7E5),
+          onSecondary: const Color(0xFF1B2B44),
+          secondaryContainer: const Color(0xFF2C3A4F),
+          onSecondaryContainer: const Color(0xFFD6E3F7),
+          tertiary: const Color(0xFFF2CC8F),
+          onTertiary: const Color(0xFF432C00),
+          tertiaryContainer: const Color(0xFF5E4300),
+          onTertiaryContainer: const Color(0xFFFFE1A8),
+          surface: const Color(0xFF0B0D10),
+          surfaceContainerLowest: const Color(0xFF050608),
+          surfaceContainerLow: const Color(0xFF111318),
+          surfaceContainer: const Color(0xFF171A1F),
+          surfaceContainerHigh: const Color(0xFF1E2127),
+          surfaceContainerHighest: const Color(0xFF262A31),
+          outline: const Color(0xFF8E9199),
+          outlineVariant: const Color(0xFF3A3E46),
+        );
 
     final textTheme = _textTheme();
     final labelLarge = textTheme.labelLarge!;
