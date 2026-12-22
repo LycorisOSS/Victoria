@@ -192,6 +192,99 @@ class TestOtaUpdate(unittest.TestCase):
         self.assertFalse(ok)
         self.assertIn("Invalid", msg)
 
+    def test_usb_root_bundle_detection_and_check_for_update(self):
+        from victoria_brain.ota import check_for_update, find_usb_update_bundle
+
+        usb_root = self.work / "usb"
+        usb_root.mkdir()
+        # Bundle inside a subdirectory must be ignored (root directory only)
+        sub = usb_root / "nested"
+        sub.mkdir()
+        _make_ota_bundle(sub, "v9.9.9", b"nested-bin", "v9.9.9")
+        self.assertIsNone(find_usb_update_bundle(usb_root=usb_root))
+
+        # Place bundle in USB root without checksum -> error
+        bundle, sha = _make_ota_bundle(usb_root, "v2.5.0", b"usb-bin", "v2.5.0")
+        sha_text = sha.read_text()
+        sha.unlink()
+
+        manifest = self.work / "installed-manifest.json"
+        manifest.write_text('{"version": "v1.0.0"}', encoding="utf-8")
+        res_missing = check_for_update(manifest_path=manifest, usb_root=usb_root)
+        self.assertEqual(res_missing.state, "error")
+        self.assertEqual(res_missing.source, "usb")
+        self.assertIn("checksum", res_missing.message.lower())
+
+        # Restore matching .sha256 -> available offline from USB
+        sha.write_text(sha_text)
+        res_ok = check_for_update(manifest_path=manifest, usb_root=usb_root)
+        self.assertEqual(res_ok.state, "available")
+        self.assertEqual(res_ok.source, "usb")
+        self.assertEqual(res_ok.latest_version, "v2.5.0")
+        self.assertEqual(res_ok.bundle_path, str(bundle))
+        self.assertEqual(res_ok.sha256_path, str(sha))
+        self.assertGreater(res_ok.asset_size_bytes, 0)
+
+    def test_trigger_ota_install_usb_writes_env_and_rejects_traversal(self):
+        from unittest.mock import MagicMock, patch
+
+        from victoria_brain.ota import trigger_ota_install
+
+        usb_root = self.work / "usb_install"
+        usb_root.mkdir()
+        bundle, sha = _make_ota_bundle(usb_root, "v2.6.0", b"usb-bin", "v2.6.0")
+        env_file = self.work / "ota-target.env"
+
+        with patch(
+            "subprocess.run", return_value=MagicMock(returncode=0, stdout="", stderr="")
+        ):
+            ok, msg = trigger_ota_install(
+                tag="v2.6.0",
+                env_path=env_file,
+                bundle_path=bundle,
+                sha256_path=sha,
+                usb_root=usb_root,
+            )
+        self.assertTrue(ok, msg)
+        env_content = env_file.read_text(encoding="utf-8")
+        self.assertIn(f"VICTORIA_OTA_BUNDLE={bundle.resolve()}", env_content)
+        self.assertIn(f"VICTORIA_OTA_SHA256={sha.resolve()}", env_content)
+
+        # Path outside USB root must be rejected
+        outside_bundle, outside_sha = _make_ota_bundle(
+            self.work, "v2.7.0", b"bad", "v2.7.0"
+        )
+        ok_bad, msg_bad = trigger_ota_install(
+            tag="v2.7.0",
+            env_path=env_file,
+            bundle_path=outside_bundle,
+            sha256_path=outside_sha,
+            usb_root=usb_root,
+        )
+        self.assertFalse(ok_bad)
+        self.assertIn("USB root", msg_bad)
+
+    def test_script_usb_flag_installs_from_usb_root(self):
+        usb_root = self.work / "usb_cli"
+        usb_root.mkdir()
+        _make_ota_bundle(usb_root, "v3.0.0", b"usb-cli-bin", "v3.0.0")
+
+        env = os.environ.copy()
+        env["VICTORIA_OTA_ROOT"] = str(self.root)
+        env["VICTORIA_OTA_SKIP_SYSTEMCTL"] = "1"
+        env["VICTORIA_OTA_HEALTHCHECK_CMD"] = "true"
+        res = subprocess.run(
+            ["bash", str(OTA_SCRIPT), "--usb", str(usb_root)],
+            env=env,
+            capture_output=True,
+            text=True,
+        )
+        self.assertEqual(res.returncode, 0, res.stderr)
+        self.assertEqual(
+            (self.root / "usr" / "local" / "bin" / "victoria-daemon").read_bytes(),
+            b"usb-cli-bin",
+        )
+
 
 if __name__ == "__main__":
     unittest.main()

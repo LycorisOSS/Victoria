@@ -16,6 +16,8 @@ OTA_REPO="${VICTORIA_OTA_REPO:-LycorisOSS/Victoria}"
 OTA_TAG="${VICTORIA_OTA_TAG:-latest}"
 BUNDLE_SRC="${VICTORIA_OTA_BUNDLE:-}"
 SHA256_SRC="${VICTORIA_OTA_SHA256:-}"
+USB_DIR="${VICTORIA_OTA_USB_DIR:-/run/victoria/usb}"
+FROM_USB=0
 
 rpath() {
     local rel="${1#/}"
@@ -33,6 +35,7 @@ Usage: victoria-update [options]
 Options:
   --bundle <path-or-url>   Local .tar.xz bundle or http(s) URL
   --sha256 <path-or-hex>   SHA-256 hex digest, .sha256 file, or http(s) URL
+  --usb [dir]              Detect update bundle in USB root (default: /run/victoria/usb)
   --repo <owner/repo>      GitHub repo for release downloads (default: LycorisOSS/Victoria)
   --tag <tag|latest>       Release tag to fetch (default: latest)
   -h, --help               Show this help
@@ -43,6 +46,15 @@ while [[ $# -gt 0 ]]; do
     case "$1" in
         --bundle) BUNDLE_SRC="${2:-}"; shift 2 ;;
         --sha256) SHA256_SRC="${2:-}"; shift 2 ;;
+        --usb)
+            FROM_USB=1
+            if [[ -n "${2:-}" && "${2:0:1}" != "-" ]]; then
+                USB_DIR="$2"
+                shift 2
+            else
+                shift 1
+            fi
+            ;;
         --repo) OTA_REPO="${2:-}"; shift 2 ;;
         --tag) OTA_TAG="${2:-}"; shift 2 ;;
         -h|--help) usage; exit 0 ;;
@@ -66,15 +78,45 @@ trap cleanup EXIT
 
 mkdir -p "$STAGING_DIR"
 
-if [[ -z "$BUNDLE_SRC" ]]; then
-    if [[ "$OTA_TAG" == "latest" ]]; then
-        BASE_URL="https://github.com/${OTA_REPO}/releases/latest/download"
+detect_usb_bundle() {
+    local dir="$1"
+    [[ -d "$dir" ]] || return 1
+    local candidate=""
+    if [[ -f "${dir}/victoria-ota-arm64.tar.xz" && ! -L "${dir}/victoria-ota-arm64.tar.xz" ]]; then
+        candidate="${dir}/victoria-ota-arm64.tar.xz"
     else
-        BASE_URL="https://github.com/${OTA_REPO}/releases/download/${OTA_TAG}"
+        local f
+        for f in "${dir}"/victoria-ota-*.tar.xz; do
+            [[ -f "$f" && ! -L "$f" ]] || continue
+            candidate="$f"
+            break
+        done
     fi
-    BUNDLE_SRC="${BASE_URL}/victoria-ota-arm64.tar.xz"
-    if [[ -z "$SHA256_SRC" ]]; then
-        SHA256_SRC="${BASE_URL}/victoria-ota-arm64.tar.xz.sha256"
+    [[ -n "$candidate" ]] || return 1
+    BUNDLE_SRC="$candidate"
+    if [[ -z "$SHA256_SRC" && -f "${candidate}.sha256" && ! -L "${candidate}.sha256" ]]; then
+        SHA256_SRC="${candidate}.sha256"
+    fi
+    echo "[INFO] Detected local USB update bundle: ${BUNDLE_SRC}"
+    return 0
+}
+
+if [[ "$FROM_USB" == "1" ]]; then
+    if ! detect_usb_bundle "$USB_DIR"; then
+        echo "[ERROR] No Victoria update bundle found in USB root: ${USB_DIR}" >&2
+        exit 1
+    fi
+elif [[ -z "$BUNDLE_SRC" ]]; then
+    if ! detect_usb_bundle "$USB_DIR"; then
+        if [[ "$OTA_TAG" == "latest" ]]; then
+            BASE_URL="https://github.com/${OTA_REPO}/releases/latest/download"
+        else
+            BASE_URL="https://github.com/${OTA_REPO}/releases/download/${OTA_TAG}"
+        fi
+        BUNDLE_SRC="${BASE_URL}/victoria-ota-arm64.tar.xz"
+        if [[ -z "$SHA256_SRC" ]]; then
+            SHA256_SRC="${BASE_URL}/victoria-ota-arm64.tar.xz.sha256"
+        fi
     fi
 fi
 
