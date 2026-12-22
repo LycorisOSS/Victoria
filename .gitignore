@@ -21,6 +21,8 @@ target/
 
 # Environments
 .venv/
+.venv-wake-train/
+.cache/
 env/
 venv/
 victoria.toml

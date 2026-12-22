@@ -101,6 +101,29 @@ class TestWakePhraseMatcher(unittest.TestCase):
             )
             self.assertIsNone(resolve_wake_model("Hey Buddy", search_dirs=[td]))
 
+    def test_bundled_common_wake_models_resolve(self):
+        import os
+
+        from victoria_brain.wake import resolve_wake_model
+
+        for phrase, expected_name in (
+            ("Hey Victoria", "hey_victoria.onnx"),
+            ("Victoria", "hey_victoria.onnx"),
+            ("Hey Luna", "hey_luna.onnx"),
+            ("Luna", "hey_luna.onnx"),
+            ("Hey Nova", "hey_nova.onnx"),
+            ("Nova", "hey_nova.onnx"),
+            ("Hey Aria", "hey_aria.onnx"),
+            ("Aria", "hey_aria.onnx"),
+            ("Hey Friday", "hey_friday.onnx"),
+            ("Friday", "hey_friday.onnx"),
+            ("Hey Alice", "hey_alice.onnx"),
+            ("Alice", "hey_alice.onnx"),
+        ):
+            resolved = resolve_wake_model(phrase)
+            self.assertIsNotNone(resolved, f"expected bundled model for {phrase}")
+            self.assertEqual(os.path.basename(resolved), expected_name)
+
 
 if __name__ == "__main__":
     unittest.main()

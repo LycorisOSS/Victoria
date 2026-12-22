@@ -466,7 +466,7 @@ class TestVictoriaBrain(unittest.TestCase):
                     "engine": "phrase",
                     "model_path": "/models/hey_victoria.onnx",
                     "threshold": 0.7,
-                    "phrase": "chào đại kiều",
+                    "phrase": "chào victoria",
                 }
             }
         )
@@ -474,7 +474,7 @@ class TestVictoriaBrain(unittest.TestCase):
         self.assertEqual(cfg.wake.engine, "phrase")
         self.assertEqual(cfg.wake.model_path, "/models/hey_victoria.onnx")
         self.assertAlmostEqual(cfg.wake.threshold, 0.7)
-        self.assertEqual(cfg.wake.phrase, "chào đại kiều")
+        self.assertEqual(cfg.wake.phrase, "chào victoria")
         toml = cfg.to_toml()
         self.assertIn("[wake]", toml)
         self.assertIn("enabled = true", toml)

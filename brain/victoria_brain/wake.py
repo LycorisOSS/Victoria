@@ -120,6 +120,16 @@ _PRESET_WAKE_MODELS: dict[str, tuple[str, ...]] = {
     "rhasspy": ("hey_rhasspy_v0.1.onnx", "hey_rhasspy.onnx"),
     "hey victoria": ("hey_victoria.onnx", "hey_victoria_v0.1.onnx"),
     "victoria": ("hey_victoria.onnx", "hey_victoria_v0.1.onnx"),
+    "hey luna": ("hey_luna.onnx", "hey_luna_v0.1.onnx"),
+    "luna": ("hey_luna.onnx", "hey_luna_v0.1.onnx"),
+    "hey nova": ("hey_nova.onnx", "hey_nova_v0.1.onnx"),
+    "nova": ("hey_nova.onnx", "hey_nova_v0.1.onnx"),
+    "hey aria": ("hey_aria.onnx", "hey_aria_v0.1.onnx"),
+    "aria": ("hey_aria.onnx", "hey_aria_v0.1.onnx"),
+    "hey friday": ("hey_friday.onnx", "hey_friday_v0.1.onnx"),
+    "friday": ("hey_friday.onnx", "hey_friday_v0.1.onnx"),
+    "hey alice": ("hey_alice.onnx", "hey_alice_v0.1.onnx"),
+    "alice": ("hey_alice.onnx", "hey_alice_v0.1.onnx"),
 }
 
 
@@ -211,7 +221,7 @@ class WakePhraseMatcher:
             reverse=True,
         )
         # Fuzzy keys tolerate Whisper spelling the phrase differently
-        # ("decky out", "Duckie Owl", "Dekial").
+        # ("vic toria", "Viktoriya", "Bictoria").
         self._core_skeleton = _phonetic_skeleton(core)
         self._core_soundex = _soundex(core)
         self._fuzzy_enabled = len(re.sub(r"[^a-z]", "", core)) >= _MIN_FUZZY_LETTERS
@@ -284,7 +294,7 @@ class WakePhraseMatcher:
         if not words or words[0] not in _GREETINGS:
             return None
         core_words = words[1:]
-        # Prefer the longest candidate: "decky out" must swallow both words.
+        # Prefer the longest candidate: "vic toria" must swallow both words.
         for take in range(min(3, len(core_words)), 0, -1):
             candidate = " ".join(core_words[:take])
             if len(re.sub(r"[^a-z]", "", candidate)) < _MIN_FUZZY_LETTERS:
