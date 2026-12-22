@@ -1371,10 +1371,39 @@ class DaemonClient:
             )
 
     def _handle_ota_command(self, action: str, tag: Optional[str] = None) -> None:
-        from .ota import check_for_update, read_installed_version, trigger_ota_install
+        from .ota import (
+            check_for_update,
+            find_usb_update_bundle,
+            read_installed_version,
+            trigger_ota_install,
+        )
 
         if action == "status":
             current = read_installed_version()
+            usb_bundle = find_usb_update_bundle()
+            if usb_bundle is not None and usb_bundle.sha256_path is not None:
+                notes = (
+                    usb_bundle.release_notes
+                    or f"Local USB update package: {usb_bundle.bundle_path.name}"
+                )
+                self._send_message(
+                    IPCMessage(
+                        "ota_status",
+                        {
+                            "state": "available",
+                            "current_version": current,
+                            "latest_version": usb_bundle.version,
+                            "release_notes": notes,
+                            "asset_size_bytes": usb_bundle.size_bytes,
+                            "message": (
+                                f"Victoria {usb_bundle.version} found on USB "
+                                f"({usb_bundle.bundle_path.name}). Ready to install."
+                            ),
+                            "source": "usb",
+                        },
+                    )
+                )
+                return
             self._send_message(
                 IPCMessage(
                     "ota_status",
@@ -1404,7 +1433,7 @@ class DaemonClient:
                             "latest_version": "",
                             "release_notes": "",
                             "asset_size_bytes": 0,
-                            "message": "Checking for updates...",
+                            "message": "Checking USB and update server...",
                         },
                     )
                 )
@@ -1419,11 +1448,22 @@ class DaemonClient:
                             "release_notes": result.release_notes,
                             "asset_size_bytes": result.asset_size_bytes,
                             "message": result.message,
+                            "source": result.source,
                         },
                     )
                 )
             elif action == "install":
-                target = tag or "latest"
+                usb_bundle = find_usb_update_bundle()
+                use_usb = (
+                    usb_bundle is not None
+                    and usb_bundle.sha256_path is not None
+                    and (not tag or tag in ("usb", "latest", usb_bundle.version))
+                )
+                target = (
+                    usb_bundle.version
+                    if use_usb and usb_bundle is not None
+                    else (tag or "latest")
+                )
                 self._send_message(
                     IPCMessage(
                         "ota_status",
@@ -1432,12 +1472,28 @@ class DaemonClient:
                             "current_version": current,
                             "latest_version": target,
                             "release_notes": "",
-                            "asset_size_bytes": 0,
-                            "message": f"Starting update to {target}...",
+                            "asset_size_bytes": (
+                                usb_bundle.size_bytes
+                                if use_usb and usb_bundle is not None
+                                else 0
+                            ),
+                            "message": (
+                                f"Installing local USB update ({usb_bundle.bundle_path.name})..."
+                                if use_usb and usb_bundle is not None
+                                else f"Starting update to {target}..."
+                            ),
+                            "source": "usb" if use_usb else "github",
                         },
                     )
                 )
-                ok, message = trigger_ota_install(tag=target)
+                if use_usb and usb_bundle is not None:
+                    ok, message = trigger_ota_install(
+                        tag=usb_bundle.version,
+                        bundle_path=usb_bundle.bundle_path,
+                        sha256_path=usb_bundle.sha256_path,
+                    )
+                else:
+                    ok, message = trigger_ota_install(tag=target)
                 self._send_message(
                     IPCMessage(
                         "ota_status",
