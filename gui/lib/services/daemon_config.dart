@@ -664,8 +664,11 @@ String _normalizeLlmProvider(String raw) {
 String _parseTomlSection(String line) {
   final end = line.indexOf(']');
   if (end <= 0) return line;
-  final inner =
-      line.substring(1, end).split('.').map((part) => part.trim()).join('.');
+  final inner = line
+      .substring(1, end)
+      .split('.')
+      .map((part) => part.trim())
+      .join('.');
   return '[$inner]';
 }
 

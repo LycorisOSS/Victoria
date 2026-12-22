@@ -216,7 +216,8 @@ extension _SetupWizardOAuth on _SetupWizardWidgetState {
   }
 
   Widget _buildGoogleOAuthOverlay(ThemeData theme, ColorScheme scheme) {
-    final verificationUrl = _oauthPromptData!['verification_url'] as String? ??
+    final verificationUrl =
+        _oauthPromptData!['verification_url'] as String? ??
         'https://www.google.com/device';
     final userCode = _oauthPromptData!['user_code'] as String? ?? '----';
 

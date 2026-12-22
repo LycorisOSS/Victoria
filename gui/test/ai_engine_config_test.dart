@@ -27,9 +27,7 @@ void main() {
     expect(spacedUpper.llmProvider, 'local');
   });
 
-  test(
-      'Assistant config parses geminiModel, openaiBaseUrl, ollamaApiKey, spaced headers, and unicode escapes',
-      () {
+  test('Assistant config parses geminiModel, openaiBaseUrl, ollamaApiKey, spaced headers, and unicode escapes', () {
     final defaults = parseAssistantConfigLines(const []);
     expect(defaults.geminiModel, 'gemini-flash-latest');
     expect(defaults.openaiBaseUrl, 'https://api.openai.com/v1');
@@ -61,9 +59,7 @@ void main() {
     expect(parsed.hasOllamaApiKey, isTrue);
   });
 
-  test(
-      'buildConfigUpdatePayload serializes new keys and distinguishes empty string from null',
-      () {
+  test('buildConfigUpdatePayload serializes new keys and distinguishes empty string from null', () {
     final payload = DaemonService.buildConfigUpdatePayload(
       llmProvider: 'local',
       geminiApiKey: '',

@@ -48,34 +48,34 @@ class WeatherData {
   String get description => wmoDescription(weatherCode);
 
   Map<String, dynamic> toJson() => {
-        'condition': condition.name,
-        'weatherCode': weatherCode,
-        'temperatureC': temperatureC,
-        'tempMaxC': tempMaxC,
-        'tempMinC': tempMinC,
-        'sunrise': sunrise?.toIso8601String(),
-        'sunset': sunset?.toIso8601String(),
-        'utcOffsetSeconds': utcOffsetSeconds,
-        'fetchedAt': fetchedAt.toIso8601String(),
-      };
+    'condition': condition.name,
+    'weatherCode': weatherCode,
+    'temperatureC': temperatureC,
+    'tempMaxC': tempMaxC,
+    'tempMinC': tempMinC,
+    'sunrise': sunrise?.toIso8601String(),
+    'sunset': sunset?.toIso8601String(),
+    'utcOffsetSeconds': utcOffsetSeconds,
+    'fetchedAt': fetchedAt.toIso8601String(),
+  };
 
   factory WeatherData.fromJson(Map<String, dynamic> json) => WeatherData(
-        condition: WeatherCondition.values.byName(
-          json['condition'] as String? ?? 'sunny',
-        ),
-        weatherCode: (json['weatherCode'] as num?)?.toInt() ?? 0,
-        temperatureC: (json['temperatureC'] as num?)?.toDouble() ?? 25.0,
-        tempMaxC: (json['tempMaxC'] as num?)?.toDouble(),
-        tempMinC: (json['tempMinC'] as num?)?.toDouble(),
-        sunrise:
-            json['sunrise'] != null ? DateTime.tryParse(json['sunrise']) : null,
-        sunset:
-            json['sunset'] != null ? DateTime.tryParse(json['sunset']) : null,
-        utcOffsetSeconds: (json['utcOffsetSeconds'] as num?)?.toInt(),
-        fetchedAt: json['fetchedAt'] != null
-            ? DateTime.parse(json['fetchedAt'] as String)
-            : DateTime.now(),
-      );
+    condition: WeatherCondition.values.byName(
+      json['condition'] as String? ?? 'sunny',
+    ),
+    weatherCode: (json['weatherCode'] as num?)?.toInt() ?? 0,
+    temperatureC: (json['temperatureC'] as num?)?.toDouble() ?? 25.0,
+    tempMaxC: (json['tempMaxC'] as num?)?.toDouble(),
+    tempMinC: (json['tempMinC'] as num?)?.toDouble(),
+    sunrise: json['sunrise'] != null
+        ? DateTime.tryParse(json['sunrise'])
+        : null,
+    sunset: json['sunset'] != null ? DateTime.tryParse(json['sunset']) : null,
+    utcOffsetSeconds: (json['utcOffsetSeconds'] as num?)?.toInt(),
+    fetchedAt: json['fetchedAt'] != null
+        ? DateTime.parse(json['fetchedAt'] as String)
+        : DateTime.now(),
+  );
 }
 
 WeatherCondition conditionFromWmo(int code) {

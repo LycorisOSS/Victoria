@@ -31,8 +31,9 @@ class SpotifyApiClient {
       final uri = Uri.parse(
         endpoint.startsWith('http') ? endpoint : '$baseUrl$endpoint',
       );
-      final request =
-          await _httpClient.openUrl(method, uri).timeout(_requestTimeout);
+      final request = await _httpClient
+          .openUrl(method, uri)
+          .timeout(_requestTimeout);
       request.headers.set(HttpHeaders.authorizationHeader, 'Bearer $token');
       request.headers.set(HttpHeaders.contentTypeHeader, 'application/json');
 

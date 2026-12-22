@@ -185,11 +185,11 @@ extension _SettingsDisplayAboutExtension on _SetupWizardWidgetState {
                     tooltip: 'Smaller display size',
                     onPressed: displayIdx > 0
                         ? () => _applyDisplayScale(
-                              _displayScale.copyWith(
-                                displayScale: DisplayScaleConfig
-                                    .displayScaleSteps[displayIdx - 1],
-                              ),
-                            )
+                            _displayScale.copyWith(
+                              displayScale: DisplayScaleConfig
+                                  .displayScaleSteps[displayIdx - 1],
+                            ),
+                          )
                         : null,
                   ),
                   Expanded(
@@ -215,14 +215,15 @@ extension _SettingsDisplayAboutExtension on _SetupWizardWidgetState {
                   IconButton(
                     icon: const Icon(Icons.add_rounded),
                     tooltip: 'Larger display size',
-                    onPressed: displayIdx <
+                    onPressed:
+                        displayIdx <
                             DisplayScaleConfig.displayScaleSteps.length - 1
                         ? () => _applyDisplayScale(
-                              _displayScale.copyWith(
-                                displayScale: DisplayScaleConfig
-                                    .displayScaleSteps[displayIdx + 1],
-                              ),
-                            )
+                            _displayScale.copyWith(
+                              displayScale: DisplayScaleConfig
+                                  .displayScaleSteps[displayIdx + 1],
+                            ),
+                          )
                         : null,
                   ),
                 ],
@@ -266,11 +267,11 @@ extension _SettingsDisplayAboutExtension on _SetupWizardWidgetState {
                     tooltip: 'Smaller font size',
                     onPressed: fontIdx > 0
                         ? () => _applyDisplayScale(
-                              _displayScale.copyWith(
-                                fontScale: DisplayScaleConfig
-                                    .fontScaleSteps[fontIdx - 1],
-                              ),
-                            )
+                            _displayScale.copyWith(
+                              fontScale: DisplayScaleConfig
+                                  .fontScaleSteps[fontIdx - 1],
+                            ),
+                          )
                         : null,
                   ),
                   Expanded(
@@ -297,13 +298,13 @@ extension _SettingsDisplayAboutExtension on _SetupWizardWidgetState {
                     tooltip: 'Larger font size',
                     onPressed:
                         fontIdx < DisplayScaleConfig.fontScaleSteps.length - 1
-                            ? () => _applyDisplayScale(
-                                  _displayScale.copyWith(
-                                    fontScale: DisplayScaleConfig
-                                        .fontScaleSteps[fontIdx + 1],
-                                  ),
-                                )
-                            : null,
+                        ? () => _applyDisplayScale(
+                            _displayScale.copyWith(
+                              fontScale: DisplayScaleConfig
+                                  .fontScaleSteps[fontIdx + 1],
+                            ),
+                          )
+                        : null,
                   ),
                 ],
               ),
@@ -526,7 +527,8 @@ extension _SettingsDisplayAboutExtension on _SetupWizardWidgetState {
           ),
           (
             label: _s('running_processes', 'Running processes'),
-            value: info?.processes ??
+            value:
+                info?.processes ??
                 (_loadingDeviceInfo ? 'Scanning...' : 'Unknown'),
           ),
           (
@@ -545,7 +547,8 @@ extension _SettingsDisplayAboutExtension on _SetupWizardWidgetState {
           ),
           (
             label: _s('os_version', 'OS version'),
-            value: info?.osVersion ??
+            value:
+                info?.osVersion ??
                 (_loadingDeviceInfo ? 'Reading...' : 'Unknown'),
           ),
           (
@@ -563,7 +566,8 @@ extension _SettingsDisplayAboutExtension on _SetupWizardWidgetState {
           ),
           (
             label: _s('root_storage', 'Root storage'),
-            value: info?.storage ??
+            value:
+                info?.storage ??
                 (_loadingDeviceInfo ? 'Reading...' : 'Unknown'),
           ),
         ]),
@@ -705,7 +709,7 @@ extension _SettingsDisplayAboutExtension on _SetupWizardWidgetState {
                                   style: theme.textTheme.bodySmall?.copyWith(
                                     color: isSelected
                                         ? scheme.onSecondaryContainer
-                                            .withValues(alpha: 0.78)
+                                              .withValues(alpha: 0.78)
                                         : scheme.onSurfaceVariant,
                                   ),
                                 ),
@@ -787,9 +791,11 @@ extension _SettingsDisplayAboutExtension on _SetupWizardWidgetState {
             ),
           ),
           const SizedBox(height: 14),
-          for (var i = 0;
-              i < _SetupWizardWidgetState._languageOptions.length;
-              i++) ...[
+          for (
+            var i = 0;
+            i < _SetupWizardWidgetState._languageOptions.length;
+            i++
+          ) ...[
             _LanguageRow(
               title: _SetupWizardWidgetState._languageOptions[i].title,
               subtitle: _SetupWizardWidgetState._languageOptions[i].subtitle,

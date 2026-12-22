@@ -535,8 +535,7 @@ class DaemonService {
                   ? 'v0.1.0-sim'
                   : currentOta.currentVersion,
               latestVersion: 'v0.2.0',
-              releaseNotes:
-                  'Improved voice trigger stability, faster responses, and Display size settings.',
+              releaseNotes: 'Improved voice trigger stability, faster responses, and Display size settings.',
               assetSizeBytes: 18 * 1024 * 1024,
               message: 'Victoria v0.2.0 is ready to install.',
             ),
@@ -552,8 +551,8 @@ class DaemonService {
     final targetTag = (tag != null && tag.trim().isNotEmpty)
         ? tag.trim()
         : (currentOta.latestVersion.isNotEmpty
-            ? currentOta.latestVersion
-            : 'latest');
+              ? currentOta.latestVersion
+              : 'latest');
     if (simulate) {
       _emitOta(
         OtaUpdateState(
@@ -603,8 +602,9 @@ class DaemonService {
 
   void startSetupPortal({String? page}) {
     final suffix = (page != null && page.isNotEmpty) ? page : '';
-    final simPort =
-        suffix == 'spotify' ? 13337 : (suffix == 'webhost' ? 13336 : 8888);
+    final simPort = suffix == 'spotify'
+        ? 13337
+        : (suffix == 'webhost' ? 13336 : 8888);
     if (simulate) {
       _setupPortalController.add({
         'active': true,
