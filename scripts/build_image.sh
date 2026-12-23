@@ -689,6 +689,11 @@ if [[ -n "$FLUTTER_ASSETS" && -d "$FLUTTER_ASSETS" ]]; then
     fi
 fi
 mkdir -p "${ROOT_MNT}/opt/victoria/models"
+if [[ -d "${REPO_ROOT}/models/wake" ]] && compgen -G "${REPO_ROOT}/models/wake/*.onnx" > /dev/null; then
+    mkdir -p "${ROOT_MNT}/opt/victoria/models/wake"
+    cp -a "${REPO_ROOT}/models/wake/"*.onnx "${ROOT_MNT}/opt/victoria/models/wake/"
+    echo "[INFO] Bundled $(find "${ROOT_MNT}/opt/victoria/models/wake" -name '*.onnx' | wc -l) wake word ONNX models"
+fi
 
 # 2b. Offline speech stack: aarch64 wheels, whisper/Piper models, soloist
 mkdir -p "${ROOT_MNT}/opt/victoria/speech/wheels" "${ROOT_MNT}/opt/victoria/models"

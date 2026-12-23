@@ -214,6 +214,10 @@ snapshot_existing() {
     if [[ -d "${opt_dir}/brain" ]]; then
         cp -a "${opt_dir}/brain" "${BACKUP_DIR}/opt/brain"
     fi
+    if [[ -d "${opt_dir}/models/wake" ]]; then
+        mkdir -p "${BACKUP_DIR}/opt/models"
+        cp -a "${opt_dir}/models/wake" "${BACKUP_DIR}/opt/models/wake"
+    fi
     if [[ -d "${opt_dir}/scripts" ]]; then
         cp -a "${opt_dir}/scripts" "${BACKUP_DIR}/opt/scripts"
     fi
@@ -247,6 +251,11 @@ restore_backup() {
     if [[ -d "${BACKUP_DIR}/opt/brain" ]]; then
         rm -rf "${opt_dir}/brain"
         cp -a "${BACKUP_DIR}/opt/brain" "${opt_dir}/brain"
+    fi
+    if [[ -d "${BACKUP_DIR}/opt/models/wake" ]]; then
+        mkdir -p "${opt_dir}/models"
+        rm -rf "${opt_dir}/models/wake"
+        cp -a "${BACKUP_DIR}/opt/models/wake" "${opt_dir}/models/wake"
     fi
     if [[ -d "${BACKUP_DIR}/opt/scripts" ]]; then
         rm -rf "${opt_dir}/scripts"
@@ -317,6 +326,11 @@ apply_release() {
         cp -a "${RELEASE_DIR}/gui/build/flutter_assets" "${opt_dir}/gui/build/flutter_assets.new"
         rm -rf "${opt_dir}/gui/build/flutter_assets"
         mv "${opt_dir}/gui/build/flutter_assets.new" "${opt_dir}/gui/build/flutter_assets"
+    fi
+
+    if [[ -d "${RELEASE_DIR}/models/wake" ]] && compgen -G "${RELEASE_DIR}/models/wake/*.onnx" > /dev/null; then
+        mkdir -p "${opt_dir}/models/wake"
+        cp -a "${RELEASE_DIR}/models/wake/"*.onnx "${opt_dir}/models/wake/"
     fi
 
     if [[ -d "${RELEASE_DIR}/scripts" ]]; then

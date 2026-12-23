@@ -25,22 +25,6 @@ on:
         description: 'Appliance hostname'
         required: false
         default: 'victoria'
-      wifi_ssid:
-        description: 'Pre-configured Wi-Fi SSID'
-        required: false
-      wifi_pass:
-        description: 'Pre-configured Wi-Fi password'
-        required: false
-      wifi_country:
-        description: 'Wi-Fi regulatory country code (e.g. VN, US, GB)'
-        required: false
-        default: 'VN'
-      password:
-        description: 'Custom password for victoria user'
-        required: false
-      ssh_key:
-        description: 'SSH public key string (e.g. ssh-ed25519 ...)'
-        required: false
       enable_ssh:
         description: 'Enable SSH service'
         required: false
@@ -54,13 +38,6 @@ on:
       llama_cpp_ref:
         description: 'llama.cpp release tag (default: latest)'
         required: false
-      spotify_soloist_api_key:
-        description: 'Spotify Soloist API key (optional; falls back to SPOTIFY_SOLOIST_API_KEY secret)'
-        required: false
-      spotify_device_name:
-        description: 'Spotify Connect device name (optional)'
-        required: false
-        default: ''
       expand_mb:
         description: 'Megabytes to expand root partition'
         required: false
@@ -318,14 +295,7 @@ jobs:
           INPUT_HOSTNAME: ${{ inputs.hostname }}
           INPUT_EXPAND_MB: ${{ inputs.expand_mb }}
           INPUT_ENABLE_LLM: ${{ inputs.enable_llm }}
-          INPUT_WIFI_SSID: ${{ inputs.wifi_ssid }}
-          INPUT_WIFI_PASS: ${{ inputs.wifi_pass }}
-          INPUT_WIFI_COUNTRY: ${{ inputs.wifi_country }}
-          INPUT_PASSWORD: ${{ inputs.password }}
           INPUT_ENABLE_SSH: ${{ inputs.enable_ssh }}
-          INPUT_SSH_KEY: ${{ inputs.ssh_key }}
-          INPUT_SPOTIFY_SOLOIST_API_KEY: ${{ inputs.spotify_soloist_api_key }}
-          INPUT_SPOTIFY_DEVICE_NAME: ${{ inputs.spotify_device_name }}
         run: |
           mkdir -p dist
           export VICTORIA_CACHE_DIR="${HOME}/.cache/victoria-build"
@@ -352,31 +322,11 @@ jobs:
             BUILD_ARGS+=(--llm-bundle "${VICTORIA_CACHE_DIR}/llm")
           fi
 
-          if [ -n "${INPUT_WIFI_SSID:-}" ]; then
-            BUILD_ARGS+=(--wifi-ssid "${INPUT_WIFI_SSID}")
-          fi
-          if [ -n "${INPUT_WIFI_PASS:-}" ]; then
-            BUILD_ARGS+=(--wifi-pass "${INPUT_WIFI_PASS}")
-          fi
-          if [ -n "${INPUT_WIFI_COUNTRY:-}" ]; then
-            BUILD_ARGS+=(--wifi-country "${INPUT_WIFI_COUNTRY}")
-          fi
-          if [ -n "${INPUT_PASSWORD:-}" ]; then
-            BUILD_ARGS+=(--password "${INPUT_PASSWORD}")
-          fi
           if [ "${INPUT_ENABLE_SSH:-}" = "true" ]; then
             BUILD_ARGS+=(--enable-ssh)
           fi
-          if [ -n "${INPUT_SSH_KEY:-}" ]; then
-            printf '%s\n' "${INPUT_SSH_KEY}" > /tmp/workflow_ssh_key.pub
-            BUILD_ARGS+=(--ssh-key /tmp/workflow_ssh_key.pub)
-          fi
 
-          SPOTIFY_SOLOIST_API_KEY="${INPUT_SPOTIFY_SOLOIST_API_KEY:-}"
-          SPOTIFY_DEVICE_NAME="${INPUT_SPOTIFY_DEVICE_NAME:-}"
-          export SPOTIFY_SOLOIST_API_KEY SPOTIFY_DEVICE_NAME
-
-          sudo --preserve-env=VICTORIA_CACHE_DIR,VICTORIA_FLUTTER_VERSION,VICTORIA_FLUTTER_ENGINE,SPOTIFY_SOLOIST_API_KEY,SPOTIFY_DEVICE_NAME ./scripts/build_image.sh "${BUILD_ARGS[@]}"
+          sudo --preserve-env=VICTORIA_CACHE_DIR,VICTORIA_FLUTTER_VERSION,VICTORIA_FLUTTER_ENGINE ./scripts/build_image.sh "${BUILD_ARGS[@]}"
 
           if compgen -G "${VICTORIA_CACHE_DIR}/debs/*.deb" > /dev/null; then
             echo "[INFO] Packaging ARM64 deb bundle into dist/victoria-debs-arm64.tar.xz..."
@@ -406,6 +356,10 @@ jobs:
             fi
           fi
           cp -a brain/victoria_brain brain/pyproject.toml "${OTA_STAGE}/brain/"
+          if [ -d models/wake ]; then
+            mkdir -p "${OTA_STAGE}/models/wake"
+            cp -a models/wake/*.onnx "${OTA_STAGE}/models/wake/" 2>/dev/null || true
+          fi
           cp -a gui/build/flutter_assets "${OTA_STAGE}/gui/build/"
           cp -a scripts/*.sh "${OTA_STAGE}/scripts/"
           cp -a systemd/*.service "${OTA_STAGE}/systemd/"
