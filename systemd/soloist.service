@@ -21,7 +21,7 @@ RestrictSUIDSGID=true
 MemoryMax=128M
 Environment=HOME=/home/victoria
 Environment=PULSE_SERVER=unix:/run/victoria-pulse/native
-Environment=SOLOIST_DEVICE_NAME=Victoria Speaker
+Environment=SOLOIST_DEVICE_NAME=Victoria
 EnvironmentFile=-/etc/default/soloist
 ExecCondition=/bin/grep -qE '^SOLOIST_API_KEY=.+' /etc/default/soloist
 ExecStart=/usr/local/bin/soloist --device-name "${SOLOIST_DEVICE_NAME}" --api-key "${SOLOIST_API_KEY}" --ws 127.0.0.1:9455 --initial-volume 75

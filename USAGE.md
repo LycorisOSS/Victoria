@@ -240,14 +240,15 @@ Control music playback through voice:
 
 For headless Spotify Connect streaming outputting to your connected speaker:
 ```bash
-soloist --device-name "Victoria Speaker" --api-key "spak_your_key" \
+soloist --device-name "Victoria" --api-key "spak_your_key" \
     --ws 127.0.0.1:9455 --initial-volume 75
 ```
 
 `systemd/soloist.service` runs this on the appliance (reading
-`SOLOIST_API_KEY` from `/etc/default/soloist`) and advertises "Victoria Speaker"
-over Spotify Connect, so any phone on the same network can pick it as the
-playback target while the GUI and brain control it via its local WebSocket API.
+`SOLOIST_API_KEY` from `/etc/default/soloist`) and advertises your device name
+(default "Victoria") over Spotify Connect, so any phone on the same network can
+pick it as the playback target while the GUI and brain control it via its local
+WebSocket API.
 The image ships the `soloist` binary from the speech bundle
 (`https://soloist-builds.spotifycdn.com/soloist_release_arm64.tar.gz`); generate
 your Soloist API key at `https://developer.spotify.com/dashboard/soloist`.

@@ -105,6 +105,8 @@
     <string name="minimal_dark_sub">Clean OLED gradient with clock and status pills</string>
 
     <string name="configure_spotify">Configure Spotify</string>
+    <string name="device_name">Device name</string>
+    <string name="enter_device_name">Victoria</string>
     <string name="victoria_status">Victoria status</string>
     <string name="running_processes">Running processes</string>
     <string name="spotify_integration">Spotify integration</string>

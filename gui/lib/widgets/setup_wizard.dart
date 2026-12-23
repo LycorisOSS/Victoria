@@ -276,6 +276,7 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
   String? _wifiStatus;
 
   final _nameController = TextEditingController();
+  final _deviceNameController = TextEditingController(text: 'Victoria');
   final _geminiKeyController = TextEditingController();
   final _geminiModelController = TextEditingController(
     text: 'gemini-flash-latest',
@@ -518,6 +519,7 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
     }
 
     _nameController.dispose();
+    _deviceNameController.dispose();
     _wakePhraseController.dispose();
     _webhostPortController.dispose();
     _nasShareController.dispose();
@@ -552,6 +554,10 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
     }
     if (settings.smartHomeProvider.isNotEmpty) {
       _selectedSmartHome = settings.smartHomeProvider;
+    }
+
+    if (settings.deviceName.isNotEmpty) {
+      _deviceNameController.text = settings.deviceName;
     }
 
     if (initial) {
@@ -953,6 +959,9 @@ class _SetupWizardWidgetState extends State<SetupWizardWidget> {
       );
     }
     widget.daemonService.updateConfig(
+      deviceName: _deviceNameController.text.trim().isNotEmpty
+          ? _deviceNameController.text.trim()
+          : null,
       userName: _nameController.text.trim().isNotEmpty
           ? _nameController.text.trim()
           : null,

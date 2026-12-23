@@ -84,7 +84,7 @@ void main() {
         trackId: 'trk_2',
         progressMs: 30000,
         durationMs: 200000,
-        deviceName: 'Victoria Speaker',
+        deviceName: 'Victoria',
         receivedAt: DateTime.now(),
       );
 

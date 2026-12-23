@@ -169,14 +169,16 @@ if [[ -x "$SOLOIST_BIN" ]]; then
     SOLOIST_META="$(python3 - "$CONFIG_PATH" <<'PY' 2>/dev/null || true
 import sys, tomllib
 with open(sys.argv[1], "rb") as f:
-    sp = tomllib.load(f).get("spotify", {})
+    cfg = tomllib.load(f)
+sp = cfg.get("spotify", {})
+dev = cfg.get("device", {})
 print(sp.get("soloist_api_key", ""))
-print(sp.get("device_name", "Victoria Speaker") or "Victoria Speaker")
+print(sp.get("device_name") or dev.get("name") or "Victoria")
 PY
 )"
     SOLOIST_API_KEY="$(printf '%s\n' "$SOLOIST_META" | sed -n '1p')"
     SOLOIST_DEVICE_NAME="$(printf '%s\n' "$SOLOIST_META" | sed -n '2p')"
-    SOLOIST_DEVICE_NAME="${SOLOIST_DEVICE_NAME:-Victoria Speaker}"
+    SOLOIST_DEVICE_NAME="${SOLOIST_DEVICE_NAME:-Victoria}"
     if [[ -n "$SOLOIST_API_KEY" ]]; then
         echo "[INFO] Starting Spotify Soloist (${SOLOIST_DEVICE_NAME})..."
         "$SOLOIST_BIN" \

@@ -254,7 +254,7 @@ class DaemonService {
       durationMs: 210000,
       progressMs: 42000,
       volumePercent: 75,
-      deviceName: 'Victoria Speaker',
+      deviceName: 'Victoria',
       receivedAt: DateTime.now(),
     );
     _deviceController.add(List.from(devices));
@@ -286,6 +286,7 @@ class DaemonService {
 
   @visibleForTesting
   static Map<String, dynamic> buildConfigUpdatePayload({
+    String? deviceName,
     String? userName,
     String? wakePhrase,
     String? language,
@@ -325,6 +326,7 @@ class DaemonService {
   }) {
     return <String, dynamic>{
       'type': 'config_update',
+      if (deviceName != null) 'device_name': deviceName,
       if (userName != null) 'user_name': userName,
       if (wakePhrase != null) 'wake_phrase': wakePhrase,
       if (language != null) 'language': language,
@@ -373,6 +375,7 @@ class DaemonService {
   }
 
   void updateConfig({
+    String? deviceName,
     String? userName,
     String? wakePhrase,
     String? language,
@@ -427,6 +430,7 @@ class DaemonService {
     if (_socket != null && _isConnected) {
       _send(
         buildConfigUpdatePayload(
+          deviceName: deviceName,
           userName: userName,
           wakePhrase: wakePhrase,
           language: language,

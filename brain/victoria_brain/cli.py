@@ -256,9 +256,7 @@ def build_providers_for_engine(
     spotify_refresh = (
         config.spotify.refresh_token if config else ""
     ) or os.environ.get("SPOTIFY_REFRESH_TOKEN", "")
-    spotify_device = (
-        config.spotify.device_name if config else ""
-    ) or "Victoria Speaker"
+    spotify_device = config.effective_spotify_device_name if config else "Victoria"
     soloist_ws_url = (
         config.spotify.soloist_ws_url if config else ""
     ) or "ws://127.0.0.1:9455"

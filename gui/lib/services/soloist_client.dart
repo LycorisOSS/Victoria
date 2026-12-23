@@ -28,7 +28,7 @@ class SoloistState {
     this.isConnected = false,
     this.loggedIn = false,
     this.isActive = false,
-    this.deviceName = 'Victoria Speaker',
+    this.deviceName = 'Victoria',
     this.status = 'idle',
     this.volume,
     this.positionMs,

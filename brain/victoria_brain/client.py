@@ -1625,15 +1625,54 @@ class DaemonClient:
             logger.warning("Failed to apply NAS settings: %s", exc)
             return f"Failed to apply NAS settings: {exc}"
 
+    def _sync_device_name(self) -> None:
+        """Apply device pretty name to host OS / Bluetooth on the appliance."""
+        if not self.config or not os.path.exists(
+            "/etc/systemd/system/victoria-brain.service"
+        ):
+            return
+        name = (self.config.device.name or "").strip()
+        if not name or "\n" in name or "\r" in name:
+            return
+        for cmd in (
+            ["hostnamectl", "set-hostname", "--pretty", name],
+            ["bluetoothctl", "system-alias", name],
+        ):
+            try:
+                res = subprocess.run(
+                    cmd,
+                    capture_output=True,
+                    text=True,
+                    timeout=5,
+                    check=False,
+                )
+                if res.returncode != 0 and cmd[0] == "hostnamectl":
+                    subprocess.run(
+                        ["sudo", "-n", *cmd],
+                        capture_output=True,
+                        text=True,
+                        timeout=5,
+                        check=False,
+                    )
+            except (OSError, subprocess.SubprocessError):
+                pass
+
     def _sync_soloist_service(self) -> None:
-        """Write Soloist API key env file and restart soloist.service on the appliance."""
+        """Write Soloist env file and restart soloist.service on the appliance."""
         if not self.config or not os.path.exists("/etc/systemd/system/soloist.service"):
             return
         key = (self.config.spotify.soloist_api_key or "").strip()
         if "\n" in key or "\r" in key:
             logger.warning("Rejected invalid Soloist API key containing newlines")
             return
-        content = f"SOLOIST_API_KEY={key}\n" if key else ""
+        device_name = self.config.effective_spotify_device_name
+        if "\n" in device_name or "\r" in device_name:
+            logger.warning("Rejected invalid Soloist device name containing newlines")
+            return
+        lines = [f"SOLOIST_DEVICE_NAME={device_name}"]
+        if key:
+            lines.append(f"SOLOIST_API_KEY={key}")
+        content = "\n".join(lines) + "\n"
         try:
             with open("/etc/default/soloist", "w", encoding="utf-8") as f:
                 f.write(content)
@@ -1850,6 +1889,7 @@ class DaemonClient:
         if not cfg:
             return {}
         return {
+            "device_name": cfg.device.name,
             "user_name": cfg.user.name,
             "wake_phrase": cfg.wake.phrase,
             "language": cfg.speech.language,
@@ -1943,6 +1983,10 @@ class DaemonClient:
                 1024 <= port_val <= 65535
             ):
                 return False, "WebHost port must be between 1024 and 65535"
+        if "device_name" in payload and payload["device_name"] is not None:
+            raw_dev_name = str(payload.get("device_name") or "").strip()
+            if "\n" in raw_dev_name or "\r" in raw_dev_name or len(raw_dev_name) > 64:
+                return False, "Device name must be a single line up to 64 characters"
         if "spotify_soloist_api_key" in payload:
             raw_key = str(payload.get("spotify_soloist_api_key") or "")
             if "\n" in raw_key or "\r" in raw_key:
@@ -1961,6 +2005,8 @@ class DaemonClient:
                 self.config.providers.ollama.model,
             )
             previous_system_prompt = self.config.brain.system_prompt
+            previous_device_name = self.config.device.name
+            previous_spotify_device_name = self.config.effective_spotify_device_name
             previous_wake_phrase = self.config.wake.phrase
             previous_playback_device = self.config.audio.playback_device
             previous_language = self.config.i18n.default_language
@@ -2083,7 +2129,12 @@ class DaemonClient:
             reload_engine_providers(self.engine, self.config)
         self._restart_ha_live()
         self._sync_local_llm(previous_provider, previous_ollama_url)
-        if "spotify_soloist_api_key" in payload:
+        if self.config.device.name != previous_device_name:
+            self._sync_device_name()
+        if (
+            "spotify_soloist_api_key" in payload
+            or self.config.effective_spotify_device_name != previous_spotify_device_name
+        ):
             self._sync_soloist_service()
         if self.config.audio.playback_device != previous_playback_device:
             threading.Timer(0.4, self._sync_audio_output).start()

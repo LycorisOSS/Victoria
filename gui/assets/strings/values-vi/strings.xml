@@ -105,6 +105,8 @@
     <string name="minimal_dark_sub">Nền tối OLED gọn gàng với đồng hồ</string>
 
     <string name="configure_spotify">Thiết lập Spotify</string>
+    <string name="device_name">Tên thiết bị</string>
+    <string name="enter_device_name">Victoria</string>
     <string name="victoria_status">Victoria</string>
     <string name="running_processes">Dịch vụ đang chạy</string>
     <string name="spotify_integration">Spotify</string>

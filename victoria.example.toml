@@ -37,6 +37,10 @@ adaptive_noise = true          # Track ambient noise floor dynamically with expo
 max_adaptive_threshold_ratio = 4.0  # Cap on the adaptive start threshold vs energy_threshold
 
 
+[device]
+# Appliance display name (inherited by Spotify Connect, host pretty name, and Bluetooth)
+name = "Victoria"
+
 [user]
 # User profile and personalization
 name = ""                      # Set your preferred name, or set dynamically via voice
@@ -120,7 +124,7 @@ ha_token = ""                      # Home Assistant Long-Lived Access Token
 # Spotify Connect & Web API integration (via Soloist)
 soloist_api_key = ""               # Soloist API key (configured via Setup > Spotify)
 soloist_ws_url = "ws://127.0.0.1:9455"
-device_name = "Victoria Speaker"     # Target Spotify Connect playback device
+device_name = ""                   # Optional override; defaults to [device].name
 
 [i18n]
 # Primary system language for assistant responses and UI ("vi", "en", "ja")

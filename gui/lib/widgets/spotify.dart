@@ -1435,7 +1435,7 @@ class _SpotifyActivityState extends State<SpotifyActivity>
       _syncProgressTimer();
       final speakerName = _soloist.deviceName.isNotEmpty
           ? _soloist.deviceName
-          : 'Victoria Speaker';
+          : 'Victoria';
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(

@@ -96,7 +96,7 @@ class SpotifyWebClient(BaseSpotifyClient):
         access_token: str = "",
         refresh_token: str = "",
         redirect_uri: str = "http://127.0.0.1:13337/spotify/callback",
-        device_name: str = "Victoria Speaker",
+        device_name: str = "Victoria",
     ) -> None:
         self.client_id = client_id
         self.client_secret = client_secret
@@ -402,7 +402,7 @@ class SoloistClient(BaseSpotifyClient):
     def __init__(
         self,
         ws_url: str = "ws://127.0.0.1:9455",
-        device_name: str = "Victoria Speaker",
+        device_name: str = "Victoria",
         timeout: float = 3.0,
         web_client: Optional[SpotifyWebClient] = None,
     ) -> None:

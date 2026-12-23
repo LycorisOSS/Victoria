@@ -743,7 +743,7 @@ fi
 # Inject build-time Spotify Soloist configuration if provided
 mkdir -p "${ROOT_MNT}/etc/default"
 {
-    printf 'SOLOIST_DEVICE_NAME=%s\n' "${SPOTIFY_DEVICE_NAME:-Victoria Speaker}"
+    printf 'SOLOIST_DEVICE_NAME=%s\n' "${SPOTIFY_DEVICE_NAME:-Victoria}"
     if [[ -n "$SPOTIFY_SOLOIST_API_KEY" ]]; then
         printf 'SOLOIST_API_KEY=%s\n' "$SPOTIFY_SOLOIST_API_KEY"
     fi

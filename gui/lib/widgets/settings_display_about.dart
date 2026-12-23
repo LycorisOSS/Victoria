@@ -520,6 +520,12 @@ extension _SettingsDisplayAboutExtension on _SetupWizardWidgetState {
         const SizedBox(height: 16),
         buildGroup([
           (
+            label: _s('device_name', 'Device name'),
+            value: _deviceNameController.text.trim().isNotEmpty
+                ? _deviceNameController.text.trim()
+                : 'Victoria',
+          ),
+          (
             label: _s('victoria_status', 'Victoria status'),
             value: widget.daemonService.connection.value
                 ? 'Daemon connected • ${widget.daemonService.language}'
@@ -820,6 +826,12 @@ extension _SettingsDisplayAboutExtension on _SetupWizardWidgetState {
             controller: _nameController,
             label: _s('your_name', 'Your name *'),
             hint: _s('enter_your_name', 'Enter your name'),
+          ),
+          const SizedBox(height: 12),
+          _buildInputField(
+            controller: _deviceNameController,
+            label: _s('device_name', 'Device name'),
+            hint: _s('enter_device_name', 'Victoria'),
           ),
         ],
       ),

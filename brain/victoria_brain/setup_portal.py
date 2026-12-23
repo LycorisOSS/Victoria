@@ -439,6 +439,9 @@ async function resetOAuth() {{
 
 def render_portal_html(snapshot: Dict[str, Any]) -> str:
     """Render the Material Design 3 dark mobile setup portal."""
+    device_name = html.escape(
+        str(snapshot.get("device_name") or "Victoria"), quote=True
+    )
     user_name = html.escape(str(snapshot.get("user_name", "")), quote=True)
     wake_phrase = html.escape(
         str(snapshot.get("wake_phrase", "hey victoria")), quote=True
@@ -635,6 +638,10 @@ def render_portal_html(snapshot: Dict[str, Any]) -> str:
   <form id="setupForm" onsubmit="return saveAll(event)">
     <div class="card">
       <div class="card-head"><h2 class="card-title">Profile &amp; Language</h2></div>
+      <div class="field">
+        <label for="device_name">Device Name</label>
+        <input id="device_name" name="device_name" value="{device_name}" placeholder="Victoria" maxlength="64">
+      </div>
       <div class="field">
         <label for="user_name">Your Name</label>
         <input id="user_name" name="user_name" value="{user_name}" placeholder="Enter your name">
@@ -1025,6 +1032,7 @@ async function deleteTuyaIr(devId) {{
 
 function collectPayload() {{
   const out = {{
+    device_name: document.getElementById('device_name').value.trim(),
     user_name: document.getElementById('user_name').value.trim(),
     wake_phrase: document.getElementById('wake_phrase').value.trim(),
     language: document.getElementById('language').value,

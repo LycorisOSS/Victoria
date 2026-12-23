@@ -310,6 +310,7 @@ class _RecordingDaemonService extends DaemonService {
 
   @override
   void updateConfig({
+    String? deviceName,
     String? userName,
     String? wakePhrase,
     String? language,
@@ -348,6 +349,7 @@ class _RecordingDaemonService extends DaemonService {
     String? audioPlaybackDevice,
   }) {
     lastConfigUpdate = DaemonService.buildConfigUpdatePayload(
+      deviceName: deviceName,
       userName: userName,
       wakePhrase: wakePhrase,
       language: language,

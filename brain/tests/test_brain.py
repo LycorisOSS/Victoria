@@ -495,6 +495,27 @@ class TestVictoriaBrain(unittest.TestCase):
         self.assertAlmostEqual(invalid.wake.threshold, 0.5)
         self.assertEqual(invalid.wake.phrase, "")
 
+    def test_device_name_defaults_and_inherits(self):
+        from victoria_brain.config import AppConfig
+
+        cfg = AppConfig.from_dict({})
+        self.assertEqual(cfg.device.name, "Victoria")
+        self.assertEqual(cfg.effective_spotify_device_name, "Victoria")
+
+        # Legacy "Victoria Speaker" migrates to inherit [device].name.
+        legacy = AppConfig.from_dict({"spotify": {"device_name": "Victoria Speaker"}})
+        self.assertEqual(legacy.device.name, "Victoria")
+        self.assertEqual(legacy.spotify.device_name, "")
+        self.assertEqual(legacy.effective_spotify_device_name, "Victoria")
+
+        # User rename propagates to Spotify and persists to TOML.
+        cfg.apply_update({"device_name": "Living Room"})
+        self.assertEqual(cfg.device.name, "Living Room")
+        self.assertEqual(cfg.effective_spotify_device_name, "Living Room")
+        toml = cfg.to_toml()
+        self.assertIn("[device]", toml)
+        self.assertIn('name = "Living Room"', toml)
+
     def test_speak_test_says_the_greeting(self):
         from victoria_brain.client import DaemonClient
 

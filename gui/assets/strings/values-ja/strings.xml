@@ -105,6 +105,8 @@
     <string name="minimal_dark_sub">時計付きのシンプルな黒背景</string>
 
     <string name="configure_spotify">Spotify を設定</string>
+    <string name="device_name">デバイス名</string>
+    <string name="enter_device_name">Victoria</string>
     <string name="victoria_status">Victoria</string>
     <string name="running_processes">実行中のサービス</string>
     <string name="spotify_integration">Spotify</string>

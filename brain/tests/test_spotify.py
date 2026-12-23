@@ -26,7 +26,7 @@ class TestSpotifyIntegration(unittest.TestCase):
     def setUp(self):
         self.client = SoloistClient(
             ws_url="ws://127.0.0.1:9455",
-            device_name="Victoria Speaker",
+            device_name="Victoria",
         )
         self.parser = SpotifyIntentParser()
         self.hook = SpotifyHook(client=self.client)
@@ -126,7 +126,7 @@ class TestSpotifyIntegration(unittest.TestCase):
             self.assertEqual(state.current_track.id, "123")
             self.assertEqual(state.progress_ms, 32000)
             self.assertEqual(state.volume_percent, 55)
-            self.assertEqual(state.device_name, "Victoria Speaker")
+            self.assertEqual(state.device_name, "Victoria")
 
     def test_send_command_skips_initial_auth_state_for_get_state(self):
         fake_ws = MagicMock()

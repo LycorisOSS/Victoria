@@ -271,7 +271,7 @@ extension _SpotifyBrowseExtension on _SpotifyActivityState {
         token.isEmpty && _media.isConfigured && soloistState.isConnected;
     final deviceName = soloistState.deviceName.isNotEmpty
         ? soloistState.deviceName
-        : (_media.deviceName ?? 'Victoria Speaker');
+        : (_media.deviceName ?? 'Victoria');
 
     final String title;
     final String subtitle;

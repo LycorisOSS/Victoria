@@ -170,6 +170,14 @@ class AudioConfig:
     adaptive_noise: bool = True
 
 
+DEFAULT_DEVICE_NAME = "Victoria"
+
+
+@dataclass
+class DeviceConfig:
+    name: str = DEFAULT_DEVICE_NAME
+
+
 @dataclass
 class UserConfig:
     name: str = ""
@@ -282,7 +290,7 @@ class SpotifyConfig:
     client_id: str = ""
     client_secret: str = ""
     refresh_token: str = ""
-    device_name: str = "Victoria Speaker"
+    device_name: str = ""
     soloist_ws_url: str = "ws://127.0.0.1:9455"
 
 
@@ -336,6 +344,7 @@ def _parse_bool(value: Any, default: bool = False) -> bool:
 class AppConfig:
     daemon: DaemonConfig = field(default_factory=DaemonConfig)
     audio: AudioConfig = field(default_factory=AudioConfig)
+    device: DeviceConfig = field(default_factory=DeviceConfig)
     user: UserConfig = field(default_factory=UserConfig)
     brain: BrainConfig = field(default_factory=BrainConfig)
     providers: ProvidersConfig = field(default_factory=ProvidersConfig)
@@ -352,6 +361,13 @@ class AppConfig:
     nas: NasConfig = field(default_factory=NasConfig)
     kodi: KodiConfig = field(default_factory=KodiConfig)
     loaded_path: Optional[str] = None
+
+    @property
+    def effective_spotify_device_name(self) -> str:
+        override = (self.spotify.device_name or "").strip()
+        if override:
+            return override
+        return (self.device.name or "").strip() or DEFAULT_DEVICE_NAME
 
     @classmethod
     def find_and_load(cls, explicit_path: Optional[str] = None) -> "AppConfig":
@@ -392,6 +408,7 @@ class AppConfig:
     def from_dict(cls, data: Dict[str, Any]) -> "AppConfig":
         daemon_data = data.get("daemon", {})
         audio_data = data.get("audio", {})
+        device_data = data.get("device", {})
         user_data = data.get("user", {})
         brain_data = data.get("brain", {})
         providers_data = data.get("providers", {})
@@ -480,6 +497,10 @@ class AppConfig:
                 hysteresis_ratio=_safe_float(audio_data.get("hysteresis_ratio"), 0.6),
                 preamble_ms=_safe_nonnegative_int(audio_data.get("preamble_ms"), 300),
                 adaptive_noise=_safe_bool(audio_data.get("adaptive_noise"), True),
+            ),
+            device=DeviceConfig(
+                name=str(device_data.get("name", "") or "").strip()
+                or DEFAULT_DEVICE_NAME,
             ),
             user=UserConfig(
                 name=user_data.get("name", ""),
@@ -596,7 +617,12 @@ class AppConfig:
                 client_id=spotify_data.get("client_id", ""),
                 client_secret=spotify_data.get("client_secret", ""),
                 refresh_token=spotify_data.get("refresh_token", ""),
-                device_name=spotify_data.get("device_name", "Victoria Speaker"),
+                device_name=(
+                    ""
+                    if str(spotify_data.get("device_name", "") or "").strip()
+                    == "Victoria Speaker"
+                    else str(spotify_data.get("device_name", "") or "").strip()
+                ),
                 soloist_ws_url=spotify_data.get(
                     "soloist_ws_url", "ws://127.0.0.1:9455"
                 ),
@@ -673,6 +699,17 @@ class AppConfig:
             self.display.blank_after_seconds = _safe_nonnegative_int(
                 update["blank_after_seconds"], self.display.blank_after_seconds
             )
+        if "device_name" in update and update["device_name"] is not None:
+            prev_device_name = self.device.name
+            new_device_name = str(update["device_name"]).strip()
+            if new_device_name:
+                self.device.name = new_device_name
+                if self.spotify.device_name in (
+                    "",
+                    prev_device_name,
+                    "Victoria Speaker",
+                ):
+                    self.spotify.device_name = ""
         if "user_name" in update and update["user_name"] is not None:
             self.user.name = str(update["user_name"]).strip()
         if "wake_phrase" in update and update["wake_phrase"]:
@@ -853,6 +890,9 @@ class AppConfig:
             f"hysteresis_ratio = {self.audio.hysteresis_ratio}",
             f"preamble_ms = {self.audio.preamble_ms}",
             f"adaptive_noise = {str(self.audio.adaptive_noise).lower()}",
+            "",
+            "[device]",
+            f"name = {_toml_string(self.device.name)}",
             "",
             "[user]",
             f"name = {_toml_string(self.user.name)}",

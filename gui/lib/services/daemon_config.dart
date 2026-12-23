@@ -32,6 +32,7 @@ class WeatherSettings {
 }
 
 class AssistantSettings {
+  final String deviceName;
   final String userName;
   final String language;
   final String llmProvider;
@@ -71,6 +72,7 @@ class AssistantSettings {
   final String audioPlaybackDevice;
 
   const AssistantSettings({
+    this.deviceName = 'Victoria',
     this.userName = '',
     this.language = '',
     this.llmProvider = 'gemini',
@@ -282,6 +284,7 @@ AssistantSettings loadAssistantSettings({String? configPath}) {
 }
 
 AssistantSettings parseAssistantConfigLines(List<String> lines) {
+  var deviceName = 'Victoria';
   var userName = '';
   var i18nLanguage = '';
   var speechLanguage = '';
@@ -334,6 +337,11 @@ AssistantSettings parseAssistantConfigLines(List<String> lines) {
     if (entry == null) continue;
 
     switch (section) {
+      case '[device]':
+        if (entry.key == 'name' && entry.value.isNotEmpty) {
+          deviceName = entry.value;
+        }
+        break;
       case '[user]':
         if (entry.key == 'name') userName = entry.value;
         break;
@@ -456,6 +464,7 @@ AssistantSettings parseAssistantConfigLines(List<String> lines) {
   }
 
   return AssistantSettings(
+    deviceName: deviceName,
     userName: userName,
     language: i18nLanguage.isNotEmpty ? i18nLanguage : speechLanguage,
     llmProvider: llmProvider,
