@@ -20,6 +20,13 @@ class VictoriaTheme {
     googleGreen,
   ];
 
+  static const List<String> _fontFallback = [
+    'NotoSansJP',
+    'Noto Sans CJK JP',
+    'Noto Sans CJK SC',
+    'Noto Sans CJK',
+  ];
+
   static TextStyle _font(
     double size,
     double lineHeight, {
@@ -28,13 +35,7 @@ class VictoriaTheme {
   }) {
     return TextStyle(
       fontFamily: 'GoogleSansFlex',
-      // Google Sans Flex has no CJK glyphs; name the bundled Noto CJK
-      // families so Japanese and Chinese render instead of tofu boxes.
-      fontFamilyFallback: const [
-        'Noto Sans CJK JP',
-        'Noto Sans CJK SC',
-        'Noto Sans CJK',
-      ],
+      fontFamilyFallback: _fontFallback,
       fontSize: size,
       height: lineHeight / size,
       letterSpacing: tracking,
@@ -114,6 +115,7 @@ class VictoriaTheme {
       brightness: Brightness.dark,
       colorScheme: scheme,
       fontFamily: 'GoogleSansFlex',
+      fontFamilyFallback: _fontFallback,
       scaffoldBackgroundColor: Colors.black,
     );
 

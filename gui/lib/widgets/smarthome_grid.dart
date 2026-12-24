@@ -264,7 +264,7 @@ class _SmartHomeGridWidgetState extends State<SmartHomeGridWidget> {
     final media = widget.daemonService.currentMedia;
 
     return Padding(
-      padding: const EdgeInsets.fromLTRB(20, 8, 20, 8),
+      padding: const EdgeInsets.fromLTRB(28, 8, 28, 8),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -293,14 +293,15 @@ class _SmartHomeGridWidgetState extends State<SmartHomeGridWidget> {
                 ),
               ),
               Container(
-                width: 42,
-                height: 42,
+                width: 48,
+                height: 48,
                 decoration: BoxDecoration(
                   shape: BoxShape.circle,
                   color: scheme.primaryContainer,
                 ),
                 child: Icon(
                   Icons.home_rounded,
+                  size: 22,
                   color: scheme.onPrimaryContainer,
                 ),
               ),

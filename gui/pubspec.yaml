@@ -36,3 +36,6 @@ flutter:
     - family: GoogleSansFlex
       fonts:
         - asset: assets/fonts/google-sans-flex/GoogleSansFlex-Regular.ttf
+    - family: NotoSansJP
+      fonts:
+        - asset: assets/fonts/noto-sans-jp/NotoSansJP-Variable.ttf

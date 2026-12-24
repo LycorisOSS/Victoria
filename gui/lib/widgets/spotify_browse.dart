@@ -432,7 +432,7 @@ extension _SpotifyBrowseExtension on _SpotifyActivityState {
             crossAxisCount: cols,
             mainAxisSpacing: 14,
             crossAxisSpacing: 14,
-            childAspectRatio: 0.78,
+            childAspectRatio: 0.73,
           ),
           delegate: SliverChildBuilderDelegate((context, index) {
             final item = visible[index];
@@ -464,38 +464,42 @@ extension _SpotifyBrowseExtension on _SpotifyActivityState {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      AspectRatio(
-                        aspectRatio: 1.0,
-                        child: ClipRRect(
-                          borderRadius: BorderRadius.circular(10),
-                          child: item.isLikedSongs
-                              ? const DecoratedBox(
-                                  decoration: BoxDecoration(
-                                    gradient: LinearGradient(
-                                      colors: _likedGradientColors,
-                                      begin: Alignment.topLeft,
-                                      end: Alignment.bottomRight,
-                                    ),
-                                  ),
-                                  child: Center(
-                                    child: Icon(
-                                      Icons.favorite,
-                                      color: Colors.white,
-                                      size: 38,
-                                    ),
-                                  ),
-                                )
-                              : (item.imageUrl != null
-                                    ? Image.network(
-                                        item.imageUrl!,
-                                        fit: BoxFit.cover,
-                                        cacheWidth: 256,
-                                        gaplessPlayback: true,
-                                        filterQuality: FilterQuality.low,
-                                        errorBuilder: (_, __, ___) =>
-                                            _buildFallbackArt(),
-                                      )
-                                    : _buildFallbackArt()),
+                      Expanded(
+                        child: Center(
+                          child: AspectRatio(
+                            aspectRatio: 1.0,
+                            child: ClipRRect(
+                              borderRadius: BorderRadius.circular(10),
+                              child: item.isLikedSongs
+                                  ? const DecoratedBox(
+                                      decoration: BoxDecoration(
+                                        gradient: LinearGradient(
+                                          colors: _likedGradientColors,
+                                          begin: Alignment.topLeft,
+                                          end: Alignment.bottomRight,
+                                        ),
+                                      ),
+                                      child: Center(
+                                        child: Icon(
+                                          Icons.favorite,
+                                          color: Colors.white,
+                                          size: 38,
+                                        ),
+                                      ),
+                                    )
+                                  : (item.imageUrl != null
+                                        ? Image.network(
+                                            item.imageUrl!,
+                                            fit: BoxFit.cover,
+                                            cacheWidth: 256,
+                                            gaplessPlayback: true,
+                                            filterQuality: FilterQuality.low,
+                                            errorBuilder: (_, __, ___) =>
+                                                _buildFallbackArt(),
+                                          )
+                                        : _buildFallbackArt()),
+                            ),
+                          ),
                         ),
                       ),
                       const SizedBox(height: 8),

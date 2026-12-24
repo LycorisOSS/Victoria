@@ -494,37 +494,110 @@ extension _SettingsDisplayAboutExtension on _SetupWizardWidgetState {
       );
     }
 
+    Future<void> openRenameDialog() async {
+      final editCtrl = TextEditingController(
+        text: _deviceNameController.text.trim().isNotEmpty
+            ? _deviceNameController.text.trim()
+            : 'Victoria',
+      );
+      final result = await showDialog<String>(
+        context: context,
+        builder: (ctx) {
+          return AlertDialog(
+            title: Text(_s('device_name', 'Device name')),
+            content: TextField(
+              controller: editCtrl,
+              autofocus: true,
+              maxLength: 64,
+              decoration: InputDecoration(
+                hintText: _s('enter_device_name', 'Victoria'),
+              ),
+              onSubmitted: (val) => Navigator.of(ctx).pop(val.trim()),
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.of(ctx).pop(),
+                child: Text(_s('cancel', 'Cancel')),
+              ),
+              FilledButton(
+                onPressed: () => Navigator.of(ctx).pop(editCtrl.text.trim()),
+                child: Text(_s('save', 'Save')),
+              ),
+            ],
+          );
+        },
+      );
+      editCtrl.dispose();
+      if (result == null || !mounted) return;
+      if (result.isEmpty) {
+        _showNotice('Device name cannot be empty.');
+        return;
+      }
+      _deviceNameController.text = result;
+      widget.daemonService.updateConfig(deviceName: result);
+      _updateUi(() {});
+      _showNotice('Device name saved: $result');
+    }
+
+    final currentDeviceName = _deviceNameController.text.trim().isNotEmpty
+        ? _deviceNameController.text.trim()
+        : 'Victoria';
+
     return ListView(
       physics: const BouncingScrollPhysics(
         parent: AlwaysScrollableScrollPhysics(),
       ),
       padding: const EdgeInsets.only(bottom: 24),
       children: [
-        Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-          children: [
-            Text(
-              _s('sec_about_title', 'About device'),
-              style: theme.textTheme.headlineMedium?.copyWith(
-                fontWeight: FontWeight.w600,
-                color: scheme.onSurface,
+        // Grouped Device name row with pen edit button + Refresh
+        Material(
+          color: scheme.surfaceContainer,
+          borderRadius: const BorderRadius.only(
+            topLeft: Radius.circular(20),
+            topRight: Radius.circular(20),
+            bottomLeft: Radius.circular(6),
+            bottomRight: Radius.circular(6),
+          ),
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            onTap: openRenameDialog,
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(16, 12, 8, 12),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          _s('device_name', 'Device name'),
+                          style: theme.textTheme.titleSmall?.copyWith(
+                            fontWeight: FontWeight.w500,
+                            color: scheme.onSurface,
+                          ),
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          currentDeviceName,
+                          style: theme.textTheme.bodyMedium?.copyWith(
+                            color: scheme.onSurfaceVariant,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  IconButton(
+                    onPressed: openRenameDialog,
+                    icon: const Icon(Icons.edit_outlined, size: 20),
+                    tooltip: _s('device_name', 'Device name'),
+                  ),
+                ],
               ),
             ),
-            IconButton.filledTonal(
-              onPressed: _loadingDeviceInfo ? null : _loadDeviceInfo,
-              icon: const Icon(Icons.refresh_rounded),
-              tooltip: _s('refresh', 'Refresh'),
-            ),
-          ],
-        ),
-        const SizedBox(height: 16),
-        buildGroup([
-          (
-            label: _s('device_name', 'Device name'),
-            value: _deviceNameController.text.trim().isNotEmpty
-                ? _deviceNameController.text.trim()
-                : 'Victoria',
           ),
+        ),
+        const SizedBox(height: 2),
+        buildGroup([
           (
             label: _s('victoria_status', 'Victoria status'),
             value: widget.daemonService.connection.value
@@ -592,6 +665,15 @@ extension _SettingsDisplayAboutExtension on _SetupWizardWidgetState {
                 : (_loadingDeviceInfo ? 'Scanning USB...' : 'Unknown'),
           ),
         ]),
+        const SizedBox(height: 12),
+        Align(
+          alignment: Alignment.centerRight,
+          child: TextButton.icon(
+            onPressed: _loadingDeviceInfo ? null : _loadDeviceInfo,
+            icon: const Icon(Icons.refresh_rounded, size: 18),
+            label: Text(_s('refresh', 'Refresh')),
+          ),
+        ),
       ],
     );
   }
