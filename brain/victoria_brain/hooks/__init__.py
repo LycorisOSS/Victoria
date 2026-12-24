@@ -17,6 +17,8 @@ from .documents import DocumentHook
 from .kodi import KodiHook, control_kodi
 from .smarthome import SmartHomeHook, detect_language
 from .usb_media import UsbMediaHook, UsbMediaPlayer
+from .utility import MathUnitHook, QuickActionHook
+from .weather import WeatherHook
 
 __all__ = [
     "AlarmHook",
@@ -25,15 +27,18 @@ __all__ = [
     "HookRegistry",
     "HookResult",
     "KodiHook",
+    "MathUnitHook",
     "NavigationHook",
     "NoteHook",
     "OfflineKnowledgeHook",
+    "QuickActionHook",
     "SmartHomeHook",
     "SystemInfoHook",
     "TimeHook",
     "UsbMediaHook",
     "UsbMediaPlayer",
     "UserNameHook",
+    "WeatherHook",
     "control_kodi",
     "detect_language",
 ]

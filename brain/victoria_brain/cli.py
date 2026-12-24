@@ -321,6 +321,7 @@ def build_engine(
         router=router,
         smarthome_manager=sh_manager,
         spotify_client=sp_client,
+        weather_config=config.weather if config else None,
         system_prompt=(config.brain.system_prompt if config else "")
         or DEFAULT_SYSTEM_PROMPT,
     )

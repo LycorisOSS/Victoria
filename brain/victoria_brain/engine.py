@@ -15,14 +15,17 @@ from .hooks import (
     DocumentHook,
     HookRegistry,
     KodiHook,
+    MathUnitHook,
     NavigationHook,
     NoteHook,
     OfflineKnowledgeHook,
+    QuickActionHook,
     SmartHomeHook,
     SystemInfoHook,
     TimeHook,
     UsbMediaHook,
     UserNameHook,
+    WeatherHook,
 )
 from .llm import LLMResponse, MultiProviderRouter, OllamaProvider
 from .smarthome import SmartHomeManager, UnconfiguredSmartHomeClient
@@ -39,7 +42,8 @@ DEFAULT_SYSTEM_PROMPT = (
 _FOLLOWUP_REF_RE = re.compile(
     r"\b(it|that|this|those|these|they|them|their|he|him|his|she|her|"
     r"more|else|again|why|continue|explain|elaborate|"
-    r"no|do|nay|kia|ho|them|nua|tiep|tai sao|vi sao)\b",
+    r"what about|how about|tomorrow|yesterday|"
+    r"no|do|nay|kia|ho|them|nua|tiep|tai sao|vi sao|con|thi sao)\b",
     re.IGNORECASE,
 )
 
@@ -69,6 +73,7 @@ class AssistantEngine:
         hooks: Optional[HookRegistry] = None,
         smarthome_manager: Optional[SmartHomeManager] = None,
         spotify_client: Optional[BaseSpotifyClient] = None,
+        weather_config: Optional[Any] = None,
         min_llm_interval_seconds: float = 0.5,
         system_prompt: str = DEFAULT_SYSTEM_PROMPT,
     ):
@@ -81,10 +86,15 @@ class AssistantEngine:
             client=UnconfiguredSmartHomeClient(), db=self.db
         )
         self.spotify_client = spotify_client or UnconfiguredSpotifyClient()
+        self.weather_config = weather_config
         self.kodi_enabled_fn: Any = None
+        self._last_hook_name: str = ""
+        self._last_hook_at: float = 0.0
         if hooks is None:
             self.hooks = HookRegistry()
             self.hooks.register(TimeHook())
+            self.hooks.register(MathUnitHook())
+            self.hooks.register(QuickActionHook())
             self.hooks.register(SystemInfoHook())
             self.hooks.register(OfflineKnowledgeHook(db=self.db))
             self.hooks.register(NoteHook(db=self.db))
@@ -92,6 +102,14 @@ class AssistantEngine:
             self.hooks.register(AlarmHook(db=self.db))
             self.hooks.register(UserNameHook(db=self.db))
             self.hooks.register(SmartHomeHook(manager=self.smarthome_manager))
+            self.hooks.register(
+                WeatherHook(
+                    latitude=getattr(self.weather_config, "latitude", 21.0285),
+                    longitude=getattr(self.weather_config, "longitude", 105.8542),
+                    units=getattr(self.weather_config, "units", "metric"),
+                    router_getter=lambda: self.router,
+                )
+            )
             self.hooks.register(UsbMediaHook())
             self.hooks.register(
                 KodiHook(
@@ -119,6 +137,14 @@ class AssistantEngine:
         if smarthome_manager is not None:
             self.smarthome_manager = smarthome_manager
             self.hooks.register(SmartHomeHook(manager=self.smarthome_manager))
+            self.hooks.register(
+                WeatherHook(
+                    latitude=getattr(self.weather_config, "latitude", 21.0285),
+                    longitude=getattr(self.weather_config, "longitude", 105.8542),
+                    units=getattr(self.weather_config, "units", "metric"),
+                    router_getter=lambda: self.router,
+                )
+            )
         if spotify_client is not None:
             self.spotify_client = spotify_client
             self.hooks.register(
@@ -150,8 +176,20 @@ class AssistantEngine:
             )
 
         ctx = dict(context) if context else {}
+        ctx.setdefault("last_hook", self._last_hook_name)
+        ctx.setdefault(
+            "last_hook_age",
+            time.monotonic() - self._last_hook_at if self._last_hook_at else 1e9,
+        )
         hook_res = self.hooks.dispatch(query_str, ctx)
         if hook_res.handled and hook_res.response:
+            hook_name = (
+                (hook_res.data or {}).get("hook_name")
+                if isinstance(hook_res.data, dict)
+                else None
+            )
+            self._last_hook_name = str(hook_name or "")
+            self._last_hook_at = time.monotonic()
             self.db.log_turn(session_id, query_str, hook_res.response)
             return TurnResult(
                 query=query_str,

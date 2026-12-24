@@ -3,11 +3,12 @@
 # SPDX-License-Identifier: Apache-2.0
 #
 
+import calendar
 import datetime
 import platform
 import re
 import time
-from typing import Any
+from typing import Any, Optional
 
 from ..db import normalize_query
 from ..i18n import detect_language, t
@@ -26,16 +27,34 @@ TIME_PATTERNS = [
         r"\b(current time)\b",
         r"\b(what time is it)\b",
         r"\b(today('s| is) date)\b",
-        r"\b(what day is it)\b",
+        r"\b(what('s| is| was| will be) (the )?(day|date))\b",
+        r"\b(what day (is|was|will) (it|today|tomorrow|yesterday|the day after tomorrow|the day before yesterday))\b",
+        r"\b(what('s| is) (tomorrow|yesterday)('s)? (date|day))\b",
+        r"\b(what (date|day) is (in \d+ days|\d+ days (from now|ago)|next \w+|last \w+))\b",
+        r"\b(when is next (monday|tuesday|wednesday|thursday|friday|saturday|sunday))\b",
+        r"\b(how many days (until|till|left until|to|in))\b",
+        r"\b(is \d{4} a leap year)\b",
         r"\b(may gio)\b",
         r"\b(ngay may)\b",
         r"\b(thu may)\b",
+        r"\b(ngay mai|hom qua|ngay kia|ngay mot|hom kia)\b.*\b(la |thu |ngay )\b",
+        r"\b(con bao nhieu ngay (nua )?(den|toi))\b",
+        r"\b(thang \d{1,2} co bao nhieu ngay)\b",
+        r"\b(nam \d{4} co phai nam nhuan)\b",
         r"今何時",
         r"何時",
         r"何日",
+        r"何曜日",
         r"今日の日付",
+        r"あと何日",
     ]
 ]
+
+_WEATHER_EXCLUDE_RE = re.compile(
+    r"\b(weather|rain|snow|forecast|temperature|temp|sunny|cloudy|wind|humid|"
+    r"thoi tiet|mua|nang|nhiet do|do am|gio)\b|天気|雨|雪|気温|予報",
+    re.IGNORECASE,
+)
 
 VI_WEEKDAYS = [
     "Thứ Hai",
@@ -48,6 +67,295 @@ VI_WEEKDAYS = [
 ]
 JA_WEEKDAYS = ["月曜日", "火曜日", "水曜日", "木曜日", "金曜日", "土曜日", "日曜日"]
 
+_EN_WEEKDAYS = {
+    "monday": 0,
+    "tuesday": 1,
+    "wednesday": 2,
+    "thursday": 3,
+    "friday": 4,
+    "saturday": 5,
+    "sunday": 6,
+}
+_VI_WEEKDAYS_MAP = {
+    "thu hai": 0,
+    "thu 2": 0,
+    "thu ba": 1,
+    "thu 3": 1,
+    "thu tu": 2,
+    "thu 4": 2,
+    "thu nam": 3,
+    "thu 5": 3,
+    "thu sau": 4,
+    "thu 6": 4,
+    "thu bay": 5,
+    "thu 7": 5,
+    "chu nhat": 6,
+}
+_EN_MONTHS = {
+    "january": 1,
+    "jan": 1,
+    "february": 2,
+    "feb": 2,
+    "march": 3,
+    "mar": 3,
+    "april": 4,
+    "apr": 4,
+    "may": 5,
+    "june": 6,
+    "jun": 6,
+    "july": 7,
+    "jul": 7,
+    "august": 8,
+    "aug": 8,
+    "september": 9,
+    "sep": 9,
+    "sept": 9,
+    "october": 10,
+    "oct": 10,
+    "november": 11,
+    "nov": 11,
+    "december": 12,
+    "dec": 12,
+}
+
+
+def _format_date_sentence(target: datetime.date, label: str, lang: str) -> str:
+    if lang == "vi":
+        day_name = VI_WEEKDAYS[target.weekday()]
+        return (
+            f"{label} là {day_name}, ngày {target.day} "
+            f"tháng {target.month} năm {target.year}."
+        )
+    if lang == "ja":
+        day_name = JA_WEEKDAYS[target.weekday()]
+        return f"{label}は{target.year}年{target.month}月{target.day}日（{day_name}）です。"
+    return (
+        f"{label} {target.strftime('%A')}, "
+        f"{target.strftime('%B')} {target.day}, {target.year}."
+    )
+
+
+def _next_occurrence(month: int, day: int, today: datetime.date) -> datetime.date:
+    for offset in range(5):
+        year = today.year + offset
+        try:
+            candidate = datetime.date(year, month, day)
+        except ValueError:
+            continue
+        if candidate >= today:
+            return candidate
+    raise ValueError(f"Invalid calendar date: {month}/{day}")
+
+
+def _resolve_relative_day(
+    query: str, folded: str, today: datetime.date, lang: str
+) -> Optional[str]:
+    # Day after tomorrow / day before yesterday first (more specific than tomorrow/yesterday).
+    if (
+        "day after tomorrow" in folded
+        or "ngay kia" in folded
+        or "ngay mot" in folded
+        or "明後日" in query
+    ):
+        target = today + datetime.timedelta(days=2)
+        label = {"vi": "Ngày kia", "ja": "明後日"}.get(
+            lang, "The day after tomorrow is"
+        )
+        return _format_date_sentence(target, label, lang)
+
+    if "day before yesterday" in folded or "hom kia" in folded or "一昨日" in query:
+        target = today - datetime.timedelta(days=2)
+        label = {"vi": "Hôm kia", "ja": "一昨日"}.get(
+            lang, "The day before yesterday was"
+        )
+        return _format_date_sentence(target, label, lang)
+
+    if "tomorrow" in folded or "ngay mai" in folded or "明日" in query:
+        target = today + datetime.timedelta(days=1)
+        label = {"vi": "Ngày mai", "ja": "明日"}.get(lang, "Tomorrow is")
+        return _format_date_sentence(target, label, lang)
+
+    if "yesterday" in folded or "hom qua" in folded or "昨日" in query:
+        target = today - datetime.timedelta(days=1)
+        label = {"vi": "Hôm qua", "ja": "昨日"}.get(lang, "Yesterday was")
+        return _format_date_sentence(target, label, lang)
+
+    # Numeric offset: "in N days", "N days ago", "N ngày nữa", "N ngày trước".
+    m_future = re.search(
+        r"\b(?:in\s+(\d+)\s+days?|(\d+)\s+days?\s+from\s+now|(\d+)\s+ngay\s+nua)\b",
+        folded,
+    ) or re.search(r"(\d+)日後", query)
+    if m_future:
+        n = int(next(g for g in m_future.groups() if g is not None))
+        if n <= 3650:
+            target = today + datetime.timedelta(days=n)
+            unit = "day" if n == 1 else "days"
+            label = {
+                "vi": f"{n} ngày nữa",
+                "ja": f"{n}日後",
+            }.get(lang, f"In {n} {unit} it will be")
+            return _format_date_sentence(target, label, lang)
+
+    m_past = re.search(
+        r"\b(?:(\d+)\s+days?\s+ago|(\d+)\s+ngay\s+truoc)\b", folded
+    ) or re.search(r"(\d+)日前", query)
+    if m_past:
+        n = int(next(g for g in m_past.groups() if g is not None))
+        if n <= 3650:
+            target = today - datetime.timedelta(days=n)
+            unit = "day" if n == 1 else "days"
+            label = {
+                "vi": f"{n} ngày trước",
+                "ja": f"{n}日前",
+            }.get(lang, f"{n} {unit} ago was")
+            return _format_date_sentence(target, label, lang)
+
+    # Next / last weekday.
+    for name, wd in _EN_WEEKDAYS.items():
+        if f"next {name}" in folded:
+            delta = (wd - today.weekday()) % 7 or 7
+            target = today + datetime.timedelta(days=delta)
+            return _format_date_sentence(target, f"Next {name.capitalize()} is", lang)
+        if f"last {name}" in folded:
+            delta = (today.weekday() - wd) % 7 or 7
+            target = today - datetime.timedelta(days=delta)
+            return _format_date_sentence(target, f"Last {name.capitalize()} was", lang)
+
+    for vi_name, wd in _VI_WEEKDAYS_MAP.items():
+        if vi_name in folded and ("tuan sau" in folded or "tuan toi" in folded):
+            delta = (wd - today.weekday()) % 7 or 7
+            target = today + datetime.timedelta(days=delta)
+            return _format_date_sentence(target, f"{VI_WEEKDAYS[wd]} tuần sau", "vi")
+        if vi_name in folded and "tuan truoc" in folded:
+            delta = (today.weekday() - wd) % 7 or 7
+            target = today - datetime.timedelta(days=delta)
+            return _format_date_sentence(target, f"{VI_WEEKDAYS[wd]} tuần trước", "vi")
+
+    return None
+
+
+def _resolve_calendar_query(
+    query: str, folded: str, today: datetime.date, lang: str
+) -> Optional[str]:
+    # Leap year check.
+    m_leap = re.search(
+        r"\b(?:is\s+(\d{4})\s+a\s+leap\s+year|nam\s+(\d{4})\s+co\s+phai\s+nam\s+nhuan)\b",
+        folded,
+    )
+    if m_leap:
+        year = int(m_leap.group(1) or m_leap.group(2))
+        is_leap = calendar.isleap(year)
+        if lang == "vi":
+            return (
+                f"Năm {year} là năm nhuận."
+                if is_leap
+                else f"Năm {year} không phải là năm nhuận."
+            )
+        if lang == "ja":
+            return (
+                f"{year}年はうるう年です。"
+                if is_leap
+                else f"{year}年はうるう年ではありません。"
+            )
+        return (
+            f"Yes, {year} is a leap year."
+            if is_leap
+            else f"No, {year} is not a leap year."
+        )
+
+    # Days in a month.
+    m_month_vi = re.search(
+        r"\bthang\s+(\d{1,2})(?:\s+nam\s+(\d{4}))?\s+co\s+bao\s+nhieu\s+ngay\b",
+        folded,
+    )
+    if m_month_vi:
+        month = int(m_month_vi.group(1))
+        year = int(m_month_vi.group(2)) if m_month_vi.group(2) else today.year
+        if 1 <= month <= 12:
+            days = calendar.monthrange(year, month)[1]
+            return f"Tháng {month} năm {year} có {days} ngày."
+
+    m_month_en = re.search(
+        r"\bhow many days (?:are )?in\s+([a-z]+)(?:\s+(\d{4}))?\b", folded
+    )
+    if m_month_en and m_month_en.group(1) in _EN_MONTHS:
+        month = _EN_MONTHS[m_month_en.group(1)]
+        year = int(m_month_en.group(2)) if m_month_en.group(2) else today.year
+        days = calendar.monthrange(year, month)[1]
+        month_name = datetime.date(year, month, 1).strftime("%B")
+        return f"{month_name} {year} has {days} days."
+
+    # Countdown to holidays or explicit dates.
+    if (
+        re.search(r"\bhow many days (?:until|till|left until|to)\b", folded)
+        or re.search(r"\bcon bao nhieu ngay (?:nua )?(?:den|toi)\b", folded)
+        or "あと何日" in query
+    ):
+        target: Optional[datetime.date] = None
+        event_label = ""
+        if (
+            "christmas" in folded
+            or "giang sinh" in folded
+            or "noel" in folded
+            or "クリスマス" in query
+        ):
+            target = _next_occurrence(12, 25, today)
+            event_label = {"vi": "Giáng Sinh", "ja": "クリスマス"}.get(
+                lang, "Christmas"
+            )
+        elif (
+            "new year" in folded
+            or "nam moi" in folded
+            or "お正月" in query
+            or "新年" in query
+        ):
+            target = datetime.date(today.year + 1, 1, 1)
+            event_label = {"vi": "Năm Mới", "ja": "新年"}.get(lang, "New Year's Day")
+        elif "halloween" in folded:
+            target = _next_occurrence(10, 31, today)
+            event_label = "Halloween"
+        elif "valentine" in folded:
+            target = _next_occurrence(2, 14, today)
+            event_label = "Valentine's Day"
+        else:
+            m_en_date = re.search(
+                r"\b(" + "|".join(_EN_MONTHS.keys()) + r")\s+(\d{1,2})\b", folded
+            )
+            m_vi_date = re.search(r"\bngay\s+(\d{1,2})\s+thang\s+(\d{1,2})\b", folded)
+            if m_en_date:
+                month = _EN_MONTHS[m_en_date.group(1)]
+                day = int(m_en_date.group(2))
+                try:
+                    target = _next_occurrence(month, day, today)
+                    event_label = f"{target.strftime('%B')} {target.day}"
+                except ValueError:
+                    target = None
+            elif m_vi_date:
+                day = int(m_vi_date.group(1))
+                month = int(m_vi_date.group(2))
+                try:
+                    target = _next_occurrence(month, day, today)
+                    event_label = f"ngày {day} tháng {month}"
+                except ValueError:
+                    target = None
+
+        if target is not None:
+            diff = (target - today).days
+            if lang == "vi":
+                if diff == 0:
+                    return f"Hôm nay chính là {event_label}."
+                return f"Còn {diff} ngày nữa là đến {event_label}."
+            if lang == "ja":
+                if diff == 0:
+                    return f"今日が{event_label}です。"
+                return f"{event_label}まであと{diff}日です。"
+            if diff == 0:
+                return f"{event_label} is today."
+            day_word = "day" if diff == 1 else "days"
+            return f"There are {diff} {day_word} until {event_label}."
+
+    return None
+
 
 class TimeHook(BaseHook):
     @property
@@ -55,19 +363,47 @@ class TimeHook(BaseHook):
         return "time"
 
     def can_handle(self, query: str) -> bool:
+        if _WEATHER_EXCLUDE_RE.search(query):
+            return False
         folded = normalize_query(query, strip_diacritics=True)
+        if _WEATHER_EXCLUDE_RE.search(folded):
+            return False
         return any(p.search(query) or p.search(folded) for p in TIME_PATTERNS)
 
     def execute(self, query: str, context: dict[str, Any]) -> HookResult:
         now = datetime.datetime.now()
+        today = now.date()
         folded = normalize_query(query, strip_diacritics=True)
         lang = context.get("language") if context else None
         if not lang:
             detected = detect_language(query)
-            if any(k in folded for k in ["may gio", "ngay may", "thu may", "hom nay"]):
+            if any(
+                k in folded
+                for k in (
+                    "may gio",
+                    "ngay may",
+                    "thu may",
+                    "hom nay",
+                    "ngay mai",
+                    "hom qua",
+                    "ngay kia",
+                    "bao nhieu ngay",
+                    "nam nhuan",
+                )
+            ):
                 lang = "vi"
             else:
                 lang = detected
+        else:
+            lang = str(lang).split("-")[0].lower()
+
+        cal_resp = _resolve_calendar_query(query, folded, today, lang)
+        if cal_resp:
+            return HookResult(handled=True, response=cal_resp)
+
+        rel_resp = _resolve_relative_day(query, folded, today, lang)
+        if rel_resp:
+            return HookResult(handled=True, response=rel_resp)
 
         if (
             "date" in folded
@@ -76,6 +412,7 @@ class TimeHook(BaseHook):
             or "thu" in folded
             or "日" in query
             or "日付" in query
+            or "曜日" in query
         ):
             if lang == "vi":
                 resp = t(
