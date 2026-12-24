@@ -195,7 +195,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
         adaptive_noise: audio_cfg.adaptive_noise,
         noise_adapt_rate: 0.05,
         max_adaptive_threshold_ratio: audio_cfg.max_adaptive_threshold_ratio,
-        max_continuations: 2,
+        max_continuations: 4,
     };
 
     let wake_gate_config = WakeGateConfig {
@@ -206,7 +206,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
         preroll_frames: preamble_frames,
         adaptive_noise: audio_cfg.adaptive_noise,
         max_adaptive_threshold_ratio: audio_cfg.max_adaptive_threshold_ratio,
-        max_continuations: 2,
+        max_continuations: 4,
     };
 
     tokio::spawn(async move {

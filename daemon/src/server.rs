@@ -421,7 +421,7 @@ impl IpcServer {
                                     }
                                     println!("[INFO] Registered client: {client}");
                                 }
-                                BrainCommand::AssistantResponse { query, response, source, latency_ms } => {
+                                BrainCommand::AssistantResponse { query, response, source, latency_ms, card } => {
                                     println!(
                                         "[INFO] Assistant response for '{query}' [{source}] ({latency_ms:.1}ms): {response}"
                                     );
@@ -430,6 +430,7 @@ impl IpcServer {
                                         response,
                                         source,
                                         latency_ms,
+                                        card,
                                     });
                                 }
                                 BrainCommand::Ping => {

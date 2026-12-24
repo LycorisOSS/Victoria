@@ -945,6 +945,9 @@ class DaemonClient:
         with self._wake_lock:
             wake_triggered = self._wake_pending
             listen_gen = self._listen_gen
+            if self._followup_timer is not None:
+                self._followup_timer.cancel()
+                self._followup_timer = None
         transcribed = ""
         if audio_bytes and self.stt_engine:
             try:
@@ -968,7 +971,7 @@ class DaemonClient:
             with self._wake_lock:
                 if transcribed:
                     self._utterance_buffer.append(transcribed)
-                if len(self._utterance_buffer) < 2:
+                if len(self._utterance_buffer) < 4:
                     return
                 transcribed = " ".join(self._utterance_buffer).strip()
                 self._utterance_buffer = []
@@ -1109,34 +1112,53 @@ class DaemonClient:
             with self._wake_lock:
                 pending = self._wake_pending
                 should_continue = self._continue_conversation and not pending
+                open_wake_gate = False
                 if should_continue:
                     self._continue_conversation = False
-                    self._followup_until = time.monotonic() + 7.0
+                    now_mono = time.monotonic()
+                    self._followup_until = now_mono + 10.0
+                    if self._wake_listener is not None:
+                        self._wake_pending = True
+                        self._wake_pending_at = now_mono
+                        self._utterance_buffer = []
+                        open_wake_gate = True
                     if self._followup_timer is not None:
                         self._followup_timer.cancel()
                     deadline = self._followup_until
+                    followup_opened_wake = open_wake_gate
 
                     def _on_conv_followup_expired(
                         expected_deadline: float = deadline,
+                        opened_wake: bool = followup_opened_wake,
                     ) -> None:
+                        cancel_gate = False
                         with self._wake_lock:
-                            if (
-                                self._followup_until != expected_deadline
-                                or self._wake_pending
-                            ):
+                            if self._followup_until != expected_deadline:
+                                return
+                            if self._wake_pending and not opened_wake:
                                 return
                             self._followup_until = 0.0
                             self._followup_timer = None
-                        self._send_message(IPCMessage("utterance_rejected", {}))
+                            if opened_wake and self._wake_pending:
+                                self._wake_pending = False
+                                self._wake_pending_at = 0.0
+                                self._utterance_buffer = []
+                                cancel_gate = True
+                        if cancel_gate:
+                            self._send_message(IPCMessage("cancel_listening", {}))
+                        else:
+                            self._send_message(IPCMessage("utterance_rejected", {}))
                         self._resume_spotify_after_assistant()
 
                     self._followup_timer = threading.Timer(
-                        7.5, _on_conv_followup_expired
+                        10.5, _on_conv_followup_expired
                     )
                     self._followup_timer.daemon = True
                     self._followup_timer.start()
                 followup_expired = time.monotonic() > self._followup_until
             if should_continue:
+                if open_wake_gate:
+                    self._send_message(IPCMessage("wake_detected", {"confidence": 1.0}))
                 self._send_message(
                     IPCMessage(
                         "trigger_detected",
@@ -2583,22 +2605,28 @@ class DaemonClient:
         if suppress_resume:
             with self._spotify_pause_lock:
                 self._suppress_spotify_resume = True
-        self._send_message(
-            IPCMessage(
-                "assistant_response",
-                {
-                    "query": result.query,
-                    "response": result.response,
-                    "source": result.source,
-                    "latency_ms": result.latency_ms,
-                },
+        resp_payload: Dict[str, Any] = {
+            "query": result.query,
+            "response": result.response,
+            "source": result.source,
+            "latency_ms": result.latency_ms,
+        }
+        if isinstance(meta, dict) and isinstance(meta.get("card"), dict):
+            resp_payload["card"] = meta["card"]
+        self._send_message(IPCMessage("assistant_response", resp_payload))
+        end_conv = isinstance(meta, dict) and bool(
+            meta.get("end_conversation") or meta.get("navigate") or meta.get("playback")
+        )
+        can_continue = (
+            not suppress_resume
+            and not end_conv
+            and (
+                result.source.startswith(("llm:", "cache:")) or result.source == "hook"
             )
         )
         if stream_state["started"]:
             with self._wake_lock:
-                self._continue_conversation = (
-                    not suppress_resume and result.source.startswith(("llm:", "cache:"))
-                )
+                self._continue_conversation = can_continue
             tail = stream_state["buf"].strip()
             if tail:
                 for piece in self._split_tts_chunks(tail):
@@ -2606,9 +2634,7 @@ class DaemonClient:
             stream_queue.put(None)
         elif self.tts_engine and result.response:
             with self._wake_lock:
-                self._continue_conversation = (
-                    not suppress_resume and result.source.startswith(("llm:", "cache:"))
-                )
+                self._continue_conversation = can_continue
             self._enqueue_tts(result.response, priority=1)
         else:
             self._resume_spotify_after_assistant()

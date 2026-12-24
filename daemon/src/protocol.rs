@@ -175,6 +175,8 @@ pub enum DaemonEvent {
         response: String,
         source: String,
         latency_ms: f64,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        card: Option<serde_json::Value>,
     },
     #[serde(rename = "playback_done")]
     PlaybackDone,
@@ -410,6 +412,8 @@ pub enum BrainCommand {
         response: String,
         source: String,
         latency_ms: f64,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        card: Option<serde_json::Value>,
     },
     #[serde(rename = "play_audio")]
     PlayAudio {
