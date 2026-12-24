@@ -184,6 +184,7 @@ class DaemonService {
 
   String? lastQuery;
   String? lastResponse;
+  Map<String, dynamic>? lastCard;
   AssistantState currentState = AssistantState.idle;
   MediaState currentMedia = const MediaState();
   UsbStorageState currentUsb = const UsbStorageState();
@@ -827,6 +828,8 @@ class DaemonService {
         case 'assistant_response':
           lastQuery = json['query'] as String?;
           lastResponse = json['response'] as String?;
+          final rawCard = json['card'];
+          lastCard = rawCard is Map ? Map<String, dynamic>.from(rawCard) : null;
           // The wake gate answers with a hint, not an answer; showing it as a
           // reply makes it look like the assistant misunderstood the question.
           if (json['source'] == 'wake_gate') {
@@ -856,6 +859,7 @@ class DaemonService {
             AssistantState.speaking,
             query: lastQuery,
             response: lastResponse,
+            card: lastCard,
           );
 
           // Return to idle after the response display duration
@@ -1007,13 +1011,22 @@ class DaemonService {
     }
   }
 
-  void _updateState(AssistantState state, {String? query, String? response}) {
+  void _updateState(
+    AssistantState state, {
+    String? query,
+    String? response,
+    Map<String, dynamic>? card,
+  }) {
     currentState = state;
+    if (state == AssistantState.listening || state == AssistantState.thinking) {
+      lastCard = null;
+    }
     _eventController.add(
       AssistantEvent(
         state: state,
         query: query ?? lastQuery,
         response: response ?? lastResponse,
+        card: card ?? (state == AssistantState.speaking ? lastCard : null),
       ),
     );
   }

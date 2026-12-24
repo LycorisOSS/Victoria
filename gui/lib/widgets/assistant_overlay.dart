@@ -12,12 +12,14 @@ import '../models/assistant_state.dart';
 import '../services/daemon_client.dart';
 import '../theme.dart';
 import 'virtual_keyboard.dart';
+import 'weather_forecast_card.dart';
 
 class _ChatMessage {
   final bool isUser;
   final String text;
+  final Map<String, dynamic>? card;
 
-  const _ChatMessage({required this.isUser, required this.text});
+  const _ChatMessage({required this.isUser, required this.text, this.card});
 }
 
 class AssistantOverlayHost extends StatefulWidget {
@@ -38,6 +40,7 @@ class _AssistantOverlayHostState extends State<AssistantOverlayHost> {
   AssistantState _state = AssistantState.idle;
   String? _query;
   String? _response;
+  Map<String, dynamic>? _card;
   bool _expanded = false;
   bool _userCollapsedThisSession = false;
   bool _showKeyboard = false;
@@ -53,11 +56,14 @@ class _AssistantOverlayHostState extends State<AssistantOverlayHost> {
     _state = widget.daemonService.currentState;
     _query = widget.daemonService.lastQuery;
     _response = widget.daemonService.lastResponse;
+    _card = widget.daemonService.lastCard;
     if (_query != null && _query!.trim().isNotEmpty) {
       _messages.add(_ChatMessage(isUser: true, text: _query!.trim()));
     }
     if (_response != null && _response!.trim().isNotEmpty) {
-      _messages.add(_ChatMessage(isUser: false, text: _response!.trim()));
+      _messages.add(
+        _ChatMessage(isUser: false, text: _response!.trim(), card: _card),
+      );
     }
     _eventSub = widget.daemonService.events.listen(_onAssistantEvent);
   }
@@ -68,6 +74,13 @@ class _AssistantOverlayHostState extends State<AssistantOverlayHost> {
       _state = event.state;
       _query = event.query;
       _response = event.response;
+      if (event.state == AssistantState.speaking) {
+        _card = event.card;
+      } else if (event.state == AssistantState.listening ||
+          event.state == AssistantState.thinking ||
+          event.state == AssistantState.idle) {
+        _card = null;
+      }
 
       if (event.state == AssistantState.thinking &&
           event.query != null &&
@@ -101,7 +114,7 @@ class _AssistantOverlayHostState extends State<AssistantOverlayHost> {
         if (_messages.isEmpty ||
             _messages.last.isUser ||
             _messages.last.text != r) {
-          _messages.add(_ChatMessage(isUser: false, text: r));
+          _messages.add(_ChatMessage(isUser: false, text: r, card: event.card));
         }
       } else if (event.state == AssistantState.idle && !_expanded) {
         _userCollapsedThisSession = false;
@@ -152,6 +165,7 @@ class _AssistantOverlayHostState extends State<AssistantOverlayHost> {
       _messages.clear();
       _query = null;
       _response = null;
+      _card = null;
     });
   }
 
@@ -171,20 +185,68 @@ class _AssistantOverlayHostState extends State<AssistantOverlayHost> {
       fit: StackFit.expand,
       children: [
         widget.child,
-        if (showTopBar)
-          Positioned(
-            top: 0,
-            left: 0,
-            right: 0,
-            child: SafeArea(
-              bottom: false,
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(14, 10, 14, 0),
-                child: _buildTopOverlayBar(context),
+        Positioned(
+          top: 0,
+          left: 0,
+          right: 0,
+          child: SafeArea(
+            bottom: false,
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(14, 10, 14, 0),
+              child: AnimatedSwitcher(
+                duration: const Duration(milliseconds: 260),
+                switchInCurve: Curves.easeOutCubic,
+                switchOutCurve: Curves.easeInCubic,
+                transitionBuilder: (child, animation) {
+                  return FadeTransition(
+                    opacity: animation,
+                    child: SlideTransition(
+                      position: Tween<Offset>(
+                        begin: const Offset(0, -0.22),
+                        end: Offset.zero,
+                      ).animate(animation),
+                      child: child,
+                    ),
+                  );
+                },
+                child: showTopBar
+                    ? KeyedSubtree(
+                        key: const ValueKey('top_bar'),
+                        child: _buildTopOverlayBar(context),
+                      )
+                    : const SizedBox.shrink(key: ValueKey('top_bar_hidden')),
               ),
             ),
           ),
-        if (_expanded) Positioned.fill(child: _buildExpandedChat(context)),
+        ),
+        Positioned.fill(
+          child: IgnorePointer(
+            ignoring: !_expanded,
+            child: AnimatedSwitcher(
+              duration: const Duration(milliseconds: 260),
+              switchInCurve: Curves.easeOutCubic,
+              switchOutCurve: Curves.easeInCubic,
+              transitionBuilder: (child, animation) {
+                return FadeTransition(
+                  opacity: animation,
+                  child: SlideTransition(
+                    position: Tween<Offset>(
+                      begin: const Offset(0, 0.06),
+                      end: Offset.zero,
+                    ).animate(animation),
+                    child: child,
+                  ),
+                );
+              },
+              child: _expanded
+                  ? KeyedSubtree(
+                      key: const ValueKey('expanded_chat'),
+                      child: _buildExpandedChat(context),
+                    )
+                  : const SizedBox.shrink(key: ValueKey('expanded_hidden')),
+            ),
+          ),
+        ),
       ],
     );
   }
@@ -244,97 +306,111 @@ class _AssistantOverlayHostState extends State<AssistantOverlayHost> {
             side: const BorderSide(color: Color(0xFF2B313E), width: 1),
           ),
           clipBehavior: Clip.antiAlias,
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              // Thin 4-color Google Assistant accent strip along top edge.
-              const SizedBox(
-                height: 3,
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: ColoredBox(color: VictoriaTheme.googleBlue),
-                    ),
-                    Expanded(child: ColoredBox(color: VictoriaTheme.googleRed)),
-                    Expanded(
-                      child: ColoredBox(color: VictoriaTheme.googleYellow),
-                    ),
-                    Expanded(
-                      child: ColoredBox(color: VictoriaTheme.googleGreen),
-                    ),
-                  ],
+          child: AnimatedSize(
+            duration: const Duration(milliseconds: 260),
+            curve: Curves.easeOutCubic,
+            alignment: Alignment.topCenter,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                // Thin 4-color Google Assistant accent strip along top edge.
+                const SizedBox(
+                  height: 3,
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: ColoredBox(color: VictoriaTheme.googleBlue),
+                      ),
+                      Expanded(
+                        child: ColoredBox(color: VictoriaTheme.googleRed),
+                      ),
+                      Expanded(
+                        child: ColoredBox(color: VictoriaTheme.googleYellow),
+                      ),
+                      Expanded(
+                        child: ColoredBox(color: VictoriaTheme.googleGreen),
+                      ),
+                    ],
+                  ),
                 ),
-              ),
-              Padding(
-                padding: const EdgeInsets.fromLTRB(16, 10, 10, 10),
-                child: Row(
-                  children: [
-                    _buildStateBadge(),
-                    const SizedBox(width: 14),
-                    Expanded(
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          if (secondaryText != null)
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 10, 10, 10),
+                  child: Row(
+                    children: [
+                      _buildStateBadge(),
+                      const SizedBox(width: 14),
+                      Expanded(
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            if (secondaryText != null)
+                              Text(
+                                secondaryText,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: theme.textTheme.labelSmall?.copyWith(
+                                  color: const Color(0xFF9BA4B5),
+                                ),
+                              ),
                             Text(
-                              secondaryText,
-                              maxLines: 1,
+                              primaryText,
+                              maxLines: 2,
                               overflow: TextOverflow.ellipsis,
-                              style: theme.textTheme.labelSmall?.copyWith(
-                                color: const Color(0xFF9BA4B5),
+                              style: theme.textTheme.titleSmall?.copyWith(
+                                color: const Color(0xFFF2F4F8),
+                                fontWeight: FontWeight.w500,
+                                height: 1.3,
                               ),
                             ),
-                          Text(
-                            primaryText,
-                            maxLines: 2,
-                            overflow: TextOverflow.ellipsis,
-                            style: theme.textTheme.titleSmall?.copyWith(
-                              color: const Color(0xFFF2F4F8),
-                              fontWeight: FontWeight.w500,
-                              height: 1.3,
-                            ),
-                          ),
-                        ],
+                          ],
+                        ),
                       ),
-                    ),
-                    const SizedBox(width: 6),
-                    IconButton(
-                      tooltip: isVi ? 'Mở trò chuyện' : 'Expand chat',
-                      icon: const Icon(
-                        Icons.open_in_full_rounded,
-                        size: 19,
-                        color: Color(0xFFB6C0D2),
-                      ),
-                      onPressed: () {
-                        setState(() => _expanded = true);
-                        _scrollToBottom();
-                      },
-                    ),
-                    if (_state == AssistantState.listening)
+                      const SizedBox(width: 6),
                       IconButton(
-                        tooltip: isVi ? 'Hủy' : 'Cancel',
+                        tooltip: isVi ? 'Mở trò chuyện' : 'Expand chat',
                         icon: const Icon(
-                          Icons.close_rounded,
-                          size: 20,
+                          Icons.open_in_full_rounded,
+                          size: 19,
                           color: Color(0xFFB6C0D2),
                         ),
-                        onPressed: widget.daemonService.cancelListening,
-                      )
-                    else if (_state == AssistantState.speaking)
-                      IconButton(
-                        tooltip: isVi ? 'Dừng' : 'Stop',
-                        icon: const Icon(
-                          Icons.stop_rounded,
-                          size: 20,
-                          color: Color(0xFFEA4335),
-                        ),
-                        onPressed: widget.daemonService.stopAudio,
+                        onPressed: () {
+                          setState(() => _expanded = true);
+                          _scrollToBottom();
+                        },
                       ),
-                  ],
+                      if (_state == AssistantState.listening)
+                        IconButton(
+                          tooltip: isVi ? 'Hủy' : 'Cancel',
+                          icon: const Icon(
+                            Icons.close_rounded,
+                            size: 20,
+                            color: Color(0xFFB6C0D2),
+                          ),
+                          onPressed: widget.daemonService.cancelListening,
+                        )
+                      else if (_state == AssistantState.speaking)
+                        IconButton(
+                          tooltip: isVi ? 'Dừng' : 'Stop',
+                          icon: const Icon(
+                            Icons.stop_rounded,
+                            size: 20,
+                            color: Color(0xFFEA4335),
+                          ),
+                          onPressed: widget.daemonService.stopAudio,
+                        ),
+                    ],
+                  ),
                 ),
-              ),
-            ],
+                if (_state == AssistantState.speaking &&
+                    _card != null &&
+                    _card!['type'] == 'weather')
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
+                    child: WeatherForecastCard(card: _card!, compact: true),
+                  ),
+              ],
+            ),
           ),
         ),
       ),
@@ -519,8 +595,9 @@ class _AssistantOverlayHostState extends State<AssistantOverlayHost> {
                           );
                         }
                         final msg = _messages[index];
+                        Widget bubble;
                         if (msg.isUser) {
-                          return Align(
+                          bubble = Align(
                             alignment: Alignment.centerRight,
                             child: Container(
                               margin: const EdgeInsets.only(bottom: 12),
@@ -542,28 +619,64 @@ class _AssistantOverlayHostState extends State<AssistantOverlayHost> {
                               ),
                             ),
                           );
-                        }
-                        return Padding(
-                          padding: const EdgeInsets.only(bottom: 14),
-                          child: Row(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              const Padding(
-                                padding: EdgeInsets.only(top: 2),
-                                child: _VictoriaAvatar(size: 24),
-                              ),
-                              const SizedBox(width: 10),
-                              Expanded(
-                                child: Text(
-                                  msg.text,
-                                  style: theme.textTheme.bodyMedium?.copyWith(
-                                    color: const Color(0xFFE6EAF2),
-                                    height: 1.45,
+                        } else {
+                          bubble = Padding(
+                            padding: const EdgeInsets.only(bottom: 14),
+                            child: Row(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                const Padding(
+                                  padding: EdgeInsets.only(top: 2),
+                                  child: _VictoriaAvatar(size: 24),
+                                ),
+                                const SizedBox(width: 10),
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                        msg.text,
+                                        style: theme.textTheme.bodyMedium
+                                            ?.copyWith(
+                                              color: const Color(0xFFE6EAF2),
+                                              height: 1.45,
+                                            ),
+                                      ),
+                                      if (msg.card != null &&
+                                          msg.card!['type'] == 'weather') ...[
+                                        const SizedBox(height: 10),
+                                        ConstrainedBox(
+                                          constraints: const BoxConstraints(
+                                            maxWidth: 560,
+                                          ),
+                                          child: WeatherForecastCard(
+                                            card: msg.card!,
+                                          ),
+                                        ),
+                                      ],
+                                    ],
                                   ),
                                 ),
+                              ],
+                            ),
+                          );
+                        }
+                        return TweenAnimationBuilder<double>(
+                          key: ValueKey('msg_${index}_${msg.isUser}'),
+                          tween: Tween(begin: 0.0, end: 1.0),
+                          duration: const Duration(milliseconds: 220),
+                          curve: Curves.easeOutCubic,
+                          builder: (context, t, child) {
+                            return Opacity(
+                              opacity: t,
+                              child: Transform.translate(
+                                offset: Offset(0, (1.0 - t) * 10),
+                                child: child,
                               ),
-                            ],
-                          ),
+                            );
+                          },
+                          child: bubble,
                         );
                       },
                     ),
@@ -672,12 +785,30 @@ class _AssistantOverlayHostState extends State<AssistantOverlayHost> {
               ),
             ),
 
-            if (globalKeyboard == null && _showKeyboard)
-              VirtualKeyboard(
-                controller: _textController,
-                onSubmit: _submitText,
-                onHide: () => setState(() => _showKeyboard = false),
-              ),
+            AnimatedSwitcher(
+              duration: const Duration(milliseconds: 180),
+              switchInCurve: Curves.easeOutCubic,
+              switchOutCurve: Curves.easeInCubic,
+              transitionBuilder: (child, animation) {
+                return SlideTransition(
+                  position: Tween<Offset>(
+                    begin: const Offset(0, 0.25),
+                    end: Offset.zero,
+                  ).animate(animation),
+                  child: FadeTransition(opacity: animation, child: child),
+                );
+              },
+              child: globalKeyboard == null && _showKeyboard
+                  ? KeyedSubtree(
+                      key: const ValueKey('local_keyboard'),
+                      child: VirtualKeyboard(
+                        controller: _textController,
+                        onSubmit: _submitText,
+                        onHide: () => setState(() => _showKeyboard = false),
+                      ),
+                    )
+                  : const SizedBox.shrink(key: ValueKey('local_keyboard_off')),
+            ),
           ],
         ),
       ),

@@ -9,8 +9,14 @@ class AssistantEvent {
   final AssistantState state;
   final String? query;
   final String? response;
+  final Map<String, dynamic>? card;
 
-  const AssistantEvent({required this.state, this.query, this.response});
+  const AssistantEvent({
+    required this.state,
+    this.query,
+    this.response,
+    this.card,
+  });
 }
 
 class AudioLevel {
