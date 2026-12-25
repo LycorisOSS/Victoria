@@ -142,9 +142,9 @@ class TestTuyaIR(unittest.TestCase):
                 ],
             }
         )
-        self.assertIn("Tuya Wi-Fi IR (Local LAN)", page)
+        self.assertIn("Tuya Wi-Fi IR (LAN)", page)
         self.assertIn("tuya_device_id", page)
-        self.assertIn("Learn from Remote (15s)", page)
+        self.assertIn("Learn from remote (15s)", page)
         self.assertIn("Bedroom AC", page)
 
     def test_portal_tuya_ir_delete_removes_db_row(self):

@@ -168,7 +168,7 @@ class TestHybridSpeech(unittest.TestCase):
                 "has_google_cloud_api_key": True,
             }
         )
-        self.assertIn("Voice &amp; Speech", page)
+        self.assertIn("Speech", page)
         self.assertIn("google_cloud_api_key", page)
         self.assertIn("stt_engine", page)
         self.assertIn("tts_engine", page)

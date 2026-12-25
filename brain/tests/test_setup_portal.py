@@ -22,9 +22,9 @@ class TestSetupPortal(unittest.TestCase):
                 "has_ha_token": False,
             }
         )
-        self.assertIn("Victoria Phone Setup", page)
+        self.assertIn("Victoria Setup", page)
         self.assertIn("Alexa", page)
-        self.assertIn("[Configured]", page)
+        self.assertIn("Configured", page)
         self.assertIn("Not set", page)
 
     def test_portal_endpoints_save_and_spotify(self):
@@ -46,7 +46,7 @@ class TestSetupPortal(unittest.TestCase):
 
             with urllib.request.urlopen(f"http://127.0.0.1:{port}/", timeout=3) as r:
                 self.assertEqual(r.status, 200)
-                self.assertIn("Victoria Phone Setup", r.read().decode("utf-8"))
+                self.assertIn("Victoria Setup", r.read().decode("utf-8"))
 
             save_req = urllib.request.Request(
                 f"http://127.0.0.1:{port}/api/save",
@@ -91,8 +91,8 @@ class TestSetupPortal(unittest.TestCase):
             ) as r:
                 self.assertEqual(r.status, 200)
                 body = r.read().decode("utf-8")
-                self.assertIn("Web Hosting &amp; SSH", body)
-                self.assertIn("[Configured]", body)
+                self.assertIn("Web hosting", body)
+                self.assertIn("Configured", body)
 
             save_req = urllib.request.Request(
                 f"http://127.0.0.1:{port}/api/save",

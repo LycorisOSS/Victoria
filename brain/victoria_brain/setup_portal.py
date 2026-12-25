@@ -25,28 +25,437 @@ logger = logging.getLogger(__name__)
 
 _PORTAL_THEME_CSS = """
   :root {
-    --bg: #0B0D10;
+    color-scheme: dark;
     --surface: #111318;
-    --surface-container: #171A1F;
-    --surface-high: #1E2127;
+    --surface-container-low: #191C22;
+    --surface-container: #1D2026;
+    --surface-container-high: #272A31;
+    --surface-container-highest: #32353C;
     --primary: #A8C7FA;
     --on-primary: #062E6F;
+    --primary-hover: #BDD6FF;
     --primary-container: #174EA6;
     --on-primary-container: #D3E3FD;
-    --secondary-container: #2C3A4F;
+    --secondary-container: #2B3B54;
     --on-secondary-container: #D6E3F7;
-    --on-surface: #E6E0E9;
-    --on-surface-variant: #B8BCC6;
-    --outline: #8E9199;
-    --outline-variant: #3A3E46;
-    --green: #81C995;
+    --on-surface: #E3E2E9;
+    --on-surface-variant: #C4C6D0;
+    --outline: #8E9099;
+    --outline-variant: #44474E;
+    --status-ok-bg: rgba(129, 201, 149, 0.16);
+    --status-ok-fg: #81C995;
     --spotify: #1DB954;
-    --spotify-hover: #1ED760;
+    --spotify-hover: #25CC60;
+    --on-spotify: #041F0D;
+    --state-hover: rgba(227, 226, 233, 0.08);
+    --state-active: rgba(227, 226, 233, 0.12);
+    --radius-sm: 8px;
+    --radius-md: 12px;
+    --radius-lg: 16px;
+    --radius-full: 9999px;
   }
-  input:focus-visible, button:focus-visible, a:focus-visible {
+  :root[data-theme="light"] {
+    color-scheme: light;
+    --surface: #F9F9FF;
+    --surface-container-low: #F3F3FA;
+    --surface-container: #EDEDF4;
+    --surface-container-high: #E2E2EC;
+    --surface-container-highest: #D6D7E2;
+    --primary: #1A56C4;
+    --on-primary: #FFFFFF;
+    --primary-hover: #1446A3;
+    --primary-container: #D8E2FF;
+    --on-primary-container: #001A41;
+    --secondary-container: #D7E3F8;
+    --on-secondary-container: #101C2B;
+    --on-surface: #1A1B20;
+    --on-surface-variant: #44474E;
+    --outline: #74777F;
+    --outline-variant: #C4C6D0;
+    --status-ok-bg: #D7F5DF;
+    --status-ok-fg: #135D2E;
+    --spotify: #15803D;
+    --spotify-hover: #166534;
+    --on-spotify: #FFFFFF;
+    --state-hover: rgba(26, 27, 32, 0.06);
+    --state-active: rgba(26, 27, 32, 0.11);
+  }
+  *, *::before, *::after { box-sizing: border-box; }
+  body {
+    margin: 0;
+    min-height: 100vh;
+    background: var(--surface);
+    color: var(--on-surface);
+    font-family: "Google Sans", "Roboto", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    font-size: 14px;
+    line-height: 1.45;
+    -webkit-font-smoothing: antialiased;
+    padding: 16px 16px 56px;
+  }
+  a[href], button, select, label[for], input[type="checkbox"] {
+    cursor: pointer;
+  }
+  button:disabled, input:disabled, select:disabled {
+    cursor: not-allowed;
+    opacity: 0.55;
+  }
+  input:focus-visible, select:focus-visible, button:focus-visible, a:focus-visible {
     outline: 2px solid var(--primary);
     outline-offset: 2px;
   }
+  .wrap { width: 100%; max-width: 520px; margin: 0 auto; }
+  .app-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 8px 2px 20px;
+  }
+  .brand {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    min-width: 0;
+  }
+  .brand-mark {
+    width: 44px;
+    height: 44px;
+    flex-shrink: 0;
+    border-radius: var(--radius-md);
+    background: var(--primary-container);
+    color: var(--on-primary-container);
+    display: grid;
+    place-items: center;
+  }
+  .brand-mark.spotify {
+    background: transparent;
+  }
+  .app-bar h1 {
+    margin: 0;
+    font-size: 22px;
+    font-weight: 600;
+    line-height: 1.25;
+    letter-spacing: -0.01em;
+  }
+  .app-bar .sub {
+    margin: 2px 0 0;
+    font-size: 13px;
+    color: var(--on-surface-variant);
+  }
+  .icon-btn {
+    min-width: 44px;
+    min-height: 44px;
+    border-radius: var(--radius-full);
+    border: 1px solid var(--outline-variant);
+    background: var(--surface-container);
+    color: var(--on-surface);
+    display: inline-grid;
+    place-items: center;
+    padding: 0;
+    flex-shrink: 0;
+    transition: background-color 0.15s ease;
+  }
+  .icon-btn:hover { background: var(--surface-container-high); }
+  .icon-btn:active { background: var(--surface-container-highest); }
+  .section {
+    background: var(--surface-container);
+    border-radius: var(--radius-lg);
+    padding: 20px;
+    margin-bottom: 16px;
+  }
+  .section-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin-bottom: 14px;
+  }
+  .section-title {
+    margin: 0;
+    font-size: 16px;
+    font-weight: 600;
+    line-height: 1.35;
+    color: var(--on-surface);
+  }
+  .section-step {
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--primary);
+    margin: 0 0 4px;
+  }
+  .section-step.spotify { color: var(--spotify); }
+  .badge {
+    display: inline-flex;
+    align-items: center;
+    font-size: 12px;
+    font-weight: 500;
+    padding: 3px 10px;
+    border-radius: var(--radius-full);
+    background: var(--surface-container-high);
+    color: var(--on-surface-variant);
+    white-space: nowrap;
+  }
+  .badge.ok {
+    background: var(--status-ok-bg);
+    color: var(--status-ok-fg);
+  }
+  .field { margin-bottom: 14px; }
+  .field:last-child { margin-bottom: 0; }
+  .field > label, .field-label {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+    font-size: 12px;
+    font-weight: 500;
+    color: var(--on-surface-variant);
+    margin-bottom: 6px;
+  }
+  input[type="text"],
+  input[type="password"],
+  input[type="number"],
+  input:not([type]),
+  select {
+    width: 100%;
+    min-height: 44px;
+    padding: 10px 14px;
+    border-radius: var(--radius-md);
+    border: 1px solid var(--outline-variant);
+    background: var(--surface-container-low);
+    color: var(--on-surface);
+    font-family: inherit;
+    font-size: 14px;
+    transition: border-color 0.15s ease, background-color 0.15s ease;
+  }
+  input:hover:not(:disabled), select:hover:not(:disabled) {
+    border-color: var(--outline);
+  }
+  input:focus, select:focus {
+    border-color: var(--primary);
+    background: var(--surface);
+  }
+  .chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-bottom: 14px;
+  }
+  .chips:last-child { margin-bottom: 0; }
+  .chip {
+    min-height: 44px;
+    padding: 8px 16px;
+    border-radius: var(--radius-sm);
+    border: 1px solid var(--outline-variant);
+    background: transparent;
+    color: var(--on-surface-variant);
+    font-family: inherit;
+    font-size: 13px;
+    font-weight: 500;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+  }
+  .chip:hover:not(:disabled) { background: var(--state-hover); color: var(--on-surface); }
+  .chip:active:not(:disabled) { background: var(--state-active); }
+  .chip.active {
+    background: var(--secondary-container);
+    color: var(--on-secondary-container);
+    border-color: transparent;
+    font-weight: 600;
+  }
+  .chip.compact {
+    min-height: 36px;
+    padding: 6px 12px;
+    font-size: 12px;
+  }
+  .switch-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    min-height: 44px;
+    padding: 6px 2px;
+    color: var(--on-surface);
+    font-size: 14px;
+    font-weight: 400;
+    margin-bottom: 0;
+  }
+  .switch-row.subtle {
+    font-size: 13px;
+    color: var(--on-surface-variant);
+    margin-top: 4px;
+  }
+  .md3-switch {
+    appearance: none;
+    -webkit-appearance: none;
+    position: relative;
+    width: 48px;
+    height: 28px;
+    flex-shrink: 0;
+    margin: 0;
+    border-radius: var(--radius-full);
+    border: 2px solid var(--outline);
+    background: var(--surface-container-highest);
+    transition: background-color 0.18s ease, border-color 0.18s ease;
+  }
+  .md3-switch::after {
+    content: "";
+    position: absolute;
+    top: 4px;
+    left: 4px;
+    width: 16px;
+    height: 16px;
+    border-radius: var(--radius-full);
+    background: var(--outline);
+    transition: transform 0.18s ease, background-color 0.18s ease, width 0.18s ease, height 0.18s ease, top 0.18s ease;
+  }
+  .md3-switch:checked {
+    background: var(--primary);
+    border-color: var(--primary);
+  }
+  .md3-switch:checked::after {
+    top: 2px;
+    width: 20px;
+    height: 20px;
+    transform: translateX(18px);
+    background: var(--on-primary);
+  }
+  .btn {
+    width: 100%;
+    min-height: 46px;
+    border: 0;
+    border-radius: var(--radius-full);
+    padding: 12px 20px;
+    font-family: inherit;
+    font-size: 14px;
+    font-weight: 600;
+    display: inline-flex;
+    justify-content: center;
+    align-items: center;
+    gap: 8px;
+    text-decoration: none;
+    transition: background-color 0.15s ease, transform 0.1s ease, opacity 0.15s ease;
+  }
+  .btn:active:not(:disabled) { transform: scale(0.99); }
+  .btn-primary { background: var(--primary); color: var(--on-primary); }
+  .btn-primary:hover:not(:disabled) { background: var(--primary-hover); }
+  .btn-tonal {
+    background: var(--surface-container-high);
+    color: var(--on-surface);
+  }
+  .btn-tonal:hover:not(:disabled) { background: var(--surface-container-highest); }
+  .btn-outlined {
+    background: transparent;
+    color: var(--on-surface);
+    border: 1px solid var(--outline-variant);
+  }
+  .btn-outlined:hover:not(:disabled) { background: var(--state-hover); }
+  .btn-spotify { background: var(--spotify); color: var(--on-spotify); }
+  .btn-spotify:hover:not(:disabled) { background: var(--spotify-hover); }
+  .btn-stack { display: flex; flex-direction: column; gap: 10px; }
+  .hidden { display: none; }
+  .hint {
+    font-size: 13px;
+    color: var(--on-surface-variant);
+    margin: 0 0 12px;
+    line-height: 1.45;
+  }
+  .hint:last-child { margin-bottom: 0; }
+  .divider {
+    border: 0;
+    border-top: 1px solid var(--outline-variant);
+    margin: 16px 0;
+  }
+  .select-row {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 8px;
+    margin-bottom: 12px;
+  }
+  .ir-item {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 10px 12px;
+    margin-bottom: 8px;
+    border-radius: var(--radius-md);
+    background: var(--surface-container-high);
+  }
+  .ir-name { font-weight: 600; font-size: 14px; }
+  .ir-actions { display: flex; gap: 6px; flex-shrink: 0; }
+  code {
+    background: var(--surface-container-high);
+    color: var(--on-surface);
+    padding: 2px 6px;
+    border-radius: 6px;
+    font-size: 12px;
+    word-break: break-all;
+  }
+  .toast {
+    position: fixed;
+    left: 50%;
+    bottom: 20px;
+    transform: translateX(-50%);
+    background: var(--surface-container-highest);
+    color: var(--on-surface);
+    border: 1px solid var(--outline-variant);
+    padding: 12px 18px;
+    border-radius: var(--radius-md);
+    font-size: 13px;
+    font-weight: 500;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.32);
+    display: none;
+    max-width: min(90vw, 480px);
+    text-align: center;
+    z-index: 50;
+  }
+  @media (max-width: 420px) {
+    .select-row { grid-template-columns: 1fr; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after {
+      transition-duration: 0.01ms !important;
+      animation-duration: 0.01ms !important;
+    }
+  }
+"""
+
+_PORTAL_THEME_TOGGLE_BTN = """
+  <button type="button" id="themeToggle" class="icon-btn" onclick="togglePortalTheme()" aria-label="Switch color theme" title="Switch color theme">
+    <svg id="themeIconSun" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <circle cx="12" cy="12" r="4"/>
+      <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/>
+    </svg>
+    <svg id="themeIconMoon" class="hidden" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/>
+    </svg>
+  </button>
+"""
+
+_PORTAL_THEME_JS = """
+(function initPortalTheme() {
+  const saved = localStorage.getItem('victoria_portal_theme');
+  const prefersLight = window.matchMedia && window.matchMedia('(prefers-color-scheme: light)').matches;
+  const theme = saved || (prefersLight ? 'light' : 'dark');
+  applyPortalTheme(theme);
+})();
+function applyPortalTheme(theme) {
+  document.documentElement.setAttribute('data-theme', theme);
+  const sun = document.getElementById('themeIconSun');
+  const moon = document.getElementById('themeIconMoon');
+  if (sun && moon) {
+    sun.classList.toggle('hidden', theme === 'light');
+    moon.classList.toggle('hidden', theme !== 'light');
+  }
+}
+function togglePortalTheme() {
+  const cur = document.documentElement.getAttribute('data-theme') || 'dark';
+  const next = cur === 'dark' ? 'light' : 'dark';
+  localStorage.setItem('victoria_portal_theme', next);
+  applyPortalTheme(next);
+}
 """
 
 
@@ -103,196 +512,111 @@ def render_spotify_portal_html(snapshot: Dict[str, Any]) -> str:
         if has_oauth
         else "<span id='oauth_badge' class='badge'>Not set</span>"
     )
-    reset_soloist_disp = "block" if has_key else "none"
-    reset_oauth_disp = "block" if (has_oauth or client_id) else "none"
+    reset_soloist_disp = "inline-flex" if has_key else "none"
+    reset_oauth_disp = "inline-flex" if (has_oauth or client_id) else "none"
     return f"""<!doctype html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Configure Spotify — Victoria</title>
+<title>Configure Spotify | Victoria</title>
 <style>
   {_PORTAL_THEME_CSS}
-  * {{ box-sizing: border-box; }}
-  body {{
-    margin: 0;
-    min-height: 100vh;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-    background: var(--bg);
-    color: var(--on-surface);
-    padding: 20px 16px;
-  }}
-  .wrap {{ width: 100%; max-width: 440px; }}
-  .card {{
-    background: var(--surface);
-    border: 1px solid var(--outline-variant);
-    border-radius: 28px;
-    padding: 24px 22px;
-    box-shadow: 0 18px 40px rgba(0, 0, 0, 0.45);
-  }}
-  .head {{
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 12px;
-    margin-bottom: 18px;
-  }}
-  .brand {{
-    display: flex;
-    align-items: center;
-    gap: 12px;
-  }}
-  .logo {{
-    width: 42px;
-    height: 42px;
-    border-radius: 50%;
-    background: var(--spotify);
-    color: #000;
-    display: grid;
-    place-items: center;
-  }}
-  h1 {{ margin: 0; font-size: 21px; font-weight: 700; letter-spacing: -0.2px; }}
-  .sub {{ margin: 2px 0 0; color: var(--on-surface-variant); font-size: 13px; }}
-  .badge {{
-    font-size: 11px;
-    font-weight: 600;
-    padding: 4px 10px;
-    border-radius: 999px;
-    background: var(--surface-high);
-    color: var(--on-surface-variant);
-    white-space: nowrap;
-  }}
-  .badge.ok {{ background: rgba(29, 185, 84, 0.18); color: #6ee7a0; }}
-  .step {{
-    background: var(--surface-container);
-    border-radius: 20px;
-    padding: 16px;
-    margin-bottom: 12px;
-  }}
-  .step-label {{
-    font-size: 12px;
-    font-weight: 700;
-    text-transform: uppercase;
-    letter-spacing: 0.6px;
-    color: var(--spotify);
-    margin-bottom: 6px;
-  }}
-  .step p {{ margin: 0 0 12px; font-size: 14px; color: var(--on-surface-variant); line-height: 1.45; }}
-  input {{
-    width: 100%;
-    padding: 14px 16px;
-    border-radius: 14px;
-    border: 1px solid var(--outline-variant);
-    background: var(--bg);
-    color: var(--on-surface);
-    font-size: 15px;
-    margin-bottom: 12px;
-  }}
-  input:focus {{ border-color: var(--spotify); }}
-  .btn {{
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    width: 100%;
-    padding: 14px 18px;
-    border: 0;
-    border-radius: 999px;
-    font-size: 15px;
-    font-weight: 700;
-    cursor: pointer;
-    text-decoration: none;
-    transition: background 0.15s ease, transform 0.1s ease;
-  }}
-  .btn:active {{ transform: scale(0.98); }}
-  .btn-primary {{ background: var(--spotify); color: #000; }}
-  .btn-primary:hover {{ background: var(--spotify-hover); }}
-  .btn-tonal {{ background: var(--surface-high); color: var(--on-surface); border: 1px solid var(--outline-variant); }}
-  .toast {{
-    position: fixed;
-    left: 50%;
-    bottom: 20px;
-    transform: translateX(-50%);
-    background: var(--surface-high);
-    color: var(--on-surface);
-    border: 1px solid var(--outline-variant);
-    padding: 12px 18px;
-    border-radius: 14px;
-    font-size: 14px;
-    display: none;
-    max-width: 90%;
-    text-align: center;
-  }}
 </style>
 </head>
 <body>
 <div class="wrap">
-  <div class="card">
-    <div class="head">
-      <div class="brand">
-        <div class="logo" aria-hidden="true">
-          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round">
-            <path d="M4 9.5c4.8-1.4 11.2-1 16 1.5"/>
-            <path d="M5.5 13.8c4-1.1 9.2-.8 13 1.3"/>
-            <path d="M7 17.8c3.2-.8 7.2-.6 10 1"/>
-          </svg>
-        </div>
+  <header class="app-bar">
+    <div class="brand">
+      <div class="brand-mark spotify" aria-hidden="true">
+        <svg width="44" height="44" viewBox="0 0 512 512" fill="none">
+          <circle cx="256" cy="256" r="192" fill="#1ED760"/>
+          <path d="M141 195 c75 -20 164 -15 238 24" stroke="#000" stroke-width="36" stroke-linecap="round"/>
+          <path d="M152 257 c61 -17 144 -13 203 24" stroke="#000" stroke-width="31" stroke-linecap="round"/>
+          <path d="M156 315 c54 -12 116 -17 178 20" stroke="#000" stroke-width="24" stroke-linecap="round"/>
+        </svg>
+      </div>
+      <div>
+        <h1>Spotify</h1>
+        <p class="sub">Victoria Spotify Soloist and Web API</p>
+      </div>
+    </div>
+    {_PORTAL_THEME_TOGGLE_BTN}
+  </header>
+
+  <main>
+    <section class="section" aria-labelledby="sp-step1-title">
+      <div class="section-head">
         <div>
-          <h1>Configure Spotify</h1>
-          <p class="sub">Victoria Spotify Soloist</p>
+          <p class="section-step spotify">Step 1</p>
+          <h2 id="sp-step1-title" class="section-title">Soloist speaker</h2>
         </div>
+        {badge}
       </div>
-      {badge}
-    </div>
-
-    <div class="step">
-      <div class="step-label">Step 1 — Soloist Speaker</div>
-      <p>Open the Spotify Developer Dashboard, copy your Soloist API key (<code>spak_...</code>), and send it to Victoria.</p>
-      <a class="btn btn-tonal" href="https://developer.spotify.com/dashboard/soloist" target="_blank" rel="noopener" style="margin-bottom:10px;">
-        Open Spotify Developer
-      </a>
-      <input id="soloist_key" type="password" placeholder="spak_... (Leave blank to keep existing)" autocomplete="off">
-      <button type="button" class="btn btn-primary" onclick="configureSpotify()">
-        Save Soloist Key
-      </button>
-      <button id="reset_soloist_btn" type="button" class="btn btn-tonal" style="margin-top:8px;display:{reset_soloist_disp};" onclick="resetSoloist()">
-        Delete / Reset Soloist Key
-      </button>
-    </div>
-
-    <div class="step" style="margin-bottom:0;">
-      <div class="head" style="margin-bottom:8px;">
-        <div class="step-label" style="margin-bottom:0;">Step 2 — Dashboard &amp; Search (Web API)</div>
-        {oauth_badge}
+      <p class="hint">Open the Spotify Developer dashboard, copy your Soloist API key (<code>spak_...</code>), and send it to Victoria.</p>
+      <div class="field">
+        <label for="soloist_key">Soloist API key</label>
+        <input id="soloist_key" type="password" placeholder="spak_... (leave blank to keep existing)" autocomplete="off">
       </div>
-      <p>Add Redirect URI <code id="cb_hint">http://127.0.0.1:13337/spotify/callback</code> in your Spotify app, enter Client ID &amp; Secret, then authorize.</p>
-      <input id="sp_client_id" type="text" placeholder="Spotify Client ID" value="{client_id}" autocomplete="off">
-      <input id="sp_client_secret" type="password" placeholder="Spotify Client Secret (Leave blank to keep)" autocomplete="off">
-      <button type="button" class="btn btn-primary" onclick="startSpotifyOAuth()">
-        Authorize with Spotify
-      </button>
-      <div style="margin-top:12px;">
-        <p>If Spotify redirected to <code>127.0.0.1</code> on your phone, paste the full callback URL below:</p>
-        <input id="sp_callback_url" type="text" placeholder="http://127.0.0.1:13337/spotify/callback?code=..." autocomplete="off">
-        <button type="button" class="btn btn-tonal" onclick="exchangeCallbackUrl()">
-          Complete OAuth from URL
+      <div class="btn-stack">
+        <a class="btn btn-outlined" href="https://developer.spotify.com/dashboard/soloist" target="_blank" rel="noopener">
+          Open Spotify Developer dashboard
+        </a>
+        <button id="save_soloist_btn" type="button" class="btn btn-spotify" onclick="configureSpotify(this)">
+          Save Soloist key
+        </button>
+        <button id="reset_soloist_btn" type="button" class="btn btn-tonal" style="display:{reset_soloist_disp};" onclick="resetSoloist(this)">
+          Reset Soloist key
         </button>
       </div>
-      <button id="reset_oauth_btn" type="button" class="btn btn-tonal" style="margin-top:8px;display:{reset_oauth_disp};" onclick="resetOAuth()">
-        Delete / Reset Web API OAuth
-      </button>
-    </div>
-  </div>
+    </section>
+
+    <section class="section" aria-labelledby="sp-step2-title">
+      <div class="section-head">
+        <div>
+          <p class="section-step spotify">Step 2</p>
+          <h2 id="sp-step2-title" class="section-title">Web API</h2>
+        </div>
+        {oauth_badge}
+      </div>
+      <p class="hint">Add Redirect URI <code id="cb_hint">http://127.0.0.1:13337/spotify/callback</code> in your Spotify app, enter Client ID and Secret, then authorize.</p>
+      <div class="field">
+        <label for="sp_client_id">Spotify Client ID</label>
+        <input id="sp_client_id" type="text" placeholder="Enter Spotify Client ID" value="{client_id}" autocomplete="off">
+      </div>
+      <div class="field">
+        <label for="sp_client_secret">Spotify Client Secret</label>
+        <input id="sp_client_secret" type="password" placeholder="Leave blank to keep existing" autocomplete="off">
+      </div>
+      <div class="btn-stack" style="margin-bottom:16px;">
+        <button id="oauth_start_btn" type="button" class="btn btn-spotify" onclick="startSpotifyOAuth(this)">
+          Authorize with Spotify
+        </button>
+      </div>
+      <hr class="divider">
+      <div class="field">
+        <label for="sp_callback_url">Callback URL (if redirected to 127.0.0.1 on phone)</label>
+        <input id="sp_callback_url" type="text" placeholder="http://127.0.0.1:13337/spotify/callback?code=..." autocomplete="off">
+      </div>
+      <div class="btn-stack">
+        <button id="oauth_exchange_btn" type="button" class="btn btn-tonal" onclick="exchangeCallbackUrl(this)">
+          Complete OAuth
+        </button>
+        <button id="reset_oauth_btn" type="button" class="btn btn-outlined" style="display:{reset_oauth_disp};" onclick="resetOAuth(this)">
+          Reset Web API OAuth
+        </button>
+      </div>
+    </section>
+  </main>
 </div>
-<div id="toast" class="toast"></div>
+<div id="toast" class="toast" role="status" aria-live="polite"></div>
 <script>
+{_PORTAL_THEME_JS}
 const cbEl = document.getElementById('cb_hint');
 const spotifyRedirectUri = 'http://127.0.0.1:' + (location.port || '13337') + '/spotify/callback';
 if (cbEl) cbEl.textContent = spotifyRedirectUri;
 if (new URLSearchParams(location.search).get('connected') === '1') {{
-  setTimeout(() => showToast('Spotify Web API connected!'), 150);
+  setTimeout(() => showToast('Spotify Web API connected.'), 150);
 }}
 
 function showToast(msg) {{
@@ -303,53 +627,64 @@ function showToast(msg) {{
   t._timer = setTimeout(() => {{ t.style.display = 'none'; }}, 4000);
 }}
 
-async function configureSpotify() {{
+async function withBusy(btn, busyLabel, fn) {{
+  const orig = btn ? btn.textContent : '';
+  if (btn) {{ btn.disabled = true; btn.textContent = busyLabel; }}
+  try {{ return await fn(); }}
+  finally {{ if (btn) {{ btn.disabled = false; btn.textContent = orig; }} }}
+}}
+
+async function configureSpotify(btn) {{
   const key = document.getElementById('soloist_key').value.trim();
   if (!key) {{
     showToast('Paste your spak_... Soloist API key first.');
     return;
   }}
-  try {{
-    const res = await fetch('/api/save', {{
-      method: 'POST',
-      headers: {{'Content-Type': 'application/json'}},
-      body: JSON.stringify({{spotify_soloist_api_key: key}})
-    }});
-    const data = await res.json();
-    if (data.ok) {{
-      const badge = document.getElementById('soloist_badge');
-      if (badge) {{
-        badge.className = 'badge ok';
-        badge.textContent = 'Configured';
+  await withBusy(btn, 'Saving...', async () => {{
+    try {{
+      const res = await fetch('/api/save', {{
+        method: 'POST',
+        headers: {{'Content-Type': 'application/json'}},
+        body: JSON.stringify({{spotify_soloist_api_key: key}})
+      }});
+      const data = await res.json();
+      if (data.ok) {{
+        const badge = document.getElementById('soloist_badge');
+        if (badge) {{
+          badge.className = 'badge ok';
+          badge.textContent = 'Configured';
+        }}
+        const rbtn = document.getElementById('reset_soloist_btn');
+        if (rbtn) rbtn.style.display = 'inline-flex';
       }}
-      const btn = document.getElementById('reset_soloist_btn');
-      if (btn) btn.style.display = 'block';
+      showToast(data.ok ? 'Spotify Soloist configured on Victoria.' : (data.message || 'Save failed'));
+    }} catch (e) {{
+      showToast('Connection error: ' + e);
     }}
-    showToast(data.ok ? 'Spotify Soloist configured on Victoria!' : (data.message || 'Save failed'));
-  }} catch (e) {{
-    showToast('Connection error: ' + e);
-  }}
+  }});
 }}
 
-async function resetSoloist() {{
-  try {{
-    const res = await fetch('/api/save', {{
-      method: 'POST',
-      headers: {{'Content-Type': 'application/json'}},
-      body: JSON.stringify({{spotify_soloist_api_key: ''}})
-    }});
-    const data = await res.json();
-    if (data.ok) {{
-      document.getElementById('soloist_key').value = '';
-      const badge = document.getElementById('soloist_badge');
-      if (badge) {{ badge.className = 'badge'; badge.textContent = 'Not set'; }}
-      const btn = document.getElementById('reset_soloist_btn');
-      if (btn) btn.style.display = 'none';
+async function resetSoloist(btn) {{
+  await withBusy(btn, 'Clearing...', async () => {{
+    try {{
+      const res = await fetch('/api/save', {{
+        method: 'POST',
+        headers: {{'Content-Type': 'application/json'}},
+        body: JSON.stringify({{spotify_soloist_api_key: ''}})
+      }});
+      const data = await res.json();
+      if (data.ok) {{
+        document.getElementById('soloist_key').value = '';
+        const badge = document.getElementById('soloist_badge');
+        if (badge) {{ badge.className = 'badge'; badge.textContent = 'Not set'; }}
+        const rbtn = document.getElementById('reset_soloist_btn');
+        if (rbtn) rbtn.style.display = 'none';
+      }}
+      showToast(data.ok ? 'Soloist key cleared.' : (data.message || 'Reset failed'));
+    }} catch (e) {{
+      showToast('Connection error: ' + e);
     }}
-    showToast(data.ok ? 'Soloist key cleared.' : (data.message || 'Reset failed'));
-  }} catch (e) {{
-    showToast('Connection error: ' + e);
-  }}
+  }});
 }}
 
 async function saveOAuthFields() {{
@@ -368,69 +703,75 @@ async function saveOAuthFields() {{
   return cid;
 }}
 
-async function startSpotifyOAuth() {{
-  const cid = await saveOAuthFields();
-  if (!cid) {{
-    showToast('Enter your Spotify Client ID first.');
-    return;
-  }}
-  const redirectUri = encodeURIComponent(spotifyRedirectUri);
-  const tok = new URLSearchParams(location.search).get('token');
-  const tokParam = tok ? '&token=' + encodeURIComponent(tok) : '';
-  location.href = '/spotify/auth?redirect_uri=' + redirectUri + tokParam;
+async function startSpotifyOAuth(btn) {{
+  await withBusy(btn, 'Opening Spotify...', async () => {{
+    const cid = await saveOAuthFields();
+    if (!cid) {{
+      showToast('Enter your Spotify Client ID first.');
+      return;
+    }}
+    const redirectUri = encodeURIComponent(spotifyRedirectUri);
+    const tok = new URLSearchParams(location.search).get('token');
+    const tokParam = tok ? '&token=' + encodeURIComponent(tok) : '';
+    location.href = '/spotify/auth?redirect_uri=' + redirectUri + tokParam;
+  }});
 }}
 
-async function exchangeCallbackUrl() {{
+async function exchangeCallbackUrl(btn) {{
   const raw = document.getElementById('sp_callback_url').value.trim();
   if (!raw) {{
     showToast('Paste the callback URL or code first.');
     return;
   }}
-  await saveOAuthFields();
-  try {{
-    const res = await fetch('/api/spotify/exchange', {{
-      method: 'POST',
-      headers: {{'Content-Type': 'application/json'}},
-      body: JSON.stringify({{callback_url: raw, redirect_uri: spotifyRedirectUri}})
-    }});
-    const data = await res.json();
-    if (data.ok) {{
-      const badge = document.getElementById('oauth_badge');
-      if (badge) {{ badge.className = 'badge ok'; badge.textContent = 'Connected'; }}
-      const btn = document.getElementById('reset_oauth_btn');
-      if (btn) btn.style.display = 'block';
+  await withBusy(btn, 'Completing OAuth...', async () => {{
+    await saveOAuthFields();
+    try {{
+      const res = await fetch('/api/spotify/exchange', {{
+        method: 'POST',
+        headers: {{'Content-Type': 'application/json'}},
+        body: JSON.stringify({{callback_url: raw, redirect_uri: spotifyRedirectUri}})
+      }});
+      const data = await res.json();
+      if (data.ok) {{
+        const badge = document.getElementById('oauth_badge');
+        if (badge) {{ badge.className = 'badge ok'; badge.textContent = 'Connected'; }}
+        const rbtn = document.getElementById('reset_oauth_btn');
+        if (rbtn) rbtn.style.display = 'inline-flex';
+      }}
+      showToast(data.message || (data.ok ? 'Spotify Web API connected.' : 'OAuth failed'));
+    }} catch (e) {{
+      showToast('Connection error: ' + e);
     }}
-    showToast(data.message || (data.ok ? 'Spotify Web API connected!' : 'OAuth failed'));
-  }} catch (e) {{
-    showToast('Connection error: ' + e);
-  }}
+  }});
 }}
 
-async function resetOAuth() {{
-  try {{
-    const res = await fetch('/api/save', {{
-      method: 'POST',
-      headers: {{'Content-Type': 'application/json'}},
-      body: JSON.stringify({{
-        spotify_client_id: '',
-        spotify_client_secret: '',
-        spotify_refresh_token: ''
-      }})
-    }});
-    const data = await res.json();
-    if (data.ok) {{
-      document.getElementById('sp_client_id').value = '';
-      document.getElementById('sp_client_secret').value = '';
-      document.getElementById('sp_callback_url').value = '';
-      const badge = document.getElementById('oauth_badge');
-      if (badge) {{ badge.className = 'badge'; badge.textContent = 'Not set'; }}
-      const btn = document.getElementById('reset_oauth_btn');
-      if (btn) btn.style.display = 'none';
+async function resetOAuth(btn) {{
+  await withBusy(btn, 'Clearing...', async () => {{
+    try {{
+      const res = await fetch('/api/save', {{
+        method: 'POST',
+        headers: {{'Content-Type': 'application/json'}},
+        body: JSON.stringify({{
+          spotify_client_id: '',
+          spotify_client_secret: '',
+          spotify_refresh_token: ''
+        }})
+      }});
+      const data = await res.json();
+      if (data.ok) {{
+        document.getElementById('sp_client_id').value = '';
+        document.getElementById('sp_client_secret').value = '';
+        document.getElementById('sp_callback_url').value = '';
+        const badge = document.getElementById('oauth_badge');
+        if (badge) {{ badge.className = 'badge'; badge.textContent = 'Not set'; }}
+        const rbtn = document.getElementById('reset_oauth_btn');
+        if (rbtn) rbtn.style.display = 'none';
+      }}
+      showToast(data.ok ? 'Spotify Web API cleared.' : (data.message || 'Reset failed'));
+    }} catch (e) {{
+      showToast('Connection error: ' + e);
     }}
-    showToast(data.ok ? 'Spotify Web API cleared.' : (data.message || 'Reset failed'));
-  }} catch (e) {{
-    showToast('Connection error: ' + e);
-  }}
+  }});
 }}
 </script>
 </body>
@@ -501,13 +842,15 @@ def render_portal_html(snapshot: Dict[str, Any]) -> str:
     def badge(ok: bool, extra_class: str = "") -> str:
         cls = f" {extra_class}" if extra_class else ""
         if ok:
-            return f"<span class='badge ok{cls}'>[Configured]</span>"
+            return f"<span class='badge ok{cls}'>Configured</span>"
         return f"<span class='badge{cls}'>Not set</span>"
 
     def chip(group: str, val: str, label: str, current: str) -> str:
         active = " active" if current == val else ""
+        pressed = "true" if current == val else "false"
         return (
             f"<button type='button' class='chip{active}' "
+            f"aria-pressed='{pressed}' "
             f"data-group='{group}' data-val='{val}' "
             f"onclick=\"selectChip('{group}','{val}')\">{label}</button>"
         )
@@ -520,148 +863,58 @@ def render_portal_html(snapshot: Dict[str, Any]) -> str:
 <title>Victoria Setup</title>
 <style>
   {_PORTAL_THEME_CSS}
-  * {{ box-sizing: border-box; }}
-  body {{
-    margin: 0;
-    background: var(--bg);
-    color: var(--on-surface);
-    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-    line-height: 1.45;
-    padding: 16px 14px 48px;
-  }}
-  .wrap {{ max-width: 520px; margin: 0 auto; }}
-  .hero {{
-    display: flex; align-items: center; gap: 14px;
-    padding: 8px 4px 18px;
-  }}
-  .avatar {{
-    width: 48px; height: 48px; border-radius: 16px;
-    background: var(--primary-container);
-    color: var(--on-primary-container);
-    display: grid; place-items: center;
-    font-weight: 700; font-size: 20px;
-  }}
-  .hero h1 {{ margin: 0; font-size: 22px; font-weight: 600; }}
-  .hero p {{ margin: 2px 0 0; font-size: 13px; color: var(--on-surface-variant); }}
-  .card {{
-    background: var(--surface-container);
-    border: 1px solid var(--outline-variant);
-    border-radius: 24px;
-    padding: 18px;
-    margin-bottom: 14px;
-  }}
-  .card-head {{
-    display: flex; align-items: center; justify-content: space-between;
-    margin-bottom: 12px;
-  }}
-  .card-title {{ font-size: 16px; font-weight: 600; margin: 0; }}
-  .badge {{
-    font-size: 11px; padding: 3px 9px; border-radius: 999px;
-    background: var(--surface-high); color: var(--on-surface-variant);
-  }}
-  .badge.ok {{ background: rgba(129,201,149,0.16); color: var(--green); }}
-  .chips {{ display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }}
-  .chip {{
-    border: 1px solid var(--outline-variant);
-    background: var(--surface);
-    color: var(--on-surface-variant);
-    border-radius: 999px;
-    padding: 8px 14px;
-    font-size: 13px;
-    font-weight: 500;
-    cursor: pointer;
-  }}
-  .chip.active {{
-    background: var(--secondary-container);
-    color: var(--on-secondary-container);
-    border-color: var(--primary);
-  }}
-  .field {{ margin-bottom: 12px; }}
-  .field:last-child {{ margin-bottom: 0; }}
-  label {{
-    display: flex; justify-content: space-between; align-items: center;
-    font-size: 12px; color: var(--on-surface-variant); margin-bottom: 6px;
-  }}
-  input {{
-    width: 100%;
-    padding: 12px 14px;
-    border-radius: 14px;
-    border: 1px solid var(--outline-variant);
-    background: var(--surface);
-    color: var(--on-surface);
-    font-size: 14px;
-  }}
-  input:focus {{ border-color: var(--primary); }}
-  .btn {{
-    width: 100%;
-    border: 0;
-    border-radius: 999px;
-    padding: 14px 18px;
-    font-size: 15px;
-    font-weight: 600;
-    cursor: pointer;
-    display: inline-flex; justify-content: center; align-items: center; gap: 8px;
-    text-decoration: none;
-  }}
-  .btn-primary {{ background: var(--primary); color: var(--on-primary); }}
-  .btn-tonal {{ background: var(--surface-high); color: var(--on-surface); }}
-  .btn-spotify {{ background: var(--spotify); color: #000; }}
-  .hidden {{ display: none; }}
-  .hint {{ font-size: 12px; color: var(--on-surface-variant); margin: 6px 0 10px; }}
-  .toast {{
-    position: fixed; left: 50%; bottom: 16px; transform: translateX(-50%);
-    background: var(--surface-high); color: var(--on-surface);
-    border: 1px solid var(--primary);
-    padding: 10px 16px; border-radius: 16px; font-size: 13px;
-    box-shadow: 0 8px 24px rgba(0,0,0,0.45);
-    display: none; max-width: 90vw; z-index: 50;
-  }}
 </style>
 </head>
 <body>
 <div class="wrap">
-  <div class="hero">
-    <div class="avatar" aria-hidden="true">
-      <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-        <rect x="9" y="2" width="6" height="11" rx="3"/>
-        <path d="M5 10a7 7 0 0 0 14 0"/>
-        <line x1="12" y1="17" x2="12" y2="21"/>
-        <line x1="8" y1="21" x2="16" y2="21"/>
-      </svg>
+  <header class="app-bar">
+    <div class="brand">
+      <div class="brand-mark" aria-hidden="true">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="9" y="2" width="6" height="11" rx="3"/>
+          <path d="M5 10a7 7 0 0 0 14 0"/>
+          <line x1="12" y1="17" x2="12" y2="21"/>
+          <line x1="8" y1="21" x2="16" y2="21"/>
+        </svg>
+      </div>
+      <div>
+        <h1>Victoria Setup</h1>
+        <p class="sub">Configure your assistant from your phone</p>
+      </div>
     </div>
-    <div>
-      <h1>Victoria Phone Setup</h1>
-      <p>Configure your assistant using your phone keyboard</p>
-    </div>
-  </div>
+    {_PORTAL_THEME_TOGGLE_BTN}
+  </header>
 
+  <main>
   <form id="setupForm" onsubmit="return saveAll(event)">
-    <div class="card">
-      <div class="card-head"><h2 class="card-title">Profile &amp; Language</h2></div>
+    <section class="section" aria-labelledby="sec-profile">
+      <div class="section-head"><h2 id="sec-profile" class="section-title">Profile</h2></div>
       <div class="field">
-        <label for="device_name">Device Name</label>
+        <label for="device_name">Device name</label>
         <input id="device_name" name="device_name" value="{device_name}" placeholder="Victoria" maxlength="64">
       </div>
       <div class="field">
-        <label for="user_name">Your Name</label>
+        <label for="user_name">Your name</label>
         <input id="user_name" name="user_name" value="{user_name}" placeholder="Enter your name">
       </div>
       <div class="field">
-        <label for="wake_phrase">Wake Phrase (Assistant Name)</label>
+        <label for="wake_phrase">Wake phrase</label>
         <input id="wake_phrase" name="wake_phrase" value="{wake_phrase}" placeholder="hey victoria">
       </div>
-      <label for="language">Language</label>
-      <div class="chips">
-        {chip("language", "vi-VN", "Tiếng Việt", language)}
-        {chip("language", "en-US", "English", language)}
-        {chip("language", "ja-JP", "日本語", language)}
+      <div class="field">
+        <span class="field-label">Language</span>
+        <div class="chips" role="group" aria-label="Language">
+          {chip("language", "vi-VN", "Tiếng Việt", language)}
+          {chip("language", "en-US", "English", language)}
+          {chip("language", "ja-JP", "日本語", language)}
+        </div>
+        <input type="hidden" id="language" value="{html.escape(language, quote=True)}">
       </div>
-      <input type="hidden" id="language" value="{html.escape(language, quote=True)}">
-    </div>
+    </section>
 
-    <div class="card">
-      <div class="card-head"><h2 class="card-title">AI Engine</h2></div>
-      <div class="chips">
+    <section class="section" aria-labelledby="sec-ai">
+      <div class="section-head"><h2 id="sec-ai" class="section-title">AI model</h2></div>
+      <div class="chips" role="group" aria-label="AI provider">
         {chip("llm", "gemini", "Google Gemini", llm_provider)}
         {chip("llm", "local", "Offline AI", llm_provider)}
         {chip("llm", "openai", "OpenAI", llm_provider)}
@@ -671,12 +924,15 @@ def render_portal_html(snapshot: Dict[str, Any]) -> str:
 
       <div id="pane-gemini" class="pane">
         <div class="field">
-          <label>Google OAuth {badge(has_google_oauth)}</label>
+          <div class="field-label"><span>Google OAuth</span> {badge(has_google_oauth)}</div>
         </div>
         <div class="field">
-          <label for="gemini_api_key">Gemini API Key {badge(has_gemini)}</label>
+          <label for="gemini_api_key">Gemini API key {badge(has_gemini)}</label>
           <input id="gemini_api_key" type="password" placeholder="Leave blank to keep existing">
-          <label for="clear_gemini_api_key" style="justify-content:flex-start;gap:6px;margin-top:6px;"><input id="clear_gemini_api_key" type="checkbox" style="width:auto;">Clear saved Gemini API key</label>
+          <label class="switch-row subtle" for="clear_gemini_api_key">
+            <span>Clear saved Gemini API key</span>
+            <input id="clear_gemini_api_key" type="checkbox" role="switch" class="md3-switch">
+          </label>
         </div>
         <div class="field">
           <label for="gemini_model">Model</label>
@@ -686,7 +942,7 @@ def render_portal_html(snapshot: Dict[str, Any]) -> str:
 
       <div id="pane-local" class="pane">
         <div class="field">
-          <label for="ollama_endpoint">Ollama / Local Endpoint</label>
+          <label for="ollama_endpoint">Ollama endpoint</label>
           <input id="ollama_endpoint" value="{ollama_endpoint}">
         </div>
         <div class="field">
@@ -694,17 +950,23 @@ def render_portal_html(snapshot: Dict[str, Any]) -> str:
           <input id="ollama_model" value="{ollama_model}">
         </div>
         <div class="field">
-          <label for="ollama_api_key">Endpoint API Key (optional) {badge(has_ollama_key)}</label>
+          <label for="ollama_api_key">Endpoint API key (optional) {badge(has_ollama_key)}</label>
           <input id="ollama_api_key" type="password" placeholder="Leave blank to keep existing">
-          <label for="clear_ollama_api_key" style="justify-content:flex-start;gap:6px;margin-top:6px;"><input id="clear_ollama_api_key" type="checkbox" style="width:auto;">Clear saved endpoint API key</label>
+          <label class="switch-row subtle" for="clear_ollama_api_key">
+            <span>Clear saved endpoint API key</span>
+            <input id="clear_ollama_api_key" type="checkbox" role="switch" class="md3-switch">
+          </label>
         </div>
       </div>
 
       <div id="pane-openai" class="pane">
         <div class="field">
-          <label for="openai_api_key">OpenAI API Key {badge(has_openai)}</label>
+          <label for="openai_api_key">OpenAI API key {badge(has_openai)}</label>
           <input id="openai_api_key" type="password" placeholder="sk-... (leave blank to keep)">
-          <label for="clear_openai_api_key" style="justify-content:flex-start;gap:6px;margin-top:6px;"><input id="clear_openai_api_key" type="checkbox" style="width:auto;">Clear saved OpenAI API key</label>
+          <label class="switch-row subtle" for="clear_openai_api_key">
+            <span>Clear saved OpenAI API key</span>
+            <input id="clear_openai_api_key" type="checkbox" role="switch" class="md3-switch">
+          </label>
         </div>
         <div class="field">
           <label for="openai_base_url">Base URL</label>
@@ -718,25 +980,27 @@ def render_portal_html(snapshot: Dict[str, Any]) -> str:
 
       <div id="pane-groq" class="pane">
         <div class="field">
-          <label for="groq_api_key">Groq API Key {badge(has_groq)}</label>
+          <label for="groq_api_key">Groq API key {badge(has_groq)}</label>
           <input id="groq_api_key" type="password" placeholder="gsk_... (leave blank to keep)">
-          <label for="clear_groq_api_key" style="justify-content:flex-start;gap:6px;margin-top:6px;"><input id="clear_groq_api_key" type="checkbox" style="width:auto;">Clear saved Groq API key</label>
+          <label class="switch-row subtle" for="clear_groq_api_key">
+            <span>Clear saved Groq API key</span>
+            <input id="clear_groq_api_key" type="checkbox" role="switch" class="md3-switch">
+          </label>
         </div>
         <div class="field">
           <label for="groq_model">Model</label>
           <input id="groq_model" value="{groq_model}">
         </div>
       </div>
-    </div>
+    </section>
 
-    <div class="card">
-      <div class="card-head">
-        <h2 class="card-title">Voice &amp; Speech</h2>
-        {badge(has_google_cloud_key)}
+    <section class="section" aria-labelledby="sec-speech">
+      <div class="section-head">
+        <h2 id="sec-speech" class="section-title">Speech</h2>
       </div>
       <div class="field">
-        <label>Speech recognition (STT)</label>
-        <div class="chips">
+        <span class="field-label">Speech recognition (STT)</span>
+        <div class="chips" role="group" aria-label="Speech recognition">
           {chip("stt", "auto", "Auto", stt_engine)}
           {chip("stt", "google", "Google Cloud", stt_engine)}
           {chip("stt", "groq", "Groq Whisper", stt_engine)}
@@ -746,8 +1010,8 @@ def render_portal_html(snapshot: Dict[str, Any]) -> str:
         <input id="stt_engine" type="hidden" value="{html.escape(stt_engine, quote=True)}">
       </div>
       <div class="field">
-        <label>Assistant voice (TTS)</label>
-        <div class="chips">
+        <span class="field-label">Assistant voice (TTS)</span>
+        <div class="chips" role="group" aria-label="Assistant voice">
           {chip("tts", "auto", "Auto", tts_engine)}
           {chip("tts", "edge_tts", "Edge Neural", tts_engine)}
           {chip("tts", "google", "Google Voice", tts_engine)}
@@ -756,29 +1020,32 @@ def render_portal_html(snapshot: Dict[str, Any]) -> str:
         <input id="tts_engine" type="hidden" value="{html.escape(tts_engine, quote=True)}">
       </div>
       <div id="speech-pane-groq" class="field">
-        <label for="stt_groq_api_key">Groq API Key (for Groq Whisper) {badge(has_groq)}</label>
+        <label for="stt_groq_api_key">Groq API key (for Groq Whisper) {badge(has_groq)}</label>
         <input id="stt_groq_api_key" type="password" placeholder="gsk_... (free at console.groq.com)">
       </div>
       <div id="speech-pane-google" class="field">
-        <label for="google_cloud_api_key">Google Cloud API Key (for Google STT/TTS) {badge(has_google_cloud_key)}</label>
+        <label for="google_cloud_api_key">Google Cloud API key (for Google STT/TTS) {badge(has_google_cloud_key)}</label>
         <input id="google_cloud_api_key" type="password" placeholder="AIza... (leave blank to keep)">
-        <label for="clear_google_cloud_api_key" style="justify-content:flex-start;gap:6px;margin-top:6px;"><input id="clear_google_cloud_api_key" type="checkbox" style="width:auto;">Clear saved Google Cloud API key</label>
+        <label class="switch-row subtle" for="clear_google_cloud_api_key">
+          <span>Clear saved Google Cloud API key</span>
+          <input id="clear_google_cloud_api_key" type="checkbox" role="switch" class="md3-switch">
+        </label>
       </div>
       <p class="hint">
-        Auto uses Groq/Google/OpenAI cloud speech and Edge Neural voice when online, and falls back to local faster-whisper and Piper offline.
+        Auto uses Groq, Google, or OpenAI cloud speech and Edge Neural voice when online, and falls back to local faster-whisper and Piper offline.
       </p>
-    </div>
+    </section>
 
-    <div class="card">
-      <div class="card-head">
-        <h2 class="card-title">Smart Home</h2>
+    <section class="section" aria-labelledby="sec-smarthome">
+      <div class="section-head">
+        <h2 id="sec-smarthome" class="section-title">Smart home</h2>
         {badge(has_ha_token if smarthome_provider == "homeassistant" else has_tuya_local_key)}
       </div>
       <div class="field">
-        <label>Provider</label>
-        <div class="chips">
+        <span class="field-label">Provider</span>
+        <div class="chips" role="group" aria-label="Smart home provider">
           {chip("smarthome", "homeassistant", "Home Assistant", smarthome_provider)}
-          {chip("smarthome", "tuya_ir", "Tuya Wi-Fi IR (Local LAN)", smarthome_provider)}
+          {chip("smarthome", "tuya_ir", "Tuya Wi-Fi IR (LAN)", smarthome_provider)}
         </div>
         <input id="smarthome_provider" type="hidden" value="{smarthome_provider}">
       </div>
@@ -789,111 +1056,127 @@ def render_portal_html(snapshot: Dict[str, Any]) -> str:
           <input id="ha_url" value="{ha_url}" placeholder="http://homeassistant.local:8123">
         </div>
         <div class="field">
-          <label for="ha_token">Long-Lived Access Token {badge(has_ha_token)}</label>
+          <label for="ha_token">Long-lived access token {badge(has_ha_token)}</label>
           <input id="ha_token" type="password" placeholder="Leave blank to keep existing">
         </div>
       </div>
 
       <div id="sh-pane-tuya_ir" class="pane">
-        <p class="hint" style="margin-bottom:10px;">
-          Works 100% offline over Wi-Fi using tinytuya. Save Device ID &amp; Local Key first, then learn buttons from your physical remote below.
+        <p class="hint">
+          Works offline over Wi-Fi using tinytuya. Save Device ID and local key first, then learn buttons from your physical remote below.
         </p>
         <div class="field">
-          <label for="tuya_device_id">Tuya Device ID</label>
+          <label for="tuya_device_id">Tuya device ID</label>
           <input id="tuya_device_id" value="{tuya_device_id}" placeholder="bf...">
         </div>
         <div class="field">
-          <label for="tuya_local_key">Tuya Local Key {badge(has_tuya_local_key)}</label>
+          <label for="tuya_local_key">Tuya local key {badge(has_tuya_local_key)}</label>
           <input id="tuya_local_key" type="password" placeholder="16-char local key (leave blank to keep)">
-          <label for="clear_tuya_local_key" style="justify-content:flex-start;gap:6px;margin-top:6px;"><input id="clear_tuya_local_key" type="checkbox" style="width:auto;">Clear saved Tuya local key</label>
+          <label class="switch-row subtle" for="clear_tuya_local_key">
+            <span>Clear saved Tuya local key</span>
+            <input id="clear_tuya_local_key" type="checkbox" role="switch" class="md3-switch">
+          </label>
         </div>
         <div class="field">
-          <label for="tuya_ip">Blaster IP Address</label>
+          <label for="tuya_ip">Blaster IP address</label>
           <input id="tuya_ip" value="{tuya_ip}" placeholder="Auto or 192.168.1.50">
         </div>
         <div class="field">
-          <label for="tuya_version">Protocol Version</label>
+          <label for="tuya_version">Protocol version</label>
           <input id="tuya_version" value="{html.escape(tuya_version, quote=True)}" placeholder="3.3">
         </div>
-        <hr style="border:0;border-top:1px solid rgba(255,255,255,0.1);margin:14px 0;">
+        <hr class="divider">
         <div class="field">
-          <label for="ir_dev_name">Learn Remote Button</label>
+          <label for="ir_dev_name">Learn remote button</label>
           <input id="ir_dev_name" placeholder="Device name (e.g. Bedroom AC, Living Room TV)">
         </div>
-        <div style="display:flex;gap:8px;margin-bottom:10px;">
-          <select id="ir_dev_type" style="flex:1;padding:10px;border-radius:10px;background:var(--surface-high);color:var(--on-surface);border:1px solid rgba(255,255,255,0.12);">
-            <option value="climate">Air Conditioner</option>
+        <div class="select-row">
+          <select id="ir_dev_type" aria-label="IR device type">
+            <option value="climate">Air conditioner</option>
             <option value="media_player">TV</option>
             <option value="fan">Fan</option>
             <option value="light">Light</option>
             <option value="switch">Switch</option>
           </select>
-          <select id="ir_dev_room" style="flex:1;padding:10px;border-radius:10px;background:var(--surface-high);color:var(--on-surface);border:1px solid rgba(255,255,255,0.12);">
-            <option value="living_room">Living Room</option>
+          <select id="ir_dev_room" aria-label="IR room">
+            <option value="living_room">Living room</option>
             <option value="bedroom">Bedroom</option>
             <option value="kitchen">Kitchen</option>
           </select>
-          <select id="ir_dev_action" style="flex:1;padding:10px;border-radius:10px;background:var(--surface-high);color:var(--on-surface);border:1px solid rgba(255,255,255,0.12);">
-            <option value="on">Power On</option>
-            <option value="off">Power Off</option>
-            <option value="toggle">Power Toggle</option>
+          <select id="ir_dev_action" aria-label="IR action">
+            <option value="on">Power on</option>
+            <option value="off">Power off</option>
+            <option value="toggle">Power toggle</option>
           </select>
         </div>
         <button type="button" id="btn-ir-learn" class="btn btn-tonal" onclick="learnTuyaIr()">
-          Learn from Remote (15s)
+          Learn from remote (15s)
         </button>
         <div id="tuya_ir_list" style="margin-top:12px;"></div>
       </div>
-    </div>
+    </section>
 
-    <div class="card">
-      <div class="card-head">
-        <h2 class="card-title">Spotify Soloist</h2>
+    <section class="section" aria-labelledby="sec-spotify">
+      <div class="section-head">
+        <h2 id="sec-spotify" class="section-title">Spotify Soloist</h2>
         {badge(has_soloist_key, "soloist-badge")}
       </div>
-      <p class="hint" style="margin-bottom:10px;">
-        1. Open the Spotify Soloist Dashboard on your phone, generate a
+      <p class="hint">
+        Open the Spotify Soloist dashboard on your phone, generate a
         <code>spak_...</code> key, then paste it below:
       </p>
-      <a class="btn btn-spotify" href="https://developer.spotify.com/dashboard/soloist" target="_blank" style="margin-bottom:12px;">
-        Open Spotify Soloist Dashboard
-      </a>
       <div class="field">
-        <label for="spotify_soloist_api_key">Soloist API Key {badge(has_soloist_key, "soloist-badge")}</label>
-        <input id="spotify_soloist_api_key" type="password" placeholder="spak_... (Leave blank to keep existing)">
+        <label for="spotify_soloist_api_key">Soloist API key</label>
+        <input id="spotify_soloist_api_key" type="password" placeholder="spak_... (leave blank to keep existing)">
       </div>
-      <button type="button" class="btn btn-tonal" onclick="saveSoloistKey()">
-        Save Soloist Key
-      </button>
-    </div>
+      <div class="btn-stack">
+        <a class="btn btn-spotify" href="https://developer.spotify.com/dashboard/soloist" target="_blank" rel="noopener">
+          Open Spotify Soloist dashboard
+        </a>
+        <button type="button" id="btn-save-soloist" class="btn btn-tonal" onclick="saveSoloistKey(this)">
+          Save Soloist key
+        </button>
+      </div>
+    </section>
 
-    <div class="card">
-      <div class="card-head"><h2 class="card-title">Web Hosting &amp; SSH</h2></div>
+    <section class="section" aria-labelledby="sec-webhost">
+      <div class="section-head"><h2 id="sec-webhost" class="section-title">Web hosting</h2></div>
       <div class="field">
-        <label for="webhost_enabled"><input id="webhost_enabled" type="checkbox" style="width:auto;margin-right:8px;" {"checked" if snapshot.get("webhost_enabled") else ""}>Enable static web server</label>
+        <label class="switch-row" for="webhost_enabled">
+          <span>Enable static web server</span>
+          <input id="webhost_enabled" type="checkbox" role="switch" class="md3-switch" {"checked" if snapshot.get("webhost_enabled") else ""}>
+        </label>
       </div>
       <div class="field">
         <label for="webhost_port">Port</label>
         <input id="webhost_port" type="number" value="{int(snapshot.get("webhost_port") or 8080)}">
       </div>
       <div class="field">
-        <label for="webhost_sftp_enabled"><input id="webhost_sftp_enabled" type="checkbox" style="width:auto;margin-right:8px;" {"checked" if snapshot.get("webhost_sftp_enabled") else ""}>Enable SFTP deploy (chrooted webhost user)</label>
+        <label class="switch-row" for="webhost_sftp_enabled">
+          <span>Enable SFTP deploy (chrooted webhost user)</span>
+          <input id="webhost_sftp_enabled" type="checkbox" role="switch" class="md3-switch" {"checked" if snapshot.get("webhost_sftp_enabled") else ""}>
+        </label>
       </div>
       <div class="field">
-        <label for="webhost_developer_ssh_enabled"><input id="webhost_developer_ssh_enabled" type="checkbox" style="width:auto;margin-right:8px;" {"checked" if snapshot.get("webhost_developer_ssh_enabled") else ""}>Enable Developer SSH (victoria shell)</label>
+        <label class="switch-row" for="webhost_developer_ssh_enabled">
+          <span>Enable Developer SSH (victoria shell)</span>
+          <input id="webhost_developer_ssh_enabled" type="checkbox" role="switch" class="md3-switch" {"checked" if snapshot.get("webhost_developer_ssh_enabled") else ""}>
+        </label>
       </div>
       <div class="field">
-        <label for="webhost_ssh_public_key">SSH Public Key {badge(bool(snapshot.get("has_webhost_ssh_public_key")))}</label>
-        <input id="webhost_ssh_public_key" type="text" placeholder="ssh-ed25519 AAAA... (Leave blank to keep existing)">
+        <label for="webhost_ssh_public_key">SSH public key {badge(bool(snapshot.get("has_webhost_ssh_public_key")))}</label>
+        <input id="webhost_ssh_public_key" type="text" placeholder="ssh-ed25519 AAAA... (leave blank to keep existing)">
       </div>
-    </div>
+    </section>
 
-    <button type="submit" class="btn btn-primary">Save &amp; Apply</button>
+    <button id="btn-save-all" type="submit" class="btn btn-primary">Save changes</button>
   </form>
+  </main>
 </div>
-<div id="toast" class="toast"></div>
+<div id="toast" class="toast" role="status" aria-live="polite"></div>
 
 <script>
+{_PORTAL_THEME_JS}
 function showToast(msg) {{
   const el = document.getElementById('toast');
   el.textContent = msg;
@@ -904,7 +1187,9 @@ function showToast(msg) {{
 
 function selectChip(group, val) {{
   document.querySelectorAll('.chip[data-group="' + group + '"]').forEach(c => {{
-    c.classList.toggle('active', c.dataset.val === val);
+    const active = c.dataset.val === val;
+    c.classList.toggle('active', active);
+    c.setAttribute('aria-pressed', active ? 'true' : 'false');
   }});
   if (group === 'language') document.getElementById('language').value = val;
   if (group === 'stt') {{
@@ -958,19 +1243,19 @@ function renderTuyaIrList() {{
   const box = document.getElementById('tuya_ir_list');
   if (!box) return;
   if (!_tuyaDevices || !_tuyaDevices.length) {{
-    box.innerHTML = '<p class="hint">No learned IR devices yet.</p>';
+    box.innerHTML = '<p class="hint">No learned IR devices yet. Enter a name above and tap Learn from Remote.</p>';
     return;
   }}
   box.innerHTML = _tuyaDevices.map(d => {{
     const actions = (d.actions || []).join(', ');
     const id = escPortalHtml(d.id);
-    return '<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 10px;margin-bottom:6px;border-radius:10px;background:var(--surface-high);">'
-      + '<div><div style="font-weight:600;font-size:14px;">' + escPortalHtml(d.name) + '</div>'
+    return '<div class="ir-item">'
+      + '<div><div class="ir-name">' + escPortalHtml(d.name) + '</div>'
       + '<div class="hint">' + escPortalHtml(d.device_type) + ' · ' + escPortalHtml(d.room) + ' · [' + escPortalHtml(actions) + ']</div></div>'
-      + '<div style="display:flex;gap:6px;">'
-      + '<button type="button" class="chip" onclick="testTuyaIr(\\'' + id + '\\',\\'on\\')">On</button>'
-      + '<button type="button" class="chip" onclick="testTuyaIr(\\'' + id + '\\',\\'off\\')">Off</button>'
-      + '<button type="button" class="chip" onclick="deleteTuyaIr(\\'' + id + '\\')">Del</button>'
+      + '<div class="ir-actions">'
+      + '<button type="button" class="chip compact" onclick="testTuyaIr(\\'' + id + '\\',\\'on\\')">On</button>'
+      + '<button type="button" class="chip compact" onclick="testTuyaIr(\\'' + id + '\\',\\'off\\')">Off</button>'
+      + '<button type="button" class="chip compact" onclick="deleteTuyaIr(\\'' + id + '\\')">Del</button>'
       + '</div></div>';
   }}).join('');
 }}
@@ -981,7 +1266,7 @@ async function learnTuyaIr() {{
   const name = document.getElementById('ir_dev_name').value.trim();
   if (!name) {{ showToast('Enter a device name first.'); return; }}
   btn.disabled = true;
-  btn.textContent = 'Point remote at blaster & press button...';
+  btn.textContent = 'Point remote at blaster and press button...';
   try {{
     const res = await fetch('/api/tuya-ir/learn', {{
       method: 'POST',
@@ -995,7 +1280,7 @@ async function learnTuyaIr() {{
     }});
     const data = await res.json();
     if (data.devices) {{ _tuyaDevices = data.devices; renderTuyaIrList(); }}
-    showToast(data.message || (data.ok ? 'IR button saved!' : 'Learn failed'));
+    showToast(data.message || (data.ok ? 'IR button saved.' : 'Learn failed'));
   }} catch (e) {{
     showToast('Connection error: ' + e);
   }} finally {{
@@ -1013,7 +1298,7 @@ async function testTuyaIr(devId, state) {{
     }});
     const data = await res.json();
     if (data.devices) {{ _tuyaDevices = data.devices; renderTuyaIrList(); }}
-    showToast(data.message || (data.ok ? 'Sent!' : 'Failed'));
+    showToast(data.message || (data.ok ? 'Sent.' : 'Failed'));
   }} catch (e) {{ showToast('Connection error: ' + e); }}
 }}
 
@@ -1026,7 +1311,7 @@ async function deleteTuyaIr(devId) {{
     }});
     const data = await res.json();
     if (data.devices) {{ _tuyaDevices = data.devices; renderTuyaIrList(); }}
-    showToast(data.message || (data.ok ? 'Deleted' : 'Failed'));
+    showToast(data.message || (data.ok ? 'Deleted.' : 'Failed'));
   }} catch (e) {{ showToast('Connection error: ' + e); }}
 }}
 
@@ -1068,12 +1353,14 @@ function collectPayload() {{
   return out;
 }}
 
-async function saveSoloistKey() {{
+async function saveSoloistKey(btn) {{
   const key = document.getElementById('spotify_soloist_api_key').value.trim();
   if (!key) {{
     showToast('Paste your spak_... Soloist API key first.');
     return;
   }}
+  const orig = btn ? btn.textContent : '';
+  if (btn) {{ btn.disabled = true; btn.textContent = 'Saving...'; }}
   try {{
     const res = await fetch('/api/save', {{
       method: 'POST',
@@ -1084,17 +1371,22 @@ async function saveSoloistKey() {{
     if (data.ok) {{
       document.querySelectorAll('.soloist-badge').forEach(el => {{
         el.className = 'badge ok soloist-badge';
-        el.textContent = '[Configured]';
+        el.textContent = 'Configured';
       }});
     }}
-    showToast(data.message || (data.ok ? 'Spotify configured!' : 'Save failed'));
+    showToast(data.message || (data.ok ? 'Spotify configured.' : 'Save failed'));
   }} catch (e) {{
     showToast('Connection error: ' + e);
+  }} finally {{
+    if (btn) {{ btn.disabled = false; btn.textContent = orig; }}
   }}
 }}
 
 async function saveAll(ev) {{
   ev.preventDefault();
+  const btn = document.getElementById('btn-save-all');
+  const orig = btn ? btn.textContent : '';
+  if (btn) {{ btn.disabled = true; btn.textContent = 'Saving...'; }}
   try {{
     const res = await fetch('/api/save', {{
       method: 'POST',
@@ -1102,9 +1394,11 @@ async function saveAll(ev) {{
       body: JSON.stringify(collectPayload())
     }});
     const data = await res.json();
-    showToast(data.message || (data.ok ? 'Saved!' : 'Save failed'));
+    showToast(data.message || (data.ok ? 'Saved.' : 'Save failed'));
   }} catch (e) {{
     showToast('Connection error: ' + e);
+  }} finally {{
+    if (btn) {{ btn.disabled = false; btn.textContent = orig; }}
   }}
   return false;
 }}
@@ -1122,7 +1416,7 @@ def render_webhost_portal_html(snapshot: Dict[str, Any]) -> str:
     dev_ssh_enabled = bool(snapshot.get("webhost_developer_ssh_enabled"))
     has_key = bool(snapshot.get("has_webhost_ssh_public_key"))
     badge = (
-        "<span class='badge ok'>[Configured]</span>"
+        "<span class='badge ok'>Configured</span>"
         if has_key
         else "<span class='badge'>Not set</span>"
     )
@@ -1134,84 +1428,81 @@ def render_webhost_portal_html(snapshot: Dict[str, Any]) -> str:
 <title>Victoria Web Hosting Setup</title>
 <style>
   {_PORTAL_THEME_CSS}
-  * {{ box-sizing: border-box; margin: 0; padding: 0; }}
-  body {{
-    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-    background: var(--bg); color: var(--on-surface);
-    padding: 20px 16px 40px; line-height: 1.45;
-  }}
-  .wrap {{ max-width: 480px; margin: 0 auto; }}
-  h1 {{ font-size: 22px; font-weight: 600; margin-bottom: 6px; }}
-  .sub {{ color: var(--on-surface-variant); font-size: 13px; margin-bottom: 18px; }}
-  .card {{
-    background: var(--surface-container); border: 1px solid var(--outline-variant);
-    border-radius: 18px; padding: 16px; margin-bottom: 14px;
-  }}
-  .field {{ margin-bottom: 12px; }}
-  .field:last-child {{ margin-bottom: 0; }}
-  label {{ display: block; font-size: 13px; color: var(--on-surface-variant); margin-bottom: 6px; }}
-  input[type=text], input[type=number] {{
-    width: 100%; background: var(--surface); color: var(--on-surface);
-    border: 1px solid var(--outline-variant); border-radius: 12px;
-    padding: 11px 12px; font-size: 14px;
-  }}
-  input:focus {{ border-color: var(--primary); }}
-  .badge {{
-    display: inline-block; font-size: 11px; padding: 2px 7px; border-radius: 999px;
-    background: var(--surface-high); color: var(--on-surface-variant); margin-left: 6px;
-  }}
-  .badge.ok {{ background: rgba(129,201,149,0.16); color: var(--green); }}
-  .btn {{
-    width: 100%; border: 0; border-radius: 999px; padding: 13px 16px;
-    font-size: 14px; font-weight: 600; cursor: pointer;
-    background: var(--primary); color: var(--on-primary);
-  }}
-  code {{ background: var(--bg); padding: 2px 6px; border-radius: 6px; font-size: 12px; }}
-  .toast {{
-    position: fixed; left: 50%; bottom: 20px; transform: translateX(-50%);
-    background: var(--surface-high); color: var(--on-surface);
-    border: 1px solid var(--primary); padding: 10px 18px;
-    border-radius: 999px; font-size: 13px; display: none;
-  }}
 </style>
 </head>
 <body>
 <div class="wrap">
-  <h1>Web Hosting &amp; SSH</h1>
-  <p class="sub">Static site root: <code>/srv/victoria/www/html</code> &bull; URL: <code>http://{lan_ip}:{port}</code></p>
+  <header class="app-bar">
+    <div class="brand">
+      <div class="brand-mark" aria-hidden="true">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <circle cx="12" cy="12" r="9"/>
+          <path d="M3 12h18"/>
+          <path d="M12 3a14 14 0 0 1 0 18"/>
+          <path d="M12 3a14 14 0 0 0 0 18"/>
+        </svg>
+      </div>
+      <div>
+        <h1>Web hosting</h1>
+        <p class="sub">Static site root: <code>/srv/victoria/www/html</code></p>
+      </div>
+    </div>
+    {_PORTAL_THEME_TOGGLE_BTN}
+  </header>
+
+  <main>
   <form onsubmit="return saveWebhost(event)">
-    <div class="card">
+    <section class="section" aria-labelledby="wh-sec-title">
+      <div class="section-head">
+        <h2 id="wh-sec-title" class="section-title">Server</h2>
+      </div>
+      <p class="hint">LAN address: <code>http://{lan_ip}:{port}</code></p>
       <div class="field">
-        <label for="webhost_enabled"><input id="webhost_enabled" type="checkbox" style="width:auto;margin-right:8px;" {"checked" if enabled else ""}>Enable static web server</label>
+        <label class="switch-row" for="webhost_enabled">
+          <span>Enable static web server</span>
+          <input id="webhost_enabled" type="checkbox" role="switch" class="md3-switch" {"checked" if enabled else ""}>
+        </label>
       </div>
       <div class="field">
         <label for="webhost_port">Port</label>
         <input id="webhost_port" type="number" value="{port}">
       </div>
       <div class="field">
-        <label for="webhost_sftp_enabled"><input id="webhost_sftp_enabled" type="checkbox" style="width:auto;margin-right:8px;" {"checked" if sftp_enabled else ""}>SFTP deploy (<code>sftp webhost@{lan_ip}:/html</code>)</label>
+        <label class="switch-row" for="webhost_sftp_enabled">
+          <span>SFTP deploy (<code>sftp webhost@{lan_ip}:/html</code>)</span>
+          <input id="webhost_sftp_enabled" type="checkbox" role="switch" class="md3-switch" {"checked" if sftp_enabled else ""}>
+        </label>
       </div>
       <div class="field">
-        <label for="webhost_developer_ssh_enabled"><input id="webhost_developer_ssh_enabled" type="checkbox" style="width:auto;margin-right:8px;" {"checked" if dev_ssh_enabled else ""}>Developer SSH (<code>ssh victoria@{lan_ip}</code>)</label>
+        <label class="switch-row" for="webhost_developer_ssh_enabled">
+          <span>Developer SSH (<code>ssh victoria@{lan_ip}</code>)</span>
+          <input id="webhost_developer_ssh_enabled" type="checkbox" role="switch" class="md3-switch" {"checked" if dev_ssh_enabled else ""}>
+        </label>
       </div>
       <div class="field">
-        <label for="webhost_ssh_public_key">SSH Public Key {badge}</label>
-        <input id="webhost_ssh_public_key" type="text" placeholder="ssh-ed25519 AAAA... (Leave blank to keep existing)">
+        <label for="webhost_ssh_public_key">SSH public key {badge}</label>
+        <input id="webhost_ssh_public_key" type="text" placeholder="ssh-ed25519 AAAA... (leave blank to keep existing)">
       </div>
-    </div>
-    <button type="submit" class="btn">Save &amp; Apply</button>
+    </section>
+    <button id="btn-save-webhost" type="submit" class="btn btn-primary">Save changes</button>
   </form>
+  </main>
 </div>
-<div id="toast" class="toast"></div>
+<div id="toast" class="toast" role="status" aria-live="polite"></div>
 <script>
+{_PORTAL_THEME_JS}
 function showToast(msg) {{
   const el = document.getElementById('toast');
   el.textContent = msg;
   el.style.display = 'block';
-  setTimeout(() => {{ el.style.display = 'none'; }}, 3000);
+  clearTimeout(window._toastTimer);
+  window._toastTimer = setTimeout(() => {{ el.style.display = 'none'; }}, 3000);
 }}
 async function saveWebhost(ev) {{
   ev.preventDefault();
+  const btn = document.getElementById('btn-save-webhost');
+  const orig = btn ? btn.textContent : '';
+  if (btn) {{ btn.disabled = true; btn.textContent = 'Saving...'; }}
   const body = {{
     webhost_enabled: document.getElementById('webhost_enabled').checked,
     webhost_port: parseInt(document.getElementById('webhost_port').value || '8080', 10),
@@ -1227,9 +1518,11 @@ async function saveWebhost(ev) {{
       body: JSON.stringify(body)
     }});
     const data = await res.json();
-    showToast(data.message || (data.ok ? 'Saved!' : 'Save failed'));
+    showToast(data.message || (data.ok ? 'Saved.' : 'Save failed'));
   }} catch (e) {{
     showToast('Connection error: ' + e);
+  }} finally {{
+    if (btn) {{ btn.disabled = false; btn.textContent = orig; }}
   }}
   return false;
 }}
