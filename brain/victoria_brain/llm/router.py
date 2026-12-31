@@ -8,10 +8,11 @@ import os
 import time
 import urllib.error
 import urllib.parse
-import urllib.request
 from abc import ABC, abstractmethod
 from dataclasses import dataclass
 from typing import Any, Callable, Dict, List, Optional
+
+from .. import http_pool
 
 
 @dataclass
@@ -79,17 +80,14 @@ class OpenAICompatibleProvider(BaseLLMProvider):
             "User-Agent": "Victoria/1.0",
         }
 
-        req = urllib.request.Request(
-            url,
-            data=json.dumps(payload).encode("utf-8"),
-            headers=headers,
-            method="POST",
-        )
+        body = json.dumps(payload).encode("utf-8")
 
         start = time.perf_counter()
         if on_token is not None:
             parts: List[str] = []
-            with urllib.request.urlopen(req, timeout=self.timeout) as resp:
+            with http_pool.post(
+                url, data=body, headers=headers, timeout=self.timeout, stream=True
+            ) as resp:
                 for raw_line in resp:
                     line = raw_line.decode("utf-8", errors="ignore").strip()
                     if not line.startswith("data:"):
@@ -120,7 +118,9 @@ class OpenAICompatibleProvider(BaseLLMProvider):
                 latency_ms=latency_ms,
             )
 
-        with urllib.request.urlopen(req, timeout=self.timeout) as resp:
+        with http_pool.post(
+            url, data=body, headers=headers, timeout=self.timeout
+        ) as resp:
             data = json.loads(resp.read().decode("utf-8"))
         latency_ms = (time.perf_counter() - start) * 1000
 
@@ -173,13 +173,10 @@ class GeminiProvider(BaseLLMProvider):
         payload: Dict[str, Any],
         headers: Dict[str, str],
     ) -> Dict[str, Any]:
-        req = urllib.request.Request(
-            base_url,
-            data=json.dumps(payload).encode("utf-8"),
-            headers=headers,
-            method="POST",
-        )
-        with urllib.request.urlopen(req, timeout=self.timeout) as resp:
+        body = json.dumps(payload).encode("utf-8")
+        with http_pool.post(
+            base_url, data=body, headers=headers, timeout=self.timeout
+        ) as resp:
             return json.loads(resp.read().decode("utf-8"))
 
     def _stream_once(
@@ -189,14 +186,11 @@ class GeminiProvider(BaseLLMProvider):
         headers: Dict[str, str],
         on_token: Callable[[str], None],
     ) -> str:
-        req = urllib.request.Request(
-            url,
-            data=json.dumps(payload).encode("utf-8"),
-            headers=headers,
-            method="POST",
-        )
+        body = json.dumps(payload).encode("utf-8")
         parts: List[str] = []
-        with urllib.request.urlopen(req, timeout=self.timeout) as resp:
+        with http_pool.post(
+            url, data=body, headers=headers, timeout=self.timeout, stream=True
+        ) as resp:
             for raw_line in resp:
                 line = raw_line.decode("utf-8", errors="ignore").strip()
                 if not line.startswith("data:"):

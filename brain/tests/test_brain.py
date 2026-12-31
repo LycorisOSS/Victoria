@@ -229,16 +229,15 @@ class TestVictoriaBrain(unittest.TestCase):
     def test_openai_provider_sends_max_tokens(self):
         provider = OpenAICompatibleProvider(api_key="test_key", max_tokens=64)
         response = {"choices": [{"message": {"content": "hi"}}]}
-        with patch("urllib.request.urlopen") as mock_urlopen:
+        with patch("victoria_brain.http_pool.post") as mock_post:
             mock_resp = MagicMock()
             mock_resp.read.return_value = json.dumps(response).encode("utf-8")
             mock_resp.__enter__.return_value = mock_resp
-            mock_urlopen.return_value = mock_resp
+            mock_post.return_value = mock_resp
 
             provider.generate([{"role": "user", "content": "hi"}])
 
-        request = mock_urlopen.call_args[0][0]
-        payload = json.loads(request.data.decode("utf-8"))
+        payload = json.loads(mock_post.call_args.kwargs["data"].decode("utf-8"))
         self.assertEqual(payload["max_tokens"], 64)
 
     def test_query_failure_returns_error_response(self):
@@ -415,17 +414,18 @@ class TestVictoriaBrain(unittest.TestCase):
 
         provider = GeminiProvider(access_token="oauth-token")
         response = {"candidates": [{"content": {"parts": [{"text": "hello"}]}}]}
-        with patch("urllib.request.urlopen") as mock_urlopen:
+        with patch("victoria_brain.http_pool.post") as mock_post:
             mock_resp = MagicMock()
             mock_resp.read.return_value = json.dumps(response).encode("utf-8")
             mock_resp.__enter__.return_value = mock_resp
-            mock_urlopen.return_value = mock_resp
+            mock_post.return_value = mock_resp
 
             result = provider.generate([{"role": "user", "content": "hi"}])
 
-        request = mock_urlopen.call_args[0][0]
-        self.assertEqual(request.get_header("Authorization"), "Bearer oauth-token")
-        self.assertNotIn("key=", request.full_url)
+        self.assertEqual(
+            mock_post.call_args.kwargs["headers"]["Authorization"], "Bearer oauth-token"
+        )
+        self.assertNotIn("key=", mock_post.call_args[0][0])
         self.assertEqual(result.content, "hello")
 
     def test_google_oauth_config_round_trip(self):

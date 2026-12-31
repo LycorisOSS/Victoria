@@ -15,11 +15,12 @@ import tempfile
 import threading
 import time
 import urllib.parse
-import urllib.request
 import uuid
 import wave
 from abc import ABC, abstractmethod
 from typing import List, Optional
+
+from .. import http_pool
 
 logger = logging.getLogger(__name__)
 
@@ -394,17 +395,17 @@ class CloudWhisperSTTEngine(BaseSTTEngine):
         parts.append(wav_data)
         parts.append(f"\r\n--{boundary}--\r\n".encode("utf-8"))
         body = b"".join(parts)
-        req = urllib.request.Request(
+        headers = {
+            "Authorization": f"Bearer {self.api_key}",
+            "Content-Type": f"multipart/form-data; boundary={boundary}",
+            "User-Agent": "Victoria/1.0",
+        }
+        with http_pool.post(
             self.endpoint,
             data=body,
-            headers={
-                "Authorization": f"Bearer {self.api_key}",
-                "Content-Type": f"multipart/form-data; boundary={boundary}",
-                "User-Agent": "Victoria/1.0",
-            },
-            method="POST",
-        )
-        with urllib.request.urlopen(req, timeout=timeout or self.timeout) as resp:
+            headers=headers,
+            timeout=timeout or self.timeout,
+        ) as resp:
             payload = json.loads(resp.read().decode("utf-8"))
         segments = payload.get("segments")
         if isinstance(segments, list) and segments:
@@ -489,13 +490,12 @@ class GoogleCloudSTTEngine(BaseSTTEngine):
             "https://speech.googleapis.com/v1/speech:recognize?key="
             f"{urllib.parse.quote(self.api_key, safe='')}"
         )
-        req = urllib.request.Request(
+        with http_pool.post(
             url,
             data=body,
             headers={"Content-Type": "application/json"},
-            method="POST",
-        )
-        with urllib.request.urlopen(req, timeout=timeout or self.timeout) as resp:
+            timeout=timeout or self.timeout,
+        ) as resp:
             payload = json.loads(resp.read().decode("utf-8"))
         pieces: list[str] = []
         for result in payload.get("results") or []:

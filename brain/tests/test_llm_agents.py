@@ -73,12 +73,12 @@ class TestLLMAgentsAndConfig(unittest.TestCase):
         self.assertEqual([p.name for p in router.providers], ["ollama_local"])
 
         with patch(
-            "urllib.request.urlopen", side_effect=OSError("offline")
+            "victoria_brain.http_pool.post", side_effect=OSError("offline")
         ) as mock_open:
             with self.assertRaises(RuntimeError):
                 router.route_request([{"role": "user", "content": "private usb note"}])
         self.assertEqual(mock_open.call_count, 1)
-        called_url = mock_open.call_args[0][0].full_url
+        called_url = mock_open.call_args[0][0]
         self.assertTrue(called_url.startswith("http://localhost:11434/v1/"))
 
     def test_remote_lan_ollama_normalization_api_key_and_systemd_lifecycle(self):
@@ -94,16 +94,19 @@ class TestLLMAgentsAndConfig(unittest.TestCase):
         )
         self.assertEqual(provider.base_url, "http://192.168.1.50:11434/v1")
         with patch(
-            "urllib.request.urlopen",
+            "victoria_brain.http_pool.post",
             return_value=_mock_urlopen_response(
                 {"choices": [{"message": {"content": "lan reply"}}]}
             ),
         ) as mock_open:
             res = provider.generate([{"role": "user", "content": "hello"}])
         self.assertEqual(res.content, "lan reply")
-        req = mock_open.call_args[0][0]
-        self.assertEqual(req.full_url, "http://192.168.1.50:11434/v1/chat/completions")
-        self.assertEqual(req.get_header("Authorization"), "Bearer lan-secret")
+        self.assertEqual(
+            mock_open.call_args[0][0], "http://192.168.1.50:11434/v1/chat/completions"
+        )
+        self.assertEqual(
+            mock_open.call_args.kwargs["headers"]["Authorization"], "Bearer lan-secret"
+        )
 
         # Cloud primary with remote LAN Ollama includes LAN Ollama as fallback.
         cfg = AppConfig()
@@ -138,7 +141,7 @@ class TestLLMAgentsAndConfig(unittest.TestCase):
     def test_gemini_system_instruction_and_blocked_response_guard(self):
         provider = GeminiProvider(api_key="test-key")
         with patch(
-            "urllib.request.urlopen",
+            "victoria_brain.http_pool.post",
             return_value=_mock_urlopen_response(
                 {"candidates": [{"content": {"parts": [{"text": "Concise answer"}]}}]}
             ),
@@ -152,7 +155,7 @@ class TestLLMAgentsAndConfig(unittest.TestCase):
                 ]
             )
         self.assertEqual(res.content, "Concise answer")
-        sent_body = json.loads(mock_open.call_args[0][0].data.decode("utf-8"))
+        sent_body = json.loads(mock_open.call_args.kwargs["data"].decode("utf-8"))
         self.assertEqual(
             sent_body["systemInstruction"], {"parts": [{"text": "Be brief."}]}
         )
@@ -162,7 +165,7 @@ class TestLLMAgentsAndConfig(unittest.TestCase):
 
         # Blocked response with no candidates raises informative RuntimeError.
         with patch(
-            "urllib.request.urlopen",
+            "victoria_brain.http_pool.post",
             return_value=_mock_urlopen_response(
                 {"promptFeedback": {"blockReason": "SAFETY"}}
             ),
@@ -173,7 +176,7 @@ class TestLLMAgentsAndConfig(unittest.TestCase):
 
         # Candidate with missing text raises informative RuntimeError.
         with patch(
-            "urllib.request.urlopen",
+            "victoria_brain.http_pool.post",
             return_value=_mock_urlopen_response(
                 {"candidates": [{"finishReason": "SAFETY", "content": {}}]}
             ),
@@ -203,7 +206,7 @@ class TestLLMAgentsAndConfig(unittest.TestCase):
                 return_value="fresh-token",
             ),
             patch(
-                "urllib.request.urlopen",
+                "victoria_brain.http_pool.post",
                 return_value=_mock_urlopen_response(
                     {"candidates": [{"content": {"parts": [{"text": "recovered"}]}}]}
                 ),
@@ -212,13 +215,14 @@ class TestLLMAgentsAndConfig(unittest.TestCase):
             res = gemini.generate([{"role": "user", "content": "ping"}])
 
         self.assertEqual(res.content, "recovered")
-        req = mock_open.call_args[0][0]
-        self.assertEqual(req.get_header("Authorization"), "Bearer fresh-token")
+        self.assertEqual(
+            mock_open.call_args.kwargs["headers"]["Authorization"], "Bearer fresh-token"
+        )
 
     def test_openai_none_content_guard(self):
         provider = OpenAICompatibleProvider(name="openai", api_key="sk-test")
         with patch(
-            "urllib.request.urlopen",
+            "victoria_brain.http_pool.post",
             return_value=_mock_urlopen_response(
                 {
                     "choices": [
@@ -233,6 +237,25 @@ class TestLLMAgentsAndConfig(unittest.TestCase):
             with self.assertRaises(RuntimeError) as ctx:
                 provider.generate([{"role": "user", "content": "hi"}])
         self.assertIn("empty message content", str(ctx.exception))
+
+    def test_http_pool_reuses_session_and_raises_http_error(self):
+        import urllib.error
+
+        from victoria_brain import http_pool
+
+        self.assertIs(http_pool.get_session(), http_pool.get_session())
+
+        fake_resp = MagicMock()
+        fake_resp.status_code = 401
+        fake_resp.reason = "Unauthorized"
+        fake_resp.headers = {}
+        fake_resp.content = b"expired"
+        with patch.object(http_pool.get_session(), "post", return_value=fake_resp):
+            with self.assertRaises(urllib.error.HTTPError) as ctx:
+                with http_pool.post("https://example.invalid/test", data=b"{}"):
+                    pass
+        self.assertEqual(ctx.exception.code, 401)
+        fake_resp.close.assert_called_once()
 
     def test_config_validation_and_atomic_rollback_on_save_error(self):
         cfg = AppConfig()

@@ -15,10 +15,11 @@ import tempfile
 import threading
 import time
 import urllib.parse
-import urllib.request
 import wave
 from abc import ABC, abstractmethod
 from typing import Optional
+
+from .. import http_pool
 
 logger = logging.getLogger(__name__)
 
@@ -423,13 +424,12 @@ class GoogleCloudTTSEngine(BaseTTSEngine):
             "https://texttospeech.googleapis.com/v1/text:synthesize?key="
             f"{urllib.parse.quote(self.api_key, safe='')}"
         )
-        req = urllib.request.Request(
+        with http_pool.post(
             url,
             data=body,
             headers={"Content-Type": "application/json"},
-            method="POST",
-        )
-        with urllib.request.urlopen(req, timeout=self.timeout) as resp:
+            timeout=self.timeout,
+        ) as resp:
             payload = json.loads(resp.read().decode("utf-8"))
         audio_b64 = payload.get("audioContent")
         if not audio_b64:

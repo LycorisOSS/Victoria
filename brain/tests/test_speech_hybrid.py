@@ -121,7 +121,7 @@ class TestHybridSpeech(unittest.TestCase):
         self.assertEqual(cloud.calls, 2)
         self.assertEqual(local.calls, 2)
 
-    @patch("urllib.request.urlopen")
+    @patch("victoria_brain.http_pool.post")
     def test_google_cloud_stt_and_tts_and_groq_whisper(self, mock_open: MagicMock):
         mock_open.return_value = _FakeHTTPResponse(
             {"results": [{"alternatives": [{"transcript": "xin chao victoria"}]}]}
