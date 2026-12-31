@@ -1148,6 +1148,23 @@ class TestVictoriaBrain(unittest.TestCase):
         )
         wake.feed.assert_called_once()
 
+    def test_active_notes_injected_into_llm_system_prompt(self):
+        self.db.add_note("Buy oat milk")
+        captured: dict = {}
+
+        class CaptureProvider(OllamaProvider):
+            def generate(self, messages, temperature=0.7, on_token=None):
+                captured["messages"] = messages
+                return LLMResponse("Noted.", self.name, self.model, 1.0)
+
+        engine = AssistantEngine(
+            db=self.db,
+            router=MultiProviderRouter([CaptureProvider()]),
+        )
+        res = engine.process_query("what should I remember to buy?")
+        self.assertEqual(res.response, "Noted.")
+        self.assertIn("Buy oat milk", captured["messages"][0]["content"])
+
 
 if __name__ == "__main__":
     unittest.main()

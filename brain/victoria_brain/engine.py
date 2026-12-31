@@ -230,7 +230,7 @@ class AssistantEngine:
             memory_lines.append(f"User's name: {user_name}")
         if not excerpts:
             try:
-                notes = self.db.list_notes(limit=8)
+                notes = self.db.get_active_notes(limit=8)
             except Exception:
                 notes = []
             for note in notes:
