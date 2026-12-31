@@ -823,6 +823,8 @@ class DaemonClient:
         )
 
     def _on_wake_word(self, confidence: float) -> None:
+        self._continue_conversation = False
+        self._cancel_tts_playback()
         with self._wake_lock:
             self._wake_pending = True
             self._wake_pending_at = time.monotonic()
@@ -1251,10 +1253,11 @@ class DaemonClient:
                 threading.Thread(
                     target=self._resume_spotify_after_assistant, daemon=True
                 ).start()
+            playing = bool(msg.payload.get("playing", False))
             feed_target = None
             if self._wake_listener is not None and not pending:
                 feed_target = self._wake_listener
-            elif self._vad_listener is not None:
+            elif self._vad_listener is not None and not playing:
                 feed_target = self._vad_listener
             if feed_target is not None:
                 timestamp = msg.payload.get("timestamp", 0.0)
@@ -1266,7 +1269,7 @@ class DaemonClient:
                         feed_target.feed(base64.b64decode(data))
                     except Exception:
                         logger.warning("Malformed audio frame", exc_info=True)
-            elif pending and not self._utterance_busy:
+            elif pending and not playing and not self._utterance_busy:
                 data = msg.payload.get("data_base64", "")
                 if data:
                     try:

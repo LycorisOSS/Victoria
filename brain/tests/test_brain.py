@@ -1123,6 +1123,31 @@ class TestVictoriaBrain(unittest.TestCase):
                     ["/usr/bin/pactl", "set-sink-volume", "victoria_sink", "100%"],
                 )
 
+    def test_playing_audio_frame_feeds_wake_listener_only(self):
+        import base64
+
+        from victoria_brain.client import DaemonClient
+
+        engine = AssistantEngine(
+            db=self.db, router=MultiProviderRouter([OllamaProvider()])
+        )
+        client = DaemonClient(engine=engine)
+        b64 = base64.b64encode(b"\x01\x00" * 512).decode("ascii")
+
+        vad = MagicMock()
+        client._vad_listener = vad
+        client._handle_message(
+            IPCMessage("audio_frame", {"data_base64": b64, "playing": True})
+        )
+        vad.feed.assert_not_called()
+
+        wake = MagicMock()
+        client._wake_listener = wake
+        client._handle_message(
+            IPCMessage("audio_frame", {"data_base64": b64, "playing": True})
+        )
+        wake.feed.assert_called_once()
+
 
 if __name__ == "__main__":
     unittest.main()

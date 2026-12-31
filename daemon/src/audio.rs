@@ -307,6 +307,41 @@ fn card_supports_direction(asound_root: &Path, card_num: &str, is_playback: bool
     card_dir.join(pcm).exists()
 }
 
+const HW_AEC_HINTS: &[&str] = &[
+    "emeet",
+    "luna",
+    "jabra",
+    "anker",
+    "poly",
+    "respeaker",
+    "seeed",
+];
+
+pub fn parse_hardware_aec_cards(content: &str, asound_root: &Path) -> bool {
+    for line in content.lines() {
+        let lower = line.to_lowercase();
+        if !HW_AEC_HINTS.iter().any(|hint| lower.contains(hint)) {
+            continue;
+        }
+        if let Some(card_num) = line.split_whitespace().next() {
+            if card_num.parse::<u32>().is_ok()
+                && card_supports_direction(asound_root, card_num, false)
+                && card_supports_direction(asound_root, card_num, true)
+            {
+                return true;
+            }
+        }
+    }
+    false
+}
+
+pub fn has_hardware_aec_device() -> bool {
+    match std::fs::read_to_string("/proc/asound/cards") {
+        Ok(content) => parse_hardware_aec_cards(&content, Path::new("/proc/asound")),
+        Err(_) => false,
+    }
+}
+
 pub fn parse_asound_cards_for_direction(
     content: &str,
     hints: &[String],
@@ -523,5 +558,20 @@ mod tests {
         assert_eq!(pcm2.len(), samples.len() * 2);
 
         assert!(parse_wav_pcm(b"not a wav").is_none());
+    }
+
+    #[test]
+    fn test_hardware_aec_device_detection() {
+        let dir = std::env::temp_dir().join(format!("victoria-aec-{}", std::process::id()));
+        std::fs::create_dir_all(dir.join("card1/pcm0c")).unwrap();
+        std::fs::create_dir_all(dir.join("card1/pcm0p")).unwrap();
+        std::fs::create_dir_all(dir.join("card2/pcm0c")).unwrap();
+        let luna_cards = " 1 [Luna           ]: USB-Audio - EMEET OfficeCore Luna\n";
+        assert!(parse_hardware_aec_cards(luna_cards, &dir));
+        let mic_only = " 2 [Luna           ]: USB-Audio - EMEET Mic Only\n";
+        assert!(!parse_hardware_aec_cards(mic_only, &dir));
+        let plain_usb = " 1 [USB            ]: USB-Audio - Generic USB Audio\n";
+        assert!(!parse_hardware_aec_cards(plain_usb, &dir));
+        std::fs::remove_dir_all(&dir).ok();
     }
 }

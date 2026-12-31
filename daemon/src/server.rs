@@ -919,6 +919,16 @@ impl IpcServer {
                                 println!(
                                     "[INFO] Wake word detected (confidence: {confidence:.2})"
                                 );
+                                if is_playing.load(Ordering::Acquire) {
+                                    let mut task_guard = playback_task.lock().await;
+                                    if let Some(prev) = task_guard.take() {
+                                        prev.abort().await;
+                                    }
+                                    playback_gen.fetch_add(1, Ordering::SeqCst);
+                                    is_playing.store(false, Ordering::Release);
+                                    clear_holdoff.store(true, Ordering::SeqCst);
+                                    cancel_capture.store(false, Ordering::SeqCst);
+                                }
                                 wake_detected.store(true, Ordering::SeqCst);
                             }
                             BrainCommand::TriggerDetected {

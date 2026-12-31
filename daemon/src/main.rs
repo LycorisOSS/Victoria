@@ -253,7 +253,17 @@ async fn main() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
         let mut frame_raw: Vec<u8> = Vec::with_capacity(1024);
         let mut level_counter: usize = 0;
         let mut alsa_retry_ticks: usize = 0;
-        const POST_TTS_HOLDOFF_FRAMES: usize = 14;
+        let hw_aec = !use_virtual && audio::has_hardware_aec_device();
+        let post_tts_holdoff_frames =
+            audio_cfg
+                .post_tts_holdoff_frames
+                .unwrap_or(if hw_aec { 4 } else { 14 });
+        let voice_barge_in = audio_cfg.voice_barge_in.unwrap_or(hw_aec);
+        if hw_aec {
+            println!(
+                "[INFO] Hardware AEC speakerphone detected; holdoff={post_tts_holdoff_frames} frames, voice_barge_in={voice_barge_in}"
+            );
+        }
         let mut post_tts_holdoff: usize = 0;
 
         loop {
@@ -328,7 +338,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
 
             if is_playing.load(Ordering::Acquire) {
                 if !use_virtual {
-                    post_tts_holdoff = POST_TTS_HOLDOFF_FRAMES;
+                    post_tts_holdoff = post_tts_holdoff_frames;
                 }
                 let had_capture =
                     wake_detected.swap(false, Ordering::SeqCst) || wake_gate.is_capturing();
@@ -341,6 +351,30 @@ async fn main() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
                 }
                 if had_capture {
                     IpcServer::broadcast_event(&event_tx_clone, 0, &DaemonEvent::UtteranceRejected);
+                }
+                if voice_barge_in && has_frame && wake_monitor_count.load(Ordering::Acquire) > 0 {
+                    let b64 = if !frame_raw.is_empty() {
+                        BASE64_STANDARD.encode(&frame_raw)
+                    } else {
+                        let mut bytes = Vec::with_capacity(frame_samples.len() * 2);
+                        for sample in &frame_samples {
+                            bytes.extend_from_slice(&sample.to_le_bytes());
+                        }
+                        BASE64_STANDARD.encode(&bytes)
+                    };
+                    let timestamp = std::time::SystemTime::now()
+                        .duration_since(std::time::UNIX_EPOCH)
+                        .map(|duration| duration.as_secs_f64())
+                        .unwrap_or(0.0);
+                    IpcServer::broadcast_event(
+                        &audio_frame_tx,
+                        0,
+                        &DaemonEvent::AudioFrame {
+                            data_base64: b64,
+                            timestamp,
+                            playing: true,
+                        },
+                    );
                 }
                 continue;
             }
@@ -444,6 +478,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
                             &DaemonEvent::AudioFrame {
                                 data_base64: b64,
                                 timestamp,
+                                playing: false,
                             },
                         );
                     }

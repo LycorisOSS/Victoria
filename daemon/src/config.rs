@@ -60,6 +60,10 @@ pub struct DaemonAudioConfig {
     pub max_adaptive_threshold_ratio: f32,
     #[serde(default = "default_device_hints")]
     pub device_hints: Vec<String>,
+    #[serde(default)]
+    pub post_tts_holdoff_frames: Option<usize>,
+    #[serde(default)]
+    pub voice_barge_in: Option<bool>,
 }
 
 impl Default for DaemonAudioConfig {
@@ -80,6 +84,8 @@ impl Default for DaemonAudioConfig {
             adaptive_noise: default_adaptive_noise(),
             max_adaptive_threshold_ratio: default_max_adaptive_threshold_ratio(),
             device_hints: default_device_hints(),
+            post_tts_holdoff_frames: None,
+            voice_barge_in: None,
         }
     }
 }

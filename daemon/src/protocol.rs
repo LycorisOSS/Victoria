@@ -209,6 +209,8 @@ pub enum DaemonEvent {
         data_base64: String,
         #[serde(default)]
         timestamp: f64,
+        #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+        playing: bool,
     },
     #[serde(rename = "utterance_rejected")]
     UtteranceRejected,
@@ -923,10 +925,19 @@ mod tests {
         assert!(DaemonEvent::AudioFrame {
             data_base64: "AAAA".to_string(),
             timestamp: 1.5,
+            playing: false,
         }
         .to_line()
         .unwrap()
         .contains("\"audio_frame\""));
+        assert!(DaemonEvent::AudioFrame {
+            data_base64: "AAAA".to_string(),
+            timestamp: 1.5,
+            playing: true,
+        }
+        .to_line()
+        .unwrap()
+        .contains("\"playing\":true"));
         assert!(matches!(
             BrainCommand::from_line("{\"type\":\"get_media_status\"}\n").unwrap(),
             BrainCommand::GetMediaStatus
