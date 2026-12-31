@@ -253,7 +253,9 @@ class _WeatherForecastCardState extends State<WeatherForecastCard>
                               duration: const Duration(milliseconds: 220),
                               child: Text(
                                 '$heroTemp°',
-                                key: ValueKey('temp_${clampedDay}_$clampedHour'),
+                                key: ValueKey(
+                                  'temp_${clampedDay}_$clampedHour',
+                                ),
                                 style: TextStyle(
                                   fontSize: compact ? 44 : 58,
                                   height: 1.02,
@@ -588,7 +590,11 @@ class _NestWeatherArtwork extends StatelessWidget {
   final int code;
   final double size;
 
-  const _NestWeatherArtwork({super.key, required this.code, required this.size});
+  const _NestWeatherArtwork({
+    super.key,
+    required this.code,
+    required this.size,
+  });
 
   @override
   Widget build(BuildContext context) {
