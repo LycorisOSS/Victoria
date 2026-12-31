@@ -421,6 +421,10 @@ pub enum BrainCommand {
         stream_id: String,
         format: String,
         data_base64: String,
+        #[serde(default)]
+        queue: bool,
+        #[serde(default)]
+        more: bool,
     },
     #[serde(rename = "ping")]
     Ping,
@@ -1070,6 +1074,39 @@ mod tests {
         assert_eq!(cancel_cmd, BrainCommand::CancelListening);
         let cancel_json = serde_json::to_string(&DaemonEvent::CancelListening).unwrap();
         assert!(cancel_json.contains("\"type\":\"cancel_listening\""));
+    }
+
+    #[test]
+    fn test_play_audio_queue_and_more_flags() {
+        let single = BrainCommand::from_line(
+            "{\"type\":\"play_audio\",\"stream_id\":\"s1\",\"format\":\"wav\",\"data_base64\":\"AAAA\"}\n",
+        )
+        .unwrap();
+        assert_eq!(
+            single,
+            BrainCommand::PlayAudio {
+                stream_id: "s1".to_string(),
+                format: "wav".to_string(),
+                data_base64: "AAAA".to_string(),
+                queue: false,
+                more: false,
+            }
+        );
+
+        let chained = BrainCommand::from_line(
+            "{\"type\":\"play_audio\",\"stream_id\":\"s2\",\"format\":\"wav\",\"data_base64\":\"BBBB\",\"queue\":true,\"more\":true}\n",
+        )
+        .unwrap();
+        assert_eq!(
+            chained,
+            BrainCommand::PlayAudio {
+                stream_id: "s2".to_string(),
+                format: "wav".to_string(),
+                data_base64: "BBBB".to_string(),
+                queue: true,
+                more: true,
+            }
+        );
     }
 
     #[test]

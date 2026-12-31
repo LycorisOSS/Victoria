@@ -1067,6 +1067,28 @@ class TestVictoriaBrain(unittest.TestCase):
         )
         self.assertNotEqual((res_vi_sp.data or {}).get("device_id"), "lock.front_door")
 
+    def test_multichunk_tts_streams_queue_and_more_flags(self):
+        from victoria_brain.client import DaemonClient
+
+        engine = AssistantEngine(
+            db=self.db, router=MultiProviderRouter([OllamaProvider()])
+        )
+        tts = MagicMock()
+        tts.synthesize_to_bytes.return_value = b"RIFF0000WAVE"
+        client = DaemonClient(engine=engine, tts_engine=tts)
+        client._sock = MagicMock()
+        sent = []
+        client._send_message = sent.append
+
+        long_reply = ("First sentence is long enough to force splitting. " * 8).strip()
+        client._synthesize_and_play(long_reply, gen=client._tts_gen)
+        audio_msgs = [m for m in sent if m.msg_type == "play_audio"]
+        self.assertGreaterEqual(len(audio_msgs), 2)
+        self.assertFalse(audio_msgs[0].payload["queue"])
+        self.assertTrue(audio_msgs[0].payload["more"])
+        self.assertTrue(audio_msgs[-1].payload["queue"])
+        self.assertFalse(audio_msgs[-1].payload["more"])
+
 
 if __name__ == "__main__":
     unittest.main()

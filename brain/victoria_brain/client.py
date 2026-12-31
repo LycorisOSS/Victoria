@@ -2465,6 +2465,8 @@ class DaemonClient:
         self._tts_has_more_chunks = True
         pending_chunk: Optional[str] = None
         next_future = None
+        sent_any = False
+        sent_open_stream = False
         try:
             while True:
                 if self._stopped or gen != self._tts_gen:
@@ -2506,7 +2508,7 @@ class DaemonClient:
                     continue
                 b64 = base64.b64encode(audio_bytes).decode("ascii")
                 stream_id = f"tts_{next(self._tts_stream_seq)}"
-                self._tts_chunk_done.clear()
+                more = self._tts_has_more_chunks
                 self._send_message(
                     IPCMessage(
                         "play_audio",
@@ -2514,16 +2516,32 @@ class DaemonClient:
                             "stream_id": stream_id,
                             "format": "wav",
                             "data_base64": b64,
+                            "queue": sent_any,
+                            "more": more,
                         },
                     )
                 )
-                self._tts_chunk_done.wait(timeout=45.0)
-                if not self._tts_has_more_chunks:
+                sent_any = True
+                sent_open_stream = more
+                if not more:
                     return
         except Exception:
             logger.exception("Streaming TTS worker failed")
         finally:
             self._tts_has_more_chunks = False
+            if sent_open_stream and not self._stopped and gen == self._tts_gen:
+                self._send_message(
+                    IPCMessage(
+                        "play_audio",
+                        {
+                            "stream_id": f"tts_{next(self._tts_stream_seq)}",
+                            "format": "pcm",
+                            "data_base64": "",
+                            "queue": True,
+                            "more": False,
+                        },
+                    )
+                )
 
     def _process_and_reply(self, query: str) -> None:
         stream_queue: queue.Queue[Optional[str]] = queue.Queue()
@@ -2831,6 +2849,8 @@ class DaemonClient:
             return
         if self._sock:
             next_future = None
+            sent_any = False
+            sent_open_stream = False
             try:
                 for idx, chunk in enumerate(chunks):
                     if self._stopped or (gen is not None and gen != self._tts_gen):
@@ -2852,7 +2872,6 @@ class DaemonClient:
                         continue
                     b64 = base64.b64encode(audio_bytes).decode("ascii")
                     stream_id = f"tts_{next(self._tts_stream_seq)}"
-                    self._tts_chunk_done.clear()
                     self._send_message(
                         IPCMessage(
                             "play_audio",
@@ -2860,13 +2879,32 @@ class DaemonClient:
                                 "stream_id": stream_id,
                                 "format": "wav",
                                 "data_base64": b64,
+                                "queue": sent_any,
+                                "more": has_more,
                             },
                         )
                     )
-                    if has_more:
-                        self._tts_chunk_done.wait(timeout=45.0)
+                    sent_any = True
+                    sent_open_stream = has_more
             finally:
                 self._tts_has_more_chunks = False
+                if (
+                    sent_open_stream
+                    and not self._stopped
+                    and (gen is None or gen == self._tts_gen)
+                ):
+                    self._send_message(
+                        IPCMessage(
+                            "play_audio",
+                            {
+                                "stream_id": f"tts_{next(self._tts_stream_seq)}",
+                                "format": "pcm",
+                                "data_base64": "",
+                                "queue": True,
+                                "more": False,
+                            },
+                        )
+                    )
             return
         if self._stopped or (gen is not None and gen != self._tts_gen):
             return

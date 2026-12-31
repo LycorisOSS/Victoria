@@ -239,6 +239,60 @@ pub fn encode_pcm_to_wav(samples: &[i16], sample_rate: u32, channels: u16) -> Ve
     header
 }
 
+pub fn parse_wav_pcm(bytes: &[u8]) -> Option<(u32, u16, &[u8])> {
+    if bytes.len() < 12 || &bytes[0..4] != b"RIFF" || &bytes[8..12] != b"WAVE" {
+        return None;
+    }
+    let mut offset = 12usize;
+    let mut sample_rate = 0u32;
+    let mut channels = 0u16;
+    let mut pcm_ok = false;
+
+    while offset + 8 <= bytes.len() {
+        let chunk_id = &bytes[offset..offset + 4];
+        let chunk_size = u32::from_le_bytes([
+            bytes[offset + 4],
+            bytes[offset + 5],
+            bytes[offset + 6],
+            bytes[offset + 7],
+        ]) as usize;
+        let data_start = offset + 8;
+
+        if chunk_id == b"fmt " {
+            if chunk_size < 16 || data_start + 16 > bytes.len() {
+                return None;
+            }
+            let audio_format = u16::from_le_bytes([bytes[data_start], bytes[data_start + 1]]);
+            channels = u16::from_le_bytes([bytes[data_start + 2], bytes[data_start + 3]]);
+            sample_rate = u32::from_le_bytes([
+                bytes[data_start + 4],
+                bytes[data_start + 5],
+                bytes[data_start + 6],
+                bytes[data_start + 7],
+            ]);
+            let bits_per_sample =
+                u16::from_le_bytes([bytes[data_start + 14], bytes[data_start + 15]]);
+            pcm_ok = audio_format == 1 && bits_per_sample == 16 && channels > 0 && sample_rate > 0;
+        } else if chunk_id == b"data" {
+            if !pcm_ok {
+                return None;
+            }
+            let data_end = if chunk_size == 0 || data_start.saturating_add(chunk_size) > bytes.len()
+            {
+                bytes.len()
+            } else {
+                data_start + chunk_size
+            };
+            return Some((sample_rate, channels, &bytes[data_start..data_end]));
+        }
+
+        let padded = chunk_size.saturating_add(chunk_size & 1);
+        offset = data_start.checked_add(padded)?;
+    }
+
+    None
+}
+
 #[cfg(test)]
 pub fn parse_asound_cards(content: &str, hints: &[String]) -> Option<String> {
     parse_asound_cards_for_direction(content, hints, Path::new("/proc/asound"), false)
@@ -451,5 +505,23 @@ mod tests {
             Some("plughw:0,0".to_string())
         );
         std::fs::remove_dir_all(&dir).ok();
+    }
+
+    #[test]
+    fn test_parse_wav_pcm_preserves_rate_and_channels() {
+        let samples = vec![100i16, -200, 300, -400];
+        let wav_22k = encode_pcm_to_wav(&samples, 22050, 1);
+        let (rate, ch, pcm) = parse_wav_pcm(&wav_22k).expect("valid 22.05kHz WAV");
+        assert_eq!(rate, 22050);
+        assert_eq!(ch, 1);
+        assert_eq!(pcm.len(), samples.len() * 2);
+
+        let wav_24k = encode_pcm_to_wav(&samples, 24000, 2);
+        let (rate2, ch2, pcm2) = parse_wav_pcm(&wav_24k).expect("valid 24kHz stereo WAV");
+        assert_eq!(rate2, 24000);
+        assert_eq!(ch2, 2);
+        assert_eq!(pcm2.len(), samples.len() * 2);
+
+        assert!(parse_wav_pcm(b"not a wav").is_none());
     }
 }

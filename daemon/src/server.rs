@@ -13,15 +13,195 @@ use std::sync::Arc;
 use std::time::Duration;
 use tokio::io::{AsyncBufReadExt, AsyncReadExt, AsyncWriteExt, BufReader};
 use tokio::net::{TcpListener, TcpStream};
-use tokio::sync::{broadcast, Mutex, Semaphore};
+use tokio::sync::{broadcast, mpsc, Mutex, Semaphore};
 use tokio::task::JoinHandle;
 
 pub const MAX_IPC_MESSAGE_BYTES: usize = 5 * 1024 * 1024;
 const MAX_IPC_CLIENTS: usize = 32;
 const IPC_WRITE_TIMEOUT: Duration = Duration::from_secs(5);
 const IPC_AUTH_TIMEOUT: Duration = Duration::from_secs(10);
+const PLAYBACK_QUEUE_CAPACITY: usize = 32;
+const PLAYBACK_NEXT_CHUNK_TIMEOUT: Duration = Duration::from_secs(15);
 
 pub type BroadcastLine = (u64, Arc<str>);
+
+struct PlaybackChunk {
+    stream_id: String,
+    format: String,
+    data_base64: String,
+    more: bool,
+}
+
+struct PlaybackSession {
+    handle: JoinHandle<()>,
+    tx: Option<mpsc::Sender<PlaybackChunk>>,
+}
+
+impl PlaybackSession {
+    async fn abort(self) {
+        drop(self.tx);
+        self.handle.abort();
+        let _ = self.handle.await;
+    }
+}
+
+struct ActiveAplay {
+    child: tokio::process::Child,
+    stdin: Option<tokio::process::ChildStdin>,
+    stderr_task: JoinHandle<Vec<u8>>,
+    sample_rate: u32,
+    channels: u16,
+    last_stream_id: String,
+}
+
+impl Drop for ActiveAplay {
+    fn drop(&mut self) {
+        self.stderr_task.abort();
+    }
+}
+
+impl ActiveAplay {
+    fn spawn(
+        output_device: &str,
+        sample_rate: u32,
+        channels: u16,
+        stream_id: &str,
+    ) -> Result<Self, std::io::Error> {
+        let mut cmd = tokio::process::Command::new("aplay");
+        cmd.arg("-q")
+            .arg("-t")
+            .arg("raw")
+            .arg("-f")
+            .arg("S16_LE")
+            .arg("-r")
+            .arg(sample_rate.to_string())
+            .arg("-c")
+            .arg(channels.to_string())
+            .stdout(std::process::Stdio::null())
+            .kill_on_drop(true);
+        if !output_device.is_empty() {
+            cmd.arg("-D").arg(output_device);
+        }
+        let mut child = cmd
+            .stdin(std::process::Stdio::piped())
+            .stderr(std::process::Stdio::piped())
+            .spawn()?;
+        let stdin = child.stdin.take();
+        let stderr_opt = child.stderr.take();
+        let stderr_task = tokio::spawn(async move {
+            let mut captured = Vec::new();
+            if let Some(stderr) = stderr_opt {
+                let mut limited = stderr.take(8192);
+                let _ = limited.read_to_end(&mut captured).await;
+                let mut rest = limited.into_inner();
+                let _ = tokio::io::copy(&mut rest, &mut tokio::io::sink()).await;
+            }
+            captured
+        });
+        Ok(Self {
+            child,
+            stdin,
+            stderr_task,
+            sample_rate,
+            channels,
+            last_stream_id: stream_id.to_string(),
+        })
+    }
+
+    async fn write_pcm(&mut self, pcm: &[u8], stream_id: &str) -> Result<(), std::io::Error> {
+        self.last_stream_id.clear();
+        self.last_stream_id.push_str(stream_id);
+        if let Some(stdin) = self.stdin.as_mut() {
+            stdin.write_all(pcm).await
+        } else {
+            Err(std::io::Error::new(
+                std::io::ErrorKind::BrokenPipe,
+                "aplay stdin already closed",
+            ))
+        }
+    }
+
+    async fn finish(mut self) {
+        self.stdin.take();
+        let status = self.child.wait().await;
+        let captured_stderr = (&mut self.stderr_task).await.unwrap_or_default();
+        match status {
+            Ok(s) if !s.success() => {
+                let err_msg = String::from_utf8_lossy(&captured_stderr);
+                eprintln!(
+                    "[WARN] aplay exited with {s} for {}: {}",
+                    self.last_stream_id,
+                    err_msg.trim()
+                );
+            }
+            Err(e) => {
+                eprintln!(
+                    "[WARN] Failed waiting on aplay for {}: {e}",
+                    self.last_stream_id
+                );
+            }
+            Ok(_) => {}
+        }
+    }
+}
+
+async fn play_oneshot_aplay(output_device: &str, bytes: Vec<u8>, stream_id: &str) {
+    let mut cmd = tokio::process::Command::new("aplay");
+    cmd.arg("-q")
+        .stdout(std::process::Stdio::null())
+        .kill_on_drop(true);
+    if !output_device.is_empty() {
+        cmd.arg("-D").arg(output_device);
+    }
+    match cmd
+        .stdin(std::process::Stdio::piped())
+        .stderr(std::process::Stdio::piped())
+        .spawn()
+    {
+        Ok(mut child) => {
+            let stdin_opt = child.stdin.take();
+            let stderr_opt = child.stderr.take();
+            let stream_id_write = stream_id.to_string();
+            let write_fut = async move {
+                if let Some(mut stdin) = stdin_opt {
+                    if let Err(e) = stdin.write_all(&bytes).await {
+                        eprintln!(
+                            "[WARN] Failed to write audio stream {stream_id_write} to aplay: {e}"
+                        );
+                    }
+                }
+                drop(bytes);
+            };
+            let stderr_fut = async move {
+                let mut captured = Vec::new();
+                if let Some(stderr) = stderr_opt {
+                    let mut limited = stderr.take(8192);
+                    let _ = limited.read_to_end(&mut captured).await;
+                    let mut rest = limited.into_inner();
+                    let _ = tokio::io::copy(&mut rest, &mut tokio::io::sink()).await;
+                }
+                captured
+            };
+            let (_, captured_stderr) = tokio::join!(write_fut, stderr_fut);
+            match child.wait().await {
+                Ok(status) if !status.success() => {
+                    let err_msg = String::from_utf8_lossy(&captured_stderr);
+                    eprintln!(
+                        "[WARN] aplay exited with {status} for {stream_id}: {}",
+                        err_msg.trim()
+                    );
+                }
+                Err(e) => {
+                    eprintln!("[WARN] Failed waiting on aplay for {stream_id}: {e}");
+                }
+                Ok(_) => {}
+            }
+        }
+        Err(e) => {
+            eprintln!("[WARN] Failed to spawn aplay for {stream_id}: {e}");
+        }
+    }
+}
 
 struct MonitorGuard {
     monitoring: bool,
@@ -53,7 +233,7 @@ struct ServerState {
     wake_detected: Arc<AtomicBool>,
     clear_holdoff: Arc<AtomicBool>,
     cancel_capture: Arc<AtomicBool>,
-    playback_task: Arc<Mutex<Option<JoinHandle<()>>>>,
+    playback_task: Arc<Mutex<Option<PlaybackSession>>>,
     playback_gen: Arc<AtomicU64>,
     playback_device: Arc<std::sync::RwLock<String>>,
     device_hints: Vec<String>,
@@ -72,7 +252,7 @@ pub struct IpcServer {
     wake_detected: Arc<AtomicBool>,
     clear_holdoff: Arc<AtomicBool>,
     cancel_capture: Arc<AtomicBool>,
-    playback_task: Arc<Mutex<Option<JoinHandle<()>>>>,
+    playback_task: Arc<Mutex<Option<PlaybackSession>>>,
     playback_gen: Arc<AtomicU64>,
     playback_device: Arc<std::sync::RwLock<String>>,
     device_hints: Vec<String>,
@@ -439,12 +619,56 @@ impl IpcServer {
                                         break;
                                     }
                                 }
-                                BrainCommand::PlayAudio { stream_id, format, data_base64 } => {
-                                    println!("[INFO] Playing high-priority audio stream {stream_id} ({format})");
+                                BrainCommand::PlayAudio {
+                                    stream_id,
+                                    format,
+                                    data_base64,
+                                    queue,
+                                    more,
+                                } => {
+                                    let chunk = PlaybackChunk {
+                                        stream_id: stream_id.clone(),
+                                        format: format.clone(),
+                                        data_base64,
+                                        more,
+                                    };
                                     let mut task_guard = playback_task.lock().await;
-                                    if let Some(handle) = task_guard.take() {
-                                        handle.abort();
-                                        let _ = handle.await;
+                                    let queued_chunk = if queue {
+                                        if let Some(tx) = task_guard
+                                            .as_ref()
+                                            .and_then(|s| s.tx.as_ref())
+                                            .cloned()
+                                        {
+                                            match tx.try_send(chunk) {
+                                                Ok(()) => None,
+                                                Err(mpsc::error::TrySendError::Full(c)) => {
+                                                    drop(task_guard);
+                                                    let _ = tx.send(c).await;
+                                                    continue;
+                                                }
+                                                Err(mpsc::error::TrySendError::Closed(c)) => Some(c),
+                                            }
+                                        } else {
+                                            Some(chunk)
+                                        }
+                                    } else {
+                                        Some(chunk)
+                                    };
+                                    let Some(first_chunk) = queued_chunk else {
+                                        continue;
+                                    };
+                                    if queue
+                                        && first_chunk.data_base64.is_empty()
+                                        && !first_chunk.more
+                                    {
+                                        continue;
+                                    }
+                                    println!(
+                                        "[INFO] Playing high-priority audio stream {} ({})",
+                                        first_chunk.stream_id, first_chunk.format
+                                    );
+                                    if let Some(prev) = task_guard.take() {
+                                        prev.abort().await;
                                     }
                                     let my_gen = playback_gen.fetch_add(1, Ordering::SeqCst) + 1;
                                     is_playing.store(true, Ordering::SeqCst);
@@ -457,105 +681,157 @@ impl IpcServer {
                                         .unwrap_or_default();
                                     let pcm_rate = *sample_rate;
                                     let pcm_channels = *channels;
+                                    let (chunk_tx, mut chunk_rx) =
+                                        mpsc::channel::<PlaybackChunk>(PLAYBACK_QUEUE_CAPACITY);
+                                    let _ = chunk_tx.try_send(first_chunk);
 
                                     let handle = tokio::spawn(async move {
-                                        let decoded = if data_base64.len() > 64 * 1024 {
-                                            tokio::task::spawn_blocking(move || BASE64_STANDARD.decode(&data_base64))
+                                        let mut active: Option<ActiveAplay> = None;
+                                        let mut wait_for_next = false;
+
+                                        loop {
+                                            let next_chunk = if wait_for_next {
+                                                match tokio::time::timeout(
+                                                    PLAYBACK_NEXT_CHUNK_TIMEOUT,
+                                                    chunk_rx.recv(),
+                                                )
                                                 .await
-                                                .unwrap_or_else(|e| {
-                                                    eprintln!("[WARN] Base64 decode task failed for {stream_id}: {e}");
-                                                    Ok(Vec::new())
-                                                })
-                                        } else {
-                                            let res = BASE64_STANDARD.decode(&data_base64);
-                                            drop(data_base64);
-                                            res
-                                        };
-                                        match decoded {
-                                            Ok(bytes) if !bytes.is_empty() => {
-                                                let mut cmd = tokio::process::Command::new("aplay");
-                                                cmd.arg("-q")
-                                                    .stdout(std::process::Stdio::null())
-                                                    .kill_on_drop(true);
-                                                if format.eq_ignore_ascii_case("pcm") {
-                                                    cmd.arg("-t")
-                                                        .arg("raw")
-                                                        .arg("-f")
-                                                        .arg("S16_LE")
-                                                        .arg("-r")
-                                                        .arg(pcm_rate.to_string())
-                                                        .arg("-c")
-                                                        .arg(pcm_channels.to_string());
-                                                }
-                                                if !output_device.is_empty() {
-                                                    cmd.arg("-D").arg(&output_device);
-                                                }
-                                                match cmd
-                                                    .stdin(std::process::Stdio::piped())
-                                                    .stderr(std::process::Stdio::piped())
-                                                    .spawn()
                                                 {
-                                                    Ok(mut child) => {
-                                                        let stdin_opt = child.stdin.take();
-                                                        let stderr_opt = child.stderr.take();
-                                                        let stream_id_write = stream_id.clone();
-                                                        let write_fut = async move {
-                                                            if let Some(mut stdin) = stdin_opt {
-                                                                if let Err(e) = stdin.write_all(&bytes).await {
-                                                                    eprintln!(
-                                                                        "[WARN] Failed to write audio stream {stream_id_write} to aplay: {e}"
-                                                                    );
+                                                    Ok(Some(c)) => c,
+                                                    Ok(None) | Err(_) => break,
+                                                }
+                                            } else {
+                                                match chunk_rx.recv().await {
+                                                    Some(c) => c,
+                                                    None => break,
+                                                }
+                                            };
+
+                                            let chunk_more = next_chunk.more;
+                                            let chunk_id = next_chunk.stream_id;
+                                            let chunk_fmt = next_chunk.format;
+                                            let chunk_b64 = next_chunk.data_base64;
+
+                                            if !chunk_b64.is_empty() {
+                                                let decoded = if chunk_b64.len() > 64 * 1024 {
+                                                    let cid = chunk_id.clone();
+                                                    tokio::task::spawn_blocking(move || {
+                                                        BASE64_STANDARD.decode(&chunk_b64)
+                                                    })
+                                                    .await
+                                                    .unwrap_or_else(|e| {
+                                                        eprintln!(
+                                                            "[WARN] Base64 decode task failed for {cid}: {e}"
+                                                        );
+                                                        Ok(Vec::new())
+                                                    })
+                                                } else {
+                                                    let res = BASE64_STANDARD.decode(&chunk_b64);
+                                                    drop(chunk_b64);
+                                                    res
+                                                };
+
+                                                match decoded {
+                                                    Ok(bytes) if !bytes.is_empty() => {
+                                                        let raw_pcm = if chunk_fmt
+                                                            .eq_ignore_ascii_case("pcm")
+                                                        {
+                                                            Some((
+                                                                pcm_rate,
+                                                                pcm_channels,
+                                                                bytes.as_slice(),
+                                                            ))
+                                                        } else if chunk_fmt
+                                                            .eq_ignore_ascii_case("wav")
+                                                        {
+                                                            audio::parse_wav_pcm(&bytes)
+                                                        } else {
+                                                            None
+                                                        };
+
+                                                        if let Some((rate, ch, pcm)) = raw_pcm {
+                                                            let rate_changed = active
+                                                                .as_ref()
+                                                                .is_some_and(|ap| {
+                                                                    ap.sample_rate != rate
+                                                                        || ap.channels != ch
+                                                                });
+                                                            if rate_changed {
+                                                                if let Some(ap) = active.take() {
+                                                                    ap.finish().await;
                                                                 }
                                                             }
-                                                            drop(bytes);
-                                                        };
-                                                        let stderr_fut = async move {
-                                                            let mut captured = Vec::new();
-                                                            if let Some(stderr) = stderr_opt {
-                                                                let mut limited = stderr.take(8192);
-                                                                let _ = limited.read_to_end(&mut captured).await;
-                                                                let mut rest = limited.into_inner();
-                                                                let _ = tokio::io::copy(&mut rest, &mut tokio::io::sink()).await;
+                                                            if active.is_none() {
+                                                                match ActiveAplay::spawn(
+                                                                    &output_device,
+                                                                    rate,
+                                                                    ch,
+                                                                    &chunk_id,
+                                                                ) {
+                                                                    Ok(ap) => active = Some(ap),
+                                                                    Err(e) => {
+                                                                        eprintln!(
+                                                                            "[WARN] Failed to spawn aplay for {chunk_id}: {e}"
+                                                                        );
+                                                                    }
+                                                                }
                                                             }
-                                                            captured
-                                                        };
-                                                        let (_, captured_stderr) = tokio::join!(write_fut, stderr_fut);
-                                                        match child.wait().await {
-                                                            Ok(status) if !status.success() => {
-                                                                let err_msg = String::from_utf8_lossy(&captured_stderr);
-                                                                eprintln!(
-                                                                    "[WARN] aplay exited with {status} for {stream_id}: {}",
-                                                                    err_msg.trim()
-                                                                );
+                                                            if let Some(ap) = active.as_mut() {
+                                                                if let Err(e) =
+                                                                    ap.write_pcm(pcm, &chunk_id).await
+                                                                {
+                                                                    eprintln!(
+                                                                        "[WARN] Failed to write audio stream {chunk_id} to aplay: {e}"
+                                                                    );
+                                                                    if let Some(dead) = active.take()
+                                                                    {
+                                                                        dead.finish().await;
+                                                                    }
+                                                                }
                                                             }
-                                                            Err(e) => {
-                                                                eprintln!(
-                                                                    "[WARN] Failed waiting on aplay for {stream_id}: {e}"
-                                                                );
+                                                        } else {
+                                                            if let Some(ap) = active.take() {
+                                                                ap.finish().await;
                                                             }
-                                                            Ok(_) => {}
+                                                            play_oneshot_aplay(
+                                                                &output_device,
+                                                                bytes,
+                                                                &chunk_id,
+                                                            )
+                                                            .await;
                                                         }
                                                     }
+                                                    Ok(_) => {}
                                                     Err(e) => {
                                                         eprintln!(
-                                                            "[WARN] Failed to spawn aplay for {stream_id}: {e}"
+                                                            "[WARN] Failed to decode base64 audio for {chunk_id}: {e}"
                                                         );
                                                     }
                                                 }
                                             }
-                                            Ok(_) => {}
-                                            Err(e) => {
-                                                eprintln!(
-                                                    "[WARN] Failed to decode base64 audio for {stream_id}: {e}"
-                                                );
+
+                                            if !chunk_more {
+                                                break;
                                             }
+                                            wait_for_next = true;
+                                        }
+
+                                        if let Some(ap) = active.take() {
+                                            ap.finish().await;
                                         }
                                         if playback_gen_done.load(Ordering::SeqCst) == my_gen {
                                             is_playing_done.store(false, Ordering::SeqCst);
-                                            Self::broadcast_event(&tx_done, 0, &DaemonEvent::PlaybackDone);
+                                            Self::broadcast_event(
+                                                &tx_done,
+                                                0,
+                                                &DaemonEvent::PlaybackDone,
+                                            );
                                         }
                                     });
-                                    *task_guard = Some(handle);
+                                    *task_guard = Some(PlaybackSession {
+                                        handle,
+                                        tx: Some(chunk_tx),
+                                    });
                                 }
                             BrainCommand::MediaStatus {
                                 is_configured,
@@ -661,9 +937,8 @@ impl IpcServer {
                             BrainCommand::StartListening => {
                                 println!("[INFO] Manual listening triggered");
                                 let mut task_guard = playback_task.lock().await;
-                                if let Some(handle) = task_guard.take() {
-                                    handle.abort();
-                                    let _ = handle.await;
+                                if let Some(prev) = task_guard.take() {
+                                    prev.abort().await;
                                 }
                                 playback_gen.fetch_add(1, Ordering::SeqCst);
                                 is_playing.store(false, Ordering::Release);
@@ -724,9 +999,8 @@ impl IpcServer {
                             }
                             BrainCommand::StopAudio => {
                                 let mut task_guard = playback_task.lock().await;
-                                if let Some(handle) = task_guard.take() {
-                                    handle.abort();
-                                    let _ = handle.await;
+                                if let Some(prev) = task_guard.take() {
+                                    prev.abort().await;
                                 }
                                 playback_gen.fetch_add(1, Ordering::SeqCst);
                                 is_playing.store(false, Ordering::SeqCst);
@@ -735,9 +1009,8 @@ impl IpcServer {
                             }
                             BrainCommand::PlayTestTone => {
                                 let mut task_guard = playback_task.lock().await;
-                                if let Some(handle) = task_guard.take() {
-                                    handle.abort();
-                                    let _ = handle.await;
+                                if let Some(prev) = task_guard.take() {
+                                    prev.abort().await;
                                 }
                                 let my_gen = playback_gen.fetch_add(1, Ordering::SeqCst) + 1;
                                 let device = playback_device
@@ -782,7 +1055,7 @@ impl IpcServer {
                                         Self::broadcast_event(&tx_events, 0, &DaemonEvent::PlaybackDone);
                                     }
                                 });
-                                *task_guard = Some(handle);
+                                *task_guard = Some(PlaybackSession { handle, tx: None });
                             }
                             BrainCommand::SpeakTest { name, language } => {
                                 Self::broadcast_event(tx_events, client_id, &DaemonEvent::SpeakTest { name, language });
