@@ -1089,6 +1089,40 @@ class TestVictoriaBrain(unittest.TestCase):
         self.assertTrue(audio_msgs[-1].payload["queue"])
         self.assertFalse(audio_msgs[-1].payload["more"])
 
+    def test_pulse_ducking_skips_spotify_http_pause_and_restores_volume(self):
+        from victoria_brain.client import DaemonClient
+
+        spotify = MagicMock()
+        engine = AssistantEngine(
+            db=self.db,
+            router=MultiProviderRouter([OllamaProvider()]),
+            spotify_client=spotify,
+        )
+        client = DaemonClient(engine=engine)
+        with tempfile.NamedTemporaryFile() as fake_sock:
+            client._pulse_socket = fake_sock.name
+            ok_proc = MagicMock(returncode=0)
+            with (
+                patch("shutil.which", return_value="/usr/bin/pactl"),
+                patch("subprocess.run", return_value=ok_proc) as run_mock,
+            ):
+                client._pause_spotify_for_assistant()
+                self.assertTrue(client._pulse_ducked)
+                spotify.pause.assert_not_called()
+                self.assertEqual(
+                    run_mock.call_args[0][0],
+                    ["/usr/bin/pactl", "set-sink-volume", "victoria_sink", "20%"],
+                )
+
+                client._suppress_spotify_resume = True
+                client._resume_spotify_after_assistant()
+                self.assertFalse(client._pulse_ducked)
+                spotify.resume.assert_not_called()
+                self.assertEqual(
+                    run_mock.call_args[0][0],
+                    ["/usr/bin/pactl", "set-sink-volume", "victoria_sink", "100%"],
+                )
+
 
 if __name__ == "__main__":
     unittest.main()

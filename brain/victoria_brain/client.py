@@ -12,6 +12,7 @@ import os
 import queue
 import re
 import secrets
+import shutil
 import socket
 import subprocess
 import threading
@@ -86,6 +87,8 @@ class DaemonClient:
         )
         self._spotify_pause_lock = threading.Lock()
         self._spotify_paused_for_assistant = False
+        self._pulse_ducked = False
+        self._pulse_socket = "/run/victoria-pulse/native"
         self._suppress_spotify_resume = False
         self._spotify_pause_gen = 0
         self._last_suppressed_gen = 0
@@ -2703,14 +2706,50 @@ class DaemonClient:
         if self.tts_engine:
             self._enqueue_tts(response, priority=0)
 
+    def _set_pulse_duck(self, duck: bool) -> bool:
+        if not os.path.exists(self._pulse_socket):
+            return False
+        pactl = shutil.which("pactl")
+        if not pactl:
+            return False
+        env = dict(os.environ)
+        env["PULSE_SERVER"] = f"unix:{self._pulse_socket}"
+        volume = "20%" if duck else "100%"
+        try:
+            res = subprocess.run(
+                [pactl, "set-sink-volume", "victoria_sink", volume],
+                env=env,
+                capture_output=True,
+                timeout=0.5,
+                check=False,
+            )
+            return res.returncode == 0
+        except Exception:
+            logger.debug("PulseAudio ducking failed", exc_info=True)
+            return False
+
     def _pause_spotify_for_assistant(self) -> None:
+        with self._spotify_pause_lock:
+            if (
+                self._pulse_ducked
+                or self._spotify_paused_for_assistant
+                or self._suppress_spotify_resume
+            ):
+                return
+            pause_gen = self._spotify_pause_gen
+        if self._set_pulse_duck(True):
+            should_unduck_now = False
+            with self._spotify_pause_lock:
+                if self._spotify_pause_gen == pause_gen:
+                    self._pulse_ducked = True
+                else:
+                    should_unduck_now = True
+            if should_unduck_now:
+                self._set_pulse_duck(False)
+            return
         spotify = getattr(self.engine, "spotify_client", None)
         if spotify is None:
             return
-        with self._spotify_pause_lock:
-            if self._spotify_paused_for_assistant or self._suppress_spotify_resume:
-                return
-            pause_gen = self._spotify_pause_gen
         try:
             state = spotify.get_playback_state()
             if getattr(state, "is_playing", False) and spotify.pause():
@@ -2735,12 +2774,16 @@ class DaemonClient:
         spotify = getattr(self.engine, "spotify_client", None)
         with self._spotify_pause_lock:
             self._spotify_pause_gen += 1
+            was_ducked = self._pulse_ducked
+            self._pulse_ducked = False
             was_paused = self._spotify_paused_for_assistant
             self._spotify_paused_for_assistant = False
             suppress = self._suppress_spotify_resume
             if suppress:
                 self._last_suppressed_gen = self._spotify_pause_gen
             self._suppress_spotify_resume = False
+        if was_ducked:
+            self._set_pulse_duck(False)
         if spotify is None or not was_paused or suppress:
             return
         try:
